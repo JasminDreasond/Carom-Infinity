@@ -1,0 +1,65 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+import { stripExtension, toPosixRelative, walkFiles } from '../fs-utils.js';
+
+/**
+ * @typedef {import('../config.js').BuildConfig} BuildConfig
+ */
+
+const AUDIO_EXTENSIONS = new Set(['.ogg', '.wav']);
+
+/**
+ * Copies audio and TTF fonts into the output directory.
+ *
+ * @param {BuildConfig} config
+ * @returns {Promise<Record<string, string>>} Map of logical audio keys to public URLs.
+ * @throws {TypeError} When `config` is not a valid build configuration.
+ */
+export async function copyAudioAndFonts(config) {
+  if (config === null || typeof config !== 'object') {
+    throw new TypeError('copyAudioAndFonts: "config" must be a BuildConfig object.');
+  }
+  if (typeof config.assetsDir !== 'string' || config.assetsDir.length === 0) {
+    throw new TypeError('copyAudioAndFonts: "config.assetsDir" must be a non-empty string.');
+  }
+  if (typeof config.outDir !== 'string' || config.outDir.length === 0) {
+    throw new TypeError('copyAudioAndFonts: "config.outDir" must be a non-empty string.');
+  }
+
+  /** @type {Record<string, string>} */
+  const audioManifest = {};
+
+  for (const folder of ['Music', 'Sounds']) {
+    const sourceRoot = path.join(config.assetsDir, folder);
+    const targetRoot = path.join(config.outDir, folder.toLowerCase());
+
+    await fs.rm(targetRoot, { recursive: true, force: true });
+    await fs.cp(sourceRoot, targetRoot, { recursive: true });
+
+    for (const fullPath of walkFiles(targetRoot)) {
+      if (!AUDIO_EXTENSIONS.has(path.extname(fullPath).toLowerCase())) continue;
+
+      const relative = toPosixRelative(targetRoot, fullPath);
+      const key = stripExtension(relative);
+      const url = `assets/${folder.toLowerCase()}/${relative}`;
+
+      audioManifest[`${folder}/${key}`] = url;
+      audioManifest[key] = url;
+      audioManifest[key.toLowerCase()] = url;
+    }
+  }
+
+  const fontsSource = path.join(config.assetsDir, 'Resources', 'Fonts');
+  const fontsTarget = path.join(config.outDir, 'fonts');
+  await fs.mkdir(fontsTarget, { recursive: true });
+
+  for (const fileName of await fs.readdir(fontsSource)) {
+    if (!fileName.toLowerCase().endsWith('.ttf')) continue;
+    await fs.copyFile(path.join(fontsSource, fileName), path.join(fontsTarget, fileName));
+  }
+
+  const uniqueCount = new Set(Object.values(audioManifest)).size;
+  console.log(`[build_assets] Copied audio (${uniqueCount} files) and TTF fonts.`);
+  return audioManifest;
+}
