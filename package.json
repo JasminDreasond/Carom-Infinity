@@ -10,6 +10,7 @@
     "build": "node src/index.js"
   },
   "dependencies": {
-    "sharp": "^0.35.5"
+    "sharp": "^0.35.5",
+    "tiny-essentials": "^1.30.3"
   }
 }
