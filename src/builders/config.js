@@ -103,7 +103,7 @@ export function resolveGameDir(root) {
 }
 
 /**
- * @param {import('../cli.js').CliOptions} cli
+ * @param {import('./cli.js').CliOptions} cli
  * @returns {BuildConfig}
  */
 export function resolveConfig(cli) {

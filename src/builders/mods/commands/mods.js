@@ -6,7 +6,7 @@ import { mlogger } from '../../../logger.js';
 import { extractMod, findMods, packMod, readMod } from '../mods.js';
 
 /**
- * @typedef {import('../../../cli.js').CliOptions} CliOptions
+ * @typedef {import('../../cli.js').CliOptions} CliOptions
  */
 
 /**
