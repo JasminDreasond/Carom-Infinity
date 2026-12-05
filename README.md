@@ -74,7 +74,7 @@ node src/index.js mods pack MyMod -o MyMod.red --force
 
 | Command | Description |
 | :--- | :--- |
-| `mods list [dir]` | List the `.red` files in a folder (default: current directory). |
+| `mods list [dir]` | List the `.red` files in a folder. Defaults to the configured game folder, then the current directory. |
 | `mods extract <file>` | Unpack a `.red` into a folder. |
 | `mods pack <dir>` | Pack a folder into a `.red`. |
 

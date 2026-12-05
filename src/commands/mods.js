@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { resolveGameDir, resolveRoot } from '../config.js';
 import { mlogger } from '../logger.js';
 import { extractMod, findMods, packMod, readMod } from '../mods.js';
 
@@ -38,12 +39,29 @@ export async function runMods(cli) {
 }
 
 /**
+ * Picks the directory `mods list` should scan.
+ *
+ * Falls back to the configured game folder so `mods list` works with no
+ * arguments once `ricochet.config.json` points at an installation.
+ *
+ * @param {CliOptions} cli
+ * @param {string} root
+ * @returns {string}
+ */
+function resolveListDir(cli, root) {
+  const positional = cli.positionals[0];
+  if (positional !== undefined) return path.resolve(root, positional);
+
+  return resolveGameDir(root) ?? root;
+}
+
+/**
  * @param {CliOptions} cli
  * @returns {Promise<void>}
  * @throws {Error} When the target directory cannot be read.
  */
 async function listMods(cli) {
-  const dir = path.resolve(cli.root ?? process.cwd(), cli.positionals[0] ?? '.');
+  const dir = resolveListDir(cli, resolveRoot(cli));
   const files = findMods(dir);
 
   if (files.length === 0) {

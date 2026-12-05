@@ -49,11 +49,34 @@ function firstString(...values) {
 }
 
 /**
+ * Resolves the project root, honouring `--root` and `RI_ROOT`.
+ *
+ * @param {{ root?: string }} cli
+ * @returns {string}
+ */
+export function resolveRoot(cli) {
+  return path.resolve(cli.root ?? process.env.RI_ROOT ?? process.cwd());
+}
+
+/**
+ * Resolves the game install folder from the environment or the config file.
+ *
+ * @param {string} root Project root, as returned by {@link resolveRoot}.
+ * @returns {string | null} `null` when neither source defines one.
+ */
+export function resolveGameDir(root) {
+  const fileConfig = loadConfigFile(root);
+  const game = firstString(process.env.RI_GAME, fileConfig.game);
+
+  return game === undefined ? null : path.resolve(root, game);
+}
+
+/**
  * @param {import('./cli.js').CliOptions} cli
  * @returns {BuildConfig}
  */
 export function resolveConfig(cli) {
-  const root = path.resolve(cli.root ?? process.env.RI_ROOT ?? process.cwd());
+  const root = resolveRoot(cli);
   const fileConfig = loadConfigFile(root);
   const configFile = fs.existsSync(path.join(root, CONFIG_FILE_NAME))
     ? path.join(root, CONFIG_FILE_NAME)

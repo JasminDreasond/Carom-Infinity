@@ -10,7 +10,8 @@ Usage:
 
 Commands:
   build                 Compile the game into web-ready assets (default).
-  mods list [dir]       List the .red mods in a folder (default: game dir).
+  mods list [dir]       List the .red mods in a folder.
+                        Defaults to the configured game folder.
   mods extract <file>   Unpack a .red mod into a folder.
   mods pack <dir>       Repack a folder into a .red mod.
 
