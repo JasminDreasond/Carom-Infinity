@@ -1,5 +1,5 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { readdir, readFile } from 'node:fs/promises';
+import { join, posix, extname, sep } from 'node:path';
 
 import { blogger, style, symbols } from '../../logger.js';
 import { fileExists, stripExtension, toPosixRelative, walkFiles } from './fs-utils.js';
@@ -107,7 +107,7 @@ function countEntries(value) {
 async function countLevels(levelsDir) {
   let entries;
   try {
-    entries = await fs.readdir(levelsDir, { withFileTypes: true });
+    entries = await readdir(levelsDir, { withFileTypes: true });
   } catch {
     return { packs: 0, rounds: 0 };
   }
@@ -121,7 +121,7 @@ async function countLevels(levelsDir) {
     packs += 1;
 
     try {
-      const parsed = JSON.parse(await fs.readFile(path.join(levelsDir, entry.name), 'utf8'));
+      const parsed = JSON.parse(await readFile(join(levelsDir, entry.name), 'utf8'));
       if (parsed === null || typeof parsed !== 'object') continue;
 
       if (typeof parsed.roundCount === 'number') {
@@ -146,7 +146,7 @@ async function countLevels(levelsDir) {
 async function countItems(dataDir) {
   let entries;
   try {
-    entries = await fs.readdir(dataDir, { withFileTypes: true });
+    entries = await readdir(dataDir, { withFileTypes: true });
   } catch {
     return [];
   }
@@ -158,7 +158,7 @@ async function countItems(dataDir) {
     if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.json')) continue;
 
     try {
-      const parsed = JSON.parse(await fs.readFile(path.join(dataDir, entry.name), 'utf8'));
+      const parsed = JSON.parse(await readFile(join(dataDir, entry.name), 'utf8'));
       counts.push({ file: entry.name, count: countEntries(parsed) });
     } catch {
       counts.push({ file: entry.name, count: 0 });
@@ -184,41 +184,41 @@ function buildMirrorRules(config) {
   /** @param {string} relative */
   const toPng = (relative) => `${stripExtension(relative)}.png`;
   /** @param {string} relative */
-  const flat = (relative) => path.posix.basename(relative);
+  const flat = (relative) => posix.basename(relative);
 
   return [
     {
       label: 'sprites',
-      source: path.join(config.assetsDir, 'Cache'),
-      output: path.join(config.outDir, 'sprites'),
+      source: join(config.assetsDir, 'Cache'),
+      output: join(config.outDir, 'sprites'),
       extensions: new Set(['.frame', '.sequence']),
       mapOutput: toPng,
     },
     {
       label: 'music',
-      source: path.join(config.assetsDir, 'Music'),
-      output: path.join(config.outDir, 'music'),
+      source: join(config.assetsDir, 'Music'),
+      output: join(config.outDir, 'music'),
       extensions: AUDIO_EXTENSIONS,
       mapOutput: samePath,
     },
     {
       label: 'sounds',
-      source: path.join(config.assetsDir, 'Sounds'),
-      output: path.join(config.outDir, 'sounds'),
+      source: join(config.assetsDir, 'Sounds'),
+      output: join(config.outDir, 'sounds'),
       extensions: AUDIO_EXTENSIONS,
       mapOutput: samePath,
     },
     {
       label: 'movies',
-      source: path.join(config.assetsDir, 'Movies'),
-      output: path.join(config.outDir, 'movies'),
+      source: join(config.assetsDir, 'Movies'),
+      output: join(config.outDir, 'movies'),
       extensions: new Set(['.swf']),
       mapOutput: samePath,
     },
     {
       label: 'fonts',
-      source: path.join(config.assetsDir, 'Resources', 'Fonts'),
-      output: path.join(config.outDir, 'fonts'),
+      source: join(config.assetsDir, 'Resources', 'Fonts'),
+      output: join(config.outDir, 'fonts'),
       extensions: new Set(['.ttf']),
       mapOutput: flat,
     },
@@ -247,7 +247,7 @@ async function checkCoverage(config) {
 
     const files = walkFiles(rule.source).filter((fullPath) => {
       if (rule.extensions === null) return true;
-      return rule.extensions.has(path.extname(fullPath).toLowerCase());
+      return rule.extensions.has(extname(fullPath).toLowerCase());
     });
 
     if (files.length === 0) continue;
@@ -256,7 +256,7 @@ async function checkCoverage(config) {
     const gaps = [];
     for (const fullPath of files) {
       const relative = toPosixRelative(rule.source, fullPath);
-      const expected = path.join(rule.output, rule.mapOutput(relative));
+      const expected = join(rule.output, rule.mapOutput(relative));
 
       if (!(await fileExists(expected))) gaps.push(relative);
     }
@@ -314,7 +314,7 @@ export async function validateAssets(config) {
     /** @type {unknown} */
     let parsed;
     try {
-      parsed = JSON.parse(await fs.readFile(dataFile, 'utf8'));
+      parsed = JSON.parse(await readFile(dataFile, 'utf8'));
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       missing.push({ url: `<invalid JSON: ${reason}>`, json: jsonName });
@@ -325,7 +325,7 @@ export async function validateAssets(config) {
       if (!value.startsWith(ASSET_PREFIX)) continue;
 
       const relative = value.slice(ASSET_PREFIX.length);
-      const key = relative.split(path.sep).join('/');
+      const key = relative.split(sep).join('/');
 
       let sources = referenced.get(key);
       if (sources === undefined) {
@@ -335,7 +335,7 @@ export async function validateAssets(config) {
       sources.add(jsonName);
       references += 1;
 
-      if (!(await fileExists(path.join(config.outDir, relative)))) {
+      if (!(await fileExists(join(config.outDir, relative)))) {
         missing.push({ url: value, json: jsonName });
       }
     }
@@ -348,7 +348,7 @@ export async function validateAssets(config) {
     if (!referenced.has(relative)) orphans.push(relative);
   }
 
-  const levels = await countLevels(path.join(config.dataDir, 'levels'));
+  const levels = await countLevels(join(config.dataDir, 'levels'));
   const items = await countItems(config.dataDir);
   const coverage = await checkCoverage(config);
 

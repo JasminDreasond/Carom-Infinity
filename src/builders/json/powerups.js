@@ -1,5 +1,5 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { join, basename } from 'node:path';
 
 import { blogger } from '../../logger.js';
 import { stripExtension, walkFiles } from '../utils/fs-utils.js';
@@ -22,7 +22,7 @@ export async function buildPowerUps(config) {
     throw new TypeError('buildPowerUps: "config.assetsDir" must be a non-empty string.');
   }
 
-  const powerUpRoot = path.join(config.assetsDir, 'Resources', 'Power Ups');
+  const powerUpRoot = join(config.assetsDir, 'Resources', 'Power Ups');
 
   /** @type {Record<string, PowerUp>} */
   const powerUps = {};
@@ -30,8 +30,8 @@ export async function buildPowerUps(config) {
   for (const fullPath of walkFiles(powerUpRoot)) {
     if (!fullPath.toLowerCase().endsWith('.powerup')) continue;
 
-    const key = stripExtension(path.basename(fullPath));
-    const text = await fs.readFile(fullPath, 'latin1');
+    const key = stripExtension(basename(fullPath));
+    const text = await readFile(fullPath, 'latin1');
     const object = /** @type {Record<string, any>} */ (parseReflexiveObjectText(text));
 
     /** @type {PowerUp} */

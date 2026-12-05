@@ -1,5 +1,5 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 import { blogger } from '../../logger.js';
 import { stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js';
@@ -45,7 +45,7 @@ export async function buildBrickStyles(config) {
     throw new TypeError('buildBrickStyles: "config.assetsDir" must be a non-empty string.');
   }
 
-  const stylesRoot = path.join(config.assetsDir, 'Resources', 'Brick Style Sheets');
+  const stylesRoot = join(config.assetsDir, 'Resources', 'Brick Style Sheets');
 
   /** @type {Record<string, BrickStyle>} */
   const styles = {};
@@ -54,7 +54,7 @@ export async function buildBrickStyles(config) {
     if (!fullPath.toLowerCase().endsWith('.brickstylesheet')) continue;
 
     const key = stripExtension(toPosixRelative(stylesRoot, fullPath));
-    const text = await fs.readFile(fullPath, 'latin1');
+    const text = await readFile(fullPath, 'latin1');
     const object = /** @type {Record<string, any>} */ (parseReflexiveObjectText(text));
 
     let sequence = object['Primary Sequence'] ?? '';

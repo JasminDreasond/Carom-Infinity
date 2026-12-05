@@ -1,5 +1,5 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 import { blogger } from '../../logger.js';
 import { stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js';
@@ -22,8 +22,8 @@ export async function buildBackgrounds(config) {
     throw new TypeError('buildBackgrounds: "config.assetsDir" must be a non-empty string.');
   }
 
-  const resourcesRoot = path.join(config.assetsDir, 'Resources');
-  const envRoot = path.join(resourcesRoot, 'Environments');
+  const resourcesRoot = join(config.assetsDir, 'Resources');
+  const envRoot = join(resourcesRoot, 'Environments');
 
   /** @type {Record<string, Background>} */
   const backgrounds = {};
@@ -32,7 +32,7 @@ export async function buildBackgrounds(config) {
     if (!fullPath.toLowerCase().endsWith('.background')) continue;
 
     const key = stripExtension(toPosixRelative(resourcesRoot, fullPath));
-    const text = await fs.readFile(fullPath, 'latin1');
+    const text = await readFile(fullPath, 'latin1');
     const object = /** @type {Record<string, any>} */ (parseReflexiveObjectText(text));
     const music = object['Music Tracks'];
     const hasMusic = music !== null && typeof music === 'object';

@@ -1,5 +1,5 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 import { blogger } from '../../logger.js';
 import { fileExists } from '../utils/fs-utils.js';
@@ -53,14 +53,14 @@ export async function buildMisc(config) {
   /** @type {MiscManifest} */
   const manifest = {};
 
-  const creditsPath = path.join(config.assetsDir, 'Credits.txt');
+  const creditsPath = join(config.assetsDir, 'Credits.txt');
   if (await fileExists(creditsPath)) {
-    manifest.credits = parseCredits(await fs.readFile(creditsPath, 'latin1'));
+    manifest.credits = parseCredits(await readFile(creditsPath, 'latin1'));
   }
 
-  const affiliatePath = path.join(config.assetsDir, 'Affiliate.txt');
+  const affiliatePath = join(config.assetsDir, 'Affiliate.txt');
   if (await fileExists(affiliatePath)) {
-    const text = await fs.readFile(affiliatePath, 'latin1');
+    const text = await readFile(affiliatePath, 'latin1');
     manifest.affiliate = /** @type {Record<string, any>} */ (parseReflexiveObjectText(text));
   }
 

@@ -1,5 +1,5 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { rm, mkdir, copyFile } from 'node:fs/promises';
+import { join, extname, dirname } from 'node:path';
 
 import { blogger } from '../../logger.js';
 import { fileExists, stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js';
@@ -29,8 +29,8 @@ export async function buildMovies(config) {
     throw new TypeError('buildMovies: "config.outDir" must be a non-empty string.');
   }
 
-  const sourceRoot = path.join(config.assetsDir, 'Movies');
-  const targetRoot = path.join(config.outDir, 'movies');
+  const sourceRoot = join(config.assetsDir, 'Movies');
+  const targetRoot = join(config.outDir, 'movies');
 
   /** @type {Record<string, string>} */
   const manifest = {};
@@ -40,16 +40,16 @@ export async function buildMovies(config) {
     return manifest;
   }
 
-  await fs.rm(targetRoot, { recursive: true, force: true });
-  await fs.mkdir(targetRoot, { recursive: true });
+  await rm(targetRoot, { recursive: true, force: true });
+  await mkdir(targetRoot, { recursive: true });
 
   for (const fullPath of walkFiles(sourceRoot)) {
-    if (!MOVIE_EXTENSIONS.has(path.extname(fullPath).toLowerCase())) continue;
+    if (!MOVIE_EXTENSIONS.has(extname(fullPath).toLowerCase())) continue;
 
     const relative = toPosixRelative(sourceRoot, fullPath);
-    const target = path.join(targetRoot, relative);
-    await fs.mkdir(path.dirname(target), { recursive: true });
-    await fs.copyFile(fullPath, target);
+    const target = join(targetRoot, relative);
+    await mkdir(dirname(target), { recursive: true });
+    await copyFile(fullPath, target);
 
     const key = stripExtension(relative);
     const url = `assets/movies/${relative}`;

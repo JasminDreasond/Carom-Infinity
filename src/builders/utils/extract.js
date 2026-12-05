@@ -1,6 +1,6 @@
-import fs from 'node:fs/promises';
-import fsSync from 'node:fs';
-import path from 'node:path';
+import { mkdir, writeFile, readFile, rm, readdir, copyFile } from 'node:fs/promises';
+import { existsSync, readdirSync } from 'node:fs';
+import { join, dirname, basename, resolve, relative, extname } from 'node:path';
 
 import { blogger } from '../../logger.js';
 import { listZipEntries, readZipEntry, restoreZipSignature } from '../zip/zip.js';
@@ -29,8 +29,8 @@ const GAME_SKIP_FILES = new Set(['data.dat', 'glcache']);
  */
 export function findArchive(gameDir) {
   for (const name of ['data.dat', 'Data.dat', 'DATA.DAT']) {
-    const candidate = path.join(gameDir, name);
-    if (fsSync.existsSync(candidate)) return candidate;
+    const candidate = join(gameDir, name);
+    if (existsSync(candidate)) return candidate;
   }
 
   throw new Error(
@@ -66,7 +66,7 @@ function assertSafeEntry(name) {
  */
 function isNonEmptyDir(dir) {
   try {
-    return fsSync.readdirSync(dir).length > 0;
+    return readdirSync(dir).length > 0;
   } catch {
     return false;
   }
@@ -85,11 +85,11 @@ async function unpackZipBuffer(buffer, targetRoot) {
 
   for (const entry of listZipEntries(buffer)) {
     const relative = assertSafeEntry(entry.name);
-    const target = path.join(targetRoot, relative);
+    const target = join(targetRoot, relative);
 
     const data = readZipEntry(buffer, entry);
-    await fs.mkdir(path.dirname(target), { recursive: true });
-    await fs.writeFile(target, data);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, data);
 
     files += 1;
     bytes += data.length;
@@ -109,17 +109,17 @@ async function extractAssets(config, force) {
   if (!force && isNonEmptyDir(config.assetsDir)) return 0;
 
   const archive = findArchive(config.gameDir);
-  const buffer = await fs.readFile(archive);
+  const buffer = await readFile(archive);
 
   restoreZipSignature(buffer);
 
-  await fs.rm(config.assetsDir, { recursive: true, force: true });
-  await fs.mkdir(config.assetsDir, { recursive: true });
+  await rm(config.assetsDir, { recursive: true, force: true });
+  await mkdir(config.assetsDir, { recursive: true });
 
   const { files, bytes } = await unpackZipBuffer(buffer, config.assetsDir);
 
   blogger.log(
-    `assets: ${files} files (${(bytes / 1024 / 1024).toFixed(1)} MiB) from ${path.basename(archive)}.`,
+    `assets: ${files} files (${(bytes / 1024 / 1024).toFixed(1)} MiB) from ${basename(archive)}.`,
   );
 
   return files;
@@ -139,25 +139,25 @@ async function copyGameFolder(config, force) {
   const source = config.gameDir;
   const target = config.gameOutDir;
 
-  if (path.resolve(source) === path.resolve(target)) return 0;
+  if (resolve(source) === resolve(target)) return 0;
   if (!force && isNonEmptyDir(target)) return 0;
 
-  await fs.rm(target, { recursive: true, force: true });
-  await fs.mkdir(target, { recursive: true });
+  await rm(target, { recursive: true, force: true });
+  await mkdir(target, { recursive: true });
 
   let files = 0;
 
   /** @param {string} dir */
   const visit = async (dir) => {
-    const entries = await fs.readdir(dir, { withFileTypes: true });
+    const entries = await readdir(dir, { withFileTypes: true });
 
     for (const entry of entries) {
-      const from = path.join(dir, entry.name);
-      const to = path.join(target, path.relative(source, from));
+      const from = join(dir, entry.name);
+      const to = join(target, relative(source, from));
 
       if (entry.isDirectory()) {
         if (GAME_SKIP_FILES.has(entry.name.toLowerCase())) continue;
-        await fs.mkdir(to, { recursive: true });
+        await mkdir(to, { recursive: true });
         await visit(from);
         continue;
       }
@@ -165,15 +165,15 @@ async function copyGameFolder(config, force) {
       if (!entry.isFile()) continue;
       if (GAME_SKIP_FILES.has(entry.name.toLowerCase())) continue;
 
-      await fs.mkdir(path.dirname(to), { recursive: true });
-      await fs.copyFile(from, to);
+      await mkdir(dirname(to), { recursive: true });
+      await copyFile(from, to);
       files += 1;
     }
   };
 
   await visit(source);
 
-  blogger.log(`game: ${files} files copied to ${path.relative(config.root, target)}.`);
+  blogger.log(`game: ${files} files copied to ${relative(config.root, target)}.`);
 
   return files;
 }
@@ -194,7 +194,7 @@ async function extractMods(config, force) {
 
   let names;
   try {
-    names = await fs.readdir(config.gameDir);
+    names = await readdir(config.gameDir);
   } catch {
     return 0;
   }
@@ -202,18 +202,18 @@ async function extractMods(config, force) {
   const archives = names.filter((name) => name.toLowerCase().endsWith('.red')).sort();
   if (archives.length === 0) return 0;
 
-  await fs.rm(config.modsDir, { recursive: true, force: true });
+  await rm(config.modsDir, { recursive: true, force: true });
 
   let unpacked = 0;
 
   for (const name of archives) {
-    const buffer = await fs.readFile(path.join(config.gameDir, name));
+    const buffer = await readFile(join(config.gameDir, name));
 
     // Some mods ship as 0-byte placeholders; skip anything that is not a ZIP.
     if (buffer.length < 4 || buffer.readUInt32LE(0) !== 0x04034b50) continue;
 
-    const target = path.join(config.modsDir, path.basename(name, path.extname(name)));
-    await fs.mkdir(target, { recursive: true });
+    const target = join(config.modsDir, basename(name, extname(name)));
+    await mkdir(target, { recursive: true });
     await unpackZipBuffer(buffer, target);
     unpacked += 1;
   }

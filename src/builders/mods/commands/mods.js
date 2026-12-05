@@ -1,5 +1,5 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { stat } from 'node:fs/promises';
+import { resolve, basename, extname } from 'node:path';
 
 import { resolveGameDir, resolveRoot } from '../../config.js';
 import { mlogger, style, symbols } from '../../../logger.js';
@@ -24,7 +24,7 @@ function formatBytes(bytes) {
  * @returns {string} `value` without its extension.
  */
 function stripExtension(value) {
-  const ext = path.extname(value);
+  const ext = extname(value);
   return ext.length > 0 ? value.slice(0, -ext.length) : value;
 }
 
@@ -50,7 +50,7 @@ export async function runMods(cli) {
  */
 function resolveListDir(cli, root) {
   const positional = cli.positionals[0];
-  if (positional !== undefined) return path.resolve(root, positional);
+  if (positional !== undefined) return resolve(root, positional);
 
   return resolveGameDir(root) ?? root;
 }
@@ -76,15 +76,15 @@ async function listMods(cli) {
     try {
       const mod = await readMod(file);
       rows.push({
-        file: path.basename(file),
+        file: basename(file),
         name: mod.name,
         entries: mod.entries.length,
         bytes: mod.bytes,
       });
     } catch (error) {
       rows.push({
-        file: path.basename(file),
-        name: path.basename(file, path.extname(file)),
+        file: basename(file),
+        name: basename(file, extname(file)),
         entries: 0,
         bytes: 0,
         error: error instanceof Error ? error.message : String(error),
@@ -128,13 +128,10 @@ async function extractModCommand(cli) {
     throw new Error('mods extract requires the path to a .red file.');
   }
 
-  const file = path.resolve(cli.root ?? process.cwd(), source);
-  const target = path.resolve(
-    cli.root ?? process.cwd(),
-    cli.out ?? stripExtension(path.basename(file)),
-  );
+  const file = resolve(cli.root ?? process.cwd(), source);
+  const target = resolve(cli.root ?? process.cwd(), cli.out ?? stripExtension(basename(file)));
 
-  if (!cli.force && (await fs.stat(target).catch(() => null)) !== null) {
+  if (!cli.force && (await stat(target).catch(() => null)) !== null) {
     throw new Error(`Refusing to overwrite ${target} (pass --force).`);
   }
 
@@ -160,10 +157,10 @@ async function packModCommand(cli) {
     throw new Error(`Unknown --compression value: ${cli.compression} (use stored or deflate).`);
   }
 
-  const dir = path.resolve(cli.root ?? process.cwd(), source);
-  const target = path.resolve(cli.root ?? process.cwd(), cli.out ?? `${path.basename(dir)}.red`);
+  const dir = resolve(cli.root ?? process.cwd(), source);
+  const target = resolve(cli.root ?? process.cwd(), cli.out ?? `${basename(dir)}.red`);
 
-  if (!cli.force && (await fs.stat(target).catch(() => null)) !== null) {
+  if (!cli.force && (await stat(target).catch(() => null)) !== null) {
     throw new Error(`Refusing to overwrite ${target} (pass --force).`);
   }
 
@@ -172,6 +169,6 @@ async function packModCommand(cli) {
   });
 
   mlogger.log(
-    `${style.green(symbols.success)} Packed ${style.bold(result.files)} file(s) (${formatBytes(result.bytes)}) into ${style.gray(path.basename(target))}`,
+    `${style.green(symbols.success)} Packed ${style.bold(result.files)} file(s) (${formatBytes(result.bytes)}) into ${style.gray(basename(target))}`,
   );
 }

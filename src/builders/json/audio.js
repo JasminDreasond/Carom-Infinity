@@ -1,5 +1,5 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { rm, mkdir, copyFile } from 'node:fs/promises';
+import { join, dirname, extname, basename } from 'node:path';
 
 import { blogger } from '../../logger.js';
 import { stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js';
@@ -32,24 +32,24 @@ export async function copyAudioAndFonts(config) {
   const audioManifest = {};
 
   for (const folder of ['Music', 'Sounds']) {
-    const sourceRoot = path.join(config.assetsDir, folder);
-    const targetRoot = path.join(config.outDir, folder.toLowerCase());
+    const sourceRoot = join(config.assetsDir, folder);
+    const targetRoot = join(config.outDir, folder.toLowerCase());
 
-    await fs.rm(targetRoot, { recursive: true, force: true });
+    await rm(targetRoot, { recursive: true, force: true });
 
     // Copy the audio files one by one so the `vssver2.scc` source-control
     // indexes (handled by the `scc` builder) are not copied verbatim.
     for (const fullPath of walkFiles(sourceRoot)) {
-      if (path.extname(fullPath).toLowerCase() === '.scc') continue;
+      if (extname(fullPath).toLowerCase() === '.scc') continue;
 
       const relative = toPosixRelative(sourceRoot, fullPath);
-      const target = path.join(targetRoot, relative);
-      await fs.mkdir(path.dirname(target), { recursive: true });
-      await fs.copyFile(fullPath, target);
+      const target = join(targetRoot, relative);
+      await mkdir(dirname(target), { recursive: true });
+      await copyFile(fullPath, target);
     }
 
     for (const fullPath of walkFiles(targetRoot)) {
-      if (!AUDIO_EXTENSIONS.has(path.extname(fullPath).toLowerCase())) continue;
+      if (!AUDIO_EXTENSIONS.has(extname(fullPath).toLowerCase())) continue;
 
       const relative = toPosixRelative(targetRoot, fullPath);
       const key = stripExtension(relative);
@@ -61,17 +61,17 @@ export async function copyAudioAndFonts(config) {
     }
   }
 
-  const fontsSource = path.join(config.assetsDir, 'Resources', 'Fonts');
-  const fontsTarget = path.join(config.outDir, 'fonts');
-  await fs.mkdir(fontsTarget, { recursive: true });
+  const fontsSource = join(config.assetsDir, 'Resources', 'Fonts');
+  const fontsTarget = join(config.outDir, 'fonts');
+  await mkdir(fontsTarget, { recursive: true });
 
   // The TTF files live in a `TRUE TYPES` sub-folder, so walk the whole tree
   // instead of only looking at the top level.
   for (const fullPath of walkFiles(fontsSource)) {
-    if (path.extname(fullPath).toLowerCase() !== '.ttf') continue;
+    if (extname(fullPath).toLowerCase() !== '.ttf') continue;
 
-    const fileName = path.basename(fullPath);
-    await fs.copyFile(fullPath, path.join(fontsTarget, fileName));
+    const fileName = basename(fullPath);
+    await copyFile(fullPath, join(fontsTarget, fileName));
 
     const key = `fonts/${stripExtension(fileName)}`;
     audioManifest[key] = `assets/fonts/${fileName}`;

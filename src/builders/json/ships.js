@@ -1,5 +1,5 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 import { blogger } from '../../logger.js';
 import { parseReflexiveObjectText } from '../utils/reflexive.js';
@@ -23,14 +23,9 @@ export async function buildShips(config) {
     throw new TypeError('buildShips: "config.assetsDir" must be a non-empty string.');
   }
 
-  const shipRoot = path.join(
-    config.assetsDir,
-    'Resources',
-    'Player Ship',
-    'Selectable Player Ships',
-  );
+  const shipRoot = join(config.assetsDir, 'Resources', 'Player Ship', 'Selectable Player Ships');
 
-  const entries = await fs.readdir(shipRoot);
+  const entries = await readdir(shipRoot);
 
   /** @type {Ship[]} */
   const ships = [];
@@ -39,7 +34,7 @@ export async function buildShips(config) {
     if (!fileName.endsWith(SHIP_SUFFIX)) continue;
 
     const key = fileName.slice(0, -SHIP_SUFFIX.length);
-    const text = await fs.readFile(path.join(shipRoot, fileName), 'latin1');
+    const text = await readFile(join(shipRoot, fileName), 'latin1');
     const object = /** @type {Record<string, any>} */ (parseReflexiveObjectText(text));
 
     let specialties = object['Ship Specialty Power-Ups']?.['Ship Specialty Power-Up'] ?? [];

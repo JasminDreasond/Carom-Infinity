@@ -1,5 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 const CONFIG_FILE_NAME = 'ricochet.config.json';
 
@@ -24,10 +24,10 @@ const CONFIG_FILE_NAME = 'ricochet.config.json';
  * @throws {TypeError} When the config file exists but is not a JSON object.
  */
 function loadConfigFile(root) {
-  const candidate = path.join(root, CONFIG_FILE_NAME);
-  if (!fs.existsSync(candidate)) return {};
+  const candidate = join(root, CONFIG_FILE_NAME);
+  if (!existsSync(candidate)) return {};
 
-  const raw = fs.readFileSync(candidate, 'utf8');
+  const raw = readFileSync(candidate, 'utf8');
   const parsed = JSON.parse(raw);
 
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -86,7 +86,7 @@ function parseBooleanEnv(value) {
  * @returns {string}
  */
 export function resolveRoot(cli) {
-  return path.resolve(cli.root ?? process.env.RI_ROOT ?? process.cwd());
+  return resolve(cli.root ?? process.env.RI_ROOT ?? process.cwd());
 }
 
 /**
@@ -99,7 +99,7 @@ export function resolveGameDir(root) {
   const fileConfig = loadConfigFile(root);
   const game = firstString(process.env.RI_GAME, fileConfig.game);
 
-  return game === undefined ? null : path.resolve(root, game);
+  return game === undefined ? null : resolve(root, game);
 }
 
 /**
@@ -109,23 +109,21 @@ export function resolveGameDir(root) {
 export function resolveConfig(cli) {
   const root = resolveRoot(cli);
   const fileConfig = loadConfigFile(root);
-  const configFile = fs.existsSync(path.join(root, CONFIG_FILE_NAME))
-    ? path.join(root, CONFIG_FILE_NAME)
-    : null;
+  const configFile = existsSync(join(root, CONFIG_FILE_NAME)) ? join(root, CONFIG_FILE_NAME) : null;
 
-  const gameDir = path.resolve(
+  const gameDir = resolve(
     root,
     firstString(cli.game, process.env.RI_GAME, fileConfig.game) ?? 'game',
   );
 
-  const extractedDir = path.resolve(
+  const extractedDir = resolve(
     root,
     firstString(cli.extracted, process.env.RI_EXTRACTED, fileConfig.extracted) ?? 'extracted',
   );
 
   const explicitAssets = firstString(cli.assets, process.env.RI_ASSETS, fileConfig.assets);
-  const assetsDir = path.resolve(root, explicitAssets ?? path.join(extractedDir, 'assets'));
-  const outDir = path.resolve(
+  const assetsDir = resolve(root, explicitAssets ?? join(extractedDir, 'assets'));
+  const outDir = resolve(
     root,
     firstString(cli.out, process.env.RI_OUT, fileConfig.out) ?? 'public/assets',
   );
@@ -135,10 +133,10 @@ export function resolveConfig(cli) {
     gameDir,
     extractedDir,
     assetsDir,
-    gameOutDir: path.join(extractedDir, 'game'),
-    modsDir: path.join(extractedDir, 'mods'),
+    gameOutDir: join(extractedDir, 'game'),
+    modsDir: join(extractedDir, 'mods'),
     outDir,
-    dataDir: path.resolve(
+    dataDir: resolve(
       root,
       firstString(cli.data, process.env.RI_DATA, fileConfig.data) ?? 'public/data',
     ),
@@ -155,13 +153,13 @@ export function resolveConfig(cli) {
  */
 export function assertConfig(config) {
   if (!config.shouldExtract) {
-    if (!fs.existsSync(config.assetsDir)) {
+    if (!existsSync(config.assetsDir)) {
       throw new Error(`Assets directory not found: ${config.assetsDir}`);
     }
     return;
   }
 
-  const stats = fs.existsSync(config.gameDir) ? fs.statSync(config.gameDir) : null;
+  const stats = existsSync(config.gameDir) ? statSync(config.gameDir) : null;
 
   if (stats === null || !stats.isDirectory()) {
     throw new Error(

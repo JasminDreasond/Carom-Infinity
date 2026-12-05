@@ -1,6 +1,6 @@
-import fs from 'node:fs/promises';
-import fsSync from 'node:fs';
-import path from 'node:path';
+import { access } from 'node:fs/promises';
+import { readdirSync } from 'node:fs';
+import { join, relative, sep, posix } from 'node:path';
 
 /**
  * Recursively lists every file below `rootDir` in deterministic (alphabetical) order.
@@ -24,7 +24,7 @@ export function walkFiles(rootDir) {
     /** @type {import('node:fs').Dirent[]} */
     let entries;
     try {
-      entries = fsSync.readdirSync(dir, { withFileTypes: true });
+      entries = readdirSync(dir, { withFileTypes: true });
     } catch (error) {
       if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return;
       throw error;
@@ -33,7 +33,7 @@ export function walkFiles(rootDir) {
     entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 
     for (const entry of entries) {
-      const fullPath = path.join(dir, entry.name);
+      const fullPath = join(dir, entry.name);
       if (entry.isDirectory()) {
         visit(fullPath);
       } else if (entry.isFile()) {
@@ -52,7 +52,7 @@ export function walkFiles(rootDir) {
  */
 export async function fileExists(target) {
   try {
-    await fs.access(target);
+    await access(target);
     return true;
   } catch {
     return false;
@@ -67,7 +67,7 @@ export async function fileExists(target) {
  * @returns {string} Forward-slash separated relative path.
  */
 export function toPosixRelative(from, to) {
-  return path.relative(from, to).split(path.sep).join('/');
+  return relative(from, to).split(sep).join('/');
 }
 
 /**
@@ -77,6 +77,6 @@ export function toPosixRelative(from, to) {
  * @returns {string}
  */
 export function stripExtension(value) {
-  const ext = path.posix.extname(value);
+  const ext = posix.extname(value);
   return ext.length > 0 ? value.slice(0, -ext.length) : value;
 }

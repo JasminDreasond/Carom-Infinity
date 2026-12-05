@@ -1,5 +1,5 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { mkdir, readFile } from 'node:fs/promises';
+import { join, extname, dirname } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import sharp from 'sharp';
 
@@ -49,16 +49,16 @@ export async function buildSprites(config) {
     throw new TypeError('buildSprites: "config.outDir" must be a non-empty string.');
   }
 
-  const cacheRoot = path.join(config.assetsDir, 'Cache');
-  const spritesOut = path.join(config.outDir, 'sprites');
-  await fs.mkdir(spritesOut, { recursive: true });
+  const cacheRoot = join(config.assetsDir, 'Cache');
+  const spritesOut = join(config.outDir, 'sprites');
+  await mkdir(spritesOut, { recursive: true });
 
   /** @type {Record<string, SpriteEntry>} */
   const manifest = {};
   let count = 0;
 
   for (const fullPath of walkFiles(cacheRoot)) {
-    const extension = path.extname(fullPath).toLowerCase();
+    const extension = extname(fullPath).toLowerCase();
     if (extension !== '.frame' && extension !== '.sequence') continue;
 
     const relativeCache = toPosixRelative(cacheRoot, fullPath);
@@ -67,7 +67,7 @@ export async function buildSprites(config) {
       : relativeCache;
     const logicalKeyNoExt = stripExtension(logicalKey);
 
-    const buffer = await fs.readFile(fullPath);
+    const buffer = await readFile(fullPath);
 
     /** @type {SpriteEntry} */
     const entry = {
@@ -121,7 +121,7 @@ export async function buildSprites(config) {
     }
 
     const pngRelative = `${stripExtension(relativeCache)}.png`;
-    const pngPath = path.join(spritesOut, pngRelative);
+    const pngPath = join(spritesOut, pngRelative);
     const pngUrl = `assets/sprites/${pngRelative}`;
 
     /** @type {{ width: number, height: number } | null} */
@@ -133,7 +133,7 @@ export async function buildSprites(config) {
     } else {
       const decoded = await decodeImageStream(remainder);
       if (decoded !== null) {
-        await fs.mkdir(path.dirname(pngPath), { recursive: true });
+        await mkdir(dirname(pngPath), { recursive: true });
         await sharp(decoded.data, {
           raw: { width: decoded.width, height: decoded.height, channels: 4 },
         })

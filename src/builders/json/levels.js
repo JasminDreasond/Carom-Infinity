@@ -1,5 +1,5 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join, basename, extname } from 'node:path';
 
 import { blogger } from '../../logger.js';
 import { fileExists, stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js';
@@ -98,19 +98,19 @@ export async function buildQuestsAndLevels(config) {
     throw new TypeError('buildQuestsAndLevels: "config.outDir" must be a non-empty string.');
   }
 
-  const roundsRoot = path.join(config.assetsDir, 'Resources', 'Rounds');
-  const levelsOut = path.join(config.dataDir, 'levels');
-  await fs.mkdir(levelsOut, { recursive: true });
+  const roundsRoot = join(config.assetsDir, 'Resources', 'Rounds');
+  const levelsOut = join(config.dataDir, 'levels');
+  await mkdir(levelsOut, { recursive: true });
 
   // ----- Quests -------------------------------------------------------------
   /** @type {Quest[]} */
   const quests = [];
 
   for (const questFile of QUEST_FILES) {
-    const questPath = path.join(roundsRoot, questFile);
+    const questPath = join(roundsRoot, questFile);
     if (!(await fileExists(questPath))) continue;
 
-    const text = await fs.readFile(questPath, 'latin1');
+    const text = await readFile(questPath, 'latin1');
     const quest = /** @type {RawQuest} */ (/** @type {unknown} */ (parseReflexiveObjectText(text)));
 
     let planetsRaw = quest.Planets?.Planet ?? [];
@@ -155,7 +155,7 @@ export async function buildQuestsAndLevels(config) {
     levelFiles.push([stripExtension(relative), fullPath]);
   }
 
-  const examplesPath = path.join(config.gameDir, 'Rounds', 'Examples.RicochetI');
+  const examplesPath = join(config.gameDir, 'Rounds', 'Examples.RicochetI');
   if (await fileExists(examplesPath)) {
     levelFiles.push(['Rounds/Examples', examplesPath]);
   }
@@ -165,7 +165,7 @@ export async function buildQuestsAndLevels(config) {
 
   for (const [levelKey, fullPath] of levelFiles) {
     const slug = slugify(levelKey);
-    const text = await fs.readFile(fullPath, 'latin1');
+    const text = await readFile(fullPath, 'latin1');
     const object = /** @type {RawLevelFile} */ (
       /** @type {unknown} */ (parseReflexiveObjectText(text))
     );
@@ -226,18 +226,14 @@ export async function buildQuestsAndLevels(config) {
     const packData = {
       key: levelKey,
       slug,
-      name: path.basename(fullPath, path.extname(fullPath)),
+      name: basename(fullPath, extname(fullPath)),
       author,
       description,
       roundCount: rounds.length,
       rounds,
     };
 
-    await fs.writeFile(
-      path.join(levelsOut, `${slug}.json`),
-      JSON.stringify(packData, null, 2),
-      'utf8',
-    );
+    await writeFile(join(levelsOut, `${slug}.json`), JSON.stringify(packData, null, 2), 'utf8');
 
     packs.push({
       key: levelKey,

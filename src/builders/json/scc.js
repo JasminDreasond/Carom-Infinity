@@ -1,5 +1,5 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { extname } from 'node:path';
 
 import { blogger, logWarn } from '../../logger.js';
 import { toPosixRelative, walkFiles } from '../utils/fs-utils.js';
@@ -45,9 +45,9 @@ export async function buildScc(config) {
   let count = 0;
 
   for (const fullPath of walkFiles(config.assetsDir)) {
-    if (path.extname(fullPath).toLowerCase() !== '.scc') continue;
+    if (extname(fullPath).toLowerCase() !== '.scc') continue;
 
-    const buffer = await fs.readFile(fullPath);
+    const buffer = await readFile(fullPath);
     if (!isScc(buffer)) continue;
 
     const relative = toPosixRelative(config.assetsDir, fullPath);

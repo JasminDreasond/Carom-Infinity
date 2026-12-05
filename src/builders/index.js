@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { mkdir, writeFile, rm } from 'node:fs/promises';
+import { join, relative } from 'node:path';
 
 import {
   alogger,
@@ -128,17 +128,13 @@ async function runBuild(cli) {
     logInfo('Using pre-extracted assets, skipping data.dat.');
   }
 
-  await fs.mkdir(config.dataDir, { recursive: true });
+  await mkdir(config.dataDir, { recursive: true });
 
   for (const [index, builder] of selected.entries()) {
     const startedAt = performance.now();
 
     const result = await builder.run(config);
-    await fs.writeFile(
-      path.join(config.dataDir, builder.file),
-      JSON.stringify(result, null, 2),
-      'utf8',
-    );
+    await writeFile(join(config.dataDir, builder.file), JSON.stringify(result, null, 2), 'utf8');
 
     logStep({
       index: index + 1,
@@ -154,8 +150,8 @@ async function runBuild(cli) {
 
   // Only remove the scratch folder when we are the ones who created it.
   if (config.clean && config.shouldExtract) {
-    await fs.rm(config.extractedDir, { recursive: true, force: true });
-    const label = path.relative(config.root, config.extractedDir) || config.extractedDir;
+    await rm(config.extractedDir, { recursive: true, force: true });
+    const label = relative(config.root, config.extractedDir) || config.extractedDir;
     logInfo(`Removed ${style.gray(label)}.`);
   }
 

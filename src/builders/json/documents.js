@@ -1,5 +1,5 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 import { blogger, logInfo } from '../../logger.js';
 import { toPosixRelative, walkFiles } from '../utils/fs-utils.js';
@@ -207,7 +207,7 @@ export async function buildDocuments(config, type) {
   // Some documents (e.g. `Interface/Textures/*.txt`) live next to `Resources/`
   // instead of inside it, so allow each type to opt into extra scan roots.
   const roots = (type.roots ?? ['Resources']).map((root) => ({
-    dir: path.join(config.assetsDir, root),
+    dir: join(config.assetsDir, root),
     prefix: root === 'Resources' ? '' : `${root}/`,
   }));
 
@@ -224,7 +224,7 @@ export async function buildDocuments(config, type) {
       const relative = `${prefix}${toPosixRelative(dir, fullPath)}`;
       const key = relative.slice(0, relative.length - suffix.length);
 
-      const text = await fs.readFile(fullPath, 'latin1');
+      const text = await readFile(fullPath, 'latin1');
       const data = /** @type {Record<string, any>} */ (parseReflexiveObjectText(text));
 
       if (data === null || typeof data !== 'object' || Object.keys(data).length === 0) continue;
