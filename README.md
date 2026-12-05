@@ -114,21 +114,21 @@ Every remaining Reflexive text format is exposed by a catch-all builder that
 parses the document with the shared Reflexive parser and emits it as JSON,
 keyed by its path relative to `Resources/`:
 
-| Builder         | Files                    | Output                     |
-| :-------------- | :----------------------- | :------------------------- |
-| `overlays`      | `*.foo`                  | `data/overlays.json`       |
-| `particles`     | `*.PGen`                 | `data/particles.json`      |
-| `window-skins`  | `*.JWindowSkin`          | `data/window_skins.json`   |
-| `achievements`  | `*.Achievement.txt`      | `data/achievements.json`   |
-| `mascot`        | `*.Animation.txt`        | `data/mascot_animations.json` |
-| `audio-groups`  | `*.Audio.txt`            | `data/audio_groups.json`   |
-| `fonts`         | `*.font.txt`             | `data/fonts.json`          |
-| `game-types`    | `*.GameType.txt`         | `data/game_types.json`     |
-| `tutorials`     | `*.Tutorial.txt`         | `data/tutorials.json`      |
-| `ship-controls` | `*.ShipControlMethod.txt`| `data/ship_controls.json`  |
-| `ui-options`    | `*.Object.txt`           | `data/ui_options.json`     |
-| `textures`      | `*.txt` (`CStandAloneFrame`) | `data/textures.json`   |
-| `modules`       | `*.modinfo`, `*.modDB`   | `data/modules.json`        |
+| Builder         | Files                        | Output                        |
+| :-------------- | :--------------------------- | :---------------------------- |
+| `overlays`      | `*.foo`                      | `data/overlays.json`          |
+| `particles`     | `*.PGen`                     | `data/particles.json`         |
+| `window-skins`  | `*.JWindowSkin`              | `data/window_skins.json`      |
+| `achievements`  | `*.Achievement.txt`          | `data/achievements.json`      |
+| `mascot`        | `*.Animation.txt`            | `data/mascot_animations.json` |
+| `audio-groups`  | `*.Audio.txt`                | `data/audio_groups.json`      |
+| `fonts`         | `*.font.txt`                 | `data/fonts.json`             |
+| `game-types`    | `*.GameType.txt`             | `data/game_types.json`        |
+| `tutorials`     | `*.Tutorial.txt`             | `data/tutorials.json`         |
+| `ship-controls` | `*.ShipControlMethod.txt`    | `data/ship_controls.json`     |
+| `ui-options`    | `*.Object.txt`               | `data/ui_options.json`        |
+| `textures`      | `*.txt` (`CStandAloneFrame`) | `data/textures.json`          |
+| `modules`       | `*.modinfo`, `*.modDB`       | `data/modules.json`           |
 
 ## Output
 

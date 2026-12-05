@@ -1,24 +1,22 @@
 {
-    "compilerOptions": {
-        "rootDir": "./src",
-        "types": ["node"],
-        "outDir": "./dist",
-        "allowJs": true,
-        "checkJs": true,
-        "removeComments": false,
-        "declaration": true,
-        "declarationMap": true,
-        "declarationDir": "./dist",
-        "emitDeclarationOnly": false,
-        "allowSyntheticDefaultImports": true,
-        "target": "ESNext",
-        "strict": true,
-        "skipLibCheck": true,
-        "moduleResolution": "NodeNext",
-        "module": "NodeNext",
-    },
-    "include": ["src"],
-    "exclude": [
-        "node_modules"
-    ]
+  "compilerOptions": {
+    "rootDir": "./src",
+    "types": ["node"],
+    "outDir": "./dist",
+    "allowJs": true,
+    "checkJs": true,
+    "removeComments": false,
+    "declaration": true,
+    "declarationMap": true,
+    "declarationDir": "./dist",
+    "emitDeclarationOnly": false,
+    "allowSyntheticDefaultImports": true,
+    "target": "ESNext",
+    "strict": true,
+    "skipLibCheck": true,
+    "moduleResolution": "NodeNext",
+    "module": "NodeNext"
+  },
+  "include": ["src"],
+  "exclude": ["node_modules"]
 }
