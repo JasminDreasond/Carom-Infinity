@@ -83,9 +83,7 @@ export function parseScc(buffer) {
   const stringsStart = HEADER_SIZE + count * ENTRY_SIZE;
 
   if (stringsStart > buffer.length) {
-    throw new Error(
-      `Corrupt .scc file: ${count} entries do not fit in ${buffer.length} byte(s).`,
-    );
+    throw new Error(`Corrupt .scc file: ${count} entries do not fit in ${buffer.length} byte(s).`);
   }
 
   // The string table is a flat run of NUL-terminated latin1 strings: the root

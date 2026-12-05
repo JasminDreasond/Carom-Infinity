@@ -48,7 +48,10 @@ export async function runScc(cli) {
   const files = await collectFiles(target);
 
   if (files.length === 0) {
-    throw new Error(`No .scc files found in ${target}`);
+    throw new Error(
+      `No .scc files found in ${target}. Not every edition of the game ships the ` +
+        'vssver2.scc source-control indexes, so this is expected on some builds.',
+    );
   }
 
   /** @type {Record<string, unknown>} */

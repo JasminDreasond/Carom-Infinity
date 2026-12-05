@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { blogger } from '../../logger.js';
+import { blogger, logInfo } from '../../logger.js';
 import { toPosixRelative, walkFiles } from '../utils/fs-utils.js';
 import { parseReflexiveObjectText } from '../utils/reflexive.js';
 
@@ -132,6 +132,51 @@ export const DOCUMENT_TYPES = [
 ];
 
 /**
+ * Matches the overlay documents that drive the splash screens shown while the
+ * game boots (company logo, publisher logo, ...).
+ *
+ * The exact set of splash screens depends on where the game was bought: the
+ * retail, Steam and GOG builds ship different logos and even different casing
+ * (`Splash Screens/CompanyLogo` vs `splash screens/companylogo`), so the match
+ * is case-insensitive and never assumes a fixed list.
+ */
+const SPLASH_OVERLAY = /^splash screens\//i;
+
+/**
+ * Logs which splash screens the current installation ships with.
+ *
+ * Overlay documents are keyed twice (original casing and lower-case), so the
+ * keys are de-duplicated before being reported.
+ *
+ * @param {string[]} keys Overlay keys collected from the manifest.
+ * @returns {void}
+ */
+function reportSplashScreens(keys) {
+  const names = new Map();
+
+  for (const key of keys) {
+    if (!SPLASH_OVERLAY.test(key)) continue;
+
+    // Every overlay is keyed twice (original casing and lower-case), so keep
+    // whichever spelling carries the original capitalisation.
+    const id = key.toLowerCase();
+    const current = names.get(id);
+    if (current === undefined || current === id) names.set(id, key);
+  }
+
+  if (names.size === 0) {
+    logInfo('No splash screen overlays found (this build has no `Splash Screens/` entries).');
+    return;
+  }
+
+  const list = [...names.values()].sort((a, b) => a.localeCompare(b));
+  logInfo(
+    `Found ${list.length} splash screen overlay(s): ${list.join(', ')}. ` +
+      'Their names and casing change between platforms and storefronts.',
+  );
+}
+
+/**
  * @param {string} name
  * @returns {DocumentType | undefined}
  */
@@ -199,6 +244,11 @@ export async function buildDocuments(config, type) {
   }
 
   blogger.log(`Parsed ${count} ${type.label} definitions.`);
+
+  if (type.name === 'overlays') {
+    reportSplashScreens(Object.keys(documents));
+  }
+
   return documents;
 }
 

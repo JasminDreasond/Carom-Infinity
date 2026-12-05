@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { blogger } from '../../logger.js';
+import { blogger, logWarn } from '../../logger.js';
 import { toPosixRelative, walkFiles } from '../utils/fs-utils.js';
 import { isScc, parseScc } from '../utils/scc.js';
 
@@ -57,6 +57,13 @@ export async function buildScc(config) {
     count += 1;
   }
 
-  blogger.log(`Parsed ${count} .scc source-control index file(s).`);
+  if (count === 0) {
+    logWarn(
+      'No .scc source-control index files found. Not every edition of the game ships them, so data/scc.json is empty.',
+    );
+  } else {
+    blogger.log(`Parsed ${count} .scc source-control index file(s).`);
+  }
+
   return manifest;
 }

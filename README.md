@@ -101,12 +101,17 @@ npx carom-infinity-builder mods pack MyMod -o MyMod.red --force
 
 ## Decoding `.scc` files
 
-Every asset folder ships a `vssver2.scc` file. Despite the extension they are
+Some asset folders ship a `vssver2.scc` file. Despite the extension they are
 not Visual SourceSafe databases: they are a tiny little-endian index with the
 original source-control root (`$/Ricochet Infinity/Game/Data/...`) followed by
 one entry per file that used to live in that folder. The `scc` builder decodes
 them into `data/scc.json`, and the same parser is exposed as a standalone
 command:
+
+> **Not every edition of the game ships these files.** Depending on where you
+> bought the game the `vssver2.scc` indexes may be missing entirely. That is
+> expected: the build prints a warning and writes an empty `data/scc.json`
+> instead of failing.
 
 ```sh
 # Decode a single file and print it as JSON.
@@ -176,6 +181,9 @@ keyed by its path relative to `Resources/`:
 | `ui-options`       | `*.Object.txt`               | `data/ui_options.json`        |
 | `textures`         | `*.txt` (`CStandAloneFrame`) | `data/textures.json`          |
 | `modules`          | `*.modinfo`, `*.modDB`       | `data/modules.json`           |
+
+The `overlays` builder also reports every splash screen it finds. Which splash
+screens exist depends on the platform/storefront the game was bought.
 
 ## Validation
 
