@@ -4,6 +4,9 @@ Asset & level compiler for **Ricochet Infinity**. It reads a retail game
 installation, unpacks the data, decodes every proprietary texture, and emits
 web-ready PNGs plus JSON manifests into `public/assets`.
 
+> **This repository contains no game assets.** You must own an original copy of
+> Ricochet Infinity. See [NOTICE.md](NOTICE.md).
+
 ## ⚠️ Legal notice — read before you start
 
 **You must own a legitimate, original copy of Ricochet Infinity to use this
@@ -80,3 +83,20 @@ public/assets/
   sounds/        Sound effects
   fonts/         TTF fonts
 ```
+
+Everything under `public/assets` is derived from your own game installation and
+is therefore **copyrighted material that must not be committed or redistributed**.
+Both `public/` and `extracted/` are already listed in `.gitignore` — keep it that
+way.
+
+## License & legal
+
+The source code of this project is released under the GNU AGPL-3.0 (see
+[`LICENSE`](LICENSE)). That license covers **only the code in this repository**.
+It does **not** grant you any rights over Ricochet Infinity or its assets.
+
+- This project contains **zero** files from the original game.
+- You must own an original copy of Ricochet Infinity to use it.
+- Generated assets are for personal use only and must not be distributed.
+- Ricochet Infinity and all related assets are trademarks and copyright of their
+  respective owners. This project is not affiliated with or endorsed by them.

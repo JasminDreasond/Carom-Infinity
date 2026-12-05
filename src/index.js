@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { parseCli, USAGE } from './cli.js';
+import { parseCli, USAGE, LEGAL_NOTICE } from './cli.js';
 import { resolveConfig, assertConfig } from './config.js';
 import { extractGameData } from './extract.js';
 import { buildSprites } from './builders/sprites.js';
@@ -91,6 +91,8 @@ async function main() {
 
   const selected = selectBuilders(cli.only);
 
+  console.log(`[build_assets] ${LEGAL_NOTICE.replace(/\n/g, '\n[build_assets] ')}`);
+  console.log('');
   console.log(`[build_assets] root   = ${config.root}`);
   console.log(`[build_assets] game   = ${config.gameDir}`);
   console.log(`[build_assets] assets = ${config.assetsDir}`);
