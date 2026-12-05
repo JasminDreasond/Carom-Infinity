@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { blogger } from '../logger.js';
+import { mlogger } from '../logger.js';
 import { extractMod, findMods, packMod, readMod } from '../mods.js';
 
 /**
@@ -47,7 +47,7 @@ async function listMods(cli) {
   const files = findMods(dir);
 
   if (files.length === 0) {
-    blogger.log(`No .red files found in ${dir}`);
+    mlogger.log(`No .red files found in ${dir}`);
     return;
   }
 
@@ -83,15 +83,15 @@ async function listMods(cli) {
 
   for (const row of rows) {
     if (row.error !== undefined) {
-      blogger.log(`${row.file.padEnd(width)}  (unreadable: ${row.error})`);
+      mlogger.log(`${row.file.padEnd(width)}  (unreadable: ${row.error})`);
       continue;
     }
-    blogger.log(
+    mlogger.log(
       `${row.file.padEnd(width)}  ${String(row.entries).padStart(4)} files  ${formatBytes(row.bytes).padStart(10)}`,
     );
   }
 
-  blogger.log(`\n${rows.length} mod(s) in ${dir}`);
+  mlogger.log(`\n${rows.length} mod(s) in ${dir}`);
 }
 
 /**
@@ -117,7 +117,7 @@ async function extractModCommand(cli) {
   }
 
   const files = await extractMod(file, target);
-  blogger.log(`Extracted ${files} file(s) to ${target}`);
+  mlogger.log(`Extracted ${files} file(s) to ${target}`);
 }
 
 /**
@@ -150,7 +150,7 @@ async function packModCommand(cli) {
     compression: /** @type {'stored' | 'deflate'} */ (cli.compression ?? 'stored'),
   });
 
-  blogger.log(
+  mlogger.log(
     `Packed ${result.files} file(s) (${formatBytes(result.bytes)}) into ${path.basename(target)}`,
   );
 }
