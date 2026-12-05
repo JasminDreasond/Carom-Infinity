@@ -22,6 +22,8 @@ Build options:
   --out <path>        Output directory (default: <root>/public/assets).
   --data <path>       JSON manifest directory (default: <root>/public/data).
   --only <list>       Comma-separated builders to run. Default: all.
+  --clean             Delete the extracted/ folder when the build finishes.
+  --no-clean          Keep the extracted/ folder after the build.
   --list              Print available builder names and exit.
 
 Mod options:
@@ -64,6 +66,8 @@ const BUILD_OPTIONS = {
   data: { type: 'string' },
   only: { type: 'string' },
   force: { type: 'boolean', default: false },
+  clean: { type: 'boolean' },
+  'no-clean': { type: 'boolean' },
   list: { type: 'boolean', default: false },
 };
 
@@ -90,6 +94,7 @@ const MODS_OPTIONS = {
  * @property {string | undefined} only
  * @property {string | undefined} compression
  * @property {boolean} force
+ * @property {boolean | undefined} clean
  * @property {boolean} json
  * @property {boolean} list
  * @property {boolean} help
@@ -126,6 +131,7 @@ export function parseCli(argv) {
       only: values.only,
       compression: undefined,
       force: values.force,
+      clean: values['no-clean'] === true ? false : values.clean,
       json: false,
       list: values.list,
       help: values.help,
@@ -172,6 +178,7 @@ function parseMods(argv) {
     only: undefined,
     compression: values.compression,
     force: values.force,
+    clean: undefined,
     json: values.json,
     list: false,
     help: values.help,

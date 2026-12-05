@@ -1,5 +1,6 @@
 {
   "game": "/path/to/game",
   "out": "public/assets",
-  "data": "public/data"
+  "data": "public/data",
+  "clean": true
 }

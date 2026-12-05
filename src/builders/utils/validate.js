@@ -18,11 +18,25 @@ const ASSET_PREFIX = 'assets/';
  */
 
 /**
+ * @typedef {object} LevelStats
+ * @property {number} packs Number of level pack files in `data/levels`.
+ * @property {number} rounds Total number of rounds across every pack.
+ */
+
+/**
+ * @typedef {object} ItemCount
+ * @property {string} file Manifest file name, relative to `data/`.
+ * @property {number} count Number of entries stored in the manifest.
+ */
+
+/**
  * @typedef {object} ValidationReport
  * @property {number} dataFiles Number of JSON manifests inspected.
  * @property {number} references Number of asset URLs found.
  * @property {BrokenReference[]} missing References that do not resolve to a file.
  * @property {string[]} orphans Files under `public/assets` never referenced.
+ * @property {LevelStats} levels Level pack and round counters.
+ * @property {ItemCount[]} items Number of entries stored in each manifest.
  */
 
 /**
@@ -41,6 +55,89 @@ function collectStrings(value, out = []) {
     for (const item of Object.values(value)) collectStrings(item, out);
   }
   return out;
+}
+
+/**
+ * Counts how many entries a parsed manifest holds.
+ *
+ * @param {unknown} value
+ * @returns {number}
+ */
+function countEntries(value) {
+  if (Array.isArray(value)) return value.length;
+  if (value !== null && typeof value === 'object') return Object.keys(value).length;
+  return 0;
+}
+
+/**
+ * Counts the level packs and rounds stored under `data/levels`.
+ *
+ * @param {string} levelsDir Absolute path to the `data/levels` folder.
+ * @returns {Promise<LevelStats>}
+ */
+async function countLevels(levelsDir) {
+  let entries;
+  try {
+    entries = await fs.readdir(levelsDir, { withFileTypes: true });
+  } catch {
+    return { packs: 0, rounds: 0 };
+  }
+
+  let packs = 0;
+  let rounds = 0;
+
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.json')) continue;
+
+    packs += 1;
+
+    try {
+      const parsed = JSON.parse(await fs.readFile(path.join(levelsDir, entry.name), 'utf8'));
+      if (parsed === null || typeof parsed !== 'object') continue;
+
+      if (typeof parsed.roundCount === 'number') {
+        rounds += parsed.roundCount;
+      } else if (Array.isArray(parsed.rounds)) {
+        rounds += parsed.rounds.length;
+      }
+    } catch {
+      // A malformed pack is already reported by the asset pass; skip it here.
+    }
+  }
+
+  return { packs, rounds };
+}
+
+/**
+ * Counts the entries stored in every top-level manifest in `data/`.
+ *
+ * @param {string} dataDir Absolute path to the `data` folder.
+ * @returns {Promise<ItemCount[]>}
+ */
+async function countItems(dataDir) {
+  let entries;
+  try {
+    entries = await fs.readdir(dataDir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+
+  /** @type {ItemCount[]} */
+  const counts = [];
+
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.json')) continue;
+
+    try {
+      const parsed = JSON.parse(await fs.readFile(path.join(dataDir, entry.name), 'utf8'));
+      counts.push({ file: entry.name, count: countEntries(parsed) });
+    } catch {
+      counts.push({ file: entry.name, count: 0 });
+    }
+  }
+
+  counts.sort((a, b) => a.file.localeCompare(b.file));
+  return counts;
 }
 
 /**
@@ -116,7 +213,10 @@ export async function validateAssets(config) {
     if (!referenced.has(relative)) orphans.push(relative);
   }
 
-  return { dataFiles: dataFiles.length, references, missing, orphans };
+  const levels = await countLevels(path.join(config.dataDir, 'levels'));
+  const items = await countItems(config.dataDir);
+
+  return { dataFiles: dataFiles.length, references, missing, orphans, levels, items };
 }
 
 /**
@@ -149,6 +249,18 @@ export async function reportValidation(config) {
     );
     for (const orphan of report.orphans) {
       blogger.log(`  - ${orphan}`);
+    }
+  }
+
+  blogger.log(
+    `Levels: ${report.levels.packs} pack(s), ${report.levels.rounds} level(s) in data/levels.`,
+  );
+
+  if (report.items.length > 0) {
+    blogger.log(`Items registered per manifest (${report.items.length} file(s)):`);
+    const width = Math.max(...report.items.map((item) => item.file.length));
+    for (const item of report.items) {
+      blogger.log(`  ${item.file.padEnd(width)}  ${item.count}`);
     }
   }
 

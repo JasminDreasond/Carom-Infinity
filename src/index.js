@@ -99,6 +99,7 @@ async function runBuild(cli) {
   blogger.log(`out    = ${config.outDir}`);
   blogger.log(`data   = ${config.dataDir}`);
   blogger.log(`tasks  = ${selected.map((b) => b.name).join(', ')}`);
+  blogger.log(`clean  = ${config.clean}`);
 
   if (config.shouldExtract) {
     const result = await extractGameData(config, { force: cli.force });
@@ -127,6 +128,13 @@ async function runBuild(cli) {
   }
 
   await reportValidation(config);
+
+  // Only remove the scratch folder when we are the ones who created it.
+  if (config.clean && config.shouldExtract) {
+    await fs.rm(config.extractedDir, { recursive: true, force: true });
+    const label = path.relative(config.root, config.extractedDir) || config.extractedDir;
+    blogger.log(`Removed ${label}.`);
+  }
 
   blogger.log('COMPLETE!');
 }

@@ -50,11 +50,13 @@ once, then just run `npm run build`.
 | `--root <path>`      | Project root (default: current working directory).        |
 | `--only <list>`      | Comma-separated builders to run. Default: all.            |
 | `--force`            | Re-extract the game even when a cache exists.             |
+| `--clean`            | Delete `extracted/` when the build finishes (default).    |
+| `--no-clean`         | Keep `extracted/` after the build.                        |
 | `--list`             | Print the available builder names and exit.               |
 | `-h`, `--help`       | Show help.                                                |
 
 Environment variables `RI_ROOT`, `RI_GAME`, `RI_EXTRACTED`, `RI_ASSETS`,
-`RI_OUT` and `RI_DATA` are honoured. Precedence is CLI > environment > `ricochet.config.json`
+`RI_OUT`, `RI_DATA` and `RI_CLEAN` are honoured. Precedence is CLI > environment > `ricochet.config.json`
 
 > defaults.
 
@@ -142,6 +144,8 @@ against the files on disk and prints a report:
   does not resolve to an existing file.
 - **Orphans** — every file under `public/assets` that is not referenced by any
   manifest, with the total count.
+- **Levels** — how many level packs and levels live under `public/data/levels`.
+- **Items** — how many entries every JSON manifest in `public/data` registers.
 
 A clean build ends with:
 
@@ -149,6 +153,11 @@ A clean build ends with:
 Validated 3236 asset reference(s) across 61 JSON file(s).
 All asset references resolve to an existing file.
 Every file in public/assets is referenced by a manifest.
+Levels: 38 pack(s), 378 level(s) in data/levels.
+Items registered per manifest (23 file(s)):
+  achievements.json    28
+  audio.json           685
+  ...
 ```
 
 ## Output
@@ -170,6 +179,10 @@ public/data/
   *.json         JSON manifests (sprites, bricks, levels, overlays, ...)
   levels/        One JSON file per level pack
 ```
+
+Because `extracted/` is only a scratch folder, the build deletes it once every
+builder has finished. Pass `--no-clean` (or set `"clean": false` in
+`ricochet.config.json`) to keep it around for inspection.
 
 Everything under `public/assets` is derived from your own game installation and
 is therefore **copyrighted material that must not be committed or redistributed**.
