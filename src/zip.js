@@ -8,7 +8,6 @@ import { inflateRawSync } from 'node:zlib';
  * to `RE\x05\x06` to discourage casual browsing. Everything else is standard.
  */
 
-const EOCD_SIGNATURE = 0x06054b50;
 const CENTRAL_SIGNATURE = 0x02014b50;
 const LOCAL_SIGNATURE = 0x04034b50;
 
