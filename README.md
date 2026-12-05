@@ -63,9 +63,7 @@ npx carom-infinity-builder --game "/path/to/game"
 | `-h`, `--help`       | Show help.                                                |
 
 Environment variables `RI_ROOT`, `RI_GAME`, `RI_EXTRACTED`, `RI_ASSETS`,
-`RI_OUT`, `RI_DATA` and `RI_CLEAN` are honoured. Precedence is CLI > environment > `ricochet.config.json`
-
-> defaults.
+`RI_OUT`, `RI_DATA` and `RI_CLEAN` are honoured. Precedence is CLI > environment > `ricochet.config.json`.
 
 ## Managing mods
 
