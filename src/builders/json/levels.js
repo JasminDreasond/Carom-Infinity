@@ -7,6 +7,10 @@ import { parseReflexiveObjectText } from '../utils/reflexive.js';
 
 /**
  * @typedef {import('../config.js').BuildConfig} BuildConfig
+ * @typedef {import('../../types/quest.js').RawQuest} RawQuest
+ * @typedef {import('../../types/level.js').RawLevelFile} RawLevelFile
+ * @typedef {import('../../types/level.js').RawRound} RawRound
+ * @typedef {import('../../types/level.js').RawBrick} RawBrick
  */
 
 /**
@@ -21,8 +25,8 @@ import { parseReflexiveObjectText } from '../utils/reflexive.js';
  * @property {number} scaleY
  * @property {number} rotate
  * @property {number[]} tint
- * @property {Record<string, any> | null} plugins
- * @property {Record<string, any>} extra
+ * @property {Record<string, unknown> | null} plugins
+ * @property {Record<string, unknown>} extra
  */
 
 /**
@@ -107,7 +111,7 @@ function slugify(value) {
 }
 
 /**
- * @param {Record<string, any>} brick
+ * @param {RawBrick} brick
  * @param {number} index
  * @returns {RoundBrick}
  */
@@ -128,22 +132,22 @@ function parseRoundBrick(brick, index) {
         .map((value) => Number.parseInt(value.trim(), 10))
     : [255, 255, 255];
 
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const extra = {};
   for (const [key, value] of Object.entries(brick)) {
     if (!BRICK_RESERVED_KEYS.has(key)) extra[key] = value;
   }
 
   return {
-    id: Number.parseInt(brick['Brick ID'] ?? index, 10),
+    id: Number.parseInt(brick['Brick ID'] ?? String(index), 10),
     class: brick.__class__ ?? 'CBrickNormal',
     name: brick.Name ?? '',
     x: positionX,
     y: positionY,
     style: brick['Style Sheet'] ?? '',
-    scaleX: Number.parseFloat(brick['Scale X'] ?? 1.0) || 1.0,
-    scaleY: Number.parseFloat(brick['Scale Y'] ?? 1.0) || 1.0,
-    rotate: Number.parseFloat(brick.Rotate ?? 0.0) || 0.0,
+    scaleX: Number.parseFloat(brick['Scale X'] ?? '1') || 1.0,
+    scaleY: Number.parseFloat(brick['Scale Y'] ?? '1') || 1.0,
+    rotate: Number.parseFloat(brick.Rotate ?? '0') || 0.0,
     tint,
     plugins: brick.PlugIns ?? null,
     extra,
@@ -179,9 +183,9 @@ export async function buildQuestsAndLevels(config) {
     if (!(await fileExists(questPath))) continue;
 
     const text = await fs.readFile(questPath, 'latin1');
-    const object = /** @type {Record<string, any>} */ (parseReflexiveObjectText(text));
+    const quest = /** @type {RawQuest} */ (/** @type {unknown} */ (parseReflexiveObjectText(text)));
 
-    let planetsRaw = object.Planets?.Planet ?? [];
+    let planetsRaw = quest.Planets?.Planet ?? [];
     if (!Array.isArray(planetsRaw)) planetsRaw = [planetsRaw];
 
     /** @type {Planet[]} */
@@ -195,7 +199,7 @@ export async function buildQuestsAndLevels(config) {
         description: planet.Description ?? '',
         roundSet,
         slug: slugify(roundSet),
-        difficulty: Number.parseInt(planet.Difficulty ?? 1, 10) || 1,
+        difficulty: Number.parseInt(planet.Difficulty ?? '1', 10) || 1,
         smallImage: planet['Small Planet Image'] ?? '',
         medImage: planet['Medium Planet Image'] ?? '',
         largeImage: planet['Large Planet Image'] ?? '',
@@ -205,9 +209,9 @@ export async function buildQuestsAndLevels(config) {
 
     quests.push({
       file: questFile,
-      questId: Number.parseInt(object['Quest ID'] ?? 0, 10) || 0,
-      description: object.Description ?? '',
-      image: object['Quest Image'] ?? '',
+      questId: Number.parseInt(quest['Quest ID'] ?? '0', 10) || 0,
+      description: quest.Description ?? '',
+      image: quest['Quest Image'] ?? '',
       planets,
     });
   }
@@ -234,9 +238,9 @@ export async function buildQuestsAndLevels(config) {
   for (const [levelKey, fullPath] of levelFiles) {
     const slug = slugify(levelKey);
     const text = await fs.readFile(fullPath, 'latin1');
-    const object = /** @type {Record<string, any>} */ (parseReflexiveObjectText(text));
+    const object = /** @type {RawLevelFile} */ (/** @type {unknown} */ (parseReflexiveObjectText(text)));
 
-    /** @type {Array<Record<string, any>>} */
+    /** @type {RawRound[]} */
     let roundsRaw;
     /** @type {string} */
     let author;

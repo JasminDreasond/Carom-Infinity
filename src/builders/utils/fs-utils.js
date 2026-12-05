@@ -26,7 +26,7 @@ export function walkFiles(rootDir) {
     try {
       entries = fsSync.readdirSync(dir, { withFileTypes: true });
     } catch (error) {
-      if (error.code === 'ENOENT') return;
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return;
       throw error;
     }
 

@@ -87,7 +87,7 @@ async function listMods(cli) {
         name: path.basename(file, path.extname(file)),
         entries: 0,
         bytes: 0,
-        error: error.message,
+        error: error instanceof Error ? error.message : String(error),
       });
     }
   }

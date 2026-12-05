@@ -47,13 +47,13 @@ export const LEGAL_NOTICE = `Carom Infinity does not include, host or distribute
 asset. You must own an original copy of the game. All output is generated
 locally from your own installation — do not redistribute it.`;
 
-/** Flags accepted by every command. */
+/** @satisfies {import('node:util').ParseArgsOptionsConfig} */
 const SHARED_OPTIONS = {
   root: { type: 'string' },
   help: { type: 'boolean', short: 'h', default: false },
 };
 
-/** @type {import('node:util').ParseArgsConfig['options']} */
+/** @satisfies {import('node:util').ParseArgsOptionsConfig} */
 const BUILD_OPTIONS = {
   ...SHARED_OPTIONS,
   game: { type: 'string' },
@@ -65,7 +65,7 @@ const BUILD_OPTIONS = {
   list: { type: 'boolean', default: false },
 };
 
-/** @type {import('node:util').ParseArgsConfig['options']} */
+/** @satisfies {import('node:util').ParseArgsOptionsConfig} */
 const MODS_OPTIONS = {
   ...SHARED_OPTIONS,
   out: { type: 'string', short: 'o' },
@@ -127,7 +127,8 @@ export function parseCli(argv) {
       help: values.help,
     };
   } catch (error) {
-    throw new Error(`${error.message}\n\n${USAGE}`);
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`${message}\n\n${USAGE}`);
   }
 }
 

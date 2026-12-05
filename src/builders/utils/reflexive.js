@@ -17,8 +17,9 @@
  * }
  * ```
  *
+ * @template {ReflexiveNode} T
  * @param {string} text Raw file contents (latin1 decoded).
- * @returns {ReflexiveNode} Nested representation of the object tree.
+ * @returns {T} Nested representation of the object tree.
  * @throws {TypeError} When `text` is not a string.
  */
 export function parseReflexiveObjectText(text) {
@@ -119,5 +120,7 @@ export function parseReflexiveObjectText(text) {
   }
 
   const keys = Object.keys(roots);
-  return keys.length === 1 ? /** @type {ReflexiveNode} */ (roots[keys[0]]) : roots;
+  return /** @type {T} */ (
+    keys.length === 1 ? /** @type {ReflexiveNode} */ (roots[keys[0]]) : roots
+  );
 }
