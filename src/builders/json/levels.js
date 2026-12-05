@@ -313,7 +313,7 @@ export async function buildQuestsAndLevels(config) {
   }
 
   const totalRounds = packs.reduce((sum, pack) => sum + pack.roundCount, 0);
-  blogger.log(`Compiled ${packs.length} level packs (${totalRounds} total rounds).`);
+  blogger.log(`Parsed ${packs.length} level packs (${totalRounds} total rounds).`);
 
   return { quests, packs };
 }

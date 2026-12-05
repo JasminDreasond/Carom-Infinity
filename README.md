@@ -1,6 +1,6 @@
 # Carom-Infinity
 
-Asset & level compiler for **Ricochet Infinity**. It reads a retail game
+Asset & level extractor for **Ricochet Infinity**. It reads a retail game
 installation, unpacks the data, decodes every proprietary texture, and emits
 web-ready PNGs plus JSON manifests into `public/assets`.
 

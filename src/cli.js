@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
 
-export const USAGE = `Carom Infinity — Asset & Level Compiler
+export const USAGE = `Carom Infinity — Asset & Level Extractor
 
 Usage:
   node src/index.js [build] [options]
@@ -9,7 +9,7 @@ Usage:
   node src/index.js mods pack <dir> [options]
 
 Commands:
-  build                 Compile the game into web-ready assets (default).
+  build                 Build the game into web-ready assets (default).
   mods list [dir]       List the .red mods in a folder.
                         Defaults to the configured game folder.
   mods extract <file>   Unpack a .red mod into a folder.
