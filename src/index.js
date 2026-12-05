@@ -115,7 +115,7 @@ async function runBuild(cli) {
     const startedAt = performance.now();
 
     const result = await builder.run(config);
-    await fs.writeFile(path.join(config.dataDir, builder.file), JSON.stringify(result), 'utf8');
+    await fs.writeFile(path.join(config.dataDir, builder.file), JSON.stringify(result, null, 2), 'utf8');
 
     const elapsed = (performance.now() - startedAt).toFixed(0);
     blogger.log(`${label} -> data/${builder.file} (${elapsed} ms)`);
