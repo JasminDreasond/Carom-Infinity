@@ -7,7 +7,7 @@ import TinyDebugger from 'tiny-essentials/libs/tools/TinyDebugger';
  * machine-readable output of `--json`. It is disabled in that case so stdout
  * only carries the JSON payload.
  */
-const quiet = process.argv.includes('--json');
+const quiet = process.argv.find((value) => value.trim() === '--json');
 
 /**
  * @param {string} id
