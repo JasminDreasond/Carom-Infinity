@@ -1,5 +1,6 @@
 {
   "name": "carom-infinity",
+  "description": "Caro Infinity brings a retail game installation to the javascript — every archive unpacked, every texture decoded, everything exported as web-ready PNGs and JSON manifests.",
   "version": "1.0.0",
   "private": true,
   "type": "module",
