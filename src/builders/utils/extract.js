@@ -2,11 +2,11 @@ import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import path from 'node:path';
 
-import { blogger } from './logger.js';
-import { listZipEntries, readZipEntry, restoreZipSignature } from './zip.js';
+import { blogger } from '../../logger.js';
+import { listZipEntries, readZipEntry, restoreZipSignature } from '../zip/zip.js';
 
 /**
- * @typedef {import('./config.js').BuildConfig} BuildConfig
+ * @typedef {import('../config.js').BuildConfig} BuildConfig
  */
 
 /**

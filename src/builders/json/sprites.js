@@ -3,10 +3,10 @@ import path from 'node:path';
 import { inflateSync } from 'node:zlib';
 import sharp from 'sharp';
 
-import { blogger } from '../logger.js';
-import { fileExists, stripExtension, toPosixRelative, walkFiles } from '../fs-utils.js';
-import { parseReflexiveObjectText } from '../reflexive.js';
-import { decodeImageStream } from '../image-stream.js';
+import { blogger } from '../../logger.js';
+import { fileExists, stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js';
+import { parseReflexiveObjectText } from '../utils/reflexive.js';
+import { decodeImageStream } from '../image/image-stream.js';
 
 /**
  * @typedef {import('../config.js').BuildConfig} BuildConfig

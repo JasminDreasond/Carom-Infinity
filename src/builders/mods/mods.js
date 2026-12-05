@@ -2,8 +2,8 @@ import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import path from 'node:path';
 
-import { listZipEntries, readZipEntry, restoreZipSignature } from './zip.js';
-import { createZip } from './zip-writer.js';
+import { listZipEntries, readZipEntry, restoreZipSignature } from '../zip/zip.js';
+import { createZip } from '../zip/zip-writer.js';
 
 /**
  * Helpers for the `.red` mod format.

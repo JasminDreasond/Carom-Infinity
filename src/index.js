@@ -3,23 +3,23 @@ import path from 'node:path';
 
 import { alogger, blogger } from './logger.js';
 import { parseCli, USAGE, LEGAL_NOTICE } from './cli.js';
-import { resolveConfig, assertConfig } from './config.js';
-import { extractGameData } from './extract.js';
-import { runMods } from './commands/mods.js';
-import { buildSprites } from './builders/sprites.js';
-import { buildBrickStyles } from './builders/brick-styles.js';
-import { buildBackgrounds } from './builders/backgrounds.js';
-import { buildPowerUps } from './builders/powerups.js';
-import { buildShips } from './builders/ships.js';
-import { buildQuestsAndLevels } from './builders/levels.js';
-import { copyAudioAndFonts } from './builders/audio.js';
+import { resolveConfig, assertConfig } from './builders/config.js';
+import { extractGameData } from './builders/utils/extract.js';
+import { runMods } from './builders/mods/commands/mods.js';
+import { buildSprites } from './builders/json/sprites.js';
+import { buildBrickStyles } from './builders/json/brick-styles.js';
+import { buildBackgrounds } from './builders/json/backgrounds.js';
+import { buildPowerUps } from './builders/json/powerups.js';
+import { buildShips } from './builders/json/ships.js';
+import { buildQuestsAndLevels } from './builders/json/levels.js';
+import { copyAudioAndFonts } from './builders/json/audio.js';
 
 /**
  * @typedef {object} Builder
  * @property {string} name
  * @property {string[]} aliases
  * @property {string} file Output JSON file name.
- * @property {(config: import('./config.js').BuildConfig) => Promise<unknown>} run
+ * @property {(config: import('./builders/config.js').BuildConfig) => Promise<unknown>} run
  */
 
 /** @type {Builder[]} */

@@ -1,9 +1,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { blogger } from '../logger.js';
-import { stripExtension, toPosixRelative, walkFiles } from '../fs-utils.js';
-import { parseReflexiveObjectText } from '../reflexive.js';
+import { blogger } from '../../logger.js';
+import { stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js';
+import { parseReflexiveObjectText } from '../utils/reflexive.js';
 
 /**
  * @typedef {import('../config.js').BuildConfig} BuildConfig
@@ -18,7 +18,7 @@ import { parseReflexiveObjectText } from '../reflexive.js';
  * @property {string} music
  * @property {string} ambient
  * @property {string} shadowOffset
- * @property<Record<string, any>>} spriteGenerators
+ * @property {Record<string, any>} spriteGenerators
  * @property {string} exampleBrick
  */
 

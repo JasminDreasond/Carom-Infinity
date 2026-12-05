@@ -7,10 +7,23 @@
     "node": ">=20.0.0"
   },
   "scripts": {
-    "build": "node src/index.js"
+    "build": "node src/index.js",
+    "prettier": "npm run prettier:src && npm run prettier:markdown",
+    "prettier:src": "prettier --write ./src/*",
+    "prettier:markdown": "prettier --write \"**/*.md\""
   },
   "dependencies": {
     "sharp": "^0.35.5",
     "tiny-essentials": "^1.30.5"
+  },
+  "devDependencies": {
+    "@types/lodash": "^4.17.16",
+    "@types/node": "^26.1.0",
+    "lodash": "^4.17.21",
+    "node-polyfill-webpack-plugin": "^4.1.0",
+    "prettier": "^3.9.4",
+    "tslib": "^2.8.1",
+    "type-fest": "^5.7.0",
+    "typescript": "^7.0.2"
   }
 }

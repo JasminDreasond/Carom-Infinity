@@ -1,9 +1,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { blogger } from '../logger.js';
-import { fileExists, stripExtension, toPosixRelative, walkFiles } from '../fs-utils.js';
-import { parseReflexiveObjectText } from '../reflexive.js';
+import { blogger } from '../../logger.js';
+import { fileExists, stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js';
+import { parseReflexiveObjectText } from '../utils/reflexive.js';
 
 /**
  * @typedef {import('../config.js').BuildConfig} BuildConfig
@@ -21,7 +21,7 @@ import { parseReflexiveObjectText } from '../reflexive.js';
  * @property {number} scaleY
  * @property {number} rotate
  * @property {number[]} tint
- * @property<Record<string, any> | null>} plugins
+ * @property {Record<string, any> | null} plugins
  * @property {Record<string, any>} extra
  */
 
@@ -59,7 +59,7 @@ import { parseReflexiveObjectText } from '../reflexive.js';
  * @property {string} smallImage
  * @property {string} medImage
  * @property {string} largeImage
- * @property<string[]>} environments
+ * @property {string[]} environments
  */
 
 /**

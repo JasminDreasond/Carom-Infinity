@@ -1,12 +1,12 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { resolveGameDir, resolveRoot } from '../config.js';
-import { mlogger } from '../logger.js';
+import { resolveGameDir, resolveRoot } from '../../config.js';
+import { mlogger } from '../../../logger.js';
 import { extractMod, findMods, packMod, readMod } from '../mods.js';
 
 /**
- * @typedef {import('../cli.js').CliOptions} CliOptions
+ * @typedef {import('../../../cli.js').CliOptions} CliOptions
  */
 
 /**

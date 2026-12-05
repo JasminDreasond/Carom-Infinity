@@ -1,9 +1,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { blogger } from '../logger.js';
-import { stripExtension, walkFiles } from '../fs-utils.js';
-import { parseReflexiveObjectText } from '../reflexive.js';
+import { blogger } from '../../logger.js';
+import { stripExtension, walkFiles } from '../utils/fs-utils.js';
+import { parseReflexiveObjectText } from '../utils/reflexive.js';
 
 /**
  * @typedef {import('../config.js').BuildConfig} BuildConfig
