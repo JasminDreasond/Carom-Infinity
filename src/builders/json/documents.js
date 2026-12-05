@@ -204,8 +204,6 @@ export async function buildDocuments(config, type) {
     );
   }
 
-  const resourcesRoot = path.join(config.assetsDir, 'Resources');
-
   // Some documents (e.g. `Interface/Textures/*.txt`) live next to `Resources/`
   // instead of inside it, so allow each type to opt into extra scan roots.
   const roots = (type.roots ?? ['Resources']).map((root) => ({
