@@ -1,4 +1,18 @@
 /**
+ * A parsed player ship.
+ */
+interface Ship {
+  key: string;
+  name: string;
+  sequence: string;
+  bigSequence: string;
+  iconSequence: string;
+  largerEngines: number;
+  specialties: string[];
+  description: string;
+}
+
+/**
  * A `.PlayerShipStyleSheet.txt` definition.
  */
 interface RawShip {

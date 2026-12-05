@@ -1,4 +1,35 @@
 /**
+ * A 2D point (`[x, y]`) used by brick polygons.
+ */
+type Point = [number, number];
+
+/**
+ * A parsed brick style.
+ */
+interface BrickStyle {
+  key: string;
+  class: string;
+  name: string;
+  score: number;
+  sequence: string;
+  switchingSequence: string;
+  hitImages: string[];
+  destroyedSeq: string;
+  destroyedSound: string;
+  damagedSound: string;
+  indestructibleSound: string;
+  pickupSound: string;
+  pickupSeq: string;
+  explosionX: number;
+  explosionY: number;
+  explosionDelay: number;
+  collisionPoly: Point[];
+  gridPoly: Point[];
+  defaultTint: string;
+  raw: Record<string, any>;
+}
+
+/**
  * A `.BrickStyleSheet` definition.
  */
 interface RawBrickStyle {

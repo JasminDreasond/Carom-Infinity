@@ -10,19 +10,6 @@ import { parseReflexiveObjectText } from '../utils/reflexive.js';
  */
 
 /**
- * @typedef {object} Background
- * @property {string} key
- * @property {string} backgroundImage
- * @property {string} midgroundImage
- * @property {string} foregroundImage
- * @property {string} music
- * @property {string} ambient
- * @property {string} shadowOffset
- * @property {Record<string, any>} spriteGenerators
- * @property {string} exampleBrick
- */
-
-/**
  * @param {BuildConfig} config
  * @returns {Promise<Record<string, Background>>}
  * @throws {TypeError} When `config` is not a valid build configuration.

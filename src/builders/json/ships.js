@@ -8,18 +8,6 @@ import { parseReflexiveObjectText } from '../utils/reflexive.js';
  * @typedef {import('../config.js').BuildConfig} BuildConfig
  */
 
-/**
- * @typedef {object} Ship
- * @property {string} key
- * @property {string} name
- * @property {string} sequence
- * @property {string} bigSequence
- * @property {string} iconSequence
- * @property {number} largerEngines
- * @property {string[]} specialties
- * @property {string} description
- */
-
 const SHIP_SUFFIX = '.PlayerShipStyleSheet.txt';
 
 /**

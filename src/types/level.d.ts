@@ -41,3 +41,83 @@ interface RawLevelFile extends RawRound {
   Description?: string;
   'Round List'?: { Round?: RawRound | RawRound[] };
 }
+
+/**
+ * A parsed brick inside a round.
+ */
+interface RoundBrick {
+  id: number;
+  class: string;
+  name: string;
+  x: number;
+  y: number;
+  style: string;
+  scaleX: number;
+  scaleY: number;
+  rotate: number;
+  tint: number[];
+  plugins: Record<string, unknown> | null;
+  extra: Record<string, unknown>;
+}
+
+/**
+ * A parsed round (level).
+ */
+interface Round {
+  index: number;
+  name: string;
+  author: string;
+  notes: string[];
+  source: string;
+  background: string;
+  canvasColor: string;
+  blankColor: string;
+  bricks: RoundBrick[];
+}
+
+/**
+ * A parsed level pack.
+ */
+interface LevelPack {
+  key: string;
+  slug: string;
+  name: string;
+  author: string;
+  description: string;
+  roundCount: number;
+  rounds: Round[];
+}
+
+/**
+ * A parsed planet inside a quest.
+ */
+interface Planet {
+  name: string;
+  description: string;
+  roundSet: string;
+  slug: string;
+  difficulty: number;
+  smallImage: string;
+  medImage: string;
+  largeImage: string;
+  environments: string[];
+}
+
+/**
+ * A parsed quest.
+ */
+interface Quest {
+  file: string;
+  questId: number;
+  description: string;
+  image: string;
+  planets: Planet[];
+}
+
+/**
+ * The result of building quests and level packs.
+ */
+interface QuestAndLevelsResult {
+  quests: Quest[];
+  packs: Array<Omit<LevelPack, 'rounds'> & { roundNames: string[] }>;
+}

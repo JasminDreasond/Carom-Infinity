@@ -1,4 +1,23 @@
 /**
+ * A parsed power-up.
+ */
+interface PowerUp {
+  key: string;
+  class: string;
+  name: string;
+  specialtyName: string;
+  description: string;
+  sequence: string;
+  sound: string;
+  karma: string;
+  score: number;
+  dropSpeed: number;
+  weight: number;
+  cheat: string;
+  raw: Record<string, any>;
+}
+
+/**
  * A `.PowerUp` definition.
  */
 interface RawPowerUp {

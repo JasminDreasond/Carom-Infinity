@@ -13,31 +13,6 @@ import { decodeImageStream } from '../image/image-stream.js';
  */
 
 /**
- * @typedef {object} SpriteFrame
- * @property {number} x
- * @property {number} y
- * @property {number} w
- * @property {number} h
- * @property {number} ox
- * @property {number} oy
- */
-
-/**
- * @typedef {object} SpriteEntry
- * @property {'frame' | 'sequence'} type
- * @property {string} key
- * @property {string | null} [url]
- * @property {number} [sheetW]
- * @property {number} [sheetH]
- * @property {number} [fps]
- * @property {string} [blitType]
- * @property {number} [centerHotSpot]
- * @property {number} [blendedWithBlack]
- * @property {[number, number]} [hotspot]
- * @property {SpriteFrame[]} [frames]
- */
-
-/**
  * Builds the centered frame rectangle used by single-frame sprites.
  *
  * @param {number} width

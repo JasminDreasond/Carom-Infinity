@@ -10,34 +10,6 @@ import { parseReflexiveObjectText } from '../utils/reflexive.js';
  */
 
 /**
- * @typedef {[number, number]} Point
- */
-
-/**
- * @typedef {object} BrickStyle
- * @property {string} key
- * @property {string} class
- * @property {string} name
- * @property {number} score
- * @property {string} sequence
- * @property {string} switchingSequence
- * @property {string[]} hitImages
- * @property {string} destroyedSeq
- * @property {string} destroyedSound
- * @property {string} damagedSound
- * @property {string} indestructibleSound
- * @property {string} pickupSound
- * @property {string} pickupSeq
- * @property {number} explosionX
- * @property {number} explosionY
- * @property {number} explosionDelay
- * @property {Point[]} collisionPoly
- * @property {Point[]} gridPoly
- * @property {string} defaultTint
- * @property {Record<string, any>} raw
- */
-
-/**
  * Parses a comma-separated list of coordinates into `[x, y]` pairs.
  *
  * @param {string} polygonString

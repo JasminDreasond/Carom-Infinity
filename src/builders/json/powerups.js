@@ -10,23 +10,6 @@ import { parseReflexiveObjectText } from '../utils/reflexive.js';
  */
 
 /**
- * @typedef {object} PowerUp
- * @property {string} key
- * @property {string} class
- * @property {string} name
- * @property {string} specialtyName
- * @property {string} description
- * @property {string} sequence
- * @property {string} sound
- * @property {string} karma
- * @property {number} score
- * @property {number} dropSpeed
- * @property {number} weight
- * @property {string} cheat
- * @property {Record<string, any>} raw
- */
-
-/**
  * @param {BuildConfig} config
  * @returns {Promise<Record<string, PowerUp>>}
  * @throws {TypeError} When `config` is not a valid build configuration.
