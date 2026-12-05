@@ -7,10 +7,6 @@ import { parseReflexiveObjectText } from '../utils/reflexive.js';
 
 /**
  * @typedef {import('../config.js').BuildConfig} BuildConfig
- * @typedef {import('../../types/quest.js').RawQuest} RawQuest
- * @typedef {import('../../types/level.js').RawLevelFile} RawLevelFile
- * @typedef {import('../../types/level.js').RawRound} RawRound
- * @typedef {import('../../types/level.js').RawBrick} RawBrick
  */
 
 /**
@@ -238,7 +234,9 @@ export async function buildQuestsAndLevels(config) {
   for (const [levelKey, fullPath] of levelFiles) {
     const slug = slugify(levelKey);
     const text = await fs.readFile(fullPath, 'latin1');
-    const object = /** @type {RawLevelFile} */ (/** @type {unknown} */ (parseReflexiveObjectText(text)));
+    const object = /** @type {RawLevelFile} */ (
+      /** @type {unknown} */ (parseReflexiveObjectText(text))
+    );
 
     /** @type {RawRound[]} */
     let roundsRaw;

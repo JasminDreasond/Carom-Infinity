@@ -1,5 +1,7 @@
-/** A single brick inside a round. */
-export interface RawBrick {
+/**
+ * A single brick inside a round.
+ */
+interface RawBrick {
   __class__?: string;
   'Brick ID'?: string;
   'Brick Position'?: string;
@@ -12,8 +14,10 @@ export interface RawBrick {
   PlugIns?: Record<string, unknown>;
 }
 
-/** A single round (level) inside a level pack. */
-export interface RawRound {
+/**
+ * A single round (level) inside a level pack.
+ */
+interface RawRound {
   __class__?: string;
   'Display Name'?: string;
   Author?: string;
@@ -30,8 +34,10 @@ export interface RawRound {
   Bricks?: { Brick?: RawBrick | RawBrick[] };
 }
 
-/** A `.RicochetI` level pack (or a single-round brick layout). */
-export interface RawLevelFile extends RawRound {
+/**
+ * A `.RicochetI` level pack (or a single-round brick layout).
+ */
+interface RawLevelFile extends RawRound {
   Description?: string;
   'Round List'?: { Round?: RawRound | RawRound[] };
 }

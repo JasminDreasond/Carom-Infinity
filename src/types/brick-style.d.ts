@@ -1,5 +1,7 @@
-/** A `.BrickStyleSheet` definition. */
-export interface RawBrickStyle {
+/**
+ * A `.BrickStyleSheet` definition.
+ */
+interface RawBrickStyle {
   __class__?: string;
   Name?: string;
   Score?: string;

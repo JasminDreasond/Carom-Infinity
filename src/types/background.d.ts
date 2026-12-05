@@ -1,7 +1,7 @@
-import type { ReflexiveObject } from './reflexive.js';
-
-/** A `.Background` definition. */
-export interface RawBackground {
+/**
+ * A `.Background` definition.
+ */
+interface RawBackground {
   'Music Tracks'?: { 'Full Mix Song'?: string; 'Ambient Song'?: string };
   'Background Image'?: string;
   'Midground Image'?: string;

@@ -1,5 +1,7 @@
-/** A `.PowerUp` definition. */
-export interface RawPowerUp {
+/**
+ * A `.PowerUp` definition.
+ */
+interface RawPowerUp {
   __class__?: string;
   Name?: string;
   'Specialty Name'?: string;

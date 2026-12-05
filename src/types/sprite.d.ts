@@ -1,5 +1,7 @@
-/** A single frame inside a `.Sequence` file. */
-export interface RawFrameInfo {
+/**
+ * A single frame inside a `.Sequence` file.
+ */
+interface RawFrameInfo {
   Left?: string;
   Top?: string;
   Right?: string;
@@ -8,8 +10,10 @@ export interface RawFrameInfo {
   UpperLeftYOffset?: string;
 }
 
-/** A `.Sequence` metadata block. */
-export interface RawSequence {
+/**
+ * A `.Sequence` metadata block.
+ */
+interface RawSequence {
   CSequence?: {
     'Frames Per Second'?: string;
     'Blit Type'?: string;

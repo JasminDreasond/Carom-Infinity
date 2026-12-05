@@ -1,10 +1,14 @@
-/** `Environments` block of a quest planet. */
-export interface RawPlanetEnvironments {
+/**
+ * `Environments` block of a quest planet.
+ */
+interface RawPlanetEnvironments {
   Environment?: string | string[];
 }
 
-/** A single planet inside a `.Quest.txt` file. */
-export interface RawPlanet {
+/**
+ * A single planet inside a `.Quest.txt` file.
+ */
+interface RawPlanet {
   __class__?: string;
   'Round Set'?: string;
   'Display Name'?: string;
@@ -16,8 +20,10 @@ export interface RawPlanet {
   Environments?: RawPlanetEnvironments;
 }
 
-/** A `.Quest.txt` file. */
-export interface RawQuest {
+/**
+ * A `.Quest.txt` file.
+ */
+interface RawQuest {
   __class__?: string;
   'Quest ID'?: string;
   Description?: string;
