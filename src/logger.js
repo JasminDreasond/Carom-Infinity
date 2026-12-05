@@ -7,7 +7,126 @@ import TinyDebugger from 'tiny-essentials/libs/tools/TinyDebugger';
  * machine-readable output of `--json`. It is disabled in that case so stdout
  * only carries the JSON payload.
  */
-const quiet = process.argv.find((value) => value.trim() === '--json');
+const argv = process.argv.slice(2);
+const quiet = argv.includes('--json');
+
+/**
+ * @param {string} name
+ * @returns {boolean} `true` when the flag is present (with or without a value).
+ */
+function hasFlag(name) {
+  return argv.some((value) => value === name || value.startsWith(`${name}=`));
+}
+
+/**
+ * Decides whether ANSI colors should be emitted.
+ *
+ * Precedence: `--no-color` > `--color` > `NO_COLOR` > `FORCE_COLOR` > TTY.
+ *
+ * @returns {boolean}
+ */
+export function resolveColorSupport() {
+  if (hasFlag('--no-color')) return false;
+  if (hasFlag('--color')) return true;
+
+  const { NO_COLOR, FORCE_COLOR, TERM } = process.env;
+  if (NO_COLOR !== undefined && NO_COLOR !== '') return false;
+  if (FORCE_COLOR !== undefined && FORCE_COLOR !== '') return FORCE_COLOR !== '0';
+  if (TERM === 'dumb') return false;
+
+  return Boolean(process.stdout && process.stdout.isTTY);
+}
+
+/** Whether ANSI escape codes may be written to the terminal. */
+export const colorEnabled = resolveColorSupport();
+
+/**
+ * @param {number} open ANSI SGR code that starts the style.
+ * @param {number} close ANSI SGR code that restores the previous style.
+ * @returns {(text: string | number) => string}
+ */
+function paint(open, close) {
+  return (text) => (colorEnabled ? `\u001b[${open}m${text}\u001b[${close}m` : String(text));
+}
+
+/** ANSI text styles. Every helper is a no-op when colors are disabled. */
+export const style = {
+  bold: paint(1, 22),
+  dim: paint(2, 22),
+  italic: paint(3, 23),
+  underline: paint(4, 24),
+  red: paint(31, 39),
+  green: paint(32, 39),
+  yellow: paint(33, 39),
+  blue: paint(34, 39),
+  magenta: paint(35, 39),
+  cyan: paint(36, 39),
+  white: paint(37, 39),
+  gray: paint(90, 39),
+};
+
+/** Glyphs used to build the CLI output. */
+export const symbols = {
+  success: '✔',
+  error: '✖',
+  warning: '⚠',
+  info: 'ℹ',
+  arrow: '→',
+  bullet: '•',
+};
+
+/** Width used by the decorative frames. */
+const FRAME_WIDTH = 64;
+
+// eslint-disable-next-line no-control-regex
+const ANSI_PATTERN = /\u001b\[[0-9;]*m/g;
+
+/**
+ * @param {string} value
+ * @returns {number} Length of `value` ignoring ANSI escape codes.
+ */
+export function visibleLength(value) {
+  return value.replace(ANSI_PATTERN, '').length;
+}
+
+/**
+ * @param {string} value
+ * @param {number} width
+ * @returns {string} `value` padded to `width` visible characters.
+ */
+export function padEnd(value, width) {
+  return value + ' '.repeat(Math.max(0, width - visibleLength(value)));
+}
+
+/**
+ * Truncates a styled string to `width` visible characters, keeping ANSI codes.
+ *
+ * @param {string} value
+ * @param {number} width
+ * @returns {string}
+ */
+function truncate(value, width) {
+  if (visibleLength(value) <= width) return value;
+
+  let result = '';
+  let visible = 0;
+  let index = 0;
+
+  while (index < value.length && visible < width - 1) {
+    if (value[index] === '\u001b') {
+      const end = value.indexOf('m', index);
+      result += value.slice(index, end + 1);
+      index = end + 1;
+      continue;
+    }
+
+    result += value[index];
+    visible += 1;
+    index += 1;
+  }
+
+  return colorEnabled ? `${result}\u2026\u001b[0m` : `${result}\u2026`;
+}
 
 /**
  * @param {string} id
@@ -18,7 +137,7 @@ function createLogger(id) {
     logger: {},
     id: `[_main_class_${id}_reset_]`,
     debugMode: !quiet,
-    useLogColors: true,
+    useLogColors: colorEnabled,
   });
 
   return logger.toConsole();
@@ -27,3 +146,107 @@ function createLogger(id) {
 export const blogger = createLogger('build');
 export const alogger = createLogger('app');
 export const mlogger = createLogger('mod');
+
+/**
+ * Prints a framed title, e.g. the tool banner.
+ *
+ * @param {string} title
+ * @param {string} [subtitle]
+ * @returns {void}
+ */
+export function logBanner(title, subtitle) {
+  const inner = FRAME_WIDTH - 2;
+  const heading = subtitle ? `${title} ${style.gray(`· ${subtitle}`)}` : title;
+  const headingWidth = visibleLength(heading);
+
+  blogger.log(style.blue(`╭${'─'.repeat(inner)}╮`));
+  blogger.log(
+    `${style.blue('│')} ${style.bold(style.cyan(heading))}${' '.repeat(
+      Math.max(0, inner - 1 - headingWidth),
+    )}${style.blue('│')}`,
+  );
+  blogger.log(style.blue(`╰${'─'.repeat(inner)}╯`));
+}
+
+/**
+ * @param {string} label
+ * @param {string} value
+ * @returns {void}
+ */
+export function logField(label, value) {
+  blogger.log(`  ${style.gray(label.padEnd(8))} ${style.white(value)}`);
+}
+
+/**
+ * @param {string} [character]
+ * @returns {void}
+ */
+export function logDivider(character = '─') {
+  blogger.log(style.gray(character.repeat(FRAME_WIDTH)));
+}
+
+/**
+ * @param {string} message
+ * @returns {void}
+ */
+export function logSuccess(message) {
+  blogger.log(`${style.green(symbols.success)} ${message}`);
+}
+
+/**
+ * @param {string} message
+ * @returns {void}
+ */
+export function logInfo(message) {
+  blogger.log(`${style.blue(symbols.info)} ${message}`);
+}
+
+/**
+ * @param {string} message
+ * @returns {void}
+ */
+export function logWarn(message) {
+  blogger.warn(`${style.yellow(symbols.warning)} ${message}`);
+}
+
+/**
+ * @param {string} message
+ * @returns {void}
+ */
+export function logError(message) {
+  blogger.error(`${style.red(symbols.error)} ${message}`);
+}
+
+/**
+ * Prints a single build step, e.g. `✔ [3/9] sprites → data/sprites.json   412 ms`.
+ *
+ * @param {{ index: number; total: number; name: string; detail?: string; elapsed?: number }} step
+ * @returns {void}
+ */
+export function logStep({ index, total, name, detail, elapsed }) {
+  const counter = style.gray(`[${index}/${total}]`);
+  const label = style.cyan(name.padEnd(14));
+  const target = detail === undefined ? '' : `${style.gray(symbols.arrow)} ${style.white(detail)}`;
+  const timing = elapsed === undefined ? '' : style.gray(`${String(elapsed).padStart(6)} ms`);
+
+  blogger.log(
+    `  ${style.green(symbols.success)} ${counter} ${label} ${target} ${timing}`.trimEnd(),
+  );
+}
+
+/**
+ * Prints a framed summary block.
+ *
+ * @param {string[]} lines Pre-formatted (optionally styled) lines.
+ * @returns {void}
+ */
+export function logSummary(lines) {
+  const inner = FRAME_WIDTH - 2;
+
+  blogger.log(style.green(`╭${'─'.repeat(inner)}╮`));
+  for (const line of lines) {
+    const fitted = truncate(line, inner - 2);
+    blogger.log(`${style.green('│')} ${padEnd(fitted, inner - 2)} ${style.green('│')}`);
+  }
+  blogger.log(style.green(`╰${'─'.repeat(inner)}╯`));
+}

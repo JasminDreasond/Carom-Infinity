@@ -2,7 +2,20 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { alogger, blogger } from '../logger.js';
+import {
+  alogger,
+  blogger,
+  logBanner,
+  logDivider,
+  logError,
+  logField,
+  logInfo,
+  logStep,
+  logSuccess,
+  logSummary,
+  style,
+  symbols,
+} from '../logger.js';
 import { parseCli, USAGE, LEGAL_NOTICE } from './cli.js';
 import { resolveConfig, assertConfig } from './config.js';
 import { extractGameData } from './utils/extract.js';
@@ -92,29 +105,30 @@ async function runBuild(cli) {
 
   const selected = selectBuilders(cli.only);
 
-  alogger.log(`${LEGAL_NOTICE.replace(/\n/g, '\n')}`);
+  alogger.log(LEGAL_NOTICE);
   console.log('');
-  blogger.log(`root   = ${config.root}`);
-  blogger.log(`game   = ${config.gameDir}`);
-  blogger.log(`assets = ${config.assetsDir}`);
-  blogger.log(`out    = ${config.outDir}`);
-  blogger.log(`data   = ${config.dataDir}`);
-  blogger.log(`tasks  = ${selected.map((b) => b.name).join(', ')}`);
-  blogger.log(`clean  = ${config.clean}`);
+  logBanner('Carom Infinity', 'asset & level extractor');
+  logField('root', config.root);
+  logField('game', config.gameDir);
+  logField('assets', config.assetsDir);
+  logField('out', config.outDir);
+  logField('data', config.dataDir);
+  logField('tasks', selected.map((b) => b.name).join(', '));
+  logField('clean', String(config.clean));
+  logDivider();
 
   if (config.shouldExtract) {
     const result = await extractGameData(config, { force: cli.force });
     if (result.cached) {
-      blogger.log('Reusing cached extraction (pass --force to redo it).');
+      logInfo('Reusing cached extraction (pass --force to redo it).');
     }
   } else {
-    blogger.log('Using pre-extracted assets, skipping data.dat.');
+    logInfo('Using pre-extracted assets, skipping data.dat.');
   }
 
   await fs.mkdir(config.dataDir, { recursive: true });
 
   for (const [index, builder] of selected.entries()) {
-    const label = `[${index + 1}/${selected.length}] ${builder.name}`;
     const startedAt = performance.now();
 
     const result = await builder.run(config);
@@ -124,20 +138,29 @@ async function runBuild(cli) {
       'utf8',
     );
 
-    const elapsed = (performance.now() - startedAt).toFixed(0);
-    blogger.log(`${label} -> data/${builder.file} (${elapsed} ms)`);
+    logStep({
+      index: index + 1,
+      total: selected.length,
+      name: builder.name,
+      detail: `data/${builder.file}`,
+      elapsed: Number((performance.now() - startedAt).toFixed(0)),
+    });
   }
 
+  logDivider();
   await reportValidation(config);
 
   // Only remove the scratch folder when we are the ones who created it.
   if (config.clean && config.shouldExtract) {
     await fs.rm(config.extractedDir, { recursive: true, force: true });
     const label = path.relative(config.root, config.extractedDir) || config.extractedDir;
-    blogger.log(`Removed ${label}.`);
+    logInfo(`Removed ${style.gray(label)}.`);
   }
 
-  blogger.log('COMPLETE!');
+  logSummary([
+    `${style.bold(style.green(`${symbols.success} Build complete`))}`,
+    `${style.gray('tasks')}  ${selected.length}   ${style.gray('out')}  ${config.outDir}`,
+  ]);
 }
 
 async function main() {
@@ -154,9 +177,13 @@ async function main() {
   }
 
   if (cli.list) {
+    logBanner('Carom Infinity', 'available builders');
     for (const builder of BUILDERS) {
-      const alias = builder.aliases.length > 0 ? ` (alias: ${builder.aliases.join(', ')})` : '';
-      blogger.log(`${builder.name.padEnd(14)} -> data/${builder.file}${alias}`);
+      const alias =
+        builder.aliases.length > 0 ? style.gray(` (alias: ${builder.aliases.join(', ')})`) : '';
+      blogger.log(
+        `  ${style.cyan(symbols.bullet)} ${style.bold(builder.name.padEnd(14))} ${style.gray(symbols.arrow)} data/${builder.file}${alias}`,
+      );
     }
     return;
   }
@@ -165,6 +192,7 @@ async function main() {
 }
 
 main().catch((error) => {
-  blogger.error('FAILED:', error.message);
+  logError(style.bold('Build failed'));
+  blogger.error(`  ${style.red(error.message)}`);
   process.exitCode = 1;
 });

@@ -24,6 +24,7 @@ Build options:
   --only <list>       Comma-separated builders to run. Default: all.
   --clean             Delete the extracted/ folder when the build finishes.
   --no-clean          Keep the extracted/ folder after the build.
+  --no-color          Disable ANSI colors in the console output.
   --list              Print available builder names and exit.
 
 Mod options:
@@ -68,6 +69,8 @@ const BUILD_OPTIONS = {
   force: { type: 'boolean', default: false },
   clean: { type: 'boolean' },
   'no-clean': { type: 'boolean' },
+  color: { type: 'boolean' },
+  'no-color': { type: 'boolean' },
   list: { type: 'boolean', default: false },
 };
 
@@ -77,6 +80,8 @@ const MODS_OPTIONS = {
   out: { type: 'string', short: 'o' },
   compression: { type: 'string' },
   force: { type: 'boolean', default: false },
+  color: { type: 'boolean' },
+  'no-color': { type: 'boolean' },
   json: { type: 'boolean', default: false },
 };
 
@@ -95,6 +100,7 @@ const MODS_OPTIONS = {
  * @property {string | undefined} compression
  * @property {boolean} force
  * @property {boolean | undefined} clean
+ * @property {boolean | undefined} color
  * @property {boolean} json
  * @property {boolean} list
  * @property {boolean} help
@@ -132,6 +138,7 @@ export function parseCli(argv) {
       compression: undefined,
       force: values.force,
       clean: values['no-clean'] === true ? false : values.clean,
+      color: values['no-color'] === true ? false : values.color,
       json: false,
       list: values.list,
       help: values.help,
@@ -179,6 +186,7 @@ function parseMods(argv) {
     compression: values.compression,
     force: values.force,
     clean: undefined,
+    color: values['no-color'] === true ? false : values.color,
     json: values.json,
     list: false,
     help: values.help,

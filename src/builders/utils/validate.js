@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { blogger } from '../../logger.js';
+import { blogger, style, symbols } from '../../logger.js';
 import { fileExists, stripExtension, toPosixRelative, walkFiles } from './fs-utils.js';
 
 /**
@@ -361,41 +361,44 @@ export async function validateAssets(config) {
 export async function reportValidation(config) {
   const report = await validateAssets(config);
 
+  blogger.log(style.bold(style.cyan('Validation')));
   blogger.log(
-    `Validated ${report.references} asset reference(s) across ${report.dataFiles} JSON file(s).`,
+    `  ${style.gray(symbols.bullet)} ${report.references} asset reference(s) across ${report.dataFiles} JSON file(s)`,
   );
 
   if (report.missing.length === 0) {
-    blogger.log('All asset references resolve to an existing file.');
+    blogger.log(`  ${style.green(symbols.success)} All asset references resolve to a file`);
   } else {
-    blogger.error(`${report.missing.length} broken asset reference(s):`);
+    blogger.error(
+      `  ${style.red(symbols.error)} ${report.missing.length} broken asset reference(s):`,
+    );
     for (const entry of report.missing) {
-      blogger.error(`  - ${entry.url} (${entry.json})`);
+      blogger.error(`      ${style.red(entry.url)} ${style.gray(`(${entry.json})`)}`);
     }
   }
 
   if (report.orphans.length === 0) {
-    blogger.log('Every file in public/assets is referenced by a manifest.');
+    blogger.log(`  ${style.green(symbols.success)} Every file in public/assets is referenced`);
   } else {
     blogger.log(
-      `${report.orphans.length} file(s) in public/assets are not referenced by any manifest:`,
+      `  ${style.yellow(symbols.warning)} ${report.orphans.length} file(s) in public/assets are not referenced:`,
     );
     for (const orphan of report.orphans) {
-      blogger.log(`  - ${orphan}`);
+      blogger.log(`      ${style.gray(orphan)}`);
     }
   }
 
   reportCoverage(report.coverage);
 
   blogger.log(
-    `Levels: ${report.levels.packs} pack(s), ${report.levels.rounds} level(s) in data/levels.`,
+    `  ${style.gray(symbols.bullet)} Levels: ${style.bold(report.levels.packs)} pack(s), ${style.bold(report.levels.rounds)} level(s)`,
   );
 
   if (report.items.length > 0) {
-    blogger.log(`Items registered per manifest (${report.items.length} file(s)):`);
+    blogger.log(style.bold(style.cyan('Items per manifest')));
     const width = Math.max(...report.items.map((item) => item.file.length));
     for (const item of report.items) {
-      blogger.log(`  ${item.file.padEnd(width)}  ${item.count}`);
+      blogger.log(`  ${style.gray(item.file.padEnd(width))}  ${style.white(item.count)}`);
     }
   }
 
@@ -413,21 +416,23 @@ function reportCoverage(coverage) {
 
   if (coverage.missing === 0) {
     blogger.log(
-      `All ${coverage.total} file(s) in extracted/assets were converted into public/assets.`,
+      `  ${style.green(symbols.success)} All ${coverage.total} file(s) in extracted/assets were converted into public/assets`,
     );
     return;
   }
 
   blogger.error(
-    `${coverage.missing} of ${coverage.total} file(s) in extracted/assets have no output in public/assets:`,
+    `  ${style.red(symbols.error)} ${coverage.missing} of ${coverage.total} file(s) in extracted/assets have no output:`,
   );
 
   for (const group of coverage.groups) {
     if (group.missing.length === 0) continue;
 
-    blogger.error(`  ${group.label}: ${group.missing.length}/${group.total} missing`);
+    blogger.error(
+      `      ${style.bold(group.label)}: ${style.red(`${group.missing.length}/${group.total} missing`)}`,
+    );
     for (const file of group.missing) {
-      blogger.error(`    - ${file}`);
+      blogger.error(`        ${style.gray(file)}`);
     }
   }
 }

@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { resolveGameDir, resolveRoot } from '../../config.js';
-import { mlogger } from '../../../logger.js';
+import { mlogger, style, symbols } from '../../../logger.js';
 import { extractMod, findMods, packMod, readMod } from '../mods.js';
 
 /**
@@ -65,7 +65,7 @@ async function listMods(cli) {
   const files = findMods(dir);
 
   if (files.length === 0) {
-    mlogger.log(`No .red files found in ${dir}`);
+    mlogger.log(`${style.yellow(symbols.warning)} No .red files found in ${style.gray(dir)}`);
     return;
   }
 
@@ -101,15 +101,19 @@ async function listMods(cli) {
 
   for (const row of rows) {
     if (row.error !== undefined) {
-      mlogger.log(`${row.file.padEnd(width)}  (unreadable: ${row.error})`);
+      mlogger.log(
+        `  ${style.red(symbols.error)} ${style.bold(row.file.padEnd(width))}  ${style.red(`unreadable: ${row.error}`)}`,
+      );
       continue;
     }
     mlogger.log(
-      `${row.file.padEnd(width)}  ${String(row.entries).padStart(4)} files  ${formatBytes(row.bytes).padStart(10)}`,
+      `  ${style.cyan(symbols.bullet)} ${style.bold(row.file.padEnd(width))}  ${style.white(String(row.entries).padStart(4))} files  ${style.gray(formatBytes(row.bytes).padStart(10))}`,
     );
   }
 
-  mlogger.log(`\n${rows.length} mod(s) in ${dir}`);
+  mlogger.log(
+    `\n${style.green(symbols.success)} ${style.bold(rows.length)} mod(s) in ${style.gray(dir)}`,
+  );
 }
 
 /**
@@ -135,7 +139,9 @@ async function extractModCommand(cli) {
   }
 
   const files = await extractMod(file, target);
-  mlogger.log(`Extracted ${files} file(s) to ${target}`);
+  mlogger.log(
+    `${style.green(symbols.success)} Extracted ${style.bold(files)} file(s) to ${style.gray(target)}`,
+  );
 }
 
 /**
@@ -166,6 +172,6 @@ async function packModCommand(cli) {
   });
 
   mlogger.log(
-    `Packed ${result.files} file(s) (${formatBytes(result.bytes)}) into ${path.basename(target)}`,
+    `${style.green(symbols.success)} Packed ${style.bold(result.files)} file(s) (${formatBytes(result.bytes)}) into ${style.gray(path.basename(target))}`,
   );
 }

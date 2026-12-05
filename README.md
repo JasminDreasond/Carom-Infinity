@@ -59,11 +59,16 @@ npx carom-infinity-builder --game "/path/to/game"
 | `--force`            | Re-extract the game even when a cache exists.             |
 | `--clean`            | Delete `extracted/` when the build finishes (default).    |
 | `--no-clean`         | Keep `extracted/` after the build.                        |
+| `--no-color`         | Disable ANSI colors in the console output.                |
 | `--list`             | Print the available builder names and exit.               |
 | `-h`, `--help`       | Show help.                                                |
 
 Environment variables `RI_ROOT`, `RI_GAME`, `RI_EXTRACTED`, `RI_ASSETS`,
-`RI_OUT`, `RI_DATA` and `RI_CLEAN` are honoured. Precedence is CLI > environment > `ricochet.config.json`.
+`RI_OUT`, `RI_DATA` and `RI_CLEAN` are honoured. Precedence is CLI > environment > `ricochet.config.json`
+
+Colors are enabled automatically when stdout is a TTY. Set `NO_COLOR=1` (or pass
+`--no-color`) to disable them, or `FORCE_COLOR=1` (or `--color`) to keep them
+when piping the output.
 
 ## Managing mods
 
