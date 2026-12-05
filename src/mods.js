@@ -80,8 +80,12 @@ async function readArchive(file) {
     throw error;
   });
 
+  if (buffer.length === 0) {
+    throw new Error(`Empty file (0 bytes): ${path.basename(file)}`);
+  }
+
   if (buffer.length < 4 || buffer.readUInt32LE(0) !== 0x04034b50) {
-    throw new Error(`Not a ZIP archive: ${file}`);
+    throw new Error(`Not a ZIP archive: ${path.basename(file)}`);
   }
 
   restoreZipSignature(buffer);
