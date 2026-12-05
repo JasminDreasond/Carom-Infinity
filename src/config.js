@@ -7,10 +7,12 @@ const CONFIG_FILE_NAME = 'ricochet.config.json';
  * @typedef {object} BuildConfig
  * @property {string} root Absolute project root.
  * @property {string} gameDir Absolute path to the game install folder.
- * @property {string} extractedDir Absolute path where `data.dat` gets unpacked.
+ * @property {string} extractedDir Absolute path where the game gets unpacked.
  * @property {string} assetsDir Absolute path to the extracted "assets" folder.
+ * @property {string} gameOutDir Absolute path to the copied game install folder.
+ * @property {string} modsDir Absolute path to the unpacked `.red` mods folder.
  * @property {string} outDir Absolute path to the output directory.
- * @property {boolean} shouldExtract Whether `data.dat` still needs to be unpacked.
+ * @property {boolean} shouldExtract Whether the game still needs to be unpacked.
  * @property {string | null} configFile Absolute path to the config file, if one was loaded.
  */
 
@@ -59,7 +61,7 @@ export function resolveConfig(cli) {
 
   const gameDir = path.resolve(
     root,
-    firstString(cli.game, process.env.RI_GAME, fileConfig.game) ?? 'extracted/game',
+    firstString(cli.game, process.env.RI_GAME, fileConfig.game) ?? 'game',
   );
 
   const extractedDir = path.resolve(
@@ -75,6 +77,8 @@ export function resolveConfig(cli) {
     gameDir,
     extractedDir,
     assetsDir,
+    gameOutDir: path.join(extractedDir, 'game'),
+    modsDir: path.join(extractedDir, 'mods'),
     outDir: path.resolve(
       root,
       firstString(cli.out, process.env.RI_OUT, fileConfig.out) ?? 'public/assets',

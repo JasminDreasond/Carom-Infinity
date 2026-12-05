@@ -10,11 +10,14 @@ import { listZipEntries, readZipEntry, restoreZipSignature } from './zip.js';
 
 /**
  * @typedef {object} ExtractResult
- * @property {string} archive Absolute path of the archive that was read.
- * @property {number} files Number of files written.
- * @property {number} bytes Total number of bytes written.
- * @property {boolean} cached Whether the existing extraction was reused.
+ * @property {number} assets Number of files written under `extracted/assets`.
+ * @property {number} game Number of files written under `extracted/game`.
+ * @property {number} mods Number of `.red` archives unpacked under `extracted/mods`.
+ * @property {boolean} cached Whether a previous extraction was reused.
  */
+
+/** Files that are either huge, useless, or handled separately. */
+const GAME_SKIP_FILES = new Set(['data.dat', 'glcache']);
 
 /**
  * Locates the retail `data.dat` archive inside the game installation.
@@ -57,51 +60,31 @@ function assertSafeEntry(name) {
 }
 
 /**
- * @param {string} assetsDir
- * @returns {boolean} `true` when a previous extraction is still on disk.
+ * @param {string} dir
+ * @returns {boolean} `true` when `dir` exists and is not empty.
  */
-function hasCachedExtraction(assetsDir) {
+function isNonEmptyDir(dir) {
   try {
-    return fsSync.readdirSync(assetsDir).length > 0;
+    return fsSync.readdirSync(dir).length > 0;
   } catch {
     return false;
   }
 }
 
 /**
- * Extracts the retail `data.dat` archive into `<extractedDir>/assets`.
+ * Unpacks every entry of a ZIP buffer below `targetRoot`.
  *
- * The archive is a plain ZIP whose End Of Central Directory signature was
- * patched by the installer, so it is repaired before parsing.
- *
- * @param {BuildConfig} config
- * @param {{ force?: boolean }} [options]
- * @returns {Promise<ExtractResult>}
+ * @param {Buffer} buffer Archive bytes, already repaired.
+ * @param {string} targetRoot
+ * @returns {Promise<{ files: number; bytes: number }>}
  */
-export async function extractGameData(config, options = {}) {
-  const force = options.force === true;
-
-  if (!force && hasCachedExtraction(config.assetsDir)) {
-    return { archive: '', files: 0, bytes: 0, cached: true };
-  }
-
-  const archive = findArchive(config.gameDir);
-  const buffer = await fs.readFile(archive);
-
-  restoreZipSignature(buffer);
-
-  const entries = listZipEntries(buffer);
-  const assetsRoot = path.join(config.extractedDir, 'assets');
-
-  await fs.rm(assetsRoot, { recursive: true, force: true });
-  await fs.mkdir(assetsRoot, { recursive: true });
-
+async function unpackZipBuffer(buffer, targetRoot) {
   let files = 0;
   let bytes = 0;
 
-  for (const entry of entries) {
+  for (const entry of listZipEntries(buffer)) {
     const relative = assertSafeEntry(entry.name);
-    const target = path.join(assetsRoot, relative);
+    const target = path.join(targetRoot, relative);
 
     const data = readZipEntry(buffer, entry);
     await fs.mkdir(path.dirname(target), { recursive: true });
@@ -111,9 +94,151 @@ export async function extractGameData(config, options = {}) {
     bytes += data.length;
   }
 
+  return { files, bytes };
+}
+
+/**
+ * Unpacks `data.dat` into `<extracted>/assets`.
+ *
+ * @param {BuildConfig} config
+ * @param {boolean} force
+ * @returns {Promise<number>} Number of files written (0 when cached).
+ */
+async function extractAssets(config, force) {
+  if (!force && isNonEmptyDir(config.assetsDir)) return 0;
+
+  const archive = findArchive(config.gameDir);
+  const buffer = await fs.readFile(archive);
+
+  restoreZipSignature(buffer);
+
+  await fs.rm(config.assetsDir, { recursive: true, force: true });
+  await fs.mkdir(config.assetsDir, { recursive: true });
+
+  const { files, bytes } = await unpackZipBuffer(buffer, config.assetsDir);
+
   console.log(
-    `[build_assets] Extracted ${files} files (${(bytes / 1024 / 1024).toFixed(1)} MiB) from ${path.basename(archive)}.`,
+    `[build_assets] assets: ${files} files (${(bytes / 1024 / 1024).toFixed(1)} MiB) from ${path.basename(archive)}.`,
   );
 
-  return { archive, files, bytes, cached: false };
+  return files;
+}
+
+/**
+ * Copies the loose game installation into `<extracted>/game`.
+ *
+ * `data.dat` is skipped because it is unpacked into `assets/`, and `GLCache` is
+ * a regenerable shader cache.
+ *
+ * @param {BuildConfig} config
+ * @param {boolean} force
+ * @returns {Promise<number>} Number of files copied (0 when cached).
+ */
+async function copyGameFolder(config, force) {
+  const source = config.gameDir;
+  const target = config.gameOutDir;
+
+  if (path.resolve(source) === path.resolve(target)) return 0;
+  if (!force && isNonEmptyDir(target)) return 0;
+
+  await fs.rm(target, { recursive: true, force: true });
+  await fs.mkdir(target, { recursive: true });
+
+  let files = 0;
+
+  /** @param {string} dir */
+  const visit = async (dir) => {
+    const entries = await fs.readdir(dir, { withFileTypes: true });
+
+    for (const entry of entries) {
+      const from = path.join(dir, entry.name);
+      const to = path.join(target, path.relative(source, from));
+
+      if (entry.isDirectory()) {
+        if (GAME_SKIP_FILES.has(entry.name.toLowerCase())) continue;
+        await fs.mkdir(to, { recursive: true });
+        await visit(from);
+        continue;
+      }
+
+      if (!entry.isFile()) continue;
+      if (GAME_SKIP_FILES.has(entry.name.toLowerCase())) continue;
+
+      await fs.mkdir(path.dirname(to), { recursive: true });
+      await fs.copyFile(from, to);
+      files += 1;
+    }
+  };
+
+  await visit(source);
+
+  console.log(`[build_assets] game: ${files} files copied to ${path.relative(config.root, target)}.`);
+
+  return files;
+}
+
+/**
+ * Unpacks every `.red` mod archive into `<extracted>/mods/<name>`.
+ *
+ * `.red` files are plain ZIP archives that the retail game overlays on top of
+ * its own assets, so they are unpacked verbatim and left for the caller to
+ * apply.
+ *
+ * @param {BuildConfig} config
+ * @param {boolean} force
+ * @returns {Promise<number>} Number of mods unpacked (0 when cached).
+ */
+async function extractMods(config, force) {
+  if (!force && isNonEmptyDir(config.modsDir)) return 0;
+
+  let names;
+  try {
+    names = await fs.readdir(config.gameDir);
+  } catch {
+    return 0;
+  }
+
+  const archives = names.filter((name) => name.toLowerCase().endsWith('.red')).sort();
+  if (archives.length === 0) return 0;
+
+  await fs.rm(config.modsDir, { recursive: true, force: true });
+
+  let unpacked = 0;
+
+  for (const name of archives) {
+    const buffer = await fs.readFile(path.join(config.gameDir, name));
+
+    // Some mods ship as 0-byte placeholders; skip anything that is not a ZIP.
+    if (buffer.length < 4 || buffer.readUInt32LE(0) !== 0x04034b50) continue;
+
+    const target = path.join(config.modsDir, path.basename(name, path.extname(name)));
+    await fs.mkdir(target, { recursive: true });
+    await unpackZipBuffer(buffer, target);
+    unpacked += 1;
+  }
+
+  console.log(`[build_assets] mods: ${unpacked} .red archives unpacked.`);
+
+  return unpacked;
+}
+
+/**
+ * Materialises the whole game into `<extracted>`:
+ *
+ * - `<extracted>/assets` — contents of `data.dat`.
+ * - `<extracted>/game`   — the loose installation files.
+ * - `<extracted>/mods`   — every `.red` archive, unpacked.
+ *
+ * @param {BuildConfig} config
+ * @param {{ force?: boolean }} [options]
+ * @returns {Promise<ExtractResult>}
+ */
+export async function extractGameData(config, options = {}) {
+  const force = options.force === true;
+
+  const assets = await extractAssets(config, force);
+  const game = await copyGameFolder(config, force);
+  const mods = await extractMods(config, force);
+
+  return { assets, game, mods, cached: assets === 0 && game === 0 && mods === 0 };
 }

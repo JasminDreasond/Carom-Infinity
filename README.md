@@ -43,12 +43,12 @@ once, then just run `npm run build`.
 | Flag | Description |
 | :--- | :--- |
 | `--game <path>` | Game install folder (contains `data.dat`). |
-| `--extracted <path>` | Where to unpack `data.dat` (default: `extracted`). |
+| `--extracted <path>` | Where to unpack the game (default: `extracted`). |
 | `--assets <path>` | Use a pre-extracted `assets` folder, skipping `data.dat`. |
 | `--out <path>` | Output directory (default: `public/assets`). |
 | `--root <path>` | Project root (default: current working directory). |
 | `--only <list>` | Comma-separated builders to run. Default: all. |
-| `--force` | Re-extract `data.dat` even when a cache exists. |
+| `--force` | Re-extract the game even when a cache exists. |
 | `--list` | Print the available builder names and exit. |
 | `-h`, `--help` | Show help. |
 
@@ -58,9 +58,13 @@ Environment variables `RI_ROOT`, `RI_GAME`, `RI_EXTRACTED`, `RI_ASSETS` and
 
 ## Pipeline
 
-1. **extract** — repairs the patched ZIP End Of Central Directory signature in
-   `data.dat` and unpacks it to `extracted/assets` (cached; use `--force` to
-   redo it).
+1. **extract** — materialises the whole game into `extracted/` (cached; use
+   `--force` to redo it):
+   - `extracted/assets` — contents of `data.dat`, after repairing its patched
+     ZIP End Of Central Directory signature.
+   - `extracted/game` — the loose installation files (`data.dat` and the
+     regenerable `GLCache` are skipped).
+   - `extracted/mods` — every `.red` archive, unpacked into its own folder.
 2. **sprites** — decodes the `CFrame` texture streams (`Mode 0` JPEG + delta
    alpha, `Mode 1` planar delta RGBA) into `public/assets/sprites/**/*.png` and
    writes `data/sprites.json`.
@@ -76,6 +80,11 @@ Environment variables `RI_ROOT`, `RI_GAME`, `RI_EXTRACTED`, `RI_ASSETS` and
 ## Output
 
 ```
+extracted/
+  assets/        Contents of data.dat
+  game/          Loose game installation files
+  mods/          Every .red archive, unpacked
+
 public/assets/
   data/          JSON manifests (sprites, bricks, levels, ...)
   sprites/       Decoded PNG atlases
