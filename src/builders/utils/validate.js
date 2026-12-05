@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { blogger } from '../../logger.js';
-import { fileExists, toPosixRelative, walkFiles } from './fs-utils.js';
+import { fileExists, stripExtension, toPosixRelative, walkFiles } from './fs-utils.js';
 
 /**
  * @typedef {import('../config.js').BuildConfig} BuildConfig
@@ -30,6 +30,22 @@ const ASSET_PREFIX = 'assets/';
  */
 
 /**
+ * @typedef {object} CoverageGroup
+ * @property {string} label Human readable name of the mirrored folder.
+ * @property {string} source Absolute source directory (inside `extracted/assets`).
+ * @property {string} output Absolute output directory (inside `public/assets`).
+ * @property {number} total Number of source files considered.
+ * @property {string[]} missing Source files with no matching output file.
+ */
+
+/**
+ * @typedef {object} CoverageReport
+ * @property {CoverageGroup[]} groups One entry per mirrored folder.
+ * @property {number} total Number of source files considered.
+ * @property {number} missing Number of source files with no output file.
+ */
+
+/**
  * @typedef {object} ValidationReport
  * @property {number} dataFiles Number of JSON manifests inspected.
  * @property {number} references Number of asset URLs found.
@@ -37,6 +53,16 @@ const ASSET_PREFIX = 'assets/';
  * @property {string[]} orphans Files under `public/assets` never referenced.
  * @property {LevelStats} levels Level pack and round counters.
  * @property {ItemCount[]} items Number of entries stored in each manifest.
+ * @property {CoverageReport} coverage Source-to-output coverage of `extracted/assets`.
+ */
+
+/**
+ * @typedef {object} MirrorRule
+ * @property {string} label Human readable name of the mirrored folder.
+ * @property {string} source Absolute source directory.
+ * @property {string} output Absolute output directory.
+ * @property {Set<string> | null} extensions Lowercase extensions to consider.
+ * @property {(relative: string) => string} mapOutput Output path for a source file.
  */
 
 /**
@@ -141,6 +167,112 @@ async function countItems(dataDir) {
 }
 
 /**
+ * Describes how every builder mirrors `extracted/assets` into `public/assets`.
+ *
+ * Each rule maps a source folder to the folder the builder writes to, so the
+ * validator can assert that every single source file produced an output file.
+ *
+ * @param {BuildConfig} config
+ * @returns {MirrorRule[]}
+ */
+function buildMirrorRules(config) {
+  /** @param {string} relative */
+  const samePath = (relative) => relative;
+  /** @param {string} relative */
+  const toPng = (relative) => `${stripExtension(relative)}.png`;
+  /** @param {string} relative */
+  const flat = (relative) => path.posix.basename(relative);
+
+  return [
+    {
+      label: 'sprites',
+      source: path.join(config.assetsDir, 'Cache'),
+      output: path.join(config.outDir, 'sprites'),
+      extensions: new Set(['.frame', '.sequence']),
+      mapOutput: toPng,
+    },
+    {
+      label: 'music',
+      source: path.join(config.assetsDir, 'Music'),
+      output: path.join(config.outDir, 'music'),
+      extensions: null,
+      mapOutput: samePath,
+    },
+    {
+      label: 'sounds',
+      source: path.join(config.assetsDir, 'Sounds'),
+      output: path.join(config.outDir, 'sounds'),
+      extensions: null,
+      mapOutput: samePath,
+    },
+    {
+      label: 'movies',
+      source: path.join(config.assetsDir, 'Movies'),
+      output: path.join(config.outDir, 'movies'),
+      extensions: new Set(['.swf']),
+      mapOutput: samePath,
+    },
+    {
+      label: 'fonts',
+      source: path.join(config.assetsDir, 'Resources', 'Fonts'),
+      output: path.join(config.outDir, 'fonts'),
+      extensions: new Set(['.ttf']),
+      mapOutput: flat,
+    },
+  ];
+}
+
+/**
+ * Verifies that every file in `extracted/assets` produced a file in
+ * `public/assets`.
+ *
+ * Unlike {@link validateAssets}, which only checks that the manifests point at
+ * existing files, this walks the *source* tree: a source file that no builder
+ * ever copied or decoded shows up here even though no manifest references it.
+ *
+ * @param {BuildConfig} config
+ * @returns {Promise<CoverageReport>}
+ */
+async function checkCoverage(config) {
+  /** @type {CoverageGroup[]} */
+  const groups = [];
+  let total = 0;
+  let missing = 0;
+
+  for (const rule of buildMirrorRules(config)) {
+    if (!(await fileExists(rule.source))) continue;
+
+    const files = walkFiles(rule.source).filter((fullPath) => {
+      if (rule.extensions === null) return true;
+      return rule.extensions.has(path.extname(fullPath).toLowerCase());
+    });
+
+    if (files.length === 0) continue;
+
+    /** @type {string[]} */
+    const gaps = [];
+    for (const fullPath of files) {
+      const relative = toPosixRelative(rule.source, fullPath);
+      const expected = path.join(rule.output, rule.mapOutput(relative));
+
+      if (!(await fileExists(expected))) gaps.push(relative);
+    }
+
+    total += files.length;
+    missing += gaps.length;
+    groups.push({
+      label: rule.label,
+      source: rule.source,
+      output: rule.output,
+      total: files.length,
+      missing: gaps,
+    });
+  }
+
+  return { groups, total, missing };
+}
+
+/**
  * Cross-checks every JSON manifest in `data/` against the files that actually
  * exist in `public/assets`.
  *
@@ -215,8 +347,9 @@ export async function validateAssets(config) {
 
   const levels = await countLevels(path.join(config.dataDir, 'levels'));
   const items = await countItems(config.dataDir);
+  const coverage = await checkCoverage(config);
 
-  return { dataFiles: dataFiles.length, references, missing, orphans, levels, items };
+  return { dataFiles: dataFiles.length, references, missing, orphans, levels, items, coverage };
 }
 
 /**
@@ -252,6 +385,8 @@ export async function reportValidation(config) {
     }
   }
 
+  reportCoverage(report.coverage);
+
   blogger.log(
     `Levels: ${report.levels.packs} pack(s), ${report.levels.rounds} level(s) in data/levels.`,
   );
@@ -265,4 +400,34 @@ export async function reportValidation(config) {
   }
 
   return report;
+}
+
+/**
+ * Prints how many files of `extracted/assets` reached `public/assets`.
+ *
+ * @param {CoverageReport} coverage
+ * @returns {void}
+ */
+function reportCoverage(coverage) {
+  if (coverage.groups.length === 0) return;
+
+  if (coverage.missing === 0) {
+    blogger.log(
+      `All ${coverage.total} file(s) in extracted/assets were converted into public/assets.`,
+    );
+    return;
+  }
+
+  blogger.error(
+    `${coverage.missing} of ${coverage.total} file(s) in extracted/assets have no output in public/assets:`,
+  );
+
+  for (const group of coverage.groups) {
+    if (group.missing.length === 0) continue;
+
+    blogger.error(`  ${group.label}: ${group.missing.length}/${group.total} missing`);
+    for (const file of group.missing) {
+      blogger.error(`    - ${file}`);
+    }
+  }
 }

@@ -149,6 +149,11 @@ against the files on disk and prints a report:
   does not resolve to an existing file.
 - **Orphans** — every file under `public/assets` that is not referenced by any
   manifest, with the total count.
+- **Coverage** — every file in `extracted/assets` is matched against the file the
+  builders should have produced in `public/assets` (`Cache/*.Frame` →
+  `sprites/*.png`, `Music/` → `music/`, `Sounds/` → `sounds/`, `Movies/` →
+  `movies/`, `Resources/Fonts/` → `fonts/`). A source file that no builder ever
+  emitted is reported by name.
 - **Levels** — how many level packs and levels live under `public/data/levels`.
 - **Items** — how many entries every JSON manifest in `public/data` registers.
 
@@ -158,6 +163,7 @@ A clean build ends with:
 Validated 3236 asset reference(s) across 61 JSON file(s).
 All asset references resolve to an existing file.
 Every file in public/assets is referenced by a manifest.
+All 1508 file(s) in extracted/assets were converted into public/assets.
 Levels: 38 pack(s), 378 level(s) in data/levels.
 Items registered per manifest (23 file(s)):
   achievements.json    28
