@@ -11,7 +11,6 @@ import {
   logField,
   logInfo,
   logStep,
-  logSuccess,
   logSummary,
   style,
   symbols,
