@@ -3,17 +3,33 @@ import { parseArgs } from 'node:util';
 export const USAGE = `Carom Infinity — Asset & Level Compiler
 
 Usage:
-  node src/index.js [options]
+  node src/index.js [build] [options]
+  node src/index.js mods list [dir] [options]
+  node src/index.js mods extract <file.red> [options]
+  node src/index.js mods pack <dir> [options]
 
-Options:
+Commands:
+  build                 Compile the game into web-ready assets (default).
+  mods list [dir]       List the .red mods in a folder (default: game dir).
+  mods extract <file>   Unpack a .red mod into a folder.
+  mods pack <dir>       Repack a folder into a .red mod.
+
+Build options:
   --game <path>       Path to the game install folder.
-  --extracted <path>  Where to unpack data.dat (default: <root>/extracted).
+  --extracted <path>  Where to unpack the game (default: <root>/extracted).
   --assets <path>     Path to an already extracted "assets" folder.
   --out <path>        Output directory (default: <root>/public/assets).
-  --root <path>       Project root (default: current working directory).
   --only <list>       Comma-separated builders to run. Default: all.
-  --force             Re-extract data.dat even when a cache exists.
   --list              Print available builder names and exit.
+
+Mod options:
+  -o, --out <path>    Output file or directory.
+  --compression <m>   "stored" (default) or "deflate" when packing.
+  --force             Overwrite the output when it already exists.
+  --json              Print machine-readable JSON.
+
+Global options:
+  --root <path>       Project root (default: current working directory).
   -h, --help          Show this help.
 
 Environment:
@@ -30,15 +46,47 @@ export const LEGAL_NOTICE = `Carom Infinity does not include, host or distribute
 asset. You must own an original copy of the game. All output is generated
 locally from your own installation — do not redistribute it.`;
 
+/** Flags accepted by every command. */
+const SHARED_OPTIONS = {
+  root: { type: 'string' },
+  help: { type: 'boolean', short: 'h', default: false },
+};
+
+/** @type {import('node:util').ParseArgsConfig['options']} */
+const BUILD_OPTIONS = {
+  ...SHARED_OPTIONS,
+  game: { type: 'string' },
+  extracted: { type: 'string' },
+  assets: { type: 'string' },
+  out: { type: 'string' },
+  only: { type: 'string' },
+  force: { type: 'boolean', default: false },
+  list: { type: 'boolean', default: false },
+};
+
+/** @type {import('node:util').ParseArgsConfig['options']} */
+const MODS_OPTIONS = {
+  ...SHARED_OPTIONS,
+  out: { type: 'string', short: 'o' },
+  compression: { type: 'string' },
+  force: { type: 'boolean', default: false },
+  json: { type: 'boolean', default: false },
+};
+
 /**
  * @typedef {object} CliOptions
+ * @property {'build' | 'mods'} command
+ * @property {string} [action] Mods sub-command: list, extract or pack.
+ * @property {string[]} positionals
  * @property {string | undefined} root
  * @property {string | undefined} game
  * @property {string | undefined} extracted
  * @property {string | undefined} assets
  * @property {string | undefined} out
  * @property {string | undefined} only
+ * @property {string | undefined} compression
  * @property {boolean} force
+ * @property {boolean} json
  * @property {boolean} list
  * @property {boolean} help
  */
@@ -46,39 +94,79 @@ locally from your own installation — do not redistribute it.`;
 /**
  * @param {string[]} argv
  * @returns {CliOptions}
- * @throws {Error} When an unknown flag is provided.
+ * @throws {Error} When the command line is invalid.
  */
 export function parseCli(argv) {
+  const command = argv[0] === 'mods' ? 'mods' : 'build';
+  const rest = command === 'mods' ? argv.slice(1) : argv;
+
   try {
+    if (command === 'mods') return parseMods(rest);
+
     const { values } = parseArgs({
-      args: argv,
+      args: rest,
       allowPositionals: false,
       strict: true,
-      options: {
-        root: { type: 'string' },
-        game: { type: 'string' },
-        extracted: { type: 'string' },
-        assets: { type: 'string' },
-        out: { type: 'string' },
-        only: { type: 'string' },
-        force: { type: 'boolean', default: false },
-        list: { type: 'boolean', default: false },
-        help: { type: 'boolean', short: 'h', default: false },
-      },
+      options: BUILD_OPTIONS,
     });
 
     return {
+      command: 'build',
+      positionals: [],
       root: values.root,
       game: values.game,
       extracted: values.extracted,
       assets: values.assets,
       out: values.out,
       only: values.only,
+      compression: undefined,
       force: values.force,
+      json: false,
       list: values.list,
       help: values.help,
     };
   } catch (error) {
     throw new Error(`${error.message}\n\n${USAGE}`);
   }
+}
+
+/**
+ * @param {string[]} argv
+ * @returns {CliOptions}
+ * @throws {Error} When the mods sub-command is missing or invalid.
+ */
+function parseMods(argv) {
+  const action = argv[0];
+
+  if (action === undefined || action.startsWith('-')) {
+    throw new Error(`mods requires a sub-command: list, extract or pack.\n\n${USAGE}`);
+  }
+
+  if (!['list', 'extract', 'pack'].includes(action)) {
+    throw new Error(`Unknown mods sub-command: ${action}\n\n${USAGE}`);
+  }
+
+  const { values, positionals } = parseArgs({
+    args: argv.slice(1),
+    allowPositionals: true,
+    strict: true,
+    options: MODS_OPTIONS,
+  });
+
+  return {
+    command: 'mods',
+    action,
+    positionals,
+    root: values.root,
+    game: undefined,
+    extracted: undefined,
+    assets: undefined,
+    out: values.out,
+    only: undefined,
+    compression: values.compression,
+    force: values.force,
+    json: values.json,
+    list: false,
+    help: values.help,
+  };
 }

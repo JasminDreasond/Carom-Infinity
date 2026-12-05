@@ -56,6 +56,35 @@ Environment variables `RI_ROOT`, `RI_GAME`, `RI_EXTRACTED`, `RI_ASSETS` and
 `RI_OUT` are honoured. Precedence is CLI > environment > `ricochet.config.json`
 > defaults.
 
+## Managing mods
+
+`.red` files are plain ZIP archives that the game overlays on top of its own
+assets. The CLI can list, unpack and repack them.
+
+```sh
+# List every mod in a folder, with file counts and sizes.
+node src/index.js mods list "/path/to/game"
+
+# Unpack a mod so you can edit it.
+node src/index.js mods extract MyMod.red -o MyMod
+
+# Repack it once you are done.
+node src/index.js mods pack MyMod -o MyMod.red --force
+```
+
+| Command | Description |
+| :--- | :--- |
+| `mods list [dir]` | List the `.red` files in a folder (default: current directory). |
+| `mods extract <file>` | Unpack a `.red` into a folder. |
+| `mods pack <dir>` | Pack a folder into a `.red`. |
+
+| Option | Description |
+| :--- | :--- |
+| `-o`, `--out <path>` | Output file or directory. |
+| `--compression <m>` | `stored` (default, matches retail) or `deflate`. |
+| `--force` | Overwrite the output when it already exists. |
+| `--json` | Print machine-readable JSON (`mods list` only). |
+
 ## Pipeline
 
 1. **extract** — materialises the whole game into `extracted/` (cached; use

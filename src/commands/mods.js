@@ -1,0 +1,156 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+import { blogger } from '../logger.js';
+import { extractMod, findMods, packMod, readMod } from '../mods.js';
+
+/**
+ * @typedef {import('../cli.js').CliOptions} CliOptions
+ */
+
+/**
+ * @param {number} bytes
+ * @returns {string} Human readable size.
+ */
+function formatBytes(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MiB`;
+}
+
+/**
+ * @param {string} value
+ * @returns {string} `value` without its extension.
+ */
+function stripExtension(value) {
+  const ext = path.extname(value);
+  return ext.length > 0 ? value.slice(0, -ext.length) : value;
+}
+
+/**
+ * @param {CliOptions} cli
+ * @returns {Promise<void>}
+ */
+export async function runMods(cli) {
+  if (cli.action === 'list') return listMods(cli);
+  if (cli.action === 'extract') return extractModCommand(cli);
+  return packModCommand(cli);
+}
+
+/**
+ * @param {CliOptions} cli
+ * @returns {Promise<void>}
+ * @throws {Error} When the target directory cannot be read.
+ */
+async function listMods(cli) {
+  const dir = path.resolve(cli.root ?? process.cwd(), cli.positionals[0] ?? '.');
+  const files = findMods(dir);
+
+  if (files.length === 0) {
+    blogger.log(`No .red files found in ${dir}`);
+    return;
+  }
+
+  /** @type {Array<{ file: string; name: string; entries: number; bytes: number; error?: string }>} */
+  const rows = [];
+
+  for (const file of files) {
+    try {
+      const mod = await readMod(file);
+      rows.push({
+        file: path.basename(file),
+        name: mod.name,
+        entries: mod.entries.length,
+        bytes: mod.bytes,
+      });
+    } catch (error) {
+      rows.push({
+        file: path.basename(file),
+        name: path.basename(file, path.extname(file)),
+        entries: 0,
+        bytes: 0,
+        error: error.message,
+      });
+    }
+  }
+
+  if (cli.json) {
+    console.log(JSON.stringify(rows, null, 2));
+    return;
+  }
+
+  const width = Math.min(60, Math.max(...rows.map((row) => row.file.length)));
+
+  for (const row of rows) {
+    if (row.error !== undefined) {
+      blogger.log(`${row.file.padEnd(width)}  (unreadable: ${row.error})`);
+      continue;
+    }
+    blogger.log(
+      `${row.file.padEnd(width)}  ${String(row.entries).padStart(4)} files  ${formatBytes(row.bytes).padStart(10)}`,
+    );
+  }
+
+  blogger.log(`\n${rows.length} mod(s) in ${dir}`);
+}
+
+/**
+ * @param {CliOptions} cli
+ * @returns {Promise<void>}
+ * @throws {Error} When the archive path is missing or the target exists.
+ */
+async function extractModCommand(cli) {
+  const source = cli.positionals[0];
+
+  if (source === undefined) {
+    throw new Error('mods extract requires the path to a .red file.');
+  }
+
+  const file = path.resolve(cli.root ?? process.cwd(), source);
+  const target = path.resolve(
+    cli.root ?? process.cwd(),
+    cli.out ?? stripExtension(path.basename(file)),
+  );
+
+  if (!cli.force && (await fs.stat(target).catch(() => null)) !== null) {
+    throw new Error(`Refusing to overwrite ${target} (pass --force).`);
+  }
+
+  const files = await extractMod(file, target);
+  blogger.log(`Extracted ${files} file(s) to ${target}`);
+}
+
+/**
+ * @param {CliOptions} cli
+ * @returns {Promise<void>}
+ * @throws {Error} When the source directory is missing or the target exists.
+ */
+async function packModCommand(cli) {
+  const source = cli.positionals[0];
+
+  if (source === undefined) {
+    throw new Error('mods pack requires the path to a directory.');
+  }
+
+  if (cli.compression !== undefined && !['stored', 'deflate'].includes(cli.compression)) {
+    throw new Error(`Unknown --compression value: ${cli.compression} (use stored or deflate).`);
+  }
+
+  const dir = path.resolve(cli.root ?? process.cwd(), source);
+  const target = path.resolve(
+    cli.root ?? process.cwd(),
+    cli.out ?? `${path.basename(dir)}.red`,
+  );
+
+  if (!cli.force && (await fs.stat(target).catch(() => null)) !== null) {
+    throw new Error(`Refusing to overwrite ${target} (pass --force).`);
+  }
+
+  const result = await packMod(dir, target, {
+    compression: /** @type {'stored' | 'deflate'} */ (cli.compression ?? 'stored'),
+  });
+
+  blogger.log(
+    `Packed ${result.files} file(s) (${formatBytes(result.bytes)}) into ${path.basename(target)}`,
+  );
+}

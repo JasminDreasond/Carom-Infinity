@@ -5,6 +5,7 @@ import { alogger, blogger } from './logger.js';
 import { parseCli, USAGE, LEGAL_NOTICE } from './cli.js';
 import { resolveConfig, assertConfig } from './config.js';
 import { extractGameData } from './extract.js';
+import { runMods } from './commands/mods.js';
 import { buildSprites } from './builders/sprites.js';
 import { buildBrickStyles } from './builders/brick-styles.js';
 import { buildBackgrounds } from './builders/backgrounds.js';
@@ -65,28 +66,17 @@ function selectBuilders(only) {
 
   if (unknown.length > 0) {
     const valid = BUILDERS.map((builder) => builder.name).join(', ');
-    throw new Error(`Unknown builder(s): ${unknown.join(', ')}.\nValid names: ${valid}`);
+    throw new Error(`Unknown builder(s): ${unknown.join(', ')}\nValid names: ${valid}`);
   }
 
   return selected;
 }
 
-async function main() {
-  const cli = parseCli(process.argv.slice(2));
-
-  if (cli.help) {
-    alogger.log(USAGE);
-    return;
-  }
-
-  if (cli.list) {
-    for (const builder of BUILDERS) {
-      const alias = builder.aliases.length > 0 ? ` (alias: ${builder.aliases.join(', ')})` : '';
-      blogger.log(`${builder.name.padEnd(14)} -> data/${builder.file}${alias}`);
-    }
-    return;
-  }
-
+/**
+ * @param {import('./cli.js').CliOptions} cli
+ * @returns {Promise<void>}
+ */
+async function runBuild(cli) {
   const config = resolveConfig(cli);
   assertConfig(config);
 
@@ -127,6 +117,30 @@ async function main() {
   }
 
   blogger.log('COMPLETE!');
+}
+
+async function main() {
+  const cli = parseCli(process.argv.slice(2));
+
+  if (cli.help) {
+    alogger.log(USAGE);
+    return;
+  }
+
+  if (cli.command === 'mods') {
+    await runMods(cli);
+    return;
+  }
+
+  if (cli.list) {
+    for (const builder of BUILDERS) {
+      const alias = builder.aliases.length > 0 ? ` (alias: ${builder.aliases.join(', ')})` : '';
+      blogger.log(`${builder.name.padEnd(14)} -> data/${builder.file}${alias}`);
+    }
+    return;
+  }
+
+  await runBuild(cli);
 }
 
 main().catch((error) => {
