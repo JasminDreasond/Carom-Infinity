@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { alogger, blogger } from './logger.js';
 import { parseCli, USAGE, LEGAL_NOTICE } from './cli.js';
 import { resolveConfig, assertConfig } from './config.js';
 import { extractGameData } from './extract.js';
@@ -74,14 +75,14 @@ async function main() {
   const cli = parseCli(process.argv.slice(2));
 
   if (cli.help) {
-    console.log(USAGE);
+    alogger.log(USAGE);
     return;
   }
 
   if (cli.list) {
     for (const builder of BUILDERS) {
       const alias = builder.aliases.length > 0 ? ` (alias: ${builder.aliases.join(', ')})` : '';
-      console.log(`${builder.name.padEnd(14)} -> data/${builder.file}${alias}`);
+      blogger.log(`${builder.name.padEnd(14)} -> data/${builder.file}${alias}`);
     }
     return;
   }
@@ -91,21 +92,21 @@ async function main() {
 
   const selected = selectBuilders(cli.only);
 
-  console.log(`[build_assets] ${LEGAL_NOTICE.replace(/\n/g, '\n[build_assets] ')}`);
+  alogger.log(`${LEGAL_NOTICE.replace(/\n/g, '\n')}`);
   console.log('');
-  console.log(`[build_assets] root   = ${config.root}`);
-  console.log(`[build_assets] game   = ${config.gameDir}`);
-  console.log(`[build_assets] assets = ${config.assetsDir}`);
-  console.log(`[build_assets] out    = ${config.outDir}`);
-  console.log(`[build_assets] tasks  = ${selected.map((b) => b.name).join(', ')}`);
+  blogger.log(`root   = ${config.root}`);
+  blogger.log(`game   = ${config.gameDir}`);
+  blogger.log(`assets = ${config.assetsDir}`);
+  blogger.log(`out    = ${config.outDir}`);
+  blogger.log(`tasks  = ${selected.map((b) => b.name).join(', ')}`);
 
   if (config.shouldExtract) {
     const result = await extractGameData(config, { force: cli.force });
     if (result.cached) {
-      console.log('[build_assets] Reusing cached extraction (pass --force to redo it).');
+      blogger.log('Reusing cached extraction (pass --force to redo it).');
     }
   } else {
-    console.log('[build_assets] Using pre-extracted assets, skipping data.dat.');
+    blogger.log('Using pre-extracted assets, skipping data.dat.');
   }
 
   await fs.mkdir(path.join(config.outDir, 'data'), { recursive: true });
@@ -122,13 +123,13 @@ async function main() {
     );
 
     const elapsed = (performance.now() - startedAt).toFixed(0);
-    console.log(`${label} -> data/${builder.file} (${elapsed} ms)`);
+    blogger.log(`${label} -> data/${builder.file} (${elapsed} ms)`);
   }
 
-  console.log('[build_assets] COMPLETE!');
+  blogger.log('COMPLETE!');
 }
 
 main().catch((error) => {
-  console.error('[build_assets] FAILED:', error.message);
+  blogger.error('FAILED:', error.message);
   process.exitCode = 1;
 });

@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { blogger } from '../logger.js';
 import { stripExtension, toPosixRelative, walkFiles } from '../fs-utils.js';
 
 /**
@@ -60,6 +61,6 @@ export async function copyAudioAndFonts(config) {
   }
 
   const uniqueCount = new Set(Object.values(audioManifest)).size;
-  console.log(`[build_assets] Copied audio (${uniqueCount} files) and TTF fonts.`);
+  blogger.log(`Copied audio (${uniqueCount} files) and TTF fonts.`);
   return audioManifest;
 }

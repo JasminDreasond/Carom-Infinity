@@ -32,7 +32,7 @@ Use it only with content you are legally allowed to use.
 
 ```sh
 npm install
-node src/index.js --game "/path/to/game"
+npm run build --game "/path/to/game"
 ```
 
 Or copy `ricochet.config.example.json` to `ricochet.config.json` and set `game`

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { inflateSync } from 'node:zlib';
 import sharp from 'sharp';
 
+import { blogger } from '../logger.js';
 import { fileExists, stripExtension, toPosixRelative, walkFiles } from '../fs-utils.js';
 import { parseReflexiveObjectText } from '../reflexive.js';
 import { decodeImageStream } from '../image-stream.js';
@@ -186,6 +187,6 @@ export async function buildSprites(config) {
     count += 1;
   }
 
-  console.log(`[build_assets] Processed ${count} .Frame/.Sequence sprites.`);
+  blogger.log(`Processed ${count} .Frame/.Sequence sprites.`);
   return manifest;
 }

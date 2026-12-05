@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { blogger } from '../logger.js';
 import { stripExtension, walkFiles } from '../fs-utils.js';
 import { parseReflexiveObjectText } from '../reflexive.js';
 
@@ -71,8 +72,8 @@ export async function buildPowerUps(config) {
     powerUps[key.toLowerCase()] = item;
   }
 
-  console.log(
-    `[build_assets] Parsed ${Object.keys(powerUps).length / 2} .PowerUp definitions.`,
+  blogger.log(
+    `Parsed ${Object.keys(powerUps).length / 2} .PowerUp definitions.`,
   );
   return powerUps;
 }

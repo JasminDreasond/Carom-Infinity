@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import path from 'node:path';
 
+import { blogger } from './logger.js';
 import { listZipEntries, readZipEntry, restoreZipSignature } from './zip.js';
 
 /**
@@ -117,8 +118,8 @@ async function extractAssets(config, force) {
 
   const { files, bytes } = await unpackZipBuffer(buffer, config.assetsDir);
 
-  console.log(
-    `[build_assets] assets: ${files} files (${(bytes / 1024 / 1024).toFixed(1)} MiB) from ${path.basename(archive)}.`,
+  blogger.log(
+    `assets: ${files} files (${(bytes / 1024 / 1024).toFixed(1)} MiB) from ${path.basename(archive)}.`,
   );
 
   return files;
@@ -172,7 +173,7 @@ async function copyGameFolder(config, force) {
 
   await visit(source);
 
-  console.log(`[build_assets] game: ${files} files copied to ${path.relative(config.root, target)}.`);
+  blogger.log(`game: ${files} files copied to ${path.relative(config.root, target)}.`);
 
   return files;
 }
@@ -217,7 +218,7 @@ async function extractMods(config, force) {
     unpacked += 1;
   }
 
-  console.log(`[build_assets] mods: ${unpacked} .red archives unpacked.`);
+  blogger.log(`mods: ${unpacked} .red archives unpacked.`);
 
   return unpacked;
 }

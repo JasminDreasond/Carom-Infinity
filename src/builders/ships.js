@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { blogger } from '../logger.js';
 import { parseReflexiveObjectText } from '../reflexive.js';
 
 /**
@@ -68,6 +69,6 @@ export async function buildShips(config) {
     });
   }
 
-  console.log(`[build_assets] Parsed ${ships.length} selectable player ships.`);
+  blogger.log(`Parsed ${ships.length} selectable player ships.`);
   return ships;
 }

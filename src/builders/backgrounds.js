@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { blogger } from '../logger.js';
 import { stripExtension, toPosixRelative, walkFiles } from '../fs-utils.js';
 import { parseReflexiveObjectText } from '../reflexive.js';
 
@@ -66,8 +67,8 @@ export async function buildBackgrounds(config) {
     backgrounds[key.toLowerCase()] = entry;
   }
 
-  console.log(
-    `[build_assets] Parsed ${Object.keys(backgrounds).length / 2} .Background definitions.`,
+  blogger.log(
+    `Parsed ${Object.keys(backgrounds).length / 2} .Background definitions.`,
   );
   return backgrounds;
 }

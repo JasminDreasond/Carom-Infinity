@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { blogger } from '../logger.js';
 import { fileExists, stripExtension, toPosixRelative, walkFiles } from '../fs-utils.js';
 import { parseReflexiveObjectText } from '../reflexive.js';
 
@@ -312,7 +313,7 @@ export async function buildQuestsAndLevels(config) {
   }
 
   const totalRounds = packs.reduce((sum, pack) => sum + pack.roundCount, 0);
-  console.log(`[build_assets] Compiled ${packs.length} level packs (${totalRounds} total rounds).`);
+  blogger.log(`Compiled ${packs.length} level packs (${totalRounds} total rounds).`);
 
   return { quests, packs };
 }

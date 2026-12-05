@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { blogger } from '../logger.js';
 import { stripExtension, toPosixRelative, walkFiles } from '../fs-utils.js';
 import { parseReflexiveObjectText } from '../reflexive.js';
 
@@ -128,8 +129,8 @@ export async function buildBrickStyles(config) {
     styles[key.toLowerCase()] = item;
   }
 
-  console.log(
-    `[build_assets] Parsed ${Object.keys(styles).length / 2} .BrickStyleSheet definitions.`,
+  blogger.log(
+    `Parsed ${Object.keys(styles).length / 2} .BrickStyleSheet definitions.`,
   );
   return styles;
 }
