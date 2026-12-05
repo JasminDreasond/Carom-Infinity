@@ -19,7 +19,16 @@ Options:
 Environment:
   RI_ROOT, RI_GAME, RI_EXTRACTED, RI_ASSETS, RI_OUT
 
-Precedence: CLI > environment > ricochet.config.json > defaults.`;
+Precedence: CLI > environment > ricochet.config.json > defaults.
+
+Legal:
+  This tool ships NO game assets. You must own an original copy of
+  Ricochet Infinity; every file it produces is generated locally from your
+  own installation and must not be redistributed.`;
+
+export const LEGAL_NOTICE = `Carom Infinity does not include, host or distribute any Ricochet Infinity
+asset. You must own an original copy of the game. All output is generated
+locally from your own installation — do not redistribute it.`;
 
 /**
  * @typedef {object} CliOptions
