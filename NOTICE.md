@@ -1,6 +1,4 @@
-# Legal notice / Aviso legal
-
-## English
+# Legal notice
 
 **Carom Infinity contains no game assets.**
 
