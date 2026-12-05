@@ -1,13 +1,29 @@
 import TinyDebugger from 'tiny-essentials/libs/tools/TinyDebugger';
 
-const buildLogger = new TinyDebugger({ logger: {}, id: '[_main_class_build_reset_]', debugMode: false, useLogColors: true });
-export const blogger = buildLogger.toConsole();
-buildLogger.debugMode = true;
+/**
+ * Console wrappers used by the CLI.
+ *
+ * `TinyDebugger` prints a banner on construction, which would corrupt the
+ * machine-readable output of `--json`. It is disabled in that case so stdout
+ * only carries the JSON payload.
+ */
+const quiet = process.argv.includes('--json');
 
-const appLogger = new TinyDebugger({ logger: {}, id: '[_main_class_app_reset_]', debugMode: false, useLogColors: true });
-export const alogger = appLogger.toConsole();
-appLogger.debugMode = true;
+/**
+ * @param {string} id
+ * @returns {ReturnType<typeof TinyDebugger.prototype.toConsole>}
+ */
+function createLogger(id) {
+  const logger = new TinyDebugger({
+    logger: {},
+    id: `[_main_class_${id}_reset_]`,
+    debugMode: !quiet,
+    useLogColors: true,
+  });
 
-const modLogger = new TinyDebugger({ logger: {}, id: '[_main_class_mod_reset_]', debugMode: false, useLogColors: true });
-export const mlogger = modLogger.toConsole();
-modLogger.debugMode = true;
+  return logger.toConsole();
+}
+
+export const blogger = createLogger('build');
+export const alogger = createLogger('app');
+export const mlogger = createLogger('mod');
