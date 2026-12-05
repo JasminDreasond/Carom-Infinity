@@ -59,7 +59,12 @@ export async function copyAudioAndFonts(config) {
   // instead of only looking at the top level.
   for (const fullPath of walkFiles(fontsSource)) {
     if (path.extname(fullPath).toLowerCase() !== '.ttf') continue;
-    await fs.copyFile(fullPath, path.join(fontsTarget, path.basename(fullPath)));
+
+    const fileName = path.basename(fullPath);
+    await fs.copyFile(fullPath, path.join(fontsTarget, fileName));
+
+    const key = `fonts/${stripExtension(fileName)}`;
+    audioManifest[key] = `assets/fonts/${fileName}`;
   }
 
   const uniqueCount = new Set(Object.values(audioManifest)).size;

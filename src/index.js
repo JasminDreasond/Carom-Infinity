@@ -16,6 +16,7 @@ import { copyAudioAndFonts } from './builders/json/audio.js';
 import { buildMovies } from './builders/json/movies.js';
 import { buildMisc } from './builders/json/misc.js';
 import { createDocumentBuilders } from './builders/json/documents.js';
+import { reportValidation } from './builders/utils/validate.js';
 
 /**
  * @typedef {object} Builder
@@ -115,11 +116,17 @@ async function runBuild(cli) {
     const startedAt = performance.now();
 
     const result = await builder.run(config);
-    await fs.writeFile(path.join(config.dataDir, builder.file), JSON.stringify(result, null, 2), 'utf8');
+    await fs.writeFile(
+      path.join(config.dataDir, builder.file),
+      JSON.stringify(result, null, 2),
+      'utf8',
+    );
 
     const elapsed = (performance.now() - startedAt).toFixed(0);
     blogger.log(`${label} -> data/${builder.file} (${elapsed} ms)`);
   }
+
+  await reportValidation(config);
 
   blogger.log('COMPLETE!');
 }

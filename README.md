@@ -133,6 +133,24 @@ keyed by its path relative to `Resources/`:
 | `textures`      | `*.txt` (`CStandAloneFrame`) | `data/textures.json`          |
 | `modules`       | `*.modinfo`, `*.modDB`       | `data/modules.json`           |
 
+## Validation
+
+After every builder finishes, the CLI cross-checks the generated manifests
+against the files on disk and prints a report:
+
+- **Broken references** — every `assets/...` URL in `public/data/**/*.json` that
+  does not resolve to an existing file.
+- **Orphans** — every file under `public/assets` that is not referenced by any
+  manifest, with the total count.
+
+A clean build ends with:
+
+```
+Validated 3236 asset reference(s) across 61 JSON file(s).
+All asset references resolve to an existing file.
+Every file in public/assets is referenced by a manifest.
+```
+
 ## Output
 
 ```
