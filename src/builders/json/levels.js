@@ -99,7 +99,7 @@ export async function buildQuestsAndLevels(config) {
   }
 
   const roundsRoot = path.join(config.assetsDir, 'Resources', 'Rounds');
-  const levelsOut = path.join(config.outDir, 'data', 'levels');
+  const levelsOut = path.join(config.dataDir, 'levels');
   await fs.mkdir(levelsOut, { recursive: true });
 
   // ----- Quests -------------------------------------------------------------

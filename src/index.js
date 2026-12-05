@@ -13,6 +13,8 @@ import { buildPowerUps } from './builders/json/powerups.js';
 import { buildShips } from './builders/json/ships.js';
 import { buildQuestsAndLevels } from './builders/json/levels.js';
 import { copyAudioAndFonts } from './builders/json/audio.js';
+import { buildMisc } from './builders/json/misc.js';
+import { createDocumentBuilders } from './builders/json/documents.js';
 
 /**
  * @typedef {object} Builder
@@ -31,6 +33,8 @@ const BUILDERS = [
   { name: 'ships', aliases: [], file: 'ships.json', run: buildShips },
   { name: 'levels', aliases: ['quests'], file: 'quests.json', run: buildQuestsAndLevels },
   { name: 'audio', aliases: [], file: 'audio.json', run: copyAudioAndFonts },
+  { name: 'misc', aliases: ['credits'], file: 'misc.json', run: buildMisc },
+  ...createDocumentBuilders(),
 ];
 
 /**
@@ -90,6 +94,7 @@ async function runBuild(cli) {
   blogger.log(`game   = ${config.gameDir}`);
   blogger.log(`assets = ${config.assetsDir}`);
   blogger.log(`out    = ${config.outDir}`);
+  blogger.log(`data   = ${config.dataDir}`);
   blogger.log(`tasks  = ${selected.map((b) => b.name).join(', ')}`);
 
   if (config.shouldExtract) {
@@ -101,18 +106,14 @@ async function runBuild(cli) {
     blogger.log('Using pre-extracted assets, skipping data.dat.');
   }
 
-  await fs.mkdir(path.join(config.outDir, 'data'), { recursive: true });
+  await fs.mkdir(config.dataDir, { recursive: true });
 
   for (const [index, builder] of selected.entries()) {
     const label = `[${index + 1}/${selected.length}] ${builder.name}`;
     const startedAt = performance.now();
 
     const result = await builder.run(config);
-    await fs.writeFile(
-      path.join(config.outDir, 'data', builder.file),
-      JSON.stringify(result),
-      'utf8',
-    );
+    await fs.writeFile(path.join(config.dataDir, builder.file), JSON.stringify(result), 'utf8');
 
     const elapsed = (performance.now() - startedAt).toFixed(0);
     blogger.log(`${label} -> data/${builder.file} (${elapsed} ms)`);

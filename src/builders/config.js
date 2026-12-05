@@ -12,6 +12,7 @@ const CONFIG_FILE_NAME = 'ricochet.config.json';
  * @property {string} gameOutDir Absolute path to the copied game install folder.
  * @property {string} modsDir Absolute path to the unpacked `.red` mods folder.
  * @property {string} outDir Absolute path to the output directory.
+ * @property {string} dataDir Absolute path to the JSON manifest output directory.
  * @property {boolean} shouldExtract Whether the game still needs to be unpacked.
  * @property {string | null} configFile Absolute path to the config file, if one was loaded.
  */
@@ -94,6 +95,10 @@ export function resolveConfig(cli) {
 
   const explicitAssets = firstString(cli.assets, process.env.RI_ASSETS, fileConfig.assets);
   const assetsDir = path.resolve(root, explicitAssets ?? path.join(extractedDir, 'assets'));
+  const outDir = path.resolve(
+    root,
+    firstString(cli.out, process.env.RI_OUT, fileConfig.out) ?? 'public/assets',
+  );
 
   return {
     root,
@@ -102,9 +107,10 @@ export function resolveConfig(cli) {
     assetsDir,
     gameOutDir: path.join(extractedDir, 'game'),
     modsDir: path.join(extractedDir, 'mods'),
-    outDir: path.resolve(
+    outDir,
+    dataDir: path.resolve(
       root,
-      firstString(cli.out, process.env.RI_OUT, fileConfig.out) ?? 'public/assets',
+      firstString(cli.data, process.env.RI_DATA, fileConfig.data) ?? 'public/data',
     ),
     shouldExtract: explicitAssets === undefined,
     configFile,

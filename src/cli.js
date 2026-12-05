@@ -20,6 +20,7 @@ Build options:
   --extracted <path>  Where to unpack the game (default: <root>/extracted).
   --assets <path>     Path to an already extracted "assets" folder.
   --out <path>        Output directory (default: <root>/public/assets).
+  --data <path>       JSON manifest directory (default: <root>/public/data).
   --only <list>       Comma-separated builders to run. Default: all.
   --list              Print available builder names and exit.
 
@@ -60,6 +61,7 @@ const BUILD_OPTIONS = {
   extracted: { type: 'string' },
   assets: { type: 'string' },
   out: { type: 'string' },
+  data: { type: 'string' },
   only: { type: 'string' },
   force: { type: 'boolean', default: false },
   list: { type: 'boolean', default: false },
@@ -84,6 +86,7 @@ const MODS_OPTIONS = {
  * @property {string | undefined} extracted
  * @property {string | undefined} assets
  * @property {string | undefined} out
+ * @property {string | undefined} data
  * @property {string | undefined} only
  * @property {string | undefined} compression
  * @property {boolean} force
@@ -119,6 +122,7 @@ export function parseCli(argv) {
       extracted: values.extracted,
       assets: values.assets,
       out: values.out,
+      data: values.data,
       only: values.only,
       compression: undefined,
       force: values.force,
@@ -164,6 +168,7 @@ function parseMods(argv) {
     extracted: undefined,
     assets: undefined,
     out: values.out,
+    data: undefined,
     only: undefined,
     compression: values.compression,
     force: values.force,

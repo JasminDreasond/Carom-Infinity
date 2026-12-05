@@ -45,15 +45,16 @@ once, then just run `npm run build`.
 | `--game <path>`      | Game install folder (contains `data.dat`).                |
 | `--extracted <path>` | Where to unpack the game (default: `extracted`).          |
 | `--assets <path>`    | Use a pre-extracted `assets` folder, skipping `data.dat`. |
-| `--out <path>`       | Output directory (default: `public/assets`).              |
+| `--out <path>`       | Asset output directory (default: `public/assets`).        |
+| `--data <path>`      | JSON manifest directory (default: `public/data`).         |
 | `--root <path>`      | Project root (default: current working directory).        |
 | `--only <list>`      | Comma-separated builders to run. Default: all.            |
 | `--force`            | Re-extract the game even when a cache exists.             |
 | `--list`             | Print the available builder names and exit.               |
 | `-h`, `--help`       | Show help.                                                |
 
-Environment variables `RI_ROOT`, `RI_GAME`, `RI_EXTRACTED`, `RI_ASSETS` and
-`RI_OUT` are honoured. Precedence is CLI > environment > `ricochet.config.json`
+Environment variables `RI_ROOT`, `RI_GAME`, `RI_EXTRACTED`, `RI_ASSETS`,
+`RI_OUT` and `RI_DATA` are honoured. Precedence is CLI > environment > `ricochet.config.json`
 
 > defaults.
 
@@ -106,6 +107,28 @@ node src/index.js mods pack MyMod -o MyMod.red --force
    `data/quests.json` plus one `data/levels/<slug>.json` per pack.
 8. **audio** — copies `Music/`, `Sounds/` and the TTF fonts, and writes
    `data/audio.json`.
+9. **misc** — parses the loose `Credits.txt` / `Affiliate.txt` files into
+   `data/misc.json`.
+
+Every remaining Reflexive text format is exposed by a catch-all builder that
+parses the document with the shared Reflexive parser and emits it as JSON,
+keyed by its path relative to `Resources/`:
+
+| Builder         | Files                    | Output                     |
+| :-------------- | :----------------------- | :------------------------- |
+| `overlays`      | `*.foo`                  | `data/overlays.json`       |
+| `particles`     | `*.PGen`                 | `data/particles.json`      |
+| `window-skins`  | `*.JWindowSkin`          | `data/window_skins.json`   |
+| `achievements`  | `*.Achievement.txt`      | `data/achievements.json`   |
+| `mascot`        | `*.Animation.txt`        | `data/mascot_animations.json` |
+| `audio-groups`  | `*.Audio.txt`            | `data/audio_groups.json`   |
+| `fonts`         | `*.font.txt`             | `data/fonts.json`          |
+| `game-types`    | `*.GameType.txt`         | `data/game_types.json`     |
+| `tutorials`     | `*.Tutorial.txt`         | `data/tutorials.json`      |
+| `ship-controls` | `*.ShipControlMethod.txt`| `data/ship_controls.json`  |
+| `ui-options`    | `*.Object.txt`           | `data/ui_options.json`     |
+| `textures`      | `*.txt` (`CStandAloneFrame`) | `data/textures.json`   |
+| `modules`       | `*.modinfo`, `*.modDB`   | `data/modules.json`        |
 
 ## Output
 
@@ -116,11 +139,14 @@ extracted/
   mods/          Every .red archive, unpacked
 
 public/assets/
-  data/          JSON manifests (sprites, bricks, levels, ...)
   sprites/       Decoded PNG atlases
   music/         Music tracks
   sounds/        Sound effects
   fonts/         TTF fonts
+
+public/data/
+  *.json         JSON manifests (sprites, bricks, levels, overlays, ...)
+  levels/        One JSON file per level pack
 ```
 
 Everything under `public/assets` is derived from your own game installation and

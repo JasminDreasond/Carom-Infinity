@@ -1,4 +1,5 @@
 {
   "game": "/path/to/game",
-  "out": "public/assets"
+  "out": "public/assets",
+  "data": "public/data"
 }
