@@ -11,6 +11,6 @@
   },
   "dependencies": {
     "sharp": "^0.35.5",
-    "tiny-essentials": "^1.30.3"
+    "tiny-essentials": "^1.30.5"
   }
 }

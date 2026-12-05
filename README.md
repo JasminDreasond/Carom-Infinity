@@ -1,1 +1,61 @@
 # Carom-Infinity
+
+Asset & level compiler for **Ricochet Infinity**. It reads a retail game
+installation, unpacks the data, decodes every proprietary texture, and emits
+web-ready PNGs plus JSON manifests into `public/assets`.
+
+## Usage
+
+```sh
+npm install
+node src/index.js --game "/path/to/game"
+```
+
+Or copy `ricochet.config.example.json` to `ricochet.config.json` and set `game`
+once, then just run `npm run build`.
+
+### Options
+
+| Flag | Description |
+| :--- | :--- |
+| `--game <path>` | Game install folder (contains `data.dat`). |
+| `--extracted <path>` | Where to unpack `data.dat` (default: `extracted`). |
+| `--assets <path>` | Use a pre-extracted `assets` folder, skipping `data.dat`. |
+| `--out <path>` | Output directory (default: `public/assets`). |
+| `--root <path>` | Project root (default: current working directory). |
+| `--only <list>` | Comma-separated builders to run. Default: all. |
+| `--force` | Re-extract `data.dat` even when a cache exists. |
+| `--list` | Print the available builder names and exit. |
+| `-h`, `--help` | Show help. |
+
+Environment variables `RI_ROOT`, `RI_GAME`, `RI_EXTRACTED`, `RI_ASSETS` and
+`RI_OUT` are honoured. Precedence is CLI > environment > `ricochet.config.json`
+> defaults.
+
+## Pipeline
+
+1. **extract** — repairs the patched ZIP End Of Central Directory signature in
+   `data.dat` and unpacks it to `extracted/assets` (cached; use `--force` to
+   redo it).
+2. **sprites** — decodes the `CFrame` texture streams (`Mode 0` JPEG + delta
+   alpha, `Mode 1` planar delta RGBA) into `public/assets/sprites/**/*.png` and
+   writes `data/sprites.json`.
+3. **bricks** — parses `*.BrickStyleSheet` into `data/brick_styles.json`.
+4. **backgrounds** — parses `*.Background` into `data/backgrounds.json`.
+5. **powerups** — parses `*.PowerUp` into `data/powerups.json`.
+6. **ships** — parses `*.PlayerShipStyleSheet.txt` into `data/ships.json`.
+7. **levels** — parses `*.Quest.txt` and `*.RicochetI` level packs into
+   `data/quests.json` plus one `data/levels/<slug>.json` per pack.
+8. **audio** — copies `Music/`, `Sounds/` and the TTF fonts, and writes
+   `data/audio.json`.
+
+## Output
+
+```
+public/assets/
+  data/          JSON manifests (sprites, bricks, levels, ...)
+  sprites/       Decoded PNG atlases
+  music/         Music tracks
+  sounds/        Sound effects
+  fonts/         TTF fonts
+```

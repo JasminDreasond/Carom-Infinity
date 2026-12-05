@@ -6,9 +6,11 @@ const CONFIG_FILE_NAME = 'ricochet.config.json';
 /**
  * @typedef {object} BuildConfig
  * @property {string} root Absolute project root.
+ * @property {string} gameDir Absolute path to the game install folder.
+ * @property {string} extractedDir Absolute path where `data.dat` gets unpacked.
  * @property {string} assetsDir Absolute path to the extracted "assets" folder.
- * @property {string} gameDir Absolute path to the extracted "game" folder.
  * @property {string} outDir Absolute path to the output directory.
+ * @property {boolean} shouldExtract Whether `data.dat` still needs to be unpacked.
  * @property {string | null} configFile Absolute path to the config file, if one was loaded.
  */
 
@@ -32,6 +34,19 @@ function loadConfigFile(root) {
 }
 
 /**
+ * Returns the first non-empty string, or `undefined`.
+ *
+ * @param {...unknown} values
+ * @returns {string | undefined}
+ */
+function firstString(...values) {
+  for (const value of values) {
+    if (typeof value === 'string' && value.trim().length > 0) return value;
+  }
+  return undefined;
+}
+
+/**
  * @param {import('./cli.js').CliOptions} cli
  * @returns {BuildConfig}
  */
@@ -42,20 +57,29 @@ export function resolveConfig(cli) {
     ? path.join(root, CONFIG_FILE_NAME)
     : null;
 
+  const gameDir = path.resolve(
+    root,
+    firstString(cli.game, process.env.RI_GAME, fileConfig.game) ?? 'extracted/game',
+  );
+
+  const extractedDir = path.resolve(
+    root,
+    firstString(cli.extracted, process.env.RI_EXTRACTED, fileConfig.extracted) ?? 'extracted',
+  );
+
+  const explicitAssets = firstString(cli.assets, process.env.RI_ASSETS, fileConfig.assets);
+  const assetsDir = path.resolve(root, explicitAssets ?? path.join(extractedDir, 'assets'));
+
   return {
     root,
-    assetsDir: path.resolve(
-      root,
-      cli.assets ?? process.env.RI_ASSETS ?? String(fileConfig.assets ?? 'extracted/assets'),
-    ),
-    gameDir: path.resolve(
-      root,
-      cli.game ?? process.env.RI_GAME ?? String(fileConfig.game ?? 'extracted/game'),
-    ),
+    gameDir,
+    extractedDir,
+    assetsDir,
     outDir: path.resolve(
       root,
-      cli.out ?? process.env.RI_OUT ?? String(fileConfig.out ?? 'public/assets'),
+      firstString(cli.out, process.env.RI_OUT, fileConfig.out) ?? 'public/assets',
     ),
+    shouldExtract: explicitAssets === undefined,
     configFile,
   };
 }
@@ -63,20 +87,22 @@ export function resolveConfig(cli) {
 /**
  * @param {BuildConfig} config
  * @returns {void}
- * @throws {Error} When the assets directory is missing or not a directory.
+ * @throws {Error} When the game directory is missing or not a directory.
  */
 export function assertConfig(config) {
-  const stats = fs.existsSync(config.assetsDir) ? fs.statSync(config.assetsDir) : null;
+  if (!config.shouldExtract) {
+    if (!fs.existsSync(config.assetsDir)) {
+      throw new Error(`Assets directory not found: ${config.assetsDir}`);
+    }
+    return;
+  }
+
+  const stats = fs.existsSync(config.gameDir) ? fs.statSync(config.gameDir) : null;
 
   if (stats === null || !stats.isDirectory()) {
     throw new Error(
-      `Assets directory not found: ${config.assetsDir}\n` +
-        `Pass --assets <path>, set RI_ASSETS, or create ${CONFIG_FILE_NAME}.`,
+      `Game directory not found: ${config.gameDir}\n` +
+        `Pass --game <path>, set RI_GAME, or create ${CONFIG_FILE_NAME}.`,
     );
-  }
-
-  if (!fs.existsSync(config.gameDir)) {
-    console.warn(`[config] Warning: game directory not found (${config.gameDir}).`);
-    console.warn('[config] "Rounds/Examples.RicochetI" will be skipped.');
   }
 }

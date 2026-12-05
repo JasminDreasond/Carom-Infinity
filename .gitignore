@@ -159,3 +159,4 @@ vite.config.ts.timestamp-*
 # Files
 ricochet.config.json
 public
+extracted/

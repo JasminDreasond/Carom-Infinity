@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { parseCli, USAGE } from './cli.js';
 import { resolveConfig, assertConfig } from './config.js';
+import { extractGameData } from './extract.js';
 import { buildSprites } from './builders/sprites.js';
 import { buildBrickStyles } from './builders/brick-styles.js';
 import { buildBackgrounds } from './builders/backgrounds.js';
@@ -91,10 +92,19 @@ async function main() {
   const selected = selectBuilders(cli.only);
 
   console.log(`[build_assets] root   = ${config.root}`);
-  console.log(`[build_assets] assets = ${config.assetsDir}`);
   console.log(`[build_assets] game   = ${config.gameDir}`);
+  console.log(`[build_assets] assets = ${config.assetsDir}`);
   console.log(`[build_assets] out    = ${config.outDir}`);
   console.log(`[build_assets] tasks  = ${selected.map((b) => b.name).join(', ')}`);
+
+  if (config.shouldExtract) {
+    const result = await extractGameData(config, { force: cli.force });
+    if (result.cached) {
+      console.log('[build_assets] Reusing cached extraction (pass --force to redo it).');
+    }
+  } else {
+    console.log('[build_assets] Using pre-extracted assets, skipping data.dat.');
+  }
 
   await fs.mkdir(path.join(config.outDir, 'data'), { recursive: true });
 
