@@ -56,7 +56,9 @@ function selectBuilders(only) {
   const unknown = [];
 
   for (const name of requested) {
-    const match = BUILDERS.find((builder) => builder.name === name || builder.aliases.includes(name));
+    const match = BUILDERS.find(
+      (builder) => builder.name === name || builder.aliases.includes(name),
+    );
     if (match === undefined) {
       unknown.push(name);
     } else if (!selected.includes(match)) {

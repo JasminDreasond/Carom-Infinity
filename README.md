@@ -40,20 +40,21 @@ once, then just run `npm run build`.
 
 ### Options
 
-| Flag | Description |
-| :--- | :--- |
-| `--game <path>` | Game install folder (contains `data.dat`). |
-| `--extracted <path>` | Where to unpack the game (default: `extracted`). |
-| `--assets <path>` | Use a pre-extracted `assets` folder, skipping `data.dat`. |
-| `--out <path>` | Output directory (default: `public/assets`). |
-| `--root <path>` | Project root (default: current working directory). |
-| `--only <list>` | Comma-separated builders to run. Default: all. |
-| `--force` | Re-extract the game even when a cache exists. |
-| `--list` | Print the available builder names and exit. |
-| `-h`, `--help` | Show help. |
+| Flag                 | Description                                               |
+| :------------------- | :-------------------------------------------------------- |
+| `--game <path>`      | Game install folder (contains `data.dat`).                |
+| `--extracted <path>` | Where to unpack the game (default: `extracted`).          |
+| `--assets <path>`    | Use a pre-extracted `assets` folder, skipping `data.dat`. |
+| `--out <path>`       | Output directory (default: `public/assets`).              |
+| `--root <path>`      | Project root (default: current working directory).        |
+| `--only <list>`      | Comma-separated builders to run. Default: all.            |
+| `--force`            | Re-extract the game even when a cache exists.             |
+| `--list`             | Print the available builder names and exit.               |
+| `-h`, `--help`       | Show help.                                                |
 
 Environment variables `RI_ROOT`, `RI_GAME`, `RI_EXTRACTED`, `RI_ASSETS` and
 `RI_OUT` are honoured. Precedence is CLI > environment > `ricochet.config.json`
+
 > defaults.
 
 ## Managing mods
@@ -72,18 +73,18 @@ node src/index.js mods extract MyMod.red -o MyMod
 node src/index.js mods pack MyMod -o MyMod.red --force
 ```
 
-| Command | Description |
-| :--- | :--- |
-| `mods list [dir]` | List the `.red` files in a folder. Defaults to the configured game folder, then the current directory. |
-| `mods extract <file>` | Unpack a `.red` into a folder. |
-| `mods pack <dir>` | Pack a folder into a `.red`. |
+| Command               | Description                                                                                            |
+| :-------------------- | :----------------------------------------------------------------------------------------------------- |
+| `mods list [dir]`     | List the `.red` files in a folder. Defaults to the configured game folder, then the current directory. |
+| `mods extract <file>` | Unpack a `.red` into a folder.                                                                         |
+| `mods pack <dir>`     | Pack a folder into a `.red`.                                                                           |
 
-| Option | Description |
-| :--- | :--- |
-| `-o`, `--out <path>` | Output file or directory. |
-| `--compression <m>` | `stored` (default, matches retail) or `deflate`. |
-| `--force` | Overwrite the output when it already exists. |
-| `--json` | Print machine-readable JSON (`mods list` only). |
+| Option               | Description                                      |
+| :------------------- | :----------------------------------------------- |
+| `-o`, `--out <path>` | Output file or directory.                        |
+| `--compression <m>`  | `stored` (default, matches retail) or `deflate`. |
+| `--force`            | Overwrite the output when it already exists.     |
+| `--json`             | Print machine-readable JSON (`mods list` only).  |
 
 ## Pipeline
 

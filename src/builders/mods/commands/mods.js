@@ -155,10 +155,7 @@ async function packModCommand(cli) {
   }
 
   const dir = path.resolve(cli.root ?? process.cwd(), source);
-  const target = path.resolve(
-    cli.root ?? process.cwd(),
-    cli.out ?? `${path.basename(dir)}.red`,
-  );
+  const target = path.resolve(cli.root ?? process.cwd(), cli.out ?? `${path.basename(dir)}.red`);
 
   if (!cli.force && (await fs.stat(target).catch(() => null)) !== null) {
     throw new Error(`Refusing to overwrite ${target} (pass --force).`);

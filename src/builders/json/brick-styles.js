@@ -97,7 +97,7 @@ export async function buildBrickStyles(config) {
     const hitImagesRaw = object['Hit Image'];
     let hitImages =
       hitImagesRaw !== null && typeof hitImagesRaw === 'object'
-        ? hitImagesRaw['Hit Image'] ?? []
+        ? (hitImagesRaw['Hit Image'] ?? [])
         : [];
     if (typeof hitImages === 'string') hitImages = [hitImages];
 
@@ -129,8 +129,6 @@ export async function buildBrickStyles(config) {
     styles[key.toLowerCase()] = item;
   }
 
-  blogger.log(
-    `Parsed ${Object.keys(styles).length / 2} .BrickStyleSheet definitions.`,
-  );
+  blogger.log(`Parsed ${Object.keys(styles).length / 2} .BrickStyleSheet definitions.`);
   return styles;
 }

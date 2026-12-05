@@ -157,9 +157,9 @@ function walkRelative(dir, prefix = '') {
   /** @type {string[]} */
   const results = [];
 
-  for (const entry of fsSync.readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
-    a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
-  )) {
+  for (const entry of fsSync
+    .readdirSync(dir, { withFileTypes: true })
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
     const relative = prefix === '' ? entry.name : `${prefix}/${entry.name}`;
 
     if (entry.isDirectory()) {

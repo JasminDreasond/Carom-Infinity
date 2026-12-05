@@ -56,8 +56,8 @@ export async function buildBackgrounds(config) {
       backgroundImage: object['Background Image'] ?? '',
       midgroundImage: object['Midground Image'] ?? '',
       foregroundImage: object['Foreground Image'] ?? '',
-      music: hasMusic ? music['Full Mix Song'] ?? '' : '',
-      ambient: hasMusic ? music['Ambient Song'] ?? '' : '',
+      music: hasMusic ? (music['Full Mix Song'] ?? '') : '',
+      ambient: hasMusic ? (music['Ambient Song'] ?? '') : '',
       shadowOffset: object['Shadow Offset'] ?? '10,10',
       spriteGenerators: object['Sprite Generators'] ?? {},
       exampleBrick: object['Example Brick Sequence'] ?? '',
@@ -67,8 +67,6 @@ export async function buildBackgrounds(config) {
     backgrounds[key.toLowerCase()] = entry;
   }
 
-  blogger.log(
-    `Parsed ${Object.keys(backgrounds).length / 2} .Background definitions.`,
-  );
+  blogger.log(`Parsed ${Object.keys(backgrounds).length / 2} .Background definitions.`);
   return backgrounds;
 }

@@ -26,7 +26,10 @@ export function parseReflexiveObjectText(text) {
     throw new TypeError('parseReflexiveObjectText: "text" must be a string.');
   }
 
-  const lines = text.replace(/\r\n/g, '\n').split('\n').map((line) => line.trim());
+  const lines = text
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((line) => line.trim());
   const total = lines.length;
   let index = 0;
 

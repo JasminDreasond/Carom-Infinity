@@ -72,8 +72,6 @@ export async function buildPowerUps(config) {
     powerUps[key.toLowerCase()] = item;
   }
 
-  blogger.log(
-    `Parsed ${Object.keys(powerUps).length / 2} .PowerUp definitions.`,
-  );
+  blogger.log(`Parsed ${Object.keys(powerUps).length / 2} .PowerUp definitions.`);
   return powerUps;
 }
