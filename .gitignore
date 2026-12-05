@@ -160,6 +160,7 @@ vite.config.ts.timestamp-*
 ricochet.config.json
 public
 extracted/
+temp/
 
 # Local game install. Holds machine-specific data (absolute paths, player
 # stats, activation info) that must never be committed.
