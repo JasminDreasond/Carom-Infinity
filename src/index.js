@@ -13,6 +13,7 @@ import { buildPowerUps } from './builders/json/powerups.js';
 import { buildShips } from './builders/json/ships.js';
 import { buildQuestsAndLevels } from './builders/json/levels.js';
 import { copyAudioAndFonts } from './builders/json/audio.js';
+import { buildMovies } from './builders/json/movies.js';
 import { buildMisc } from './builders/json/misc.js';
 import { createDocumentBuilders } from './builders/json/documents.js';
 
@@ -33,6 +34,7 @@ const BUILDERS = [
   { name: 'ships', aliases: [], file: 'ships.json', run: buildShips },
   { name: 'levels', aliases: ['quests'], file: 'quests.json', run: buildQuestsAndLevels },
   { name: 'audio', aliases: [], file: 'audio.json', run: copyAudioAndFonts },
+  { name: 'movies', aliases: ['videos'], file: 'movies.json', run: buildMovies },
   { name: 'misc', aliases: ['credits'], file: 'misc.json', run: buildMisc },
   ...createDocumentBuilders(),
 ];

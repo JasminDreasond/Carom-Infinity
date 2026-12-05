@@ -107,8 +107,10 @@ node src/index.js mods pack MyMod -o MyMod.red --force
    `data/quests.json` plus one `data/levels/<slug>.json` per pack.
 8. **audio** — copies `Music/`, `Sounds/` and the TTF fonts, and writes
    `data/audio.json`.
-9. **misc** — parses the loose `Credits.txt` / `Affiliate.txt` files into
-   `data/misc.json`.
+9. **movies** — copies the `Movies/*.swf` intro/outro reels into
+   `public/assets/movies/` and writes `data/movies.json`.
+10. **misc** — parses the loose `Credits.txt` / `Affiliate.txt` files into
+    `data/misc.json`.
 
 Every remaining Reflexive text format is exposed by a catch-all builder that
 parses the document with the shared Reflexive parser and emits it as JSON,
@@ -116,8 +118,9 @@ keyed by its path relative to `Resources/`:
 
 | Builder         | Files                        | Output                        |
 | :-------------- | :--------------------------- | :---------------------------- |
-| `overlays`      | `*.foo`                      | `data/overlays.json`          |
-| `particles`     | `*.PGen`                     | `data/particles.json`         |
+| `overlays`      | `*.foo`                  | `data/overlays.json`       |
+| `particles`     | `*.PGen`                 | `data/particles.json`      |
+| `particle-systems` | `*.ParticleSystem.txt` | `data/particle_systems.json` |
 | `window-skins`  | `*.JWindowSkin`              | `data/window_skins.json`      |
 | `achievements`  | `*.Achievement.txt`          | `data/achievements.json`      |
 | `mascot`        | `*.Animation.txt`            | `data/mascot_animations.json` |
@@ -143,6 +146,7 @@ public/assets/
   music/         Music tracks
   sounds/        Sound effects
   fonts/         TTF fonts
+  movies/        Intro/outro SWF reels
 
 public/data/
   *.json         JSON manifests (sprites, bricks, levels, overlays, ...)

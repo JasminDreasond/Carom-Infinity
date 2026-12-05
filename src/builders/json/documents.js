@@ -16,6 +16,7 @@ import { parseReflexiveObjectText } from '../utils/reflexive.js';
  * @property {string[]} aliases Alternate builder names.
  * @property {string[]} suffixes Lower-case file suffixes handled by this type.
  * @property {string} [rootClass] Keep only documents whose root class matches.
+ * @property {string[]} [roots] Folders (relative to `assets`) to scan. Defaults to `['Resources']`.
  * @property {string} label Human readable label used in the log line.
  */
 
@@ -28,6 +29,13 @@ import { parseReflexiveObjectText } from '../utils/reflexive.js';
  * @type {DocumentType[]}
  */
 export const DOCUMENT_TYPES = [
+  {
+    name: 'particle-systems',
+    file: 'particle_systems.json',
+    aliases: ['particlesystem', 'particle-system'],
+    suffixes: ['.particlesystem.txt'],
+    label: '.ParticleSystem',
+  },
   {
     name: 'overlays',
     file: 'overlays.json',
@@ -111,6 +119,7 @@ export const DOCUMENT_TYPES = [
     aliases: ['texture', 'frames'],
     suffixes: ['.txt'],
     rootClass: 'CStandAloneFrame',
+    roots: ['Resources', 'Interface'],
     label: 'CStandAloneFrame texture',
   },
   {
@@ -152,32 +161,41 @@ export async function buildDocuments(config, type) {
 
   const resourcesRoot = path.join(config.assetsDir, 'Resources');
 
+  // Some documents (e.g. `Interface/Textures/*.txt`) live next to `Resources/`
+  // instead of inside it, so allow each type to opt into extra scan roots.
+  const roots = (type.roots ?? ['Resources']).map((root) => ({
+    dir: path.join(config.assetsDir, root),
+    prefix: root === 'Resources' ? '' : `${root}/`,
+  }));
+
   /** @type {Record<string, ReflexiveDocument>} */
   const documents = {};
   let count = 0;
 
-  for (const fullPath of walkFiles(resourcesRoot)) {
-    const lower = fullPath.toLowerCase();
-    const suffix = type.suffixes.find((candidate) => lower.endsWith(candidate));
-    if (suffix === undefined) continue;
+  for (const { dir, prefix } of roots) {
+    for (const fullPath of walkFiles(dir)) {
+      const lower = fullPath.toLowerCase();
+      const suffix = type.suffixes.find((candidate) => lower.endsWith(candidate));
+      if (suffix === undefined) continue;
 
-    const relative = toPosixRelative(resourcesRoot, fullPath);
-    const key = relative.slice(0, relative.length - suffix.length);
+      const relative = `${prefix}${toPosixRelative(dir, fullPath)}`;
+      const key = relative.slice(0, relative.length - suffix.length);
 
-    const text = await fs.readFile(fullPath, 'latin1');
-    const data = /** @type {Record<string, any>} */ (parseReflexiveObjectText(text));
+      const text = await fs.readFile(fullPath, 'latin1');
+      const data = /** @type {Record<string, any>} */ (parseReflexiveObjectText(text));
 
-    if (data === null || typeof data !== 'object' || Object.keys(data).length === 0) continue;
+      if (data === null || typeof data !== 'object' || Object.keys(data).length === 0) continue;
 
-    const rootClass = typeof data.__class__ === 'string' ? data.__class__ : '';
-    if (type.rootClass !== undefined && rootClass !== type.rootClass) continue;
+      const rootClass = typeof data.__class__ === 'string' ? data.__class__ : '';
+      if (type.rootClass !== undefined && rootClass !== type.rootClass) continue;
 
-    /** @type {ReflexiveDocument} */
-    const entry = { key, class: rootClass, path: relative, data };
+      /** @type {ReflexiveDocument} */
+      const entry = { key, class: rootClass, path: relative, data };
 
-    documents[key] = entry;
-    documents[key.toLowerCase()] = entry;
-    count += 1;
+      documents[key] = entry;
+      documents[key.toLowerCase()] = entry;
+      count += 1;
+    }
   }
 
   blogger.log(`Parsed ${count} ${type.label} definitions.`);
