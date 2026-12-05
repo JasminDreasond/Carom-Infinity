@@ -55,9 +55,11 @@ export async function copyAudioAndFonts(config) {
   const fontsTarget = path.join(config.outDir, 'fonts');
   await fs.mkdir(fontsTarget, { recursive: true });
 
-  for (const fileName of await fs.readdir(fontsSource)) {
-    if (!fileName.toLowerCase().endsWith('.ttf')) continue;
-    await fs.copyFile(path.join(fontsSource, fileName), path.join(fontsTarget, fileName));
+  // The TTF files live in a `TRUE TYPES` sub-folder, so walk the whole tree
+  // instead of only looking at the top level.
+  for (const fullPath of walkFiles(fontsSource)) {
+    if (path.extname(fullPath).toLowerCase() !== '.ttf') continue;
+    await fs.copyFile(fullPath, path.join(fontsTarget, path.basename(fullPath)));
   }
 
   const uniqueCount = new Set(Object.values(audioManifest)).size;
