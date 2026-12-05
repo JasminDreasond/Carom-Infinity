@@ -3,10 +3,10 @@ import { parseArgs } from 'node:util';
 export const USAGE = `Carom Infinity — Asset & Level Extractor
 
 Usage:
-  node src/index.js [build] [options]
-  node src/index.js mods list [dir] [options]
-  node src/index.js mods extract <file.red> [options]
-  node src/index.js mods pack <dir> [options]
+  carom-infinity-builder [build] [options]
+  carom-infinity-builder mods list [dir] [options]
+  carom-infinity-builder mods extract <file.red> [options]
+  carom-infinity-builder mods pack <dir> [options]
 
 Commands:
   build                 Build the game into web-ready assets (default).
@@ -37,7 +37,7 @@ Global options:
   -h, --help          Show this help.
 
 Environment:
-  RI_ROOT, RI_GAME, RI_EXTRACTED, RI_ASSETS, RI_OUT
+  RI_ROOT, RI_GAME, RI_EXTRACTED, RI_ASSETS, RI_OUT, RI_DATA, RI_CLEAN
 
 Precedence: CLI > environment > ricochet.config.json > defaults.
 

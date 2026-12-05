@@ -233,7 +233,11 @@ export async function buildQuestsAndLevels(config) {
       rounds,
     };
 
-    await fs.writeFile(path.join(levelsOut, `${slug}.json`), JSON.stringify(packData, null, 2), 'utf8');
+    await fs.writeFile(
+      path.join(levelsOut, `${slug}.json`),
+      JSON.stringify(packData, null, 2),
+      'utf8',
+    );
 
     packs.push({
       key: levelKey,

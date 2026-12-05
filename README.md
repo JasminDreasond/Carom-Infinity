@@ -38,6 +38,13 @@ npm run build --game "/path/to/game"
 Or copy `ricochet.config.example.json` to `ricochet.config.json` and set `game`
 once, then just run `npm run build`.
 
+When installed as a dependency, the same CLI is exposed as the
+`carom-infinity-builder` binary:
+
+```sh
+npx carom-infinity-builder --game "/path/to/game"
+```
+
 ### Options
 
 | Flag                 | Description                                               |
@@ -67,13 +74,13 @@ assets. The CLI can list, unpack and repack them.
 
 ```sh
 # List every mod in a folder, with file counts and sizes.
-node src/index.js mods list "/path/to/game"
+npx carom-infinity-builder mods list "/path/to/game"
 
 # Unpack a mod so you can edit it.
-node src/index.js mods extract MyMod.red -o MyMod
+npx carom-infinity-builder mods extract MyMod.red -o MyMod
 
 # Repack it once you are done.
-node src/index.js mods pack MyMod -o MyMod.red --force
+npx carom-infinity-builder mods pack MyMod -o MyMod.red --force
 ```
 
 | Command               | Description                                                                                            |
@@ -118,22 +125,22 @@ Every remaining Reflexive text format is exposed by a catch-all builder that
 parses the document with the shared Reflexive parser and emits it as JSON,
 keyed by its path relative to `Resources/`:
 
-| Builder         | Files                        | Output                        |
-| :-------------- | :--------------------------- | :---------------------------- |
-| `overlays`      | `*.foo`                  | `data/overlays.json`       |
-| `particles`     | `*.PGen`                 | `data/particles.json`      |
-| `particle-systems` | `*.ParticleSystem.txt` | `data/particle_systems.json` |
-| `window-skins`  | `*.JWindowSkin`              | `data/window_skins.json`      |
-| `achievements`  | `*.Achievement.txt`          | `data/achievements.json`      |
-| `mascot`        | `*.Animation.txt`            | `data/mascot_animations.json` |
-| `audio-groups`  | `*.Audio.txt`                | `data/audio_groups.json`      |
-| `fonts`         | `*.font.txt`                 | `data/fonts.json`             |
-| `game-types`    | `*.GameType.txt`             | `data/game_types.json`        |
-| `tutorials`     | `*.Tutorial.txt`             | `data/tutorials.json`         |
-| `ship-controls` | `*.ShipControlMethod.txt`    | `data/ship_controls.json`     |
-| `ui-options`    | `*.Object.txt`               | `data/ui_options.json`        |
-| `textures`      | `*.txt` (`CStandAloneFrame`) | `data/textures.json`          |
-| `modules`       | `*.modinfo`, `*.modDB`       | `data/modules.json`           |
+| Builder            | Files                        | Output                        |
+| :----------------- | :--------------------------- | :---------------------------- |
+| `overlays`         | `*.foo`                      | `data/overlays.json`          |
+| `particles`        | `*.PGen`                     | `data/particles.json`         |
+| `particle-systems` | `*.ParticleSystem.txt`       | `data/particle_systems.json`  |
+| `window-skins`     | `*.JWindowSkin`              | `data/window_skins.json`      |
+| `achievements`     | `*.Achievement.txt`          | `data/achievements.json`      |
+| `mascot`           | `*.Animation.txt`            | `data/mascot_animations.json` |
+| `audio-groups`     | `*.Audio.txt`                | `data/audio_groups.json`      |
+| `fonts`            | `*.font.txt`                 | `data/fonts.json`             |
+| `game-types`       | `*.GameType.txt`             | `data/game_types.json`        |
+| `tutorials`        | `*.Tutorial.txt`             | `data/tutorials.json`         |
+| `ship-controls`    | `*.ShipControlMethod.txt`    | `data/ship_controls.json`     |
+| `ui-options`       | `*.Object.txt`               | `data/ui_options.json`        |
+| `textures`         | `*.txt` (`CStandAloneFrame`) | `data/textures.json`          |
+| `modules`          | `*.modinfo`, `*.modDB`       | `data/modules.json`           |
 
 ## Validation
 
