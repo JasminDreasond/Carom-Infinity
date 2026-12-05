@@ -1,0 +1,82 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+import { blogger, style, symbols } from '../../../logger.js';
+import { walkFiles } from '../../utils/fs-utils.js';
+import { isScc, parseScc } from '../../utils/scc.js';
+
+/**
+ * @typedef {import('../../cli.js').CliOptions} CliOptions
+ */
+
+/**
+ * @param {string} target
+ * @returns {Promise<boolean>} `true` when `target` is a directory.
+ */
+async function isDirectory(target) {
+  const stats = await fs.stat(target).catch(() => null);
+  return stats !== null && stats.isDirectory();
+}
+
+/**
+ * Expands the CLI path into the list of `.scc` files it points at.
+ *
+ * @param {string} target Absolute file or directory path.
+ * @returns {Promise<string[]>}
+ */
+async function collectFiles(target) {
+  if (!(await isDirectory(target))) return [target];
+
+  return walkFiles(target).filter((file) => path.extname(file).toLowerCase() === '.scc');
+}
+
+/**
+ * Decodes one or more `vssver2.scc` files and prints (or writes) the result.
+ *
+ * @param {CliOptions} cli
+ * @returns {Promise<void>}
+ * @throws {Error} When the path is missing or no `.scc` file can be decoded.
+ */
+export async function runScc(cli) {
+  const source = cli.positionals[0];
+
+  if (source === undefined) {
+    throw new Error('scc requires the path to a .scc file or folder.');
+  }
+
+  const target = path.resolve(cli.root ?? process.cwd(), source);
+  const files = await collectFiles(target);
+
+  if (files.length === 0) {
+    throw new Error(`No .scc files found in ${target}`);
+  }
+
+  /** @type {Record<string, unknown>} */
+  const output = {};
+
+  for (const file of files) {
+    const buffer = await fs.readFile(file);
+
+    if (!isScc(buffer)) {
+      throw new Error(`Not a Visual SourceSafe .scc file: ${file}`);
+    }
+
+    const key = files.length === 1 && !(await isDirectory(target)) ? path.basename(file) : file;
+    output[key] = parseScc(buffer);
+  }
+
+  const payload = files.length === 1 ? Object.values(output)[0] : output;
+  const json = JSON.stringify(payload, null, 2);
+
+  if (cli.out !== undefined) {
+    const destination = path.resolve(cli.root ?? process.cwd(), cli.out);
+    await fs.mkdir(path.dirname(destination), { recursive: true });
+    await fs.writeFile(destination, `${json}\n`, 'utf8');
+    blogger.log(
+      `${style.green(symbols.success)} Wrote ${style.bold(String(files.length))} .scc file(s) to ${style.gray(destination)}`,
+    );
+    return;
+  }
+
+  console.log(json);
+}

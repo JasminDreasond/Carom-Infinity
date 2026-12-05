@@ -36,7 +36,17 @@ export async function copyAudioAndFonts(config) {
     const targetRoot = path.join(config.outDir, folder.toLowerCase());
 
     await fs.rm(targetRoot, { recursive: true, force: true });
-    await fs.cp(sourceRoot, targetRoot, { recursive: true });
+
+    // Copy the audio files one by one so the `vssver2.scc` source-control
+    // indexes (handled by the `scc` builder) are not copied verbatim.
+    for (const fullPath of walkFiles(sourceRoot)) {
+      if (path.extname(fullPath).toLowerCase() === '.scc') continue;
+
+      const relative = toPosixRelative(sourceRoot, fullPath);
+      const target = path.join(targetRoot, relative);
+      await fs.mkdir(path.dirname(target), { recursive: true });
+      await fs.copyFile(fullPath, target);
+    }
 
     for (const fullPath of walkFiles(targetRoot)) {
       if (!AUDIO_EXTENSIONS.has(path.extname(fullPath).toLowerCase())) continue;

@@ -99,6 +99,36 @@ npx carom-infinity-builder mods pack MyMod -o MyMod.red --force
 | `--force`            | Overwrite the output when it already exists.     |
 | `--json`             | Print machine-readable JSON (`mods list` only).  |
 
+## Decoding `.scc` files
+
+Every asset folder ships a `vssver2.scc` file. Despite the extension they are
+not Visual SourceSafe databases: they are a tiny little-endian index with the
+original source-control root (`$/Ricochet Infinity/Game/Data/...`) followed by
+one entry per file that used to live in that folder. The `scc` builder decodes
+them into `data/scc.json`, and the same parser is exposed as a standalone
+command:
+
+```sh
+# Decode a single file and print it as JSON.
+npx carom-infinity-builder scc extracted/assets/Music/Alien/vssver2.scc
+
+# Decode every .scc below a folder into one JSON file.
+npx carom-infinity-builder scc extracted/assets --out scc.json
+```
+
+```text
+0x00  u16    magic      0x1234
+0x02  u16    version    always 1
+0x04  u32    signature  0x7e259eae
+0x08  u8[12] guid
+0x14  u32    unknown
+0x18  u32    unknown
+0x1c  u32    count      number of entries
+0x20  Entry[count]      count * 16 bytes (id, hash1, hash2, flags)
+      string root       NUL-terminated latin1
+      string names[]    count * NUL-terminated latin1
+```
+
 ## Pipeline
 
 1. **extract** — materialises the whole game into `extracted/` (cached; use
@@ -123,6 +153,8 @@ npx carom-infinity-builder mods pack MyMod -o MyMod.red --force
    `public/assets/movies/` and writes `data/movies.json`.
 10. **misc** — parses the loose `Credits.txt` / `Affiliate.txt` files into
     `data/misc.json`.
+11. **scc** — decodes every `vssver2.scc` source-control index into
+    `data/scc.json` (see below).
 
 Every remaining Reflexive text format is exposed by a catch-all builder that
 parses the document with the shared Reflexive parser and emits it as JSON,

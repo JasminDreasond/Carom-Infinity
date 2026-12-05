@@ -11,6 +11,9 @@ import { fileExists, stripExtension, toPosixRelative, walkFiles } from './fs-uti
 /** Every public asset URL emitted by the builders starts with this prefix. */
 const ASSET_PREFIX = 'assets/';
 
+/** Audio files copied verbatim into `public/assets` by the audio builder. */
+const AUDIO_EXTENSIONS = new Set(['.ogg', '.wav']);
+
 /**
  * @typedef {object} BrokenReference
  * @property {string} url Asset URL as written in the JSON manifest.
@@ -195,14 +198,14 @@ function buildMirrorRules(config) {
       label: 'music',
       source: path.join(config.assetsDir, 'Music'),
       output: path.join(config.outDir, 'music'),
-      extensions: null,
+      extensions: AUDIO_EXTENSIONS,
       mapOutput: samePath,
     },
     {
       label: 'sounds',
       source: path.join(config.assetsDir, 'Sounds'),
       output: path.join(config.outDir, 'sounds'),
-      extensions: null,
+      extensions: AUDIO_EXTENSIONS,
       mapOutput: samePath,
     },
     {

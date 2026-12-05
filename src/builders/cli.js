@@ -7,6 +7,7 @@ Usage:
   carom-infinity-builder mods list [dir] [options]
   carom-infinity-builder mods extract <file.red> [options]
   carom-infinity-builder mods pack <dir> [options]
+  carom-infinity-builder scc <file-or-dir> [options]
 
 Commands:
   build                 Build the game into web-ready assets (default).
@@ -14,6 +15,7 @@ Commands:
                         Defaults to the configured game folder.
   mods extract <file>   Unpack a .red mod into a folder.
   mods pack <dir>       Repack a folder into a .red mod.
+  scc <file-or-dir>     Decode vssver2.scc source-control index files.
 
 Build options:
   --game <path>       Path to the game install folder.
@@ -32,6 +34,10 @@ Mod options:
   --compression <m>   "stored" (default) or "deflate" when packing.
   --force             Overwrite the output when it already exists.
   --json              Print machine-readable JSON.
+
+SCC options:
+  -o, --out <path>    Write the decoded JSON here instead of stdout.
+  --json              Print machine-readable JSON (no banner).
 
 Global options:
   --root <path>       Project root (default: current working directory).
@@ -85,9 +91,18 @@ const MODS_OPTIONS = {
   json: { type: 'boolean', default: false },
 };
 
+/** @satisfies {import('node:util').ParseArgsOptionsConfig} */
+const SCC_OPTIONS = {
+  ...SHARED_OPTIONS,
+  out: { type: 'string', short: 'o' },
+  color: { type: 'boolean' },
+  'no-color': { type: 'boolean' },
+  json: { type: 'boolean', default: false },
+};
+
 /**
  * @typedef {object} CliOptions
- * @property {'build' | 'mods'} command
+ * @property {'build' | 'mods' | 'scc'} command
  * @property {string} [action] Mods sub-command: list, extract or pack.
  * @property {string[]} positionals
  * @property {string | undefined} root
@@ -112,11 +127,12 @@ const MODS_OPTIONS = {
  * @throws {Error} When the command line is invalid.
  */
 export function parseCli(argv) {
-  const command = argv[0] === 'mods' ? 'mods' : 'build';
-  const rest = command === 'mods' ? argv.slice(1) : argv;
+  const command = argv[0] === 'mods' ? 'mods' : argv[0] === 'scc' ? 'scc' : 'build';
+  const rest = command === 'build' ? argv : argv.slice(1);
 
   try {
     if (command === 'mods') return parseMods(rest);
+    if (command === 'scc') return parseSccCommand(rest);
 
     const { values } = parseArgs({
       args: rest,
@@ -185,6 +201,44 @@ function parseMods(argv) {
     only: undefined,
     compression: values.compression,
     force: values.force,
+    clean: undefined,
+    color: values['no-color'] === true ? false : values.color,
+    json: values.json,
+    list: false,
+    help: values.help,
+  };
+}
+
+/**
+ * @param {string[]} argv
+ * @returns {CliOptions}
+ * @throws {Error} When the scc command is missing its path argument.
+ */
+function parseSccCommand(argv) {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    strict: true,
+    options: SCC_OPTIONS,
+  });
+
+  if (positionals.length === 0) {
+    throw new Error(`scc requires the path to a .scc file or folder.\n\n${USAGE}`);
+  }
+
+  return {
+    command: 'scc',
+    action: undefined,
+    positionals,
+    root: values.root,
+    game: undefined,
+    extracted: undefined,
+    assets: undefined,
+    out: values.out,
+    data: undefined,
+    only: undefined,
+    compression: undefined,
+    force: false,
     clean: undefined,
     color: values['no-color'] === true ? false : values.color,
     json: values.json,

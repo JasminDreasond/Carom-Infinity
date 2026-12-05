@@ -19,6 +19,7 @@ import { parseCli, USAGE, LEGAL_NOTICE } from './cli.js';
 import { resolveConfig, assertConfig } from './config.js';
 import { extractGameData } from './utils/extract.js';
 import { runMods } from './mods/commands/mods.js';
+import { runScc } from './scc/commands/scc.js';
 import { buildSprites } from './json/sprites.js';
 import { buildBrickStyles } from './json/brick-styles.js';
 import { buildBackgrounds } from './json/backgrounds.js';
@@ -28,6 +29,7 @@ import { buildQuestsAndLevels } from './json/levels.js';
 import { copyAudioAndFonts } from './json/audio.js';
 import { buildMovies } from './json/movies.js';
 import { buildMisc } from './json/misc.js';
+import { buildScc } from './json/scc.js';
 import { createDocumentBuilders } from './json/documents.js';
 import { reportValidation } from './utils/validate.js';
 
@@ -50,6 +52,7 @@ const BUILDERS = [
   { name: 'audio', aliases: [], file: 'audio.json', run: copyAudioAndFonts },
   { name: 'movies', aliases: ['videos'], file: 'movies.json', run: buildMovies },
   { name: 'misc', aliases: ['credits'], file: 'misc.json', run: buildMisc },
+  { name: 'scc', aliases: ['source-control'], file: 'scc.json', run: buildScc },
   ...createDocumentBuilders(),
 ];
 
@@ -172,6 +175,11 @@ async function main() {
 
   if (cli.command === 'mods') {
     await runMods(cli);
+    return;
+  }
+
+  if (cli.command === 'scc') {
+    await runScc(cli);
     return;
   }
 
