@@ -1,6 +1,6 @@
 {
   "name": "carom-infinity",
-  "description": "Carom Infinity brings a retail game installation to the javascript — every archive unpacked, every texture decoded, everything exported as web-ready PNGs and JSON manifests.",
+  "description": "Carom Infinity dumps the game Ricochet Infinity — every archive unpacked, every texture decoded, everything exported as PNGs and JSON manifests into a local dump folder.",
   "version": "1.0.0",
   "private": true,
   "type": "module",
