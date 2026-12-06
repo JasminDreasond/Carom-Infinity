@@ -18,12 +18,31 @@ const NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 /** Rejects values such as `007`, which are identifiers, not numbers. */
 const LEADING_ZERO = /^[+-]?0\d/;
 
+/** Matches a plain integer, the only shape that can overflow a double. */
+const INTEGER = /^[+-]?\d+$/;
+
 /**
  * @param {string} value
  * @returns {boolean}
  */
 function isNumeric(value) {
   return NUMBER.test(value) && !LEADING_ZERO.test(value);
+}
+
+/**
+ * Converts a numeric string to a number, unless doing so would lose precision.
+ *
+ * Some game files (for example the `Start Time` of a saved round) store 64-bit
+ * integers that do not fit in a double. Converting them would silently corrupt
+ * the value, so they are kept as strings.
+ *
+ * @param {string} value
+ * @returns {number | undefined} The number, or `undefined` when it is unsafe.
+ */
+function toNumber(value) {
+  const numeric = Number(value);
+  if (INTEGER.test(value) && !Number.isSafeInteger(numeric)) return undefined;
+  return numeric;
 }
 
 /**
@@ -38,10 +57,13 @@ export function coerceScalar(value) {
 
   if (trimmed.includes(',')) {
     const parts = trimmed.split(',').map((part) => part.trim());
-    return parts.every(isNumeric) ? parts.map(Number) : value;
+    if (!parts.every(isNumeric)) return value;
+    const numbers = parts.map(toNumber);
+    return numbers.every((item) => item !== undefined) ? numbers : value;
   }
 
-  return isNumeric(trimmed) ? Number(trimmed) : value;
+  if (!isNumeric(trimmed)) return value;
+  return toNumber(trimmed) ?? value;
 }
 
 /**

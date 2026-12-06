@@ -124,3 +124,73 @@ export function parseReflexiveObjectText(text) {
     keys.length === 1 ? /** @type {ReflexiveNode} */ (roots[keys[0]]) : roots
   );
 }
+
+/**
+ * Serialises a parsed Reflexive tree back into the hierarchical text format.
+ *
+ * This is the inverse of {@link parseReflexiveObjectText}: every object becomes
+ * a `Key=ClassName` line followed by a braced block, arrays are written as
+ * repeated keys and scalars are written verbatim. The output uses one tab per
+ * nesting level and CRLF line endings, matching the retail `Stats.dat`.
+ *
+ * @param {ReflexiveNode} node Parsed tree, usually the root object.
+ * @param {{ indent?: string; eol?: string }} [options]
+ * @returns {string} Serialised document, terminated by a newline.
+ * @throws {TypeError} When `node` is not a plain object.
+ */
+export function stringifyReflexiveObjectText(node, options = {}) {
+  if (node === null || typeof node !== 'object' || Array.isArray(node)) {
+    throw new TypeError('stringifyReflexiveObjectText: "node" must be an object.');
+  }
+
+  const indent = options.indent ?? '\t';
+  const eol = options.eol ?? '\r\n';
+  /** @type {string[]} */
+  const lines = [];
+
+  /**
+   * @param {string} key
+   * @param {ReflexiveValue} value
+   * @param {number} depth
+   * @returns {void}
+   */
+  const emit = (key, value, depth) => {
+    const pad = indent.repeat(depth);
+
+    if (Array.isArray(value)) {
+      for (const item of value) emit(key, item, depth);
+      return;
+    }
+
+    if (value !== null && typeof value === 'object') {
+      // `__class__` may have been coerced to a number by `coerceTree` (e.g. the
+      // `Dynamic Properties=3` block), so stringify whatever is there.
+      const className = value.__class !== undefined ? String(value.__class__) : key;
+      lines.push(`${pad}${key}=${className}`);
+      lines.push(`${pad}{`);
+
+      for (const [childKey, childValue] of Object.entries(value)) {
+        if (childKey === '__class__') continue;
+        emit(childKey, childValue, depth + 1);
+      }
+
+      lines.push(`${pad}}`);
+      return;
+    }
+
+    lines.push(`${pad}${key}=${value === null || value === undefined ? '' : value}`);
+  };
+
+  const rootName = typeof node.__class__ === 'string' ? node.__class__ : 'CObject';
+  lines.push(rootName);
+  lines.push('{');
+
+  for (const [key, value] of Object.entries(node)) {
+    if (key === '__class__') continue;
+    emit(key, value, 1);
+  }
+
+  lines.push('}');
+
+  return lines.join(eol) + eol;
+}
