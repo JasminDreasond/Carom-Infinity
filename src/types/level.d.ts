@@ -39,8 +39,12 @@ interface LevelPackSummary {
 
 /**
  * The result of building quests and level packs.
+ *
+ * Every level pack is written to its own file (`levels/<slug>.json`), so the
+ * result is a flat map of `slug -> LevelPack` plus two bookkeeping entries:
+ * `quests` (the parsed `.Quest.txt` files) and `packs` (the summaries).
  */
-interface QuestAndLevelsResult {
+interface QuestAndLevelsResult extends Record<string, LevelPack | Record<string, Quest> | LevelPackSummary[]> {
   /** Every `.Quest.txt` file, keyed by file name. */
   quests: Record<string, Quest>;
   /** One entry per level pack. */

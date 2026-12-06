@@ -31,7 +31,7 @@ import { buildMovies } from './json/movies.js';
 import { buildMisc } from './json/misc.js';
 import { buildScc } from './json/scc.js';
 import { createDocumentBuilders } from './json/documents.js';
-import { writeManifestTree } from './utils/tree.js';
+import { removeLegacyManifest, writeManifestTree } from './utils/tree.js';
 import { reportValidation } from './utils/validate.js';
 
 /**
@@ -136,6 +136,7 @@ async function runBuild(cli) {
 
     const result = await builder.run(config);
     const tree = await writeManifestTree(join(config.dataDir, builder.dir), result);
+    await removeLegacyManifest(config.dataDir, builder.dir);
 
     logStep({
       index: index + 1,

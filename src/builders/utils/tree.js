@@ -1,4 +1,4 @@
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, rm, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 /**
@@ -108,4 +108,20 @@ export async function writeManifestTree(rootDir, entries) {
   }
 
   return { count: Object.keys(files).length, files };
+}
+
+/**
+ * Deletes the flat `<name>.json` manifest written by older builds.
+ *
+ * Earlier versions stored every entry of a builder in a single file
+ * (`data/backgrounds.json`). The tree layout replaces it with a folder
+ * (`data/backgrounds/`), so the stale file is removed to avoid two sources of
+ * truth.
+ *
+ * @param {string} dataDir Absolute path to the `data` folder.
+ * @param {string} name Builder folder name (e.g. `backgrounds`).
+ * @returns {Promise<void>}
+ */
+export async function removeLegacyManifest(dataDir, name) {
+  await unlink(join(dataDir, `${name}.json`)).catch(() => {});
 }

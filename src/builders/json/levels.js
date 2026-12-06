@@ -128,7 +128,8 @@ export async function buildQuestsAndLevels(config) {
   const totalRounds = packs.reduce((sum, pack) => sum + pack.roundCount, 0);
   blogger.log(`Parsed ${packs.length} level packs (${totalRounds} total rounds).`);
 
-  // `quests` and `packs` live next to the per-pack files so a single folder
-  // holds everything the level browser needs.
-  return { ...levels, quests, packs };
+  // `_quests` and `_packs` are indexes, not level packs: the leading
+  // underscore keeps them apart from the per-pack files (and out of the item
+  // count) while a single folder still holds everything the level browser needs.
+  return { ...levels, _quests: quests, _packs: packs };
 }

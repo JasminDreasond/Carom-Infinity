@@ -1,5 +1,5 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
-import { join, posix, extname, sep } from 'node:path';
+import { basename, join, posix, extname, sep } from 'node:path';
 
 import { blogger, style, symbols } from '../../logger.js';
 import { fileExists, stripExtension, toPosixRelative, walkFiles } from './fs-utils.js';
@@ -64,6 +64,7 @@ async function isEmptyFile(target) {
  * @typedef {object} ValidationReport
  * @property {number} dataFiles Number of JSON manifests inspected.
  * @property {number} references Number of asset URLs found.
+ * @property {number} uniqueAssets Number of distinct asset files referenced.
  * @property {BrokenReference[]} missing References that do not resolve to a file.
  * @property {string[]} orphans Files under `dump/assets` never referenced.
  * @property {LevelStats} levels Level pack and round counters.
@@ -154,9 +155,12 @@ async function countItems(dataDir) {
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
 
-    const count = walkFiles(join(dataDir, entry.name)).filter((file) =>
-      file.toLowerCase().endsWith('.json'),
-    ).length;
+    // Files whose name starts with `_` are indexes (e.g. `levels/_quests.json`),
+    // not manifest entries, so they are not counted.
+    const count = walkFiles(join(dataDir, entry.name)).filter((file) => {
+      if (!file.toLowerCase().endsWith('.json')) return false;
+      return !basename(file).startsWith('_');
+    }).length;
 
     counts.push({ file: entry.name, count });
   }
@@ -361,7 +365,16 @@ export async function validateAssets(config) {
   const items = await countItems(config.dataDir);
   const coverage = await checkCoverage(config);
 
-  return { dataFiles: dataFiles.length, references, missing, orphans, levels, items, coverage };
+  return {
+    dataFiles: dataFiles.length,
+    references,
+    uniqueAssets: referenced.size,
+    missing,
+    orphans,
+    levels,
+    items,
+    coverage,
+  };
 }
 
 /**
@@ -375,7 +388,8 @@ export async function reportValidation(config) {
 
   blogger.log(style.bold(style.cyan('Validation')));
   blogger.log(
-    `  ${style.gray(symbols.bullet)} ${report.references} asset reference(s) across ${report.dataFiles} JSON file(s)`,
+    `  ${style.gray(symbols.bullet)} ${report.references} asset reference(s) to ` +
+      `${report.uniqueAssets} file(s) across ${report.dataFiles} JSON file(s)`,
   );
 
   if (report.missing.length === 0) {
