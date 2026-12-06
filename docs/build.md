@@ -205,6 +205,10 @@ Items registered per manifest (23 file(s)):
 
 ## Output
 
+The build writes everything into a single `dump/` folder at the project root
+(override it with `--out` / `--data`). Treat it as a disposable dump of your own
+installation: it is regenerated from scratch and never committed.
+
 ```
 extracted/
   assets/        Contents of data.dat
@@ -227,7 +231,7 @@ Because `extracted/` is only a scratch folder, the build deletes it once every
 builder has finished. Pass `--no-clean` (or set `"clean": false` in
 `ricochet.config.json`) to keep it around for inspection.
 
-Everything under `dump/assets` is derived from your own game installation and
-is therefore **copyrighted material that must not be committed or redistributed**.
+Everything under `dump/` is derived from your own game installation and is
+therefore **copyrighted material that must not be committed or redistributed**.
 Both `dump/` and `extracted/` are already listed in `.gitignore` — keep it that
 way.
