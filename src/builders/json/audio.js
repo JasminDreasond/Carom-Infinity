@@ -57,7 +57,6 @@ export async function copyAudioAndFonts(config) {
 
       audioManifest[`${folder}/${key}`] = url;
       audioManifest[key] = url;
-      audioManifest[key.toLowerCase()] = url;
     }
   }
 

@@ -52,10 +52,7 @@ export async function buildMovies(config) {
     await copyFile(fullPath, target);
 
     const key = stripExtension(relative);
-    const url = `assets/movies/${relative}`;
-
-    manifest[key] = url;
-    manifest[key.toLowerCase()] = url;
+    manifest[key] = `assets/movies/${relative}`;
   }
 
   const count = new Set(Object.values(manifest)).size;

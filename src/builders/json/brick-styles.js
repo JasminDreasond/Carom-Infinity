@@ -98,9 +98,8 @@ export async function buildBrickStyles(config) {
     };
 
     styles[key] = item;
-    styles[key.toLowerCase()] = item;
   }
 
-  blogger.log(`Parsed ${Object.keys(styles).length / 2} .BrickStyleSheet definitions.`);
+  blogger.log(`Parsed ${Object.keys(styles).length} .BrickStyleSheet definitions.`);
   return styles;
 }

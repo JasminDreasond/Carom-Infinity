@@ -158,7 +158,6 @@ export async function buildSprites(config) {
     }
 
     manifest[logicalKeyNoExt] = entry;
-    manifest[logicalKeyNoExt.toLowerCase()] = entry;
     count += 1;
   }
 
