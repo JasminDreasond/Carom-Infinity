@@ -136,6 +136,28 @@ their `__class__`, repeated keys become arrays and numeric values are converted
 to numbers. Integers that would lose precision as a double (such as the saved
 `Start Time`) are kept as strings.
 
+## Converting `.RicochetI` / `.Ricochet` levels
+
+Level packs (`.RicochetI`) and single rounds (`.Ricochet`) use the same
+container as `Stats.dat`: a 9-byte header followed by a zlib stream with the
+hierarchical `Key=Value` text. Some files ship as plain text instead, and the
+command detects both transparently.
+
+```sh
+# Decode a level pack into JSON (stdout by default).
+npx carom-infinity-builder ricochet decode "extracted/game/Rounds/Choices.RicochetI" -o choices.json
+
+# Rebuild the binary level pack from the JSON.
+npx carom-infinity-builder ricochet encode choices.json -o Choices.RicochetI
+
+# Emit plain text instead of a compressed container.
+npx carom-infinity-builder ricochet encode choices.json -o Choices.RicochetI --no-compress
+```
+
+> The JSON mirrors the shape used by the other builders: nested objects keep
+their `__class__`, repeated keys become arrays and numeric values are converted
+to numbers. Integers that would lose precision as a double are kept as strings.
+
 ## Pipeline
 
 1. **extract** — materialises the whole game into `extracted/` (cached; use

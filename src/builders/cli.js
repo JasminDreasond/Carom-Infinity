@@ -10,6 +10,8 @@ Usage:
   carom-infinity-builder scc <file-or-dir> [options]
   carom-infinity-builder stats decode <file.dat> [options]
   carom-infinity-builder stats encode <file.json> [options]
+  carom-infinity-builder ricochet decode <file> [options]
+  carom-infinity-builder ricochet encode <file.json> [options]
 
 Commands:
   build                 Build the game into web-ready assets (default).
@@ -20,6 +22,8 @@ Commands:
   scc <file-or-dir>     Decode vssver2.scc source-control index files.
   stats decode <file>   Convert a Stats.dat profile into JSON.
   stats encode <file>   Convert a JSON profile back into Stats.dat.
+  ricochet decode <f>   Convert a .RicochetI/.Ricochet level file into JSON.
+  ricochet encode <f>   Convert a JSON level file back into .RicochetI.
 
 Build options:
   --game <path>       Path to the game install folder.
@@ -53,6 +57,11 @@ SCC options:
 Stats options:
   -o, --out <path>    Output file (default: stdout for decode, <name>.dat for
                       encode).
+
+Ricochet options:
+  -o, --out <path>    Output file (default: stdout for decode, <name>.RicochetI
+                      for encode).
+  --no-compress       Write plain text instead of a compressed container.
 
 Global options:
   --root <path>       Project root (default: current working directory).
@@ -130,9 +139,19 @@ const STATS_OPTIONS = {
   'no-color': { type: 'boolean' },
 };
 
+/** @satisfies {import('node:util').ParseArgsOptionsConfig} */
+const RICOCHET_OPTIONS = {
+  ...SHARED_OPTIONS,
+  out: { type: 'string', short: 'o' },
+  compress: { type: 'boolean' },
+  'no-compress': { type: 'boolean' },
+  color: { type: 'boolean' },
+  'no-color': { type: 'boolean' },
+};
+
 /**
  * @typedef {object} CliOptions
- * @property {'build' | 'mods' | 'scc' | 'stats'} command
+ * @property {'build' | 'mods' | 'scc' | 'stats' | 'ricochet'} command
  * @property {string} [action] Mods/stats sub-command.
  * @property {string[]} positionals
  * @property {string | undefined} root
@@ -151,6 +170,7 @@ const STATS_OPTIONS = {
  * @property {boolean | undefined} clean
  * @property {boolean | undefined} color
  * @property {boolean} json
+ * @property {boolean} [compress]
  * @property {boolean} list
  * @property {boolean} help
  */
@@ -177,13 +197,14 @@ function resolveMode(values) {
  * @throws {Error} When the command line is invalid.
  */
 export function parseCli(argv) {
-  const command = ['mods', 'scc', 'stats'].includes(argv[0]) ? argv[0] : 'build';
+  const command = ['mods', 'scc', 'stats', 'ricochet'].includes(argv[0]) ? argv[0] : 'build';
   const rest = command === 'build' ? argv : argv.slice(1);
 
   try {
     if (command === 'mods') return parseMods(rest);
     if (command === 'scc') return parseSccCommand(rest);
     if (command === 'stats') return parseStatsCommand(rest);
+    if (command === 'ricochet') return parseRicochetCommand(rest);
 
     const { values } = parseArgs({
       args: rest,
@@ -357,6 +378,59 @@ function parseStatsCommand(argv) {
     clean: undefined,
     color: values['no-color'] === true ? false : values.color,
     json: false,
+    list: false,
+    help: values.help,
+  };
+}
+
+/**
+ * @param {string[]} argv
+ * @returns {CliOptions}
+ * @throws {Error} When the ricochet sub-command is missing or invalid.
+ */
+function parseRicochetCommand(argv) {
+  const action = argv[0];
+
+  if (action === undefined || action.startsWith('-')) {
+    throw new Error(`ricochet requires a sub-command: decode or encode.\n\n${USAGE}`);
+  }
+
+  if (!['decode', 'encode'].includes(action)) {
+    throw new Error(`Unknown ricochet sub-command: ${action}\n\n${USAGE}`);
+  }
+
+  const { values, positionals } = parseArgs({
+    args: argv.slice(1),
+    allowPositionals: true,
+    strict: true,
+    options: RICOCHET_OPTIONS,
+  });
+
+  if (positionals.length === 0) {
+    throw new Error(`ricochet ${action} requires the path to a file.\n\n${USAGE}`);
+  }
+
+  return {
+    command: 'ricochet',
+    action,
+    positionals,
+    root: values.root,
+    game: undefined,
+    extracted: undefined,
+    assets: undefined,
+    dump: undefined,
+    out: values.out,
+    data: undefined,
+    zip: undefined,
+    mode: undefined,
+    only: undefined,
+    skipMovies: false,
+    compression: undefined,
+    force: false,
+    clean: undefined,
+    color: values['no-color'] === true ? false : values.color,
+    json: false,
+    compress: values['no-compress'] === true ? false : values.compress,
     list: false,
     help: values.help,
   };

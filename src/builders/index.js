@@ -21,6 +21,7 @@ import { extractGameData } from './utils/extract.js';
 import { runMods } from './mods/commands/mods.js';
 import { runScc } from './scc/commands/scc.js';
 import { runStats } from './stats/commands/stats.js';
+import { runRicochet } from './ricochet/commands/ricochet.js';
 import { buildSprites } from './json/sprites.js';
 import { buildBrickStyles } from './json/brick-styles.js';
 import { buildBackgrounds } from './json/backgrounds.js';
@@ -217,6 +218,11 @@ async function main() {
 
   if (cli.command === 'stats') {
     await runStats(cli);
+    return;
+  }
+
+  if (cli.command === 'ricochet') {
+    await runRicochet(cli);
     return;
   }
 
