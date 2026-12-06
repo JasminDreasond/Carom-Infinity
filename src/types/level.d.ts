@@ -1,156 +1,56 @@
-/**
- * A single brick inside a round.
- */
-interface RawBrick {
-  __class__?: string;
-  'Brick ID'?: string;
-  'Brick Position'?: string;
-  'Style Sheet'?: string;
-  'Scale X'?: string;
-  'Scale Y'?: string;
-  Rotate?: string;
-  Tint?: string;
-  Name?: string;
-  PlugIns?: Record<string, unknown>;
-}
+/// <reference path="./reflexive.d.ts" />
 
 /**
- * A single round (level) inside a level pack.
- */
-interface RawRound {
-  __class__?: string;
-  'Display Name'?: string;
-  Author?: string;
-  Source?: string;
-  'Background Type'?: string;
-  'Canvas Color'?: string;
-  'Blank Background Color'?: string;
-  'Note 1'?: string;
-  'Note 2'?: string;
-  'Note 3'?: string;
-  'Note 4'?: string;
-  'Note 5'?: string;
-  [note: `Note ${number}`]: string | undefined;
-  Bricks?: { Brick?: RawBrick | RawBrick[] };
-}
-
-/**
- * A `.RicochetI` level pack (or a single-round brick layout).
- */
-interface RawLevelFile extends RawRound {
-  Description?: string;
-  'Round List'?: { Round?: RawRound | RawRound[] };
-}
-
-/**
- * A parsed brick inside a round.
- */
-interface RoundBrick {
-  id: number;
-  class: string;
-  name: string;
-  x: number;
-  y: number;
-  style: string;
-  scaleX: number;
-  scaleY: number;
-  rotate: number;
-  tint: number[];
-  plugins: Record<string, unknown> | null;
-  extra: Record<string, unknown>;
-}
-
-/**
- * A parsed round (level).
- */
-interface Round {
-  index: number;
-  name: string;
-  author: string;
-  notes: string[];
-  source: string;
-  background: string;
-  canvasColor: string;
-  blankColor: string;
-  bricks: RoundBrick[];
-}
-
-/**
- * A parsed level pack.
+ * A level pack, as written to `data/levels/<slug>.json`.
+ *
+ * `rounds` keeps the raw Reflexive tree of every round, in file order, so the
+ * original keys, values and their order are preserved.
  */
 interface LevelPack {
+  /** Path relative to `Resources/Rounds/`, without the extension. */
   key: string;
+  /** URL-safe identifier derived from {@link key}. */
   slug: string;
+  /** File name without its extension. */
   name: string;
+  /** Raw rounds, in file order. */
+  rounds: ReflexiveObject[];
+}
+
+/**
+ * A level pack as listed in `quests.json` (rounds replaced by their names).
+ */
+interface LevelPackSummary {
+  /** Path relative to `Resources/Rounds/`, without the extension. */
+  key: string;
+  /** URL-safe identifier derived from {@link key}. */
+  slug: string;
+  /** File name without its extension. */
+  name: string;
+  /** Pack author, as declared by the file. */
   author: string;
+  /** Pack description, as declared by the file. */
   description: string;
+  /** Number of rounds in the pack. */
   roundCount: number;
-  rounds: Round[];
-}
-
-/**
- * A parsed planet inside a quest.
- */
-interface Planet {
-  name: string;
-  description: string;
-  roundSet: string;
-  slug: string;
-  difficulty: number;
-  smallImage: string;
-  medImage: string;
-  largeImage: string;
-  environments: string[];
-}
-
-/**
- * A parsed quest.
- */
-interface Quest {
-  file: string;
-  questId: number;
-  description: string;
-  image: string;
-  planets: Planet[];
+  /** Display name of every round, in file order. */
+  roundNames: string[];
 }
 
 /**
  * The result of building quests and level packs.
  */
 interface QuestAndLevelsResult {
-  quests: Quest[];
-  packs: Array<Omit<LevelPack, 'rounds'> & { roundNames: string[] }>;
+  /** Every `.Quest.txt` file, keyed by file name. */
+  quests: Record<string, Quest>;
+  /** One entry per level pack. */
+  packs: LevelPackSummary[];
 }
 
 /**
- * `Environments` block of a quest planet.
+ * A parsed `.Quest.txt` file.
+ *
+ * The raw Reflexive tree is kept verbatim (key order included); only numeric
+ * values are converted.
  */
-interface RawPlanetEnvironments {
-  Environment?: string | string[];
-}
-
-/**
- * A single planet inside a `.Quest.txt` file.
- */
-interface RawPlanet {
-  __class__?: string;
-  'Round Set'?: string;
-  'Display Name'?: string;
-  Description?: string;
-  Difficulty?: string;
-  'Small Planet Image'?: string;
-  'Medium Planet Image'?: string;
-  'Large Planet Image'?: string;
-  Environments?: RawPlanetEnvironments;
-}
-
-/**
- * A `.Quest.txt` file.
- */
-interface RawQuest {
-  __class__?: string;
-  'Quest ID'?: string;
-  Description?: string;
-  'Quest Image'?: string;
-  Planets?: { Planet?: RawPlanet | RawPlanet[] };
-}
+type Quest = ReflexiveObject;

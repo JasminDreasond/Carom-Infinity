@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { blogger } from '../../logger.js';
+import { coerceTree } from '../utils/coerce.js';
 import { stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js';
 import { parseReflexiveObjectText } from '../utils/reflexive.js';
 
@@ -10,6 +11,11 @@ import { parseReflexiveObjectText } from '../utils/reflexive.js';
  */
 
 /**
+ * Parses every `.Background` file into its raw Reflexive tree.
+ *
+ * The tree mirrors the source file: keys keep their original name and order and
+ * only numeric values are converted (see {@link coerceTree}).
+ *
  * @param {BuildConfig} config
  * @returns {Promise<Record<string, Background>>}
  * @throws {TypeError} When `config` is not a valid build configuration.
@@ -33,24 +39,8 @@ export async function buildBackgrounds(config) {
 
     const key = stripExtension(toPosixRelative(resourcesRoot, fullPath));
     const text = await readFile(fullPath, 'latin1');
-    const object = /** @type {Record<string, any>} */ (parseReflexiveObjectText(text));
-    const music = object['Music Tracks'];
-    const hasMusic = music !== null && typeof music === 'object';
 
-    /** @type {Background} */
-    const entry = {
-      key,
-      backgroundImage: object['Background Image'] ?? '',
-      midgroundImage: object['Midground Image'] ?? '',
-      foregroundImage: object['Foreground Image'] ?? '',
-      music: hasMusic ? (music['Full Mix Song'] ?? '') : '',
-      ambient: hasMusic ? (music['Ambient Song'] ?? '') : '',
-      shadowOffset: object['Shadow Offset'] ?? '10,10',
-      spriteGenerators: object['Sprite Generators'] ?? {},
-      exampleBrick: object['Example Brick Sequence'] ?? '',
-    };
-
-    backgrounds[key] = entry;
+    backgrounds[key] = /** @type {Background} */ (coerceTree(parseReflexiveObjectText(text)));
   }
 
   blogger.log(`Parsed ${Object.keys(backgrounds).length} .Background definitions.`);

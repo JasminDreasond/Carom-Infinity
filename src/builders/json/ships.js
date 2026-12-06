@@ -2,6 +2,8 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { blogger } from '../../logger.js';
+import { coerceTree } from '../utils/coerce.js';
+import { fileExists } from '../utils/fs-utils.js';
 import { parseReflexiveObjectText } from '../utils/reflexive.js';
 
 /**
@@ -11,8 +13,13 @@ import { parseReflexiveObjectText } from '../utils/reflexive.js';
 const SHIP_SUFFIX = '.PlayerShipStyleSheet.txt';
 
 /**
+ * Parses every selectable player ship into its raw Reflexive tree.
+ *
+ * The tree mirrors the source file: keys keep their original name and order and
+ * only numeric values are converted (see {@link coerceTree}).
+ *
  * @param {BuildConfig} config
- * @returns {Promise<Ship[]>}
+ * @returns {Promise<Record<string, Ship>>}
  * @throws {TypeError} When `config` is not a valid build configuration.
  */
 export async function buildShips(config) {
@@ -25,33 +32,25 @@ export async function buildShips(config) {
 
   const shipRoot = join(config.assetsDir, 'Resources', 'Player Ship', 'Selectable Player Ships');
 
-  const entries = await readdir(shipRoot);
+  /** @type {Record<string, Ship>} */
+  const ships = {};
 
-  /** @type {Ship[]} */
-  const ships = [];
+  if (!(await fileExists(shipRoot))) {
+    blogger.log('No selectable player ships found.');
+    return ships;
+  }
+
+  const entries = await readdir(shipRoot);
 
   for (const fileName of entries.sort()) {
     if (!fileName.endsWith(SHIP_SUFFIX)) continue;
 
     const key = fileName.slice(0, -SHIP_SUFFIX.length);
     const text = await readFile(join(shipRoot, fileName), 'latin1');
-    const object = /** @type {Record<string, any>} */ (parseReflexiveObjectText(text));
 
-    let specialties = object['Ship Specialty Power-Ups']?.['Ship Specialty Power-Up'] ?? [];
-    if (typeof specialties === 'string') specialties = [specialties];
-
-    ships.push({
-      key,
-      name: key.replace(' Player Ship', ''),
-      sequence: object['Ship Sequence'] ?? `Player Ship/Selectable Player Ships/${key}`,
-      bigSequence: `Player Ship/Main Menu Ships/Big ${key}`,
-      iconSequence: `Player Ship/Main Menu Ships/Icon ${key}`,
-      largerEngines: Number.parseInt(object['Ship Has Larger Engines'] ?? 0, 10) || 0,
-      specialties,
-      description: object['Ship Specialty Description'] ?? '',
-    });
+    ships[key] = /** @type {Ship} */ (coerceTree(parseReflexiveObjectText(text)));
   }
 
-  blogger.log(`Parsed ${ships.length} selectable player ships.`);
+  blogger.log(`Parsed ${Object.keys(ships).length} selectable player ships.`);
   return ships;
 }

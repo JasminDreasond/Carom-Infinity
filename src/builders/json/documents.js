@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { blogger, logInfo } from '../../logger.js';
+import { coerceTree } from '../utils/coerce.js';
 import { toPosixRelative, walkFiles } from '../utils/fs-utils.js';
 import { parseReflexiveObjectText } from '../utils/reflexive.js';
 
@@ -210,7 +211,7 @@ export async function buildDocuments(config, type) {
       const key = relative.slice(0, relative.length - suffix.length);
 
       const text = await readFile(fullPath, 'latin1');
-      const data = /** @type {Record<string, any>} */ (parseReflexiveObjectText(text));
+      const data = /** @type {ReflexiveObject} */ (coerceTree(parseReflexiveObjectText(text)));
 
       if (data === null || typeof data !== 'object' || Object.keys(data).length === 0) continue;
 

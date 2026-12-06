@@ -1,8 +1,9 @@
 import { readFile } from 'node:fs/promises';
-import { join, basename } from 'node:path';
+import { join } from 'node:path';
 
 import { blogger } from '../../logger.js';
-import { stripExtension, walkFiles } from '../utils/fs-utils.js';
+import { coerceTree } from '../utils/coerce.js';
+import { stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js';
 import { parseReflexiveObjectText } from '../utils/reflexive.js';
 
 /**
@@ -10,6 +11,11 @@ import { parseReflexiveObjectText } from '../utils/reflexive.js';
  */
 
 /**
+ * Parses every `.PowerUp` file into its raw Reflexive tree.
+ *
+ * The tree mirrors the source file: keys keep their original name and order and
+ * only numeric values are converted (see {@link coerceTree}).
+ *
  * @param {BuildConfig} config
  * @returns {Promise<Record<string, PowerUp>>}
  * @throws {TypeError} When `config` is not a valid build configuration.
@@ -30,28 +36,10 @@ export async function buildPowerUps(config) {
   for (const fullPath of walkFiles(powerUpRoot)) {
     if (!fullPath.toLowerCase().endsWith('.powerup')) continue;
 
-    const key = stripExtension(basename(fullPath));
+    const key = stripExtension(toPosixRelative(powerUpRoot, fullPath));
     const text = await readFile(fullPath, 'latin1');
-    const object = /** @type {Record<string, any>} */ (parseReflexiveObjectText(text));
 
-    /** @type {PowerUp} */
-    const item = {
-      key,
-      class: object.__class__ ?? '',
-      name: object.Name ?? key,
-      specialtyName: object['Specialty Name'] ?? '',
-      description: object.Description ?? '',
-      sequence: object['Primary Sequence'] ?? `Power Ups/${key}`,
-      sound: object['Activation Sound'] ?? '',
-      karma: object['Karma Type'] ?? 'Good Effect',
-      score: Math.trunc(Number.parseFloat(object['Collection Score'] ?? 200) || 200),
-      dropSpeed: Number.parseFloat(object['Drop Speed'] ?? 100) || 100,
-      weight: Number.parseFloat(object['Occurrence Frequency Weighting'] ?? 1) || 1,
-      cheat: object['Cheat Code'] ?? '',
-      raw: object,
-    };
-
-    powerUps[key] = item;
+    powerUps[key] = /** @type {PowerUp} */ (coerceTree(parseReflexiveObjectText(text)));
   }
 
   blogger.log(`Parsed ${Object.keys(powerUps).length} .PowerUp definitions.`);

@@ -1,27 +1,10 @@
-/**
- * A parsed background.
- */
-interface Background {
-  key: string;
-  backgroundImage: string;
-  midgroundImage: string;
-  foregroundImage: string;
-  music: string;
-  ambient: string;
-  shadowOffset: string;
-  spriteGenerators: Record<string, any>;
-  exampleBrick: string;
-}
+/// <reference path="./reflexive.d.ts" />
 
 /**
- * A `.Background` definition.
+ * A parsed `.Background` definition.
+ *
+ * The raw Reflexive tree is kept verbatim (key order included); only numeric
+ * values are converted, so `Shadow Offset` stays a string while `Draw Shadows`
+ * becomes a number.
  */
-interface RawBackground {
-  'Music Tracks'?: { 'Full Mix Song'?: string; 'Ambient Song'?: string };
-  'Background Image'?: string;
-  'Midground Image'?: string;
-  'Foreground Image'?: string;
-  'Shadow Offset'?: string;
-  'Sprite Generators'?: ReflexiveObject;
-  'Example Brick Sequence'?: string;
-}
+type Background = ReflexiveObject;

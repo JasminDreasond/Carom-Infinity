@@ -1,23 +1,9 @@
-/**
- * A parsed player ship.
- */
-interface Ship {
-  key: string;
-  name: string;
-  sequence: string;
-  bigSequence: string;
-  iconSequence: string;
-  largerEngines: number;
-  specialties: string[];
-  description: string;
-}
+/// <reference path="./reflexive.d.ts" />
 
 /**
- * A `.PlayerShipStyleSheet.txt` definition.
+ * A parsed `.PlayerShipStyleSheet.txt` definition.
+ *
+ * The raw Reflexive tree is kept verbatim (key order included); only numeric
+ * values are converted.
  */
-interface RawShip {
-  'Ship Specialty Power-Ups'?: { 'Ship Specialty Power-Up'?: string | string[] };
-  'Ship Sequence'?: string;
-  'Ship Has Larger Engines'?: string;
-  'Ship Specialty Description'?: string;
-}
+type Ship = ReflexiveObject;

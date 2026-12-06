@@ -13,5 +13,5 @@ interface CreditLine {
  */
 interface MiscManifest {
   credits?: CreditLine[];
-  affiliate?: Record<string, any>;
+  affiliate?: ReflexiveObject;
 }

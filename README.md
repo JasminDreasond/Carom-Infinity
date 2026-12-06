@@ -185,6 +185,33 @@ keyed by its path relative to `Resources/`:
 The `overlays` builder also reports every splash screen it finds. Which splash
 screens exist depends on the platform/storefront the game was bought.
 
+### JSON shape
+
+Every builder that reads a Reflexive text file emits the **raw tree**, not a
+hand-picked subset of fields:
+
+- keys keep their original name, casing and order, so the JSON can be diffed
+  against the source file;
+- the class name is stored under `__class__`;
+- only values that are unambiguously typed are converted: `12` and `-1.5`
+  become numbers and `1, 2, 3` becomes `[1, 2, 3]`;
+- everything else (including empty strings and identifiers such as `007`) is
+  kept verbatim.
+
+```jsonc
+{
+  "Environments/!None": {
+    "__class__": "CBackgroundDefinition",
+    "Shadow Offset": [10, 10],
+    "Background Image": "!None",
+    "Music Tracks": { "__class__": "CMusicMixerData", "Num Seconds To Switch": 3 }
+  }
+}
+```
+
+`data/levels/<slug>.json` follows the same rule: `rounds` is the raw list of
+`CBrickLayout` objects, so every brick, plug-in and note is preserved.
+
 ## Validation
 
 After every builder finishes, the CLI cross-checks the generated manifests

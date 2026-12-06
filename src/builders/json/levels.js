@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, basename, extname } from 'node:path';
 
 import { blogger } from '../../logger.js';
+import { coerceTree } from '../utils/coerce.js';
 import { fileExists, stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js';
 import { parseReflexiveObjectText } from '../utils/reflexive.js';
 
@@ -15,18 +16,6 @@ const QUEST_FILES = [
   'Other Adventures.Quest.txt',
 ];
 
-const BRICK_RESERVED_KEYS = new Set([
-  '__class__',
-  'Brick Position',
-  'Style Sheet',
-  'Scale X',
-  'Scale Y',
-  'Rotate',
-  'Tint',
-  'PlugIns',
-  'Name',
-]);
-
 /**
  * @param {string} value
  * @returns {string}
@@ -39,47 +28,22 @@ function slugify(value) {
 }
 
 /**
- * @param {RawBrick} brick
- * @param {number} index
- * @returns {RoundBrick}
+ * Returns the rounds declared by a level file, in file order.
+ *
+ * A `.RicochetI` file wraps them in a `Round List`; a bare `.Ricochet` file is
+ * a single `CBrickLayout` round.
+ *
+ * @param {any} object
+ * @returns {any[]}
  */
-function parseRoundBrick(brick, index) {
-  const position = String(brick['Brick Position'] ?? '0,0');
-  const [positionX, positionY] = position.includes(',')
-    ? position
-        .split(',')
-        .slice(0, 2)
-        .map((value) => Number.parseFloat(value.trim()))
-    : [0, 0];
+function extractRounds(object) {
+  if (object === null || typeof object !== 'object') return [];
+  if (object.__class__ === 'CBrickLayout') return [object];
 
-  const tintRaw = String(brick.Tint ?? '255,255,255');
-  const tint = tintRaw.includes(',')
-    ? tintRaw
-        .split(',')
-        .slice(0, 3)
-        .map((value) => Number.parseInt(value.trim(), 10))
-    : [255, 255, 255];
+  const list = object['Round List']?.Round;
+  if (list === undefined) return [];
 
-  /** @type {Record<string, unknown>} */
-  const extra = {};
-  for (const [key, value] of Object.entries(brick)) {
-    if (!BRICK_RESERVED_KEYS.has(key)) extra[key] = value;
-  }
-
-  return {
-    id: Number.parseInt(brick['Brick ID'] ?? String(index), 10),
-    class: brick.__class__ ?? 'CBrickNormal',
-    name: brick.Name ?? '',
-    x: positionX,
-    y: positionY,
-    style: brick['Style Sheet'] ?? '',
-    scaleX: Number.parseFloat(brick['Scale X'] ?? '1') || 1.0,
-    scaleY: Number.parseFloat(brick['Scale Y'] ?? '1') || 1.0,
-    rotate: Number.parseFloat(brick.Rotate ?? '0') || 0.0,
-    tint,
-    plugins: brick.PlugIns ?? null,
-    extra,
-  };
+  return Array.isArray(list) ? list : [list];
 }
 
 /**
@@ -103,45 +67,15 @@ export async function buildQuestsAndLevels(config) {
   await mkdir(levelsOut, { recursive: true });
 
   // ----- Quests -------------------------------------------------------------
-  /** @type {Quest[]} */
-  const quests = [];
+  /** @type {Record<string, Quest>} */
+  const quests = {};
 
   for (const questFile of QUEST_FILES) {
     const questPath = join(roundsRoot, questFile);
     if (!(await fileExists(questPath))) continue;
 
     const text = await readFile(questPath, 'latin1');
-    const quest = /** @type {RawQuest} */ (/** @type {unknown} */ (parseReflexiveObjectText(text)));
-
-    let planetsRaw = quest.Planets?.Planet ?? [];
-    if (!Array.isArray(planetsRaw)) planetsRaw = [planetsRaw];
-
-    /** @type {Planet[]} */
-    const planets = planetsRaw.map((planet) => {
-      const roundSet = String(planet['Round Set'] ?? '');
-      let environments = planet.Environments?.Environment ?? [];
-      if (!Array.isArray(environments)) environments = [environments];
-
-      return {
-        name: planet['Display Name'] ?? '',
-        description: planet.Description ?? '',
-        roundSet,
-        slug: slugify(roundSet),
-        difficulty: Number.parseInt(planet.Difficulty ?? '1', 10) || 1,
-        smallImage: planet['Small Planet Image'] ?? '',
-        medImage: planet['Medium Planet Image'] ?? '',
-        largeImage: planet['Large Planet Image'] ?? '',
-        environments,
-      };
-    });
-
-    quests.push({
-      file: questFile,
-      questId: Number.parseInt(quest['Quest ID'] ?? '0', 10) || 0,
-      description: quest.Description ?? '',
-      image: quest['Quest Image'] ?? '',
-      planets,
-    });
+    quests[questFile] = /** @type {Quest} */ (coerceTree(parseReflexiveObjectText(text)));
   }
 
   // ----- Level packs --------------------------------------------------------
@@ -160,76 +94,20 @@ export async function buildQuestsAndLevels(config) {
     levelFiles.push(['Rounds/Examples', examplesPath]);
   }
 
-  /** @type {QuestAndLevelsResult['packs']} */
+  /** @type {LevelPackSummary[]} */
   const packs = [];
 
   for (const [levelKey, fullPath] of levelFiles) {
     const slug = slugify(levelKey);
     const text = await readFile(fullPath, 'latin1');
-    const object = /** @type {RawLevelFile} */ (
-      /** @type {unknown} */ (parseReflexiveObjectText(text))
-    );
-
-    /** @type {RawRound[]} */
-    let roundsRaw;
-    /** @type {string} */
-    let author;
-    /** @type {string} */
-    let description;
-
-    if (object.__class__ === 'CBrickLayout') {
-      roundsRaw = [object];
-      author = object.Author ?? 'Reflexive';
-      description = object['Note 1'] ?? '';
-    } else {
-      const rawList = object['Round List']?.Round ?? [];
-      roundsRaw = Array.isArray(rawList) ? rawList : [rawList];
-      author = object.Author ?? 'Reflexive';
-      description = object.Description ?? '';
-    }
-
-    /** @type {Round[]} */
-    const rounds = roundsRaw
-      .filter((round) => round !== null && typeof round === 'object')
-      .map((round, roundIndex) => {
-        const rawBricks = round.Bricks?.Brick ?? [];
-        const bricksList = Array.isArray(rawBricks) ? rawBricks : [rawBricks];
-
-        /** @type {RoundBrick[]} */
-        const bricks = [];
-        for (const brick of bricksList) {
-          if (brick === null || typeof brick !== 'object') continue;
-          bricks.push(parseRoundBrick(brick, bricks.length));
-        }
-
-        /** @type {string[]} */
-        const notes = [];
-        for (let i = 1; i <= 5; i += 1) {
-          const note = round[`Note ${i}`];
-          if (note) notes.push(note);
-        }
-
-        return {
-          index: roundIndex,
-          name: round['Display Name'] ?? `Round ${roundIndex + 1}`,
-          author: round.Author ?? author,
-          notes,
-          source: round.Source ?? '',
-          background: round['Background Type'] ?? 'Environments/Alien Vista/AlienVista',
-          canvasColor: round['Canvas Color'] ?? '0,0,0',
-          blankColor: round['Blank Background Color'] ?? '0,0,0',
-          bricks,
-        };
-      });
+    const object = coerceTree(parseReflexiveObjectText(text));
+    const rounds = extractRounds(object);
 
     /** @type {LevelPack} */
     const packData = {
       key: levelKey,
       slug,
       name: basename(fullPath, extname(fullPath)),
-      author,
-      description,
-      roundCount: rounds.length,
       rounds,
     };
 
@@ -239,10 +117,10 @@ export async function buildQuestsAndLevels(config) {
       key: levelKey,
       slug,
       name: packData.name,
-      author,
-      description,
+      author: object?.Author ?? '',
+      description: object?.Description ?? '',
       roundCount: rounds.length,
-      roundNames: rounds.map((round) => round.name),
+      roundNames: rounds.map((round, index) => round?.['Display Name'] || `Round ${index + 1}`),
     });
   }
 
