@@ -38,6 +38,18 @@ CLI falls back to the defaults below.
 > `ricochet.config.json` is listed in `.gitignore` because it usually contains
 > machine-specific absolute paths. Commit `ricochet.config.example.json` instead.
 
+The file is validated against [`ricochet.config.schema.json`](../ricochet.config.schema.json).
+Editors that understand JSON Schema (VS Code, JetBrains, …) will autocomplete the
+keys and flag typos as you type. To enable it in your own copy, point the
+`$schema` key at the schema:
+
+```json
+{
+  "$schema": "./ricochet.config.schema.json",
+  "game": "/path/to/game"
+}
+```
+
 ## Precedence
 
 When the same option is defined in more than one place, the first match wins:

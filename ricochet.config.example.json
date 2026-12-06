@@ -1,4 +1,5 @@
 {
+  "$schema": "./ricochet.config.schema.json",
   "game": "/path/to/game",
   "mode": "production",
   "dump": "dump",

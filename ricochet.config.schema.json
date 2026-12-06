@@ -1,0 +1,59 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/JasminDreasond/Carom-Infinity/ricochet.config.schema.json",
+  "title": "Carom Infinity configuration",
+  "description": "Configuration for the Carom Infinity asset & level extractor. Every key is optional; the value shown is the default.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Path or URL of this JSON Schema, for editor autocomplete."
+    },
+    "game": {
+      "type": "string",
+      "description": "Path to the game installation folder (the one that contains data.dat).",
+      "default": "game"
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["production", "development"],
+      "description": "Production packs the dump into a single archive; development keeps the dump/ folder on disk.",
+      "default": "production"
+    },
+    "dump": {
+      "type": "string",
+      "description": "Root folder that receives the generated assets/ and data/ trees.",
+      "default": "dump"
+    },
+    "out": {
+      "type": "string",
+      "description": "Where the decoded assets (PNGs, audio, fonts, movies) are written.",
+      "default": "dump/assets"
+    },
+    "data": {
+      "type": "string",
+      "description": "Where the JSON manifests are written.",
+      "default": "dump/data"
+    },
+    "zip": {
+      "type": "string",
+      "description": "Path of the production archive. The file is a standard ZIP regardless of its extension.",
+      "default": "r-dump.dat"
+    },
+    "extracted": {
+      "type": "string",
+      "description": "Scratch folder used while unpacking the game.",
+      "default": "extracted"
+    },
+    "assets": {
+      "type": "string",
+      "description": "Use an already extracted assets folder and skip data.dat entirely."
+    },
+    "clean": {
+      "type": "boolean",
+      "description": "Whether the extracted/ scratch folder is deleted once the build finishes. Production always cleans up.",
+      "default": true
+    }
+  }
+}

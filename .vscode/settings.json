@@ -1,0 +1,8 @@
+{
+  "json.schemas": [
+    {
+      "fileMatch": ["ricochet.config.json", "ricochet.config.example.json"],
+      "url": "./ricochet.config.schema.json"
+    }
+  ]
+}
