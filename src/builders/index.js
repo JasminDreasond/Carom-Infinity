@@ -27,6 +27,7 @@ import { buildPowerUps } from './json/powerups.js';
 import { buildShips } from './json/ships.js';
 import { buildQuestsAndLevels } from './json/levels.js';
 import { copyAudioAndFonts } from './json/audio.js';
+import { buildFonts } from './json/fonts.js';
 import { buildMovies } from './json/movies.js';
 import { buildMisc } from './json/misc.js';
 import { buildScc } from './json/scc.js';
@@ -51,6 +52,7 @@ const BUILDERS = [
   { name: 'ships', aliases: [], dir: 'ships', run: buildShips },
   { name: 'levels', aliases: ['quests'], dir: 'levels', run: buildQuestsAndLevels },
   { name: 'audio', aliases: [], dir: 'audio', run: copyAudioAndFonts },
+  { name: 'fonts', aliases: [], dir: 'fonts', run: buildFonts },
   { name: 'movies', aliases: ['videos'], dir: 'movies', run: buildMovies },
   { name: 'misc', aliases: ['credits'], dir: 'misc', run: buildMisc },
   { name: 'scc', aliases: ['source-control'], dir: 'scc', run: buildScc },

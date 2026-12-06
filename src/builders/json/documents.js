@@ -80,13 +80,6 @@ export const DOCUMENT_TYPES = [
     label: '.Audio sound group',
   },
   {
-    name: 'fonts',
-    dir: 'fonts',
-    aliases: ['font'],
-    suffixes: ['.font.txt'],
-    label: '.font',
-  },
-  {
     name: 'game-types',
     dir: 'game_types',
     aliases: ['gametypes'],

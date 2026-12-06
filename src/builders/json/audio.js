@@ -1,5 +1,5 @@
 import { rm, mkdir, copyFile } from 'node:fs/promises';
-import { join, dirname, extname, basename } from 'node:path';
+import { join, dirname, extname } from 'node:path';
 
 import { blogger } from '../../logger.js';
 import { stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js';
@@ -11,7 +11,7 @@ import { stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js
 const AUDIO_EXTENSIONS = new Set(['.ogg', '.wav']);
 
 /**
- * Copies audio and TTF fonts into the output directory.
+ * Copies the `Music/` and `Sounds/` folders into the output directory.
  *
  * @param {BuildConfig} config
  * @returns {Promise<Record<string, string>>} Map of logical audio keys to public URLs.
@@ -56,27 +56,10 @@ export async function copyAudioAndFonts(config) {
       const url = `assets/${folder.toLowerCase()}/${relative}`;
 
       audioManifest[`${folder}/${key}`] = url;
-      audioManifest[key] = url;
     }
   }
 
-  const fontsSource = join(config.assetsDir, 'Resources', 'Fonts');
-  const fontsTarget = join(config.outDir, 'fonts');
-  await mkdir(fontsTarget, { recursive: true });
-
-  // The TTF files live in a `TRUE TYPES` sub-folder, so walk the whole tree
-  // instead of only looking at the top level.
-  for (const fullPath of walkFiles(fontsSource)) {
-    if (extname(fullPath).toLowerCase() !== '.ttf') continue;
-
-    const fileName = basename(fullPath);
-    await copyFile(fullPath, join(fontsTarget, fileName));
-
-    const key = `fonts/${stripExtension(fileName)}`;
-    audioManifest[key] = `assets/fonts/${fileName}`;
-  }
-
   const uniqueCount = new Set(Object.values(audioManifest)).size;
-  blogger.log(`Copied audio (${uniqueCount} files) and TTF fonts.`);
+  blogger.log(`Copied ${uniqueCount} audio file(s).`);
   return audioManifest;
 }

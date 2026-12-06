@@ -109,39 +109,44 @@ npx carom-infinity-builder scc extracted/assets --out scc.json
 7. **levels** — parses `*.Quest.txt` and `*.RicochetI` level packs into
    one `data/levels/<slug>.json` per pack, plus the `_quests.json` and
    `_packs.json` indexes.
-8. **audio** — copies `Music/`, `Sounds/` and the TTF fonts, and writes
-   `data/audio/`.
-9. **movies** — transcodes the `Movies/*.swf` intro/outro reels into
-   H.264/AAC `dump/assets/movies/*.mp4` (via `ffmpeg`) and
-   writes `data/movies/`. Empty placeholders such as `!none.swf` are
-   skipped, and a movie is only re-encoded when its `.swf` is newer than the
-   `.mp4`. Pass `--skip-movies` to create an empty `movies/` folder instead
-   (no `ffmpeg` required).
-10. **misc** — parses the loose `Credits.txt` / `Affiliate.txt` files into
+8. **audio** — copies `Music/` and `Sounds/` and writes one
+   `data/audio/<Music|Sounds>/<path>.json` per file. The key already carries the
+   location, so the same relative path can live under both `Music/` and
+   `Sounds/` without colliding.
+9. **fonts** — copies the TTF files and writes `data/fonts/<name>.json` for
+   each one (holding its `assets/fonts/*.ttf` URL), next to the `*.font.txt`
+   `CFont` definitions.
+10. **movies** — transcodes the `Movies/*.swf` intro/outro reels into
+    H.264/AAC `dump/assets/movies/*.mp4` (via `ffmpeg`) and
+    writes `data/movies/`. Empty placeholders such as `!none.swf` are
+    skipped, and a movie is only re-encoded when its `.swf` is newer than the
+    `.mp4`. Pass `--skip-movies` to create an empty `movies/` folder instead
+    (no `ffmpeg` required).
+11. **misc** — parses the loose `Credits.txt` / `Affiliate.txt` files into
     `data/misc/`.
-11. **scc** — decodes every `vssver2.scc` source-control index into
+12. **scc** — decodes every `vssver2.scc` source-control index into
     `data/scc/` (see below).
 
 Every remaining Reflexive text format is exposed by a catch-all builder that
 parses the document with the shared Reflexive parser and emits it as JSON,
 keyed by its path relative to `Resources/`:
 
-| Builder            | Files                        | Output folder                 |
-| :----------------- | :--------------------------- | :---------------------------- |
-| `overlays`         | `*.foo`                      | `data/overlays/`              |
-| `particles`        | `*.PGen`                     | `data/particles/`             |
-| `particle-systems` | `*.ParticleSystem.txt`       | `data/particle_systems/`      |
-| `window-skins`     | `*.JWindowSkin`              | `data/window_skins/`          |
-| `achievements`     | `*.Achievement.txt`          | `data/achievements/`          |
-| `mascot`           | `*.Animation.txt`            | `data/mascot_animations/`     |
-| `audio-groups`     | `*.Audio.txt`                | `data/audio_groups/`          |
-| `fonts`            | `*.font.txt`                 | `data/fonts/`                 |
-| `game-types`       | `*.GameType.txt`             | `data/game_types/`            |
-| `tutorials`        | `*.Tutorial.txt`             | `data/tutorials/`             |
-| `ship-controls`    | `*.ShipControlMethod.txt`    | `data/ship_controls/`         |
-| `ui-options`       | `*.Object.txt`               | `data/ui_options/`            |
-| `textures`         | `*.txt` (`CStandAloneFrame`) | `data/textures/`              |
-| `modules`           | `*.modinfo`, `*.modDB`       | `data/modules/`               |
+| Builder            | Files                        | Output folder             |
+| :----------------- | :--------------------------- | :------------------------ |
+| `overlays`         | `*.foo`                      | `data/overlays/`          |
+| `particles`        | `*.PGen`                     | `data/particles/`         |
+| `particle-systems` | `*.ParticleSystem.txt`       | `data/particle_systems/`  |
+| `window-skins`     | `*.JWindowSkin`              | `data/window_skins/`      |
+| `achievements`     | `*.Achievement.txt`          | `data/achievements/`      |
+| `mascot`           | `*.Animation.txt`            | `data/mascot_animations/` |
+| `audio-groups`     | `*.Audio.txt`                | `data/audio_groups/`      |
+| `fonts`            | `*.font.txt`                 | `data/fonts/`             |
+| `game-types`       | `*.GameType.txt`             | `data/game_types/`        |
+| `tutorials`        | `*.Tutorial.txt`             | `data/tutorials/`         |
+| `ship-controls`    | `*.ShipControlMethod.txt`    | `data/ship_controls/`     |
+| `ui-options`       | `*.Object.txt`               | `data/ui_options/`        |
+| `textures`         | `*.txt` (`CStandAloneFrame`) | `data/textures/`          |
+| `modules`          | `*.modinfo`, `*.modDB`       | `data/modules/`           |
 
 ### Output layout
 
