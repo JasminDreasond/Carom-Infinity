@@ -108,6 +108,34 @@ npx carom-infinity-builder scc extracted/assets --out scc.json
       string names[]    count * NUL-terminated latin1
 ```
 
+## Converting `Stats.dat` profiles
+
+The player profile (`Stats.dat`) is a tiny container around a zlib stream that
+holds the same hierarchical `Key=Value` text used by every other Reflexive
+document. The `stats` command converts it to JSON and back, so a profile can be
+inspected, diffed or edited with any text editor. It is a standalone command and
+is **not** part of the build pipeline.
+
+```sh
+# Decode a profile into JSON (stdout by default).
+npx carom-infinity-builder stats decode "extracted/game/Stats.dat" -o stats.json
+
+# Rebuild the binary profile from the JSON.
+npx carom-infinity-builder stats encode stats.json -o Stats.dat
+```
+
+```text
+0x00  u8     version       always 1
+0x01  u32    compressed    size of the zlib stream, in bytes
+0x05  u32    uncompressed  size after inflating
+0x09  u8[]   body          zlib stream with the Reflexive object text
+```
+
+> The JSON mirrors the shape used by the other builders: nested objects keep
+their `__class__`, repeated keys become arrays and numeric values are converted
+to numbers. Integers that would lose precision as a double (such as the saved
+`Start Time`) are kept as strings.
+
 ## Pipeline
 
 1. **extract** — materialises the whole game into `extracted/` (cached; use

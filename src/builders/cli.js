@@ -8,6 +8,8 @@ Usage:
   carom-infinity-builder mods extract <file.red> [options]
   carom-infinity-builder mods pack <dir> [options]
   carom-infinity-builder scc <file-or-dir> [options]
+  carom-infinity-builder stats decode <file.dat> [options]
+  carom-infinity-builder stats encode <file.json> [options]
 
 Commands:
   build                 Build the game into web-ready assets (default).
@@ -16,6 +18,8 @@ Commands:
   mods extract <file>   Unpack a .red mod into a folder.
   mods pack <dir>       Repack a folder into a .red mod.
   scc <file-or-dir>     Decode vssver2.scc source-control index files.
+  stats decode <file>   Convert a Stats.dat profile into JSON.
+  stats encode <file>   Convert a JSON profile back into Stats.dat.
 
 Build options:
   --game <path>       Path to the game install folder.
@@ -45,6 +49,10 @@ Mod options:
 SCC options:
   -o, --out <path>    Write the decoded JSON here instead of stdout.
   --json              Print machine-readable JSON (no banner).
+
+Stats options:
+  -o, --out <path>    Output file (default: stdout for decode, <name>.dat for
+                      encode).
 
 Global options:
   --root <path>       Project root (default: current working directory).
@@ -114,10 +122,18 @@ const SCC_OPTIONS = {
   json: { type: 'boolean', default: false },
 };
 
+/** @satisfies {import('node:util').ParseArgsOptionsConfig} */
+const STATS_OPTIONS = {
+  ...SHARED_OPTIONS,
+  out: { type: 'string', short: 'o' },
+  color: { type: 'boolean' },
+  'no-color': { type: 'boolean' },
+};
+
 /**
  * @typedef {object} CliOptions
- * @property {'build' | 'mods' | 'scc'} command
- * @property {string} [action] Mods sub-command: list, extract or pack.
+ * @property {'build' | 'mods' | 'scc' | 'stats'} command
+ * @property {string} [action] Mods/stats sub-command.
  * @property {string[]} positionals
  * @property {string | undefined} root
  * @property {string | undefined} game
@@ -161,12 +177,13 @@ function resolveMode(values) {
  * @throws {Error} When the command line is invalid.
  */
 export function parseCli(argv) {
-  const command = argv[0] === 'mods' ? 'mods' : argv[0] === 'scc' ? 'scc' : 'build';
+  const command = ['mods', 'scc', 'stats'].includes(argv[0]) ? argv[0] : 'build';
   const rest = command === 'build' ? argv : argv.slice(1);
 
   try {
     if (command === 'mods') return parseMods(rest);
     if (command === 'scc') return parseSccCommand(rest);
+    if (command === 'stats') return parseStatsCommand(rest);
 
     const { values } = parseArgs({
       args: rest,
@@ -288,6 +305,58 @@ function parseSccCommand(argv) {
     clean: undefined,
     color: values['no-color'] === true ? false : values.color,
     json: values.json,
+    list: false,
+    help: values.help,
+  };
+}
+
+/**
+ * @param {string[]} argv
+ * @returns {CliOptions}
+ * @throws {Error} When the stats sub-command is missing or invalid.
+ */
+function parseStatsCommand(argv) {
+  const action = argv[0];
+
+  if (action === undefined || action.startsWith('-')) {
+    throw new Error(`stats requires a sub-command: decode or encode.\n\n${USAGE}`);
+  }
+
+  if (!['decode', 'encode'].includes(action)) {
+    throw new Error(`Unknown stats sub-command: ${action}\n\n${USAGE}`);
+  }
+
+  const { values, positionals } = parseArgs({
+    args: argv.slice(1),
+    allowPositionals: true,
+    strict: true,
+    options: STATS_OPTIONS,
+  });
+
+  if (positionals.length === 0) {
+    throw new Error(`stats ${action} requires the path to a file.\n\n${USAGE}`);
+  }
+
+  return {
+    command: 'stats',
+    action,
+    positionals,
+    root: values.root,
+    game: undefined,
+    extracted: undefined,
+    assets: undefined,
+    dump: undefined,
+    out: values.out,
+    data: undefined,
+    zip: undefined,
+    mode: undefined,
+    only: undefined,
+    skipMovies: false,
+    compression: undefined,
+    force: false,
+    clean: undefined,
+    color: values['no-color'] === true ? false : values.color,
+    json: false,
     list: false,
     help: values.help,
   };
