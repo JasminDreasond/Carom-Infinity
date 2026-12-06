@@ -259,6 +259,9 @@ async function checkCoverage(config) {
   let missing = 0;
 
   for (const rule of buildMirrorRules(config)) {
+    // `--skip-movies` intentionally leaves `movies/` empty.
+    if (rule.label === 'movies' && config.skipMovies === true) continue;
+
     if (!(await fileExists(rule.source))) continue;
 
     const files = walkFiles(rule.source).filter((fullPath) => {

@@ -135,6 +135,9 @@ async function removeStale(root, produced) {
  * skipped, and an already converted movie is reused while it is newer than its
  * source file.
  *
+ * Pass `--skip-movies` to skip the (slow) transcode entirely: the `movies/`
+ * folder is still created, but it is left empty and the manifest stays empty.
+ *
  * @param {BuildConfig} config
  * @returns {Promise<Record<string, string>>} Map of logical movie keys to public URLs.
  * @throws {TypeError} When `config` is not a valid build configuration.
@@ -163,6 +166,11 @@ export async function buildMovies(config) {
   }
 
   await mkdir(targetRoot, { recursive: true });
+
+  if (config.skipMovies === true) {
+    blogger.log('Skipping movie conversion (--skip-movies), leaving movies/ empty.');
+    return manifest;
+  }
 
   /** @type {Set<string>} */
   const produced = new Set();

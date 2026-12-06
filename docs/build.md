@@ -31,21 +31,22 @@ npx carom-infinity-builder --game "/path/to/game"
 
 ### Options
 
-| Flag                 | Description                                               |
-| :------------------- | :-------------------------------------------------------- |
-| `--game <path>`      | Game install folder (contains `data.dat`).                |
-| `--extracted <path>` | Where to unpack the game (default: `extracted`).          |
-| `--assets <path>`    | Use a pre-extracted `assets` folder, skipping `data.dat`. |
-| `--out <path>`       | Asset output directory (default: `public/assets`).        |
-| `--data <path>`      | JSON manifest directory (default: `public/data`).         |
-| `--root <path>`      | Project root (default: current working directory).        |
-| `--only <list>`      | Comma-separated builders to run. Default: all.            |
-| `--force`            | Re-extract the game even when a cache exists.             |
-| `--clean`            | Delete `extracted/` when the build finishes (default).    |
-| `--no-clean`         | Keep `extracted/` after the build.                        |
-| `--no-color`         | Disable ANSI colors in the console output.                |
-| `--list`             | Print the available builder names and exit.               |
-| `-h`, `--help`       | Show help.                                                |
+| Flag                 | Description                                                          |
+| :------------------- | :------------------------------------------------------------------- |
+| `--game <path>`      | Game install folder (contains `data.dat`).                           |
+| `--extracted <path>` | Where to unpack the game (default: `extracted`).                     |
+| `--assets <path>`    | Use a pre-extracted `assets` folder, skipping `data.dat`.            |
+| `--out <path>`       | Asset output directory (default: `public/assets`).                   |
+| `--data <path>`      | JSON manifest directory (default: `public/data`).                    |
+| `--root <path>`      | Project root (default: current working directory).                   |
+| `--only <list>`      | Comma-separated builders to run. Default: all.                       |
+| `--skip-movies`      | Create an empty `movies/` folder, skipping the SWF → MP4 conversion. |
+| `--force`            | Re-extract the game even when a cache exists.                        |
+| `--clean`            | Delete `extracted/` when the build finishes (default).               |
+| `--no-clean`         | Keep `extracted/` after the build.                                   |
+| `--no-color`         | Disable ANSI colors in the console output.                           |
+| `--list`             | Print the available builder names and exit.                          |
+| `-h`, `--help`       | Show help.                                                           |
 
 Environment variables `RI_ROOT`, `RI_GAME`, `RI_EXTRACTED`, `RI_ASSETS`,
 `RI_OUT`, `RI_DATA` and `RI_CLEAN` are honoured. Precedence is CLI > environment > `ricochet.config.json`
@@ -113,7 +114,8 @@ npx carom-infinity-builder scc extracted/assets --out scc.json
    browser-playable H.264/AAC `public/assets/movies/*.mp4` (via `ffmpeg`) and
    writes `data/movies.json`. Empty placeholders such as `!none.swf` are
    skipped, and a movie is only re-encoded when its `.swf` is newer than the
-   `.mp4`.
+   `.mp4`. Pass `--skip-movies` to create an empty `movies/` folder instead
+   (no `ffmpeg` required).
 10. **misc** — parses the loose `Credits.txt` / `Affiliate.txt` files into
     `data/misc.json`.
 11. **scc** — decodes every `vssver2.scc` source-control index into

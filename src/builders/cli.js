@@ -24,6 +24,8 @@ Build options:
   --out <path>        Output directory (default: <root>/public/assets).
   --data <path>       JSON manifest directory (default: <root>/public/data).
   --only <list>       Comma-separated builders to run. Default: all.
+  --skip-movies       Create an empty movies/ folder instead of converting the
+                      SWF reels (much faster, no ffmpeg needed).
   --clean             Delete the extracted/ folder when the build finishes.
   --no-clean          Keep the extracted/ folder after the build.
   --no-color          Disable ANSI colors in the console output.
@@ -72,6 +74,7 @@ const BUILD_OPTIONS = {
   out: { type: 'string' },
   data: { type: 'string' },
   only: { type: 'string' },
+  'skip-movies': { type: 'boolean', default: false },
   force: { type: 'boolean', default: false },
   clean: { type: 'boolean' },
   'no-clean': { type: 'boolean' },
@@ -112,6 +115,7 @@ const SCC_OPTIONS = {
  * @property {string | undefined} out
  * @property {string | undefined} data
  * @property {string | undefined} only
+ * @property {boolean} skipMovies
  * @property {string | undefined} compression
  * @property {boolean} force
  * @property {boolean | undefined} clean
@@ -151,6 +155,7 @@ export function parseCli(argv) {
       out: values.out,
       data: values.data,
       only: values.only,
+      skipMovies: values['skip-movies'] === true,
       compression: undefined,
       force: values.force,
       clean: values['no-clean'] === true ? false : values.clean,
@@ -199,6 +204,7 @@ function parseMods(argv) {
     out: values.out,
     data: undefined,
     only: undefined,
+    skipMovies: false,
     compression: values.compression,
     force: values.force,
     clean: undefined,
@@ -237,6 +243,7 @@ function parseSccCommand(argv) {
     out: values.out,
     data: undefined,
     only: undefined,
+    skipMovies: false,
     compression: undefined,
     force: false,
     clean: undefined,

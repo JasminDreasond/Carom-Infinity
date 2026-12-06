@@ -14,6 +14,7 @@ const CONFIG_FILE_NAME = 'ricochet.config.json';
  * @property {string} outDir Absolute path to the output directory.
  * @property {string} dataDir Absolute path to the JSON manifest output directory.
  * @property {boolean} shouldExtract Whether the game still needs to be unpacked.
+ * @property {boolean} skipMovies Whether the SWF reels should be skipped.
  * @property {boolean} clean Whether `extracted/` is deleted once the build ends.
  * @property {string | null} configFile Absolute path to the config file, if one was loaded.
  */
@@ -141,6 +142,7 @@ export function resolveConfig(cli) {
       firstString(cli.data, process.env.RI_DATA, fileConfig.data) ?? 'public/data',
     ),
     shouldExtract: explicitAssets === undefined,
+    skipMovies: cli.skipMovies === true,
     clean: firstBoolean(cli.clean, parseBooleanEnv(process.env.RI_CLEAN), fileConfig.clean) ?? true,
     configFile,
   };
