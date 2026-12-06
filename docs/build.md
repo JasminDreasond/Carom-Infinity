@@ -157,6 +157,19 @@ path. A background stored under `Environments/Alien/Alien` therefore becomes
 `data/levels/rounds_planets_standard_pack_1.json`. This keeps every folder small
 and makes the dump diff-friendly.
 
+Next to each folder, the build writes an **index file** with the same name as the
+folder (`data/backgrounds.json`, `data/levels.json`, …). It maps every manifest
+key to the file that holds it, so a consumer can resolve a key to a path without
+walking the tree:
+
+```jsonc
+// dump/data/backgrounds.json
+{
+  "Environments/Alien/Alien": "Environments/Alien/Alien.json",
+  "Environments/Space/Space": "Environments/Space/Space.json",
+}
+```
+
 Index files whose name starts with `_` (for example `data/levels/_quests.json`)
 are not entries: they group related documents (the parsed `.Quest.txt` files and
 the pack summaries) next to the data they describe.
@@ -251,9 +264,12 @@ dump/assets/
 
 dump/data/
   sprites/       One JSON file per sprite
+  sprites.json   Index: manifest key -> file (one per builder folder)
   backgrounds/   One JSON file per background
+  backgrounds.json
   levels/        One JSON file per level pack (+ _quests.json, _packs.json)
-  ...            One folder per builder
+  levels.json
+  ...            One folder + one index file per builder
 ```
 
 Because `extracted/` is only a scratch folder, the build deletes it once every

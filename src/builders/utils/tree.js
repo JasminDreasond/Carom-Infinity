@@ -1,4 +1,4 @@
-import { mkdir, rm, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 /**
@@ -111,17 +111,25 @@ export async function writeManifestTree(rootDir, entries) {
 }
 
 /**
- * Deletes the flat `<name>.json` manifest written by older builds.
+ * Writes the index of a builder folder to `data/<name>.json`.
  *
- * Earlier versions stored every entry of a builder in a single file
- * (`data/backgrounds.json`). The tree layout replaces it with a folder
- * (`data/backgrounds/`), so the stale file is removed to avoid two sources of
- * truth.
+ * The index maps every manifest key to the file (relative to the folder) that
+ * holds it, so a consumer can resolve a key to a path without walking the tree.
+ * It reuses the location of the flat `<name>.json` manifest written by older
+ * builds, which the tree layout replaced with the `<name>/` folder.
  *
  * @param {string} dataDir Absolute path to the `data` folder.
  * @param {string} name Builder folder name (e.g. `backgrounds`).
+ * @param {Record<string, string>} files Map of manifest key to relative file path.
  * @returns {Promise<void>}
  */
-export async function removeLegacyManifest(dataDir, name) {
-  await unlink(join(dataDir, `${name}.json`)).catch(() => {});
+export async function writeManifestIndex(dataDir, name, files) {
+  /** @type {Record<string, string>} */
+  const index = {};
+  for (const key of Object.keys(files).sort()) {
+    index[key] = files[key];
+  }
+
+  const target = join(dataDir, `${name}.json`);
+  await writeFile(target, `${JSON.stringify(index, null, 2)}\n`, 'utf8');
 }
