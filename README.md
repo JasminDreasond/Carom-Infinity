@@ -1,8 +1,8 @@
 # Carom-Infinity
 
 Asset & level extractor for **Ricochet Infinity**: it unpacks a retail game
-installation, decodes every proprietary texture and writes web-ready PNGs plus
-JSON manifests.
+installation, decodes every proprietary texture and dumps the result as PNGs
+plus JSON manifests under `dump/`.
 
 > **This repository contains no game assets.** You must own an original copy of
 > Ricochet Infinity. See [NOTICE.md](NOTICE.md).

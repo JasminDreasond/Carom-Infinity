@@ -1,8 +1,9 @@
 # Builder
 
 Asset & level extractor for **Ricochet Infinity**. It reads a retail game
-installation, unpacks the data, decodes every proprietary texture, and emits
-web-ready PNGs plus JSON manifests into `dump/assets`.
+installation, unpacks the data, decodes every proprietary texture, and dumps
+everything as PNGs plus JSON manifests under `dump/` — a self-contained snapshot
+of the game's assets that is never meant to be served as-is.
 
 - [Managing mods](mods.md) — list, extract and repack `.red` mods.
 - [Back to the README](../README.md)
@@ -15,9 +16,8 @@ npm run build --game "/path/to/game"
 ```
 
 The `movies` builder shells out to [`ffmpeg`](https://ffmpeg.org/) to turn the
-intro/outro `.swf` reels into browser-playable MP4 files. Install it and make
-sure it is on your `PATH` (or point `FFMPEG_PATH` at the binary) before running
-the build.
+intro/outro `.swf` reels into MP4 files. Install it and make sure it is on your
+`PATH` (or point `FFMPEG_PATH` at the binary) before running the build.
 
 Or copy `ricochet.config.example.json` to `ricochet.config.json` and set `game`
 once, then just run `npm run build`.
@@ -111,7 +111,7 @@ npx carom-infinity-builder scc extracted/assets --out scc.json
 8. **audio** — copies `Music/`, `Sounds/` and the TTF fonts, and writes
    `data/audio.json`.
 9. **movies** — transcodes the `Movies/*.swf` intro/outro reels into
-   browser-playable H.264/AAC `dump/assets/movies/*.mp4` (via `ffmpeg`) and
+   H.264/AAC `dump/assets/movies/*.mp4` (via `ffmpeg`) and
    writes `data/movies.json`. Empty placeholders such as `!none.swf` are
    skipped, and a movie is only re-encoded when its `.swf` is newer than the
    `.mp4`. Pass `--skip-movies` to create an empty `movies/` folder instead
