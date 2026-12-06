@@ -52,3 +52,16 @@ It does **not** grant you any rights over Ricochet Infinity or its assets.
 - Generated assets are for personal use only and must not be distributed.
 - Ricochet Infinity and all related assets are trademarks and copyright of their
   respective owners. This project is not affiliated with or endorsed by them.
+
+### 💡 Credits
+
+> **Note**: This documentation was written by [DeepSeek v4.1 Flash](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash), based on the project structure and descriptions provided by the repository author.  
+> If you find any inaccuracies or need improvements, feel free to contribute or open an issue!
+
+---
+
+<div align="center">
+<a href="./repo-assets/ai/"><img src="./repo-assets/ai/5ec92aff-7a9d-4b86-bcc3-fe715def537a.png" height="300" /></a>
+<br/>
+Made with tiny love!
+</div>
