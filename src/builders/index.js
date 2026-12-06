@@ -33,6 +33,7 @@ import { buildMisc } from './json/misc.js';
 import { buildScc } from './json/scc.js';
 import { createDocumentBuilders } from './json/documents.js';
 import { writeManifestIndex, writeManifestTree } from './utils/tree.js';
+import { zipDirectory } from './zip/archive.js';
 import { reportValidation } from './utils/validate.js';
 
 /**
@@ -118,6 +119,7 @@ async function runBuild(cli) {
   logField('assets', config.assetsDir);
   logField('out', config.outDir);
   logField('data', config.dataDir);
+  logField('mode', config.mode);
   logField('tasks', selected.map((b) => b.name).join(', '));
   logField('clean', String(config.clean));
   logDivider();
@@ -137,8 +139,12 @@ async function runBuild(cli) {
     const startedAt = performance.now();
 
     const result = /** @type {Record<string, unknown>} */ (await builder.run(config));
-    const tree = await writeManifestTree(join(config.dataDir, builder.dir), result);
-    await writeManifestIndex(config.dataDir, builder.dir, tree.files);
+    const tree = await writeManifestTree(join(config.dataDir, builder.dir), result, {
+      minify: config.isProduction,
+    });
+    await writeManifestIndex(config.dataDir, builder.dir, tree.files, {
+      minify: config.isProduction,
+    });
 
     logStep({
       index: index + 1,
@@ -152,17 +158,42 @@ async function runBuild(cli) {
   logDivider();
   await reportValidation(config);
 
-  // Only remove the scratch folder when we are the ones who created it.
-  if (config.clean && config.shouldExtract) {
+  if (config.isProduction) {
+    await finalizeProduction(config);
+  } else if (config.clean && config.shouldExtract) {
+    // Only remove the scratch folder when we are the ones who created it.
     await rm(config.extractedDir, { recursive: true, force: true });
     const label = relative(config.root, config.extractedDir) || config.extractedDir;
     logInfo(`Removed ${style.gray(label)}.`);
   }
 
+  const destination = config.isProduction ? config.archiveFile : config.outDir;
   logSummary([
     `${style.bold(style.green(`${symbols.success} Build complete`))}`,
-    `${style.gray('tasks')}  ${selected.length}   ${style.gray('out')}  ${config.outDir}`,
+    `${style.gray('tasks')}  ${selected.length}   ${style.gray('out')}  ${destination}`,
   ]);
+}
+
+/**
+ * Packs the whole `dump/` folder into a single ZIP archive and removes the
+ * scratch folders, so a production run leaves only the archive behind.
+ *
+ * @param {import('./config.js').BuildConfig} config
+ * @returns {Promise<void>}
+ */
+async function finalizeProduction(config) {
+  const { files, bytes } = await zipDirectory(config.dumpDir, config.archiveFile, {
+    compression: 'deflate',
+  });
+
+  const label = relative(config.root, config.archiveFile) || config.archiveFile;
+  const size = `${(bytes / 1024 / 1024).toFixed(1)} MiB`;
+  logInfo(`Packed ${style.bold(String(files))} file(s) into ${style.gray(label)} (${size}).`);
+
+  // Production never keeps the intermediate folders around.
+  await rm(config.dumpDir, { recursive: true, force: true });
+  await rm(config.extractedDir, { recursive: true, force: true });
+  logInfo(`Removed ${style.gray('dump/')} and ${style.gray('extracted/')}.`);
 }
 
 async function main() {

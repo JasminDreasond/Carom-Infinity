@@ -36,10 +36,15 @@ npx carom-infinity-builder --game "/path/to/game"
 | `--game <path>`      | Game install folder (contains `data.dat`).                           |
 | `--extracted <path>` | Where to unpack the game (default: `extracted`).                     |
 | `--assets <path>`    | Use a pre-extracted `assets` folder, skipping `data.dat`.            |
+| `--dump <path>`      | Dump folder (default: `dump`).                                       |
 | `--out <path>`       | Asset output directory (default: `dump/assets`).                     |
 | `--data <path>`      | JSON manifest directory (default: `dump/data`).                      |
+| `--zip <path>`       | Production archive (default: `r-dump.dat`).                          |
 | `--root <path>`      | Project root (default: current working directory).                   |
 | `--only <list>`      | Comma-separated builders to run. Default: all.                       |
+| `--mode <name>`      | `production` (default) or `development`.                             |
+| `--production`       | Shorthand for `--mode production` (default).                         |
+| `--development`      | Shorthand for `--mode development` (keeps `dump/` on disk).          |
 | `--skip-movies`      | Create an empty `movies/` folder, skipping the SWF → MP4 conversion. |
 | `--force`            | Re-extract the game even when a cache exists.                        |
 | `--clean`            | Delete `extracted/` when the build finishes (default).               |
@@ -49,7 +54,19 @@ npx carom-infinity-builder --game "/path/to/game"
 | `-h`, `--help`       | Show help.                                                           |
 
 Environment variables `RI_ROOT`, `RI_GAME`, `RI_EXTRACTED`, `RI_ASSETS`,
-`RI_OUT`, `RI_DATA` and `RI_CLEAN` are honoured. Precedence is CLI > environment > `ricochet.config.json`
+`RI_DUMP`, `RI_OUT`, `RI_DATA`, `RI_ZIP`, `RI_MODE` and `RI_CLEAN` are honoured.
+Precedence is CLI > environment > `ricochet.config.json`.
+
+### Build modes
+
+The build runs in **production** mode unless told otherwise. The mode can be set
+with `--mode <name>`, `--production` / `--development`, the `RI_MODE`
+environment variable, `NODE_ENV`, or the `mode` key of `ricochet.config.json`.
+
+| Mode          | Behaviour                                                                                                                                                                             |
+| :------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `production`  | The whole `dump/` folder is packed into a single standard ZIP archive (`r-dump.dat` by default) that any ZIP library can open. Every JSON manifest is minified. `dump/` and `extracted/` are deleted once the archive is written. |
+| `development` | The `dump/` folder is kept on disk, with pretty-printed JSON, so it can be inspected and diffed.                                                                                      |
 
 Colors are enabled automatically when stdout is a TTY. Set `NO_COLOR=1` (or pass
 `--no-color`) to disable them, or `FORCE_COLOR=1` (or `--color`) to keep them
@@ -272,11 +289,19 @@ dump/data/
   ...            One folder + one index file per builder
 ```
 
-Because `extracted/` is only a scratch folder, the build deletes it once every
-builder has finished. Pass `--no-clean` (or set `"clean": false` in
-`ricochet.config.json`) to keep it around for inspection.
+In **production** (the default) the layout above is only temporary: once every
+builder has finished, the whole `dump/` folder is packed into a single standard
+ZIP archive (`r-dump.dat` by default, override it with `--zip` / `RI_ZIP`), every
+JSON manifest is minified, and both `dump/` and `extracted/` are deleted. The
+resulting archive can be opened by any ZIP library.
 
-Everything under `dump/` is derived from your own game installation and is
-therefore **copyrighted material that must not be committed or redistributed**.
-Both `dump/` and `extracted/` are already listed in `.gitignore` — keep it that
-way.
+In **development** (`--development`) the `dump/` folder is kept on disk with
+pretty-printed JSON so it can be inspected and diffed. Because `extracted/` is
+only a scratch folder, the build still deletes it once every builder has
+finished; pass `--no-clean` (or set `"clean": false` in `ricochet.config.json`)
+to keep it around for inspection.
+
+Everything under `dump/` (and the production archive) is derived from your own
+game installation and is therefore **copyrighted material that must not be
+committed or redistributed**. `dump/`, `extracted/` and `r-dump.dat` are already
+listed in `.gitignore` — keep it that way.

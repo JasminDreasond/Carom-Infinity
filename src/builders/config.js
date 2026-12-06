@@ -3,16 +3,27 @@ import { join, resolve } from 'node:path';
 
 const CONFIG_FILE_NAME = 'ricochet.config.json';
 
+/** Default file name of the production archive. */
+const DEFAULT_ARCHIVE_NAME = 'r-dump.dat';
+
+/**
+ * @typedef {'production' | 'development'} BuildMode
+ */
+
 /**
  * @typedef {object} BuildConfig
  * @property {string} root Absolute project root.
+ * @property {BuildMode} mode Whether the build runs in production or development.
+ * @property {boolean} isProduction Shorthand for `mode === 'production'`.
  * @property {string} gameDir Absolute path to the game install folder.
  * @property {string} extractedDir Absolute path where the game gets unpacked.
  * @property {string} assetsDir Absolute path to the extracted "assets" folder.
  * @property {string} gameOutDir Absolute path to the copied game install folder.
  * @property {string} modsDir Absolute path to the unpacked `.red` mods folder.
+ * @property {string} dumpDir Absolute path to the `dump` folder.
  * @property {string} outDir Absolute path to the output directory.
  * @property {string} dataDir Absolute path to the JSON manifest output directory.
+ * @property {string} archiveFile Absolute path of the production ZIP archive.
  * @property {boolean} shouldExtract Whether the game still needs to be unpacked.
  * @property {boolean} skipMovies Whether the SWF reels should be skipped.
  * @property {boolean} clean Whether `extracted/` is deleted once the build ends.
@@ -81,6 +92,22 @@ function parseBooleanEnv(value) {
 }
 
 /**
+ * Normalises a raw mode string into a known build mode.
+ *
+ * @param {unknown} value
+ * @returns {BuildMode | undefined}
+ */
+function parseMode(value) {
+  if (typeof value !== 'string') return undefined;
+
+  const normalized = value.trim().toLowerCase();
+  if (normalized === 'production' || normalized === 'prod') return 'production';
+  if (normalized === 'development' || normalized === 'dev') return 'development';
+
+  return undefined;
+}
+
+/**
  * Resolves the project root, honouring `--root` and `RI_ROOT`.
  *
  * @param {{ root?: string }} cli
@@ -112,6 +139,16 @@ export function resolveConfig(cli) {
   const fileConfig = loadConfigFile(root);
   const configFile = existsSync(join(root, CONFIG_FILE_NAME)) ? join(root, CONFIG_FILE_NAME) : null;
 
+  // Production is the default: the CLI only keeps the `dump/` folder around when
+  // it is explicitly asked to run in development mode.
+  const mode =
+    parseMode(cli.mode) ??
+    parseMode(process.env.RI_MODE) ??
+    parseMode(process.env.NODE_ENV) ??
+    parseMode(fileConfig.mode) ??
+    'production';
+  const isProduction = mode === 'production';
+
   const gameDir = resolve(
     root,
     firstString(cli.game, process.env.RI_GAME, fileConfig.game) ?? 'game',
@@ -122,28 +159,47 @@ export function resolveConfig(cli) {
     firstString(cli.extracted, process.env.RI_EXTRACTED, fileConfig.extracted) ?? 'extracted',
   );
 
+  const dumpDir = resolve(
+    root,
+    firstString(cli.dump, process.env.RI_DUMP, fileConfig.dump) ?? 'dump',
+  );
+
   const explicitAssets = firstString(cli.assets, process.env.RI_ASSETS, fileConfig.assets);
   const assetsDir = resolve(root, explicitAssets ?? join(extractedDir, 'assets'));
   const outDir = resolve(
     root,
-    firstString(cli.out, process.env.RI_OUT, fileConfig.out) ?? 'dump/assets',
+    firstString(cli.out, process.env.RI_OUT, fileConfig.out) ?? join(dumpDir, 'assets'),
+  );
+  const dataDir = resolve(
+    root,
+    firstString(cli.data, process.env.RI_DATA, fileConfig.data) ?? join(dumpDir, 'data'),
+  );
+
+  const archiveFile = resolve(
+    root,
+    firstString(cli.zip, process.env.RI_ZIP, fileConfig.zip) ?? DEFAULT_ARCHIVE_NAME,
   );
 
   return {
     root,
+    mode,
+    isProduction,
     gameDir,
     extractedDir,
     assetsDir,
     gameOutDir: join(extractedDir, 'game'),
     modsDir: join(extractedDir, 'mods'),
+    dumpDir,
     outDir,
-    dataDir: resolve(
-      root,
-      firstString(cli.data, process.env.RI_DATA, fileConfig.data) ?? 'dump/data',
-    ),
+    dataDir,
+    archiveFile,
     shouldExtract: explicitAssets === undefined,
     skipMovies: cli.skipMovies === true,
-    clean: firstBoolean(cli.clean, parseBooleanEnv(process.env.RI_CLEAN), fileConfig.clean) ?? true,
+    // Production always cleans up after itself, so the scratch folder is removed
+    // even when the caller asked to keep it.
+    clean:
+      isProduction ||
+      (firstBoolean(cli.clean, parseBooleanEnv(process.env.RI_CLEAN), fileConfig.clean) ?? true),
     configFile,
   };
 }

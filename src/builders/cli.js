@@ -21,9 +21,14 @@ Build options:
   --game <path>       Path to the game install folder.
   --extracted <path>  Where to unpack the game (default: <root>/extracted).
   --assets <path>     Path to an already extracted "assets" folder.
-  --out <path>        Output directory (default: <root>/dump/assets).
-  --data <path>       JSON manifest directory (default: <root>/dump/data).
+  --dump <path>       Dump folder (default: <root>/dump).
+  --out <path>        Output directory (default: <dump>/assets).
+  --data <path>       JSON manifest directory (default: <dump>/data).
+  --zip <path>        Production archive (default: <root>/r-dump.dat).
   --only <list>       Comma-separated builders to run. Default: all.
+  --mode <name>       "production" (default) or "development".
+  --production        Shorthand for --mode production (default).
+  --development       Shorthand for --mode development (keeps dump/ on disk).
   --skip-movies       Create an empty movies/ folder instead of converting the
                       SWF reels (much faster, no ffmpeg needed).
   --clean             Delete the extracted/ folder when the build finishes.
@@ -46,7 +51,8 @@ Global options:
   -h, --help          Show this help.
 
 Environment:
-  RI_ROOT, RI_GAME, RI_EXTRACTED, RI_ASSETS, RI_OUT, RI_DATA, RI_CLEAN
+  RI_ROOT, RI_GAME, RI_EXTRACTED, RI_ASSETS, RI_DUMP, RI_OUT, RI_DATA,
+  RI_ZIP, RI_MODE, RI_CLEAN
 
 Precedence: CLI > environment > ricochet.config.json > defaults.
 
@@ -71,9 +77,14 @@ const BUILD_OPTIONS = {
   game: { type: 'string' },
   extracted: { type: 'string' },
   assets: { type: 'string' },
+  dump: { type: 'string' },
   out: { type: 'string' },
   data: { type: 'string' },
+  zip: { type: 'string' },
   only: { type: 'string' },
+  mode: { type: 'string' },
+  production: { type: 'boolean' },
+  development: { type: 'boolean' },
   'skip-movies': { type: 'boolean', default: false },
   force: { type: 'boolean', default: false },
   clean: { type: 'boolean' },
@@ -112,8 +123,11 @@ const SCC_OPTIONS = {
  * @property {string | undefined} game
  * @property {string | undefined} extracted
  * @property {string | undefined} assets
+ * @property {string | undefined} dump
  * @property {string | undefined} out
  * @property {string | undefined} data
+ * @property {string | undefined} zip
+ * @property {string | undefined} mode
  * @property {string | undefined} only
  * @property {boolean} skipMovies
  * @property {string | undefined} compression
@@ -124,6 +138,22 @@ const SCC_OPTIONS = {
  * @property {boolean} list
  * @property {boolean} help
  */
+
+/**
+ * Resolves the requested build mode from the CLI flags.
+ *
+ * `--development` wins over `--production`, which wins over `--mode <name>`.
+ * Returns `undefined` when no flag was given so the config layer can fall back
+ * to the environment, the config file and finally the production default.
+ *
+ * @param {{ mode?: string; development?: boolean; production?: boolean }} values
+ * @returns {string | undefined}
+ */
+function resolveMode(values) {
+  if (values.development === true) return 'development';
+  if (values.production === true) return 'production';
+  return values.mode;
+}
 
 /**
  * @param {string[]} argv
@@ -152,8 +182,11 @@ export function parseCli(argv) {
       game: values.game,
       extracted: values.extracted,
       assets: values.assets,
+      dump: values.dump,
       out: values.out,
       data: values.data,
+      zip: values.zip,
+      mode: resolveMode(values),
       only: values.only,
       skipMovies: values['skip-movies'] === true,
       compression: undefined,
@@ -201,8 +234,11 @@ function parseMods(argv) {
     game: undefined,
     extracted: undefined,
     assets: undefined,
+    dump: undefined,
     out: values.out,
     data: undefined,
+    zip: undefined,
+    mode: undefined,
     only: undefined,
     skipMovies: false,
     compression: values.compression,
@@ -240,8 +276,11 @@ function parseSccCommand(argv) {
     game: undefined,
     extracted: undefined,
     assets: undefined,
+    dump: undefined,
     out: values.out,
     data: undefined,
+    zip: undefined,
+    mode: undefined,
     only: undefined,
     skipMovies: false,
     compression: undefined,

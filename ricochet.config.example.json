@@ -1,6 +1,9 @@
 {
   "game": "/path/to/game",
+  "mode": "production",
+  "dump": "dump",
   "out": "dump/assets",
   "data": "dump/data",
+  "zip": "r-dump.dat",
   "clean": true
 }

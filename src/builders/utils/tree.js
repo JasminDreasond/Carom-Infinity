@@ -77,18 +77,37 @@ function toRelativePath(key, used) {
  */
 
 /**
+ * @typedef {object} ManifestWriteOptions
+ * @property {boolean} [minify] When `true`, JSON is written without whitespace.
+ */
+
+/**
+ * Serialises `value` as JSON, optionally minified.
+ *
+ * @param {unknown} value
+ * @param {boolean} minify
+ * @returns {string}
+ */
+function serialize(value, minify) {
+  return minify ? JSON.stringify(value) : `${JSON.stringify(value, null, 2)}\n`;
+}
+
+/**
  * Writes every entry of `entries` below `rootDir`, using the key as a folder
  * path. The folder is recreated from scratch so a removed entry never leaves a
  * stale file behind.
  *
  * @param {string} rootDir Absolute path of the tree root (e.g. `data/backgrounds`).
  * @param {Record<string, unknown>} entries Manifest keyed by location path.
+ * @param {ManifestWriteOptions} [options]
  * @returns {Promise<ManifestTreeIndex>}
  */
-export async function writeManifestTree(rootDir, entries) {
+export async function writeManifestTree(rootDir, entries, options = {}) {
   if (entries === null || typeof entries !== 'object' || Array.isArray(entries)) {
     throw new TypeError('writeManifestTree: "entries" must be an object.');
   }
+
+  const minify = options.minify === true;
 
   await rm(rootDir, { recursive: true, force: true });
   await mkdir(rootDir, { recursive: true });
@@ -102,7 +121,7 @@ export async function writeManifestTree(rootDir, entries) {
     const target = join(rootDir, ...relative.split('/'));
 
     await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, `${JSON.stringify(entries[key], null, 2)}\n`, 'utf8');
+    await writeFile(target, serialize(entries[key], minify), 'utf8');
 
     files[key] = relative;
   }
@@ -121,9 +140,10 @@ export async function writeManifestTree(rootDir, entries) {
  * @param {string} dataDir Absolute path to the `data` folder.
  * @param {string} name Builder folder name (e.g. `backgrounds`).
  * @param {Record<string, string>} files Map of manifest key to relative file path.
+ * @param {ManifestWriteOptions} [options]
  * @returns {Promise<void>}
  */
-export async function writeManifestIndex(dataDir, name, files) {
+export async function writeManifestIndex(dataDir, name, files, options = {}) {
   /** @type {Record<string, string>} */
   const index = {};
   for (const key of Object.keys(files).sort()) {
@@ -131,5 +151,5 @@ export async function writeManifestIndex(dataDir, name, files) {
   }
 
   const target = join(dataDir, `${name}.json`);
-  await writeFile(target, `${JSON.stringify(index, null, 2)}\n`, 'utf8');
+  await writeFile(target, serialize(index, options.minify === true), 'utf8');
 }

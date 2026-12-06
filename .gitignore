@@ -158,6 +158,7 @@ vite.config.ts.timestamp-*
 
 # Files
 ricochet.config.json
+r-dump.dat
 dump/
 extracted/
 temp/
