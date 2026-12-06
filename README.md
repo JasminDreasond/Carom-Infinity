@@ -245,6 +245,12 @@ is therefore **copyrighted material that must not be committed or redistributed*
 Both `public/` and `extracted/` are already listed in `.gitignore` — keep it that
 way.
 
+## Community guidelines
+
+Be excellent to each other and to the people who made the game and its mods.
+Read [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) before opening an issue, a pull
+request or a discussion.
+
 ## License & legal
 
 The source code of this project is released under the GNU AGPL-3.0 (see
