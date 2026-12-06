@@ -1,4 +1,4 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, posix, extname, sep } from 'node:path';
 
 import { blogger, style, symbols } from '../../logger.js';
@@ -13,6 +13,18 @@ const ASSET_PREFIX = 'assets/';
 
 /** Audio files copied verbatim into `public/assets` by the audio builder. */
 const AUDIO_EXTENSIONS = new Set(['.ogg', '.wav']);
+
+/**
+ * @param {string} target
+ * @returns {Promise<boolean>} `true` when `target` exists and is empty.
+ */
+async function isEmptyFile(target) {
+  try {
+    return (await stat(target)).size === 0;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * @typedef {object} BrokenReference
@@ -66,6 +78,7 @@ const AUDIO_EXTENSIONS = new Set(['.ogg', '.wav']);
  * @property {string} output Absolute output directory.
  * @property {Set<string> | null} extensions Lowercase extensions to consider.
  * @property {(relative: string) => string} mapOutput Output path for a source file.
+ * @property {boolean} [skipEmpty] Ignore empty source files (placeholders).
  */
 
 /**
@@ -185,6 +198,8 @@ function buildMirrorRules(config) {
   const toPng = (relative) => `${stripExtension(relative)}.png`;
   /** @param {string} relative */
   const flat = (relative) => posix.basename(relative);
+  /** @param {string} relative */
+  const toMp4 = (relative) => `${stripExtension(relative)}.mp4`;
 
   return [
     {
@@ -213,7 +228,8 @@ function buildMirrorRules(config) {
       source: join(config.assetsDir, 'Movies'),
       output: join(config.outDir, 'movies'),
       extensions: new Set(['.swf']),
-      mapOutput: samePath,
+      mapOutput: toMp4,
+      skipEmpty: true,
     },
     {
       label: 'fonts',
@@ -254,20 +270,27 @@ async function checkCoverage(config) {
 
     /** @type {string[]} */
     const gaps = [];
+    let considered = 0;
+
     for (const fullPath of files) {
+      // Empty placeholders (e.g. `Movies/!none.swf`) have nothing to convert.
+      if (rule.skipEmpty === true && (await isEmptyFile(fullPath))) continue;
+
+      considered += 1;
+
       const relative = toPosixRelative(rule.source, fullPath);
       const expected = join(rule.output, rule.mapOutput(relative));
 
       if (!(await fileExists(expected))) gaps.push(relative);
     }
 
-    total += files.length;
+    total += considered;
     missing += gaps.length;
     groups.push({
       label: rule.label,
       source: rule.source,
       output: rule.output,
-      total: files.length,
+      total: considered,
       missing: gaps,
     });
   }

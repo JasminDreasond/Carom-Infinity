@@ -14,6 +14,11 @@ npm install
 npm run build --game "/path/to/game"
 ```
 
+The `movies` builder shells out to [`ffmpeg`](https://ffmpeg.org/) to turn the
+intro/outro `.swf` reels into browser-playable MP4 files. Install it and make
+sure it is on your `PATH` (or point `FFMPEG_PATH` at the binary) before running
+the build.
+
 Or copy `ricochet.config.example.json` to `ricochet.config.json` and set `game`
 once, then just run `npm run build`.
 
@@ -104,8 +109,11 @@ npx carom-infinity-builder scc extracted/assets --out scc.json
    `data/quests.json` plus one `data/levels/<slug>.json` per pack.
 8. **audio** — copies `Music/`, `Sounds/` and the TTF fonts, and writes
    `data/audio.json`.
-9. **movies** — copies the `Movies/*.swf` intro/outro reels into
-   `public/assets/movies/` and writes `data/movies.json`.
+9. **movies** — transcodes the `Movies/*.swf` intro/outro reels into
+   browser-playable H.264/AAC `public/assets/movies/*.mp4` (via `ffmpeg`) and
+   writes `data/movies.json`. Empty placeholders such as `!none.swf` are
+   skipped, and a movie is only re-encoded when its `.swf` is newer than the
+   `.mp4`.
 10. **misc** — parses the loose `Credits.txt` / `Affiliate.txt` files into
     `data/misc.json`.
 11. **scc** — decodes every `vssver2.scc` source-control index into
@@ -206,7 +214,7 @@ public/assets/
   music/         Music tracks
   sounds/        Sound effects
   fonts/         TTF fonts
-  movies/        Intro/outro SWF reels
+  movies/        Intro/outro reels (MP4, H.264/AAC)
 
 public/data/
   *.json         JSON manifests (sprites, bricks, levels, overlays, ...)

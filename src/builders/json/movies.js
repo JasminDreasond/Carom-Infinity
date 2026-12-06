@@ -1,22 +1,144 @@
-import { rm, mkdir, copyFile } from 'node:fs/promises';
-import { join, extname, dirname } from 'node:path';
+import { execFile } from 'node:child_process';
+import { mkdir, rm, stat } from 'node:fs/promises';
+import { dirname, extname, join } from 'node:path';
+import { promisify } from 'node:util';
 
-import { blogger } from '../../logger.js';
+import { blogger, logWarn } from '../../logger.js';
 import { fileExists, stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js';
 
 /**
  * @typedef {import('../config.js').BuildConfig} BuildConfig
  */
 
+const execFileAsync = promisify(execFile);
+
+/** Flash movies are the only accepted input. */
 const MOVIE_EXTENSIONS = new Set(['.swf']);
 
+/** Every movie is transcoded to H.264/AAC inside an MP4 container. */
+const OUTPUT_EXTENSION = '.mp4';
+
+/** ffmpeg binary. Override it with `FFMPEG_PATH` for non-PATH installs. */
+const FFMPEG = process.env.FFMPEG_PATH ?? 'ffmpeg';
+
 /**
- * Copies the intro/outro Flash movies (`Movies/*.swf`) into the output folder
- * and returns a manifest mapping each movie key to its public URL.
+ * Arguments shared by every transcode run.
+ *
+ * - `scale=trunc(iw/2)*2:trunc(ih/2)*2` keeps the dimensions even, which the
+ *   `yuv420p` chroma subsampling requires (SWFs are often odd-sized).
+ * - `-pix_fmt yuv420p` + `libx264` is the only combination every browser can
+ *   decode in hardware.
+ * - `+faststart` moves the MP4 index to the front so the `<video>` element can
+ *   start playing before the whole file is downloaded.
+ */
+const FFMPEG_ARGS = ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-i'];
+
+/**
+ * @param {unknown} error
+ * @returns {string}
+ */
+function errorMessage(error) {
+  if (error !== null && typeof error === 'object') {
+    const stderr = /** @type {{ stderr?: unknown }} */ (error).stderr;
+    if (typeof stderr === 'string' && stderr.trim().length > 0) return stderr.trim();
+    if (error instanceof Error) return error.message;
+  }
+  return String(error);
+}
+
+/**
+ * @param {unknown} error
+ * @returns {boolean} `true` when the failure is a missing ffmpeg binary.
+ */
+function isMissingBinary(error) {
+  return (
+    error !== null &&
+    typeof error === 'object' &&
+    /** @type {{ code?: unknown }} */ (error).code === 'ENOENT'
+  );
+}
+
+/**
+ * Returns `true` when `target` already is a fresh conversion of `source`.
+ *
+ * @param {string} source
+ * @param {string} target
+ * @returns {Promise<boolean>}
+ */
+async function isUpToDate(source, target) {
+  try {
+    const [sourceStats, targetStats] = await Promise.all([stat(source), stat(target)]);
+    return targetStats.size > 0 && targetStats.mtimeMs >= sourceStats.mtimeMs;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Transcodes a single Flash movie into a browser playable MP4.
+ *
+ * @param {string} source Absolute path to the `.swf` file.
+ * @param {string} target Absolute path of the `.mp4` to write.
+ * @returns {Promise<void>}
+ */
+async function transcodeMovie(source, target) {
+  await mkdir(dirname(target), { recursive: true });
+
+  await execFileAsync(
+    FFMPEG,
+    [
+      ...FFMPEG_ARGS,
+      source,
+      '-vf',
+      'scale=trunc(iw/2)*2:trunc(ih/2)*2',
+      '-c:v',
+      'libx264',
+      '-preset',
+      'medium',
+      '-crf',
+      '20',
+      '-pix_fmt',
+      'yuv420p',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '192k',
+      '-movflags',
+      '+faststart',
+      target,
+    ],
+    { maxBuffer: 16 * 1024 * 1024 },
+  );
+}
+
+/**
+ * Deletes every file below `root` that is not part of `produced`, so a renamed
+ * or removed movie does not leave a stale `.mp4` behind.
+ *
+ * @param {string} root
+ * @param {Set<string>} produced
+ * @returns {Promise<void>}
+ */
+async function removeStale(root, produced) {
+  for (const fullPath of walkFiles(root)) {
+    if (produced.has(fullPath)) continue;
+    await rm(fullPath, { force: true });
+  }
+}
+
+/**
+ * Converts the intro/outro Flash movies (`Movies/*.swf`) into browser playable
+ * MP4 files and returns a manifest mapping each movie key to its public URL.
+ *
+ * Browsers cannot play SWF anymore, so every reel is transcoded with ffmpeg to
+ * H.264 video + AAC audio. Empty placeholders (such as `!none.swf`) are
+ * skipped, and an already converted movie is reused while it is newer than its
+ * source file.
  *
  * @param {BuildConfig} config
  * @returns {Promise<Record<string, string>>} Map of logical movie keys to public URLs.
  * @throws {TypeError} When `config` is not a valid build configuration.
+ * @throws {Error} When ffmpeg is not installed.
  */
 export async function buildMovies(config) {
   if (config === null || typeof config !== 'object') {
@@ -40,22 +162,54 @@ export async function buildMovies(config) {
     return manifest;
   }
 
-  await rm(targetRoot, { recursive: true, force: true });
   await mkdir(targetRoot, { recursive: true });
+
+  /** @type {Set<string>} */
+  const produced = new Set();
+  let converted = 0;
+  let cached = 0;
 
   for (const fullPath of walkFiles(sourceRoot)) {
     if (!MOVIE_EXTENSIONS.has(extname(fullPath).toLowerCase())) continue;
 
     const relative = toPosixRelative(sourceRoot, fullPath);
-    const target = join(targetRoot, relative);
-    await mkdir(dirname(target), { recursive: true });
-    await copyFile(fullPath, target);
-
     const key = stripExtension(relative);
-    manifest[key] = `assets/movies/${relative}`;
+    const target = join(targetRoot, `${key}${OUTPUT_EXTENSION}`);
+
+    // `!none.swf` and friends are empty placeholders, not real movies.
+    const { size } = await stat(fullPath);
+    if (size === 0) {
+      blogger.log(`Skipping empty movie "${relative}".`);
+      continue;
+    }
+
+    if (await isUpToDate(fullPath, target)) {
+      cached += 1;
+    } else {
+      try {
+        await transcodeMovie(fullPath, target);
+        converted += 1;
+      } catch (error) {
+        if (isMissingBinary(error)) {
+          throw new Error(
+            `ffmpeg was not found (tried "${FFMPEG}"). Install it or set FFMPEG_PATH so the ` +
+              `SWF movies can be converted to ${OUTPUT_EXTENSION}.`,
+          );
+        }
+
+        logWarn(`Could not convert "${relative}": ${errorMessage(error)}`);
+        continue;
+      }
+    }
+
+    produced.add(target);
+    manifest[key] = `assets/movies/${key}${OUTPUT_EXTENSION}`;
   }
 
-  const count = new Set(Object.values(manifest)).size;
-  blogger.log(`Copied ${count} movie file(s).`);
+  await removeStale(targetRoot, produced);
+
+  blogger.log(
+    `Converted ${converted} movie file(s) to ${OUTPUT_EXTENSION} (${cached} up to date).`,
+  );
   return manifest;
 }
