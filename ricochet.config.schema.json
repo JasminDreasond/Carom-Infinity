@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://github.com/JasminDreasond/Carom-Infinity/ricochet.config.schema.json",
+  "$id": "https://github.com/JasminDreasond/Carom-Infinity/blob/main/ricochet.config.schema.json",
   "title": "Carom Infinity configuration",
   "description": "Configuration for the Carom Infinity asset & level extractor. Every key is optional; the value shown is the default.",
   "type": "object",
