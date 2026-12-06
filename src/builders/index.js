@@ -136,7 +136,7 @@ async function runBuild(cli) {
   for (const [index, builder] of selected.entries()) {
     const startedAt = performance.now();
 
-    const result = await builder.run(config);
+    const result = /** @type {Record<string, unknown>} */ (await builder.run(config));
     const tree = await writeManifestTree(join(config.dataDir, builder.dir), result);
     await removeLegacyManifest(config.dataDir, builder.dir);
 
