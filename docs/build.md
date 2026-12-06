@@ -101,25 +101,26 @@ npx carom-infinity-builder scc extracted/assets --out scc.json
    - `extracted/mods` — every `.red` archive, unpacked into its own folder.
 2. **sprites** — decodes the `CFrame` texture streams (`Mode 0` JPEG + delta
    alpha, `Mode 1` planar delta RGBA) into `dump/assets/sprites/**/*.png` and
-   writes `data/sprites.json`.
-3. **bricks** — parses `*.BrickStyleSheet` into `data/brick_styles.json`.
-4. **backgrounds** — parses `*.Background` into `data/backgrounds.json`.
-5. **powerups** — parses `*.PowerUp` into `data/powerups.json`.
-6. **ships** — parses `*.PlayerShipStyleSheet.txt` into `data/ships.json`.
+   writes one `data/sprites/<key>.json` per sprite.
+3. **bricks** — parses `*.BrickStyleSheet` into `data/brick_styles/`.
+4. **backgrounds** — parses `*.Background` into `data/backgrounds/`.
+5. **powerups** — parses `*.PowerUp` into `data/powerups/`.
+6. **ships** — parses `*.PlayerShipStyleSheet.txt` into `data/ships/`.
 7. **levels** — parses `*.Quest.txt` and `*.RicochetI` level packs into
-   `data/quests.json` plus one `data/levels/<slug>.json` per pack.
+   one `data/levels/<slug>.json` per pack, plus the `_quests.json` and
+   `_packs.json` indexes.
 8. **audio** — copies `Music/`, `Sounds/` and the TTF fonts, and writes
-   `data/audio.json`.
+   `data/audio/`.
 9. **movies** — transcodes the `Movies/*.swf` intro/outro reels into
    H.264/AAC `dump/assets/movies/*.mp4` (via `ffmpeg`) and
-   writes `data/movies.json`. Empty placeholders such as `!none.swf` are
+   writes `data/movies/`. Empty placeholders such as `!none.swf` are
    skipped, and a movie is only re-encoded when its `.swf` is newer than the
    `.mp4`. Pass `--skip-movies` to create an empty `movies/` folder instead
    (no `ffmpeg` required).
 10. **misc** — parses the loose `Credits.txt` / `Affiliate.txt` files into
-    `data/misc.json`.
+    `data/misc/`.
 11. **scc** — decodes every `vssver2.scc` source-control index into
-    `data/scc.json` (see below).
+    `data/scc/` (see below).
 
 Every remaining Reflexive text format is exposed by a catch-all builder that
 parses the document with the shared Reflexive parser and emits it as JSON,
