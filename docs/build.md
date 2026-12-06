@@ -5,6 +5,7 @@ installation, unpacks the data, decodes every proprietary texture, and dumps
 everything as PNGs plus JSON manifests under `dump/` — a self-contained snapshot
 of the game's assets that is never meant to be served as-is.
 
+- [Configuration](configuration.md) — every `ricochet.config.json` key and env var.
 - [Managing mods](mods.md) — list, extract and repack `.red` mods.
 - [Back to the README](../README.md)
 

@@ -2,7 +2,9 @@
 
 Asset & level extractor for **Ricochet Infinity**: it unpacks the game
 installation, decodes every proprietary texture and dumps the result as PNGs
-plus JSON manifests under `dump/`.
+plus JSON manifests. By default a production run packs everything into a single
+standard ZIP archive (`r-dump.dat`); a development run keeps the `dump/` folder
+on disk for inspection.
 
 > **This repository contains no game assets.** You must own an original copy of
 > Ricochet Infinity. See [NOTICE.md](NOTICE.md).
@@ -19,8 +21,9 @@ game installation **you** already own. Because of that:
 
 - **No copyrighted files are stored in this repository.** If you are looking for
   game assets here, there are none — you have to supply your own copy.
-- **Do not commit the generated output.** The `extracted/` and `dump/assets/`
-  folders contain copyrighted data and are git-ignored on purpose.
+- **Do not commit the generated output.** The `extracted/` and `dump/` folders
+  and the production `r-dump.dat` archive contain copyrighted data and are
+  git-ignored on purpose.
 - **Do not redistribute the generated assets.** They remain the property of their
   respective rights holders (Reflexive Entertainment / the current IP owners).
 - This project is unaffiliated with, and not endorsed or supported by, the
@@ -30,10 +33,11 @@ Use it only with content you are legally allowed to use.
 
 ## Documentation
 
-| Guide                         | What is inside                                                                 |
-| :---------------------------- | :----------------------------------------------------------------------------- |
-| [Builder](docs/build.md)      | Installation, CLI options, pipeline, JSON shape, validation and output layout. |
-| [Managing mods](docs/mods.md) | List, extract and repack `.red` mods.                                          |
+| Guide                                  | What is inside                                                                 |
+| :------------------------------------- | :----------------------------------------------------------------------------- |
+| [Builder](docs/build.md)               | Installation, CLI options, pipeline, JSON shape, validation and output layout. |
+| [Configuration](docs/configuration.md) | Every `ricochet.config.json` key, build mode and environment variable.         |
+| [Managing mods](docs/mods.md)          | List, extract and repack `.red` mods.                                          |
 
 ## Community guidelines
 
