@@ -125,22 +125,35 @@ Every remaining Reflexive text format is exposed by a catch-all builder that
 parses the document with the shared Reflexive parser and emits it as JSON,
 keyed by its path relative to `Resources/`:
 
-| Builder            | Files                        | Output                        |
+| Builder            | Files                        | Output folder                 |
 | :----------------- | :--------------------------- | :---------------------------- |
-| `overlays`         | `*.foo`                      | `data/overlays.json`          |
-| `particles`        | `*.PGen`                     | `data/particles.json`         |
-| `particle-systems` | `*.ParticleSystem.txt`       | `data/particle_systems.json`  |
-| `window-skins`     | `*.JWindowSkin`              | `data/window_skins.json`      |
-| `achievements`     | `*.Achievement.txt`          | `data/achievements.json`      |
-| `mascot`           | `*.Animation.txt`            | `data/mascot_animations.json` |
-| `audio-groups`     | `*.Audio.txt`                | `data/audio_groups.json`      |
-| `fonts`            | `*.font.txt`                 | `data/fonts.json`             |
-| `game-types`       | `*.GameType.txt`             | `data/game_types.json`        |
-| `tutorials`        | `*.Tutorial.txt`             | `data/tutorials.json`         |
-| `ship-controls`    | `*.ShipControlMethod.txt`    | `data/ship_controls.json`     |
-| `ui-options`       | `*.Object.txt`               | `data/ui_options.json`        |
-| `textures`         | `*.txt` (`CStandAloneFrame`) | `data/textures.json`          |
-| `modules`          | `*.modinfo`, `*.modDB`       | `data/modules.json`           |
+| `overlays`         | `*.foo`                      | `data/overlays/`              |
+| `particles`        | `*.PGen`                     | `data/particles/`             |
+| `particle-systems` | `*.ParticleSystem.txt`       | `data/particle_systems/`      |
+| `window-skins`     | `*.JWindowSkin`              | `data/window_skins/`          |
+| `achievements`     | `*.Achievement.txt`          | `data/achievements/`          |
+| `mascot`           | `*.Animation.txt`            | `data/mascot_animations/`     |
+| `audio-groups`     | `*.Audio.txt`                | `data/audio_groups/`          |
+| `fonts`            | `*.font.txt`                 | `data/fonts/`                 |
+| `game-types`       | `*.GameType.txt`             | `data/game_types/`            |
+| `tutorials`        | `*.Tutorial.txt`             | `data/tutorials/`             |
+| `ship-controls`    | `*.ShipControlMethod.txt`    | `data/ship_controls/`         |
+| `ui-options`       | `*.Object.txt`               | `data/ui_options/`            |
+| `textures`         | `*.txt` (`CStandAloneFrame`) | `data/textures/`              |
+| `modules`           | `*.modinfo`, `*.modDB`       | `data/modules/`               |
+
+### Output layout
+
+Every builder writes **one file per entry**, mirroring the entry key as a folder
+path. A background stored under `Environments/Alien/Alien` therefore becomes
+`data/backgrounds/Environments/Alien/Alien.json`, and a level pack named
+`Rounds/Planets/Standard Pack 1` becomes
+`data/levels/rounds_planets_standard_pack_1.json`. This keeps every folder small
+and makes the dump diff-friendly.
+
+Index files whose name starts with `_` (for example `data/levels/_quests.json`)
+are not entries: they group related documents (the parsed `.Quest.txt` files and
+the pack summaries) next to the data they describe.
 
 The `overlays` builder also reports every splash screen it finds. Which splash
 screens exist depends on the platform/storefront the game was bought.
@@ -172,13 +185,19 @@ hand-picked subset of fields:
 `data/levels/<slug>.json` follows the same rule: `rounds` is the raw list of
 `CBrickLayout` objects, so every brick, plug-in and note is preserved.
 
+Because each entry lives in its own file, the path already tells you where it
+came from: `data/backgrounds/Environments/Alien/Alien.json` holds the
+`Environments/Alien/Alien` background, and its content is the raw tree shown
+above (without the outer key).
+
 ## Validation
 
 After every builder finishes, the CLI cross-checks the generated manifests
 against the files on disk and prints a report:
 
 - **Broken references** — every `assets/...` URL in `dump/data/**/*.json` that
-  does not resolve to an existing file.
+  does not resolve to an existing file. Every JSON file is walked, so the check
+  covers the whole `data/<builder>/...` tree.
 - **Orphans** — every file under `dump/assets` that is not referenced by any
   manifest, with the total count.
 - **Coverage** — every file in `extracted/assets` is matched against the file the
@@ -187,19 +206,21 @@ against the files on disk and prints a report:
   `movies/`, `Resources/Fonts/` → `fonts/`). A source file that no builder ever
   emitted is reported by name.
 - **Levels** — how many level packs and levels live under `dump/data/levels`.
-- **Items** — how many entries every JSON manifest in `dump/data` registers.
+- **Items** — how many files every `dump/data/<builder>/` folder holds (one per
+  entry). Files whose name starts with `_` are indexes and are not counted.
 
 A clean build ends with:
 
 ```
-Validated 3236 asset reference(s) across 61 JSON file(s).
-All asset references resolve to an existing file.
-Every file in dump/assets is referenced by a manifest.
-All 1508 file(s) in extracted/assets were converted into dump/assets.
-Levels: 38 pack(s), 378 level(s) in data/levels.
-Items registered per manifest (23 file(s)):
-  achievements.json    28
-  audio.json           685
+Validation
+  • 1732 asset reference(s) to 1506 file(s) across 2815 JSON file(s)
+  ✔ All asset references resolve to a file
+  ✔ Every file in dump/assets is referenced
+  ✔ All 1506 file(s) in extracted/assets were converted into dump/assets
+  • Levels: 38 pack(s), 378 level(s)
+Items per manifest
+  achievements       14
+  audio              458
   ...
 ```
 
@@ -223,8 +244,10 @@ dump/assets/
   movies/        Intro/outro reels (MP4, H.264/AAC)
 
 dump/data/
-  *.json         JSON manifests (sprites, bricks, levels, overlays, ...)
-  levels/        One JSON file per level pack
+  sprites/       One JSON file per sprite
+  backgrounds/   One JSON file per background
+  levels/        One JSON file per level pack (+ _quests.json, _packs.json)
+  ...            One folder per builder
 ```
 
 Because `extracted/` is only a scratch folder, the build deletes it once every
