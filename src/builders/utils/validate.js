@@ -11,7 +11,7 @@ import { fileExists, stripExtension, toPosixRelative, walkFiles } from './fs-uti
 /** Every public asset URL emitted by the builders starts with this prefix. */
 const ASSET_PREFIX = 'assets/';
 
-/** Audio files copied verbatim into `public/assets` by the audio builder. */
+/** Audio files copied verbatim into `dump/assets` by the audio builder. */
 const AUDIO_EXTENSIONS = new Set(['.ogg', '.wav']);
 
 /**
@@ -48,7 +48,7 @@ async function isEmptyFile(target) {
  * @typedef {object} CoverageGroup
  * @property {string} label Human readable name of the mirrored folder.
  * @property {string} source Absolute source directory (inside `extracted/assets`).
- * @property {string} output Absolute output directory (inside `public/assets`).
+ * @property {string} output Absolute output directory (inside `dump/assets`).
  * @property {number} total Number of source files considered.
  * @property {string[]} missing Source files with no matching output file.
  */
@@ -65,7 +65,7 @@ async function isEmptyFile(target) {
  * @property {number} dataFiles Number of JSON manifests inspected.
  * @property {number} references Number of asset URLs found.
  * @property {BrokenReference[]} missing References that do not resolve to a file.
- * @property {string[]} orphans Files under `public/assets` never referenced.
+ * @property {string[]} orphans Files under `dump/assets` never referenced.
  * @property {LevelStats} levels Level pack and round counters.
  * @property {ItemCount[]} items Number of entries stored in each manifest.
  * @property {CoverageReport} coverage Source-to-output coverage of `extracted/assets`.
@@ -183,7 +183,7 @@ async function countItems(dataDir) {
 }
 
 /**
- * Describes how every builder mirrors `extracted/assets` into `public/assets`.
+ * Describes how every builder mirrors `extracted/assets` into `dump/assets`.
  *
  * Each rule maps a source folder to the folder the builder writes to, so the
  * validator can assert that every single source file produced an output file.
@@ -243,7 +243,7 @@ function buildMirrorRules(config) {
 
 /**
  * Verifies that every file in `extracted/assets` produced a file in
- * `public/assets`.
+ * `dump/assets`.
  *
  * Unlike {@link validateAssets}, which only checks that the manifests point at
  * existing files, this walks the *source* tree: a source file that no builder
@@ -303,11 +303,11 @@ async function checkCoverage(config) {
 
 /**
  * Cross-checks every JSON manifest in `data/` against the files that actually
- * exist in `public/assets`.
+ * exist in `dump/assets`.
  *
  * It answers two questions:
  *   1. Does every `assets/...` URL point at a file that exists?
- *   2. Is every file in `public/assets` referenced by at least one manifest?
+ *   2. Is every file in `dump/assets` referenced by at least one manifest?
  *
  * @param {BuildConfig} config
  * @returns {Promise<ValidationReport>}
@@ -407,10 +407,10 @@ export async function reportValidation(config) {
   }
 
   if (report.orphans.length === 0) {
-    blogger.log(`  ${style.green(symbols.success)} Every file in public/assets is referenced`);
+    blogger.log(`  ${style.green(symbols.success)} Every file in dump/assets is referenced`);
   } else {
     blogger.log(
-      `  ${style.yellow(symbols.warning)} ${report.orphans.length} file(s) in public/assets are not referenced:`,
+      `  ${style.yellow(symbols.warning)} ${report.orphans.length} file(s) in dump/assets are not referenced:`,
     );
     for (const orphan of report.orphans) {
       blogger.log(`      ${style.gray(orphan)}`);
@@ -435,7 +435,7 @@ export async function reportValidation(config) {
 }
 
 /**
- * Prints how many files of `extracted/assets` reached `public/assets`.
+ * Prints how many files of `extracted/assets` reached `dump/assets`.
  *
  * @param {CoverageReport} coverage
  * @returns {void}
@@ -445,7 +445,7 @@ function reportCoverage(coverage) {
 
   if (coverage.missing === 0) {
     blogger.log(
-      `  ${style.green(symbols.success)} All ${coverage.total} file(s) in extracted/assets were converted into public/assets`,
+      `  ${style.green(symbols.success)} All ${coverage.total} file(s) in extracted/assets were converted into dump/assets`,
     );
     return;
   }

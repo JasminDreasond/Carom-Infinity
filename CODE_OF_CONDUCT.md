@@ -13,15 +13,15 @@ participate and do not use the tools.
 
 ## 1. No game assets, ever
 
-This repository contains **source code only**. It ships no part of *Ricochet
-Infinity* or any other game.
+This repository contains **source code only**. It ships no part of _Ricochet
+Infinity_ or any other game.
 
 - **Do not post, upload, link to, or request game files.** That includes, but is
   not limited to: `data.dat`, `.red` mods, extracted `assets/`, textures,
   sprites, atlases, sounds, music, fonts, levels, quests, executables, or any
   other copyrighted content.
 - **Do not open issues or pull requests containing generated output.** The
-  `extracted/` and `public/assets/` folders are derived from a game you own and
+  `extracted/` and `dump/assets/` folders are derived from a game you own and
   must never be committed or attached to a thread. They are git-ignored on
   purpose — keep it that way.
 

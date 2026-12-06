@@ -2,7 +2,7 @@
 
 Asset & level extractor for **Ricochet Infinity**. It reads a retail game
 installation, unpacks the data, decodes every proprietary texture, and emits
-web-ready PNGs plus JSON manifests into `public/assets`.
+web-ready PNGs plus JSON manifests into `dump/assets`.
 
 - [Managing mods](mods.md) — list, extract and repack `.red` mods.
 - [Back to the README](../README.md)
@@ -36,8 +36,8 @@ npx carom-infinity-builder --game "/path/to/game"
 | `--game <path>`      | Game install folder (contains `data.dat`).                           |
 | `--extracted <path>` | Where to unpack the game (default: `extracted`).                     |
 | `--assets <path>`    | Use a pre-extracted `assets` folder, skipping `data.dat`.            |
-| `--out <path>`       | Asset output directory (default: `public/assets`).                   |
-| `--data <path>`      | JSON manifest directory (default: `public/data`).                    |
+| `--out <path>`       | Asset output directory (default: `dump/assets`).                     |
+| `--data <path>`      | JSON manifest directory (default: `dump/data`).                      |
 | `--root <path>`      | Project root (default: current working directory).                   |
 | `--only <list>`      | Comma-separated builders to run. Default: all.                       |
 | `--skip-movies`      | Create an empty `movies/` folder, skipping the SWF → MP4 conversion. |
@@ -100,7 +100,7 @@ npx carom-infinity-builder scc extracted/assets --out scc.json
      regenerable `GLCache` are skipped).
    - `extracted/mods` — every `.red` archive, unpacked into its own folder.
 2. **sprites** — decodes the `CFrame` texture streams (`Mode 0` JPEG + delta
-   alpha, `Mode 1` planar delta RGBA) into `public/assets/sprites/**/*.png` and
+   alpha, `Mode 1` planar delta RGBA) into `dump/assets/sprites/**/*.png` and
    writes `data/sprites.json`.
 3. **bricks** — parses `*.BrickStyleSheet` into `data/brick_styles.json`.
 4. **backgrounds** — parses `*.Background` into `data/backgrounds.json`.
@@ -111,7 +111,7 @@ npx carom-infinity-builder scc extracted/assets --out scc.json
 8. **audio** — copies `Music/`, `Sounds/` and the TTF fonts, and writes
    `data/audio.json`.
 9. **movies** — transcodes the `Movies/*.swf` intro/outro reels into
-   browser-playable H.264/AAC `public/assets/movies/*.mp4` (via `ffmpeg`) and
+   browser-playable H.264/AAC `dump/assets/movies/*.mp4` (via `ffmpeg`) and
    writes `data/movies.json`. Empty placeholders such as `!none.swf` are
    skipped, and a movie is only re-encoded when its `.swf` is newer than the
    `.mp4`. Pass `--skip-movies` to create an empty `movies/` folder instead
@@ -177,25 +177,25 @@ hand-picked subset of fields:
 After every builder finishes, the CLI cross-checks the generated manifests
 against the files on disk and prints a report:
 
-- **Broken references** — every `assets/...` URL in `public/data/**/*.json` that
+- **Broken references** — every `assets/...` URL in `dump/data/**/*.json` that
   does not resolve to an existing file.
-- **Orphans** — every file under `public/assets` that is not referenced by any
+- **Orphans** — every file under `dump/assets` that is not referenced by any
   manifest, with the total count.
 - **Coverage** — every file in `extracted/assets` is matched against the file the
-  builders should have produced in `public/assets` (`Cache/*.Frame` →
+  builders should have produced in `dump/assets` (`Cache/*.Frame` →
   `sprites/*.png`, `Music/` → `music/`, `Sounds/` → `sounds/`, `Movies/` →
   `movies/`, `Resources/Fonts/` → `fonts/`). A source file that no builder ever
   emitted is reported by name.
-- **Levels** — how many level packs and levels live under `public/data/levels`.
-- **Items** — how many entries every JSON manifest in `public/data` registers.
+- **Levels** — how many level packs and levels live under `dump/data/levels`.
+- **Items** — how many entries every JSON manifest in `dump/data` registers.
 
 A clean build ends with:
 
 ```
 Validated 3236 asset reference(s) across 61 JSON file(s).
 All asset references resolve to an existing file.
-Every file in public/assets is referenced by a manifest.
-All 1508 file(s) in extracted/assets were converted into public/assets.
+Every file in dump/assets is referenced by a manifest.
+All 1508 file(s) in extracted/assets were converted into dump/assets.
 Levels: 38 pack(s), 378 level(s) in data/levels.
 Items registered per manifest (23 file(s)):
   achievements.json    28
@@ -211,14 +211,14 @@ extracted/
   game/          Loose game installation files
   mods/          Every .red archive, unpacked
 
-public/assets/
+dump/assets/
   sprites/       Decoded PNG atlases
   music/         Music tracks
   sounds/        Sound effects
   fonts/         TTF fonts
   movies/        Intro/outro reels (MP4, H.264/AAC)
 
-public/data/
+dump/data/
   *.json         JSON manifests (sprites, bricks, levels, overlays, ...)
   levels/        One JSON file per level pack
 ```
@@ -227,7 +227,7 @@ Because `extracted/` is only a scratch folder, the build deletes it once every
 builder has finished. Pass `--no-clean` (or set `"clean": false` in
 `ricochet.config.json`) to keep it around for inspection.
 
-Everything under `public/assets` is derived from your own game installation and
+Everything under `dump/assets` is derived from your own game installation and
 is therefore **copyrighted material that must not be committed or redistributed**.
-Both `public/` and `extracted/` are already listed in `.gitignore` — keep it that
+Both `dump/` and `extracted/` are already listed in `.gitignore` — keep it that
 way.

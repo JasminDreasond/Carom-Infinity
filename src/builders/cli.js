@@ -21,8 +21,8 @@ Build options:
   --game <path>       Path to the game install folder.
   --extracted <path>  Where to unpack the game (default: <root>/extracted).
   --assets <path>     Path to an already extracted "assets" folder.
-  --out <path>        Output directory (default: <root>/public/assets).
-  --data <path>       JSON manifest directory (default: <root>/public/data).
+  --out <path>        Output directory (default: <root>/dump/assets).
+  --data <path>       JSON manifest directory (default: <root>/dump/data).
   --only <list>       Comma-separated builders to run. Default: all.
   --skip-movies       Create an empty movies/ folder instead of converting the
                       SWF reels (much faster, no ffmpeg needed).

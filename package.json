@@ -11,7 +11,7 @@
     "build": "node src/builders/index.js",
     "prettier": "npm run prettier:src && npm run prettier:markdown && npm run prettier:data",
     "prettier:src": "prettier --write \"./src/**/*.js\"",
-    "prettier:data": "prettier --write ./public/data/*",
+    "prettier:data": "prettier --write ./dump/data/*",
     "prettier:markdown": "prettier --write \"**/*.md\""
   },
   "bin": {

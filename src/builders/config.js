@@ -126,7 +126,7 @@ export function resolveConfig(cli) {
   const assetsDir = resolve(root, explicitAssets ?? join(extractedDir, 'assets'));
   const outDir = resolve(
     root,
-    firstString(cli.out, process.env.RI_OUT, fileConfig.out) ?? 'public/assets',
+    firstString(cli.out, process.env.RI_OUT, fileConfig.out) ?? 'dump/assets',
   );
 
   return {
@@ -139,7 +139,7 @@ export function resolveConfig(cli) {
     outDir,
     dataDir: resolve(
       root,
-      firstString(cli.data, process.env.RI_DATA, fileConfig.data) ?? 'public/data',
+      firstString(cli.data, process.env.RI_DATA, fileConfig.data) ?? 'dump/data',
     ),
     shouldExtract: explicitAssets === undefined,
     skipMovies: cli.skipMovies === true,

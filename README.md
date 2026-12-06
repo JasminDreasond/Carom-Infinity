@@ -19,7 +19,7 @@ game installation **you** already own. Because of that:
 
 - **No copyrighted files are stored in this repository.** If you are looking for
   game assets here, there are none — you have to supply your own copy.
-- **Do not commit the generated output.** The `extracted/` and `public/assets/`
+- **Do not commit the generated output.** The `extracted/` and `dump/assets/`
   folders contain copyrighted data and are git-ignored on purpose.
 - **Do not redistribute the generated assets.** They remain the property of their
   respective rights holders (Reflexive Entertainment / the current IP owners).

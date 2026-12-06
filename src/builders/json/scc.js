@@ -25,7 +25,7 @@ import { isScc, parseScc } from '../utils/scc.js';
  * These are Visual SourceSafe metadata files that the original build process
  * dropped next to the assets. They are not used at runtime, but they leak the
  * original folder layout and file list, so they are exposed as JSON instead of
- * being copied verbatim into `public/assets`.
+ * being copied verbatim into `dump/assets`.
  *
  * @param {BuildConfig} config
  * @returns {Promise<Record<string, SccManifestEntry>>}

@@ -10,7 +10,7 @@ To use this project you must **own an original, legitimately licensed copy of
 Ricochet Infinity**. The build reads that installation from your own machine and
 generates a derived asset bundle locally.
 
-- Generated output (`extracted/`, `public/assets/`) is **copyrighted material**
+- Generated output (`extracted/`, `dump/assets/`) is **copyrighted material**
   and must not be committed, published or redistributed.
 - This project is **not affiliated with, endorsed by or supported by** Reflexive
   Entertainment, the current rights holders of Ricochet Infinity, or any of their
