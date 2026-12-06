@@ -1,6 +1,6 @@
 # Builder
 
-Asset & level extractor for **Ricochet Infinity**. It reads a retail game
+Asset & level extractor for **Ricochet Infinity**. It reads the game
 installation, unpacks the data, decodes every proprietary texture, and dumps
 everything as PNGs plus JSON manifests under `dump/` — a self-contained snapshot
 of the game's assets that is never meant to be served as-is.

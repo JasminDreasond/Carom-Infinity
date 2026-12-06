@@ -1,6 +1,6 @@
 # Carom-Infinity
 
-Asset & level extractor for **Ricochet Infinity**: it unpacks a retail game
+Asset & level extractor for **Ricochet Infinity**: it unpacks the game
 installation, decodes every proprietary texture and dumps the result as PNGs
 plus JSON manifests under `dump/`.
 
