@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { mkdir, writeFile, rm } from 'node:fs/promises';
+import { mkdir, rm } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
 import {
@@ -31,28 +31,29 @@ import { buildMovies } from './json/movies.js';
 import { buildMisc } from './json/misc.js';
 import { buildScc } from './json/scc.js';
 import { createDocumentBuilders } from './json/documents.js';
+import { writeManifestTree } from './utils/tree.js';
 import { reportValidation } from './utils/validate.js';
 
 /**
  * @typedef {object} Builder
  * @property {string} name
  * @property {string[]} aliases
- * @property {string} file Output JSON file name.
+ * @property {string} dir Folder (under `data/`) that receives one JSON file per entry.
  * @property {(config: import('./config.js').BuildConfig) => Promise<unknown>} run
  */
 
 /** @type {Builder[]} */
 const BUILDERS = [
-  { name: 'sprites', aliases: [], file: 'sprites.json', run: buildSprites },
-  { name: 'bricks', aliases: ['brick-styles'], file: 'brick_styles.json', run: buildBrickStyles },
-  { name: 'backgrounds', aliases: [], file: 'backgrounds.json', run: buildBackgrounds },
-  { name: 'powerups', aliases: [], file: 'powerups.json', run: buildPowerUps },
-  { name: 'ships', aliases: [], file: 'ships.json', run: buildShips },
-  { name: 'levels', aliases: ['quests'], file: 'quests.json', run: buildQuestsAndLevels },
-  { name: 'audio', aliases: [], file: 'audio.json', run: copyAudioAndFonts },
-  { name: 'movies', aliases: ['videos'], file: 'movies.json', run: buildMovies },
-  { name: 'misc', aliases: ['credits'], file: 'misc.json', run: buildMisc },
-  { name: 'scc', aliases: ['source-control'], file: 'scc.json', run: buildScc },
+  { name: 'sprites', aliases: [], dir: 'sprites', run: buildSprites },
+  { name: 'bricks', aliases: ['brick-styles'], dir: 'brick_styles', run: buildBrickStyles },
+  { name: 'backgrounds', aliases: [], dir: 'backgrounds', run: buildBackgrounds },
+  { name: 'powerups', aliases: [], dir: 'powerups', run: buildPowerUps },
+  { name: 'ships', aliases: [], dir: 'ships', run: buildShips },
+  { name: 'levels', aliases: ['quests'], dir: 'levels', run: buildQuestsAndLevels },
+  { name: 'audio', aliases: [], dir: 'audio', run: copyAudioAndFonts },
+  { name: 'movies', aliases: ['videos'], dir: 'movies', run: buildMovies },
+  { name: 'misc', aliases: ['credits'], dir: 'misc', run: buildMisc },
+  { name: 'scc', aliases: ['source-control'], dir: 'scc', run: buildScc },
   ...createDocumentBuilders(),
 ];
 
@@ -134,13 +135,13 @@ async function runBuild(cli) {
     const startedAt = performance.now();
 
     const result = await builder.run(config);
-    await writeFile(join(config.dataDir, builder.file), JSON.stringify(result, null, 2), 'utf8');
+    const tree = await writeManifestTree(join(config.dataDir, builder.dir), result);
 
     logStep({
       index: index + 1,
       total: selected.length,
       name: builder.name,
-      detail: `data/${builder.file}`,
+      detail: `data/${builder.dir}/ (${tree.count} file(s))`,
       elapsed: Number((performance.now() - startedAt).toFixed(0)),
     });
   }
@@ -185,7 +186,7 @@ async function main() {
       const alias =
         builder.aliases.length > 0 ? style.gray(` (alias: ${builder.aliases.join(', ')})`) : '';
       blogger.log(
-        `  ${style.cyan(symbols.bullet)} ${style.bold(builder.name.padEnd(14))} ${style.gray(symbols.arrow)} data/${builder.file}${alias}`,
+        `  ${style.cyan(symbols.bullet)} ${style.bold(builder.name.padEnd(14))} ${style.gray(symbols.arrow)} data/${builder.dir}/${alias}`,
       );
     }
     return;

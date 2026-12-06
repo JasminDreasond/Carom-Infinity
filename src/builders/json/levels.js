@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join, basename, extname } from 'node:path';
 
 import { blogger } from '../../logger.js';
@@ -63,8 +63,6 @@ export async function buildQuestsAndLevels(config) {
   }
 
   const roundsRoot = join(config.assetsDir, 'Resources', 'Rounds');
-  const levelsOut = join(config.dataDir, 'levels');
-  await mkdir(levelsOut, { recursive: true });
 
   // ----- Quests -------------------------------------------------------------
   /** @type {Record<string, Quest>} */
@@ -96,6 +94,8 @@ export async function buildQuestsAndLevels(config) {
 
   /** @type {LevelPackSummary[]} */
   const packs = [];
+  /** @type {Record<string, LevelPack>} */
+  const levels = {};
 
   for (const [levelKey, fullPath] of levelFiles) {
     const slug = slugify(levelKey);
@@ -111,7 +111,8 @@ export async function buildQuestsAndLevels(config) {
       rounds,
     };
 
-    await writeFile(join(levelsOut, `${slug}.json`), JSON.stringify(packData, null, 2), 'utf8');
+    // One file per pack, named after its slug (e.g. `levels/<slug>.json`).
+    levels[slug] = packData;
 
     packs.push({
       key: levelKey,
@@ -127,5 +128,7 @@ export async function buildQuestsAndLevels(config) {
   const totalRounds = packs.reduce((sum, pack) => sum + pack.roundCount, 0);
   blogger.log(`Parsed ${packs.length} level packs (${totalRounds} total rounds).`);
 
-  return { quests, packs };
+  // `quests` and `packs` live next to the per-pack files so a single folder
+  // holds everything the level browser needs.
+  return { ...levels, quests, packs };
 }

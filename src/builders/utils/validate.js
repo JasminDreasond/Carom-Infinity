@@ -100,48 +100,29 @@ function collectStrings(value, out = []) {
 }
 
 /**
- * Counts how many entries a parsed manifest holds.
- *
- * @param {unknown} value
- * @returns {number}
- */
-function countEntries(value) {
-  if (Array.isArray(value)) return value.length;
-  if (value !== null && typeof value === 'object') return Object.keys(value).length;
-  return 0;
-}
-
-/**
  * Counts the level packs and rounds stored under `data/levels`.
+ *
+ * Every pack is written to its own file, so a file is only counted as a pack
+ * when it actually holds a `rounds` array (the folder also stores the quest
+ * index and the pack summaries).
  *
  * @param {string} levelsDir Absolute path to the `data/levels` folder.
  * @returns {Promise<LevelStats>}
  */
 async function countLevels(levelsDir) {
-  let entries;
-  try {
-    entries = await readdir(levelsDir, { withFileTypes: true });
-  } catch {
-    return { packs: 0, rounds: 0 };
-  }
-
   let packs = 0;
   let rounds = 0;
 
-  for (const entry of entries) {
-    if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.json')) continue;
-
-    packs += 1;
+  for (const file of walkFiles(levelsDir)) {
+    if (!file.toLowerCase().endsWith('.json')) continue;
 
     try {
-      const parsed = JSON.parse(await readFile(join(levelsDir, entry.name), 'utf8'));
+      const parsed = JSON.parse(await readFile(file, 'utf8'));
       if (parsed === null || typeof parsed !== 'object') continue;
+      if (!Array.isArray(parsed.rounds)) continue;
 
-      if (typeof parsed.roundCount === 'number') {
-        rounds += parsed.roundCount;
-      } else if (Array.isArray(parsed.rounds)) {
-        rounds += parsed.rounds.length;
-      }
+      packs += 1;
+      rounds += parsed.rounds.length;
     } catch {
       // A malformed pack is already reported by the asset pass; skip it here.
     }
@@ -151,7 +132,10 @@ async function countLevels(levelsDir) {
 }
 
 /**
- * Counts the entries stored in every top-level manifest in `data/`.
+ * Counts how many files every builder wrote below `data/`.
+ *
+ * Each builder owns one folder and stores one JSON file per entry, so the number
+ * of files is the number of entries it registered.
  *
  * @param {string} dataDir Absolute path to the `data` folder.
  * @returns {Promise<ItemCount[]>}
@@ -168,14 +152,13 @@ async function countItems(dataDir) {
   const counts = [];
 
   for (const entry of entries) {
-    if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.json')) continue;
+    if (!entry.isDirectory()) continue;
 
-    try {
-      const parsed = JSON.parse(await readFile(join(dataDir, entry.name), 'utf8'));
-      counts.push({ file: entry.name, count: countEntries(parsed) });
-    } catch {
-      counts.push({ file: entry.name, count: 0 });
-    }
+    const count = walkFiles(join(dataDir, entry.name)).filter((file) =>
+      file.toLowerCase().endsWith('.json'),
+    ).length;
+
+    counts.push({ file: entry.name, count });
   }
 
   counts.sort((a, b) => a.file.localeCompare(b.file));

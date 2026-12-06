@@ -13,7 +13,7 @@ import { parseReflexiveObjectText } from '../utils/reflexive.js';
 /**
  * @typedef {object} DocumentType
  * @property {string} name Builder name (also the `--only` value).
- * @property {string} file Output JSON file name.
+ * @property {string} dir Folder (under `data/`) that receives one JSON file per entry.
  * @property {string[]} aliases Alternate builder names.
  * @property {string[]} suffixes Lower-case file suffixes handled by this type.
  * @property {string} [rootClass] Keep only documents whose root class matches.
@@ -32,91 +32,91 @@ import { parseReflexiveObjectText } from '../utils/reflexive.js';
 export const DOCUMENT_TYPES = [
   {
     name: 'particle-systems',
-    file: 'particle_systems.json',
+    dir: 'particle_systems',
     aliases: ['particlesystem', 'particle-system'],
     suffixes: ['.particlesystem.txt'],
     label: '.ParticleSystem',
   },
   {
     name: 'overlays',
-    file: 'overlays.json',
+    dir: 'overlays',
     aliases: ['foo', 'frame-overlays'],
     suffixes: ['.foo'],
     label: '.foo frame overlay',
   },
   {
     name: 'particles',
-    file: 'particles.json',
+    dir: 'particles',
     aliases: ['pgen', 'particle-generators'],
     suffixes: ['.pgen'],
     label: '.PGen particle generator',
   },
   {
     name: 'window-skins',
-    file: 'window_skins.json',
+    dir: 'window_skins',
     aliases: ['skins', 'jwindowskins'],
     suffixes: ['.jwindowskin'],
     label: '.JWindowSkin theme',
   },
   {
     name: 'achievements',
-    file: 'achievements.json',
+    dir: 'achievements',
     aliases: ['achievement'],
     suffixes: ['.achievement.txt'],
     label: '.Achievement',
   },
   {
     name: 'mascot',
-    file: 'mascot_animations.json',
+    dir: 'mascot_animations',
     aliases: ['animations', 'mascot-animations'],
     suffixes: ['.animation.txt'],
     label: '.Animation',
   },
   {
     name: 'audio-groups',
-    file: 'audio_groups.json',
+    dir: 'audio_groups',
     aliases: ['sound-groups'],
     suffixes: ['.audio.txt'],
     label: '.Audio sound group',
   },
   {
     name: 'fonts',
-    file: 'fonts.json',
+    dir: 'fonts',
     aliases: ['font'],
     suffixes: ['.font.txt'],
     label: '.font',
   },
   {
     name: 'game-types',
-    file: 'game_types.json',
+    dir: 'game_types',
     aliases: ['gametypes'],
     suffixes: ['.gametype.txt'],
     label: '.GameType',
   },
   {
     name: 'tutorials',
-    file: 'tutorials.json',
+    dir: 'tutorials',
     aliases: ['tutorial'],
     suffixes: ['.tutorial.txt'],
     label: '.Tutorial',
   },
   {
     name: 'ship-controls',
-    file: 'ship_controls.json',
+    dir: 'ship_controls',
     aliases: ['ship-control-methods'],
     suffixes: ['.shipcontrolmethod.txt'],
     label: '.ShipControlMethod',
   },
   {
     name: 'ui-options',
-    file: 'ui_options.json',
+    dir: 'ui_options',
     aliases: ['objects', 'object-options'],
     suffixes: ['.object.txt'],
     label: '.Object options',
   },
   {
     name: 'textures',
-    file: 'textures.json',
+    dir: 'textures',
     aliases: ['texture', 'frames'],
     suffixes: ['.txt'],
     rootClass: 'CStandAloneFrame',
@@ -125,7 +125,7 @@ export const DOCUMENT_TYPES = [
   },
   {
     name: 'modules',
-    file: 'modules.json',
+    dir: 'modules',
     aliases: ['module-info'],
     suffixes: ['.modinfo', '.moddb'],
     label: 'module info',
@@ -238,13 +238,13 @@ export async function buildDocuments(config, type) {
 /**
  * Builds one builder function per entry of {@link DOCUMENT_TYPES}.
  *
- * @returns {Array<{ name: string, aliases: string[], file: string, run: (config: BuildConfig) => Promise<Record<string, ReflexiveDocument>> }>}
+ * @returns {Array<{ name: string, aliases: string[], dir: string, run: (config: BuildConfig) => Promise<Record<string, ReflexiveDocument>> }>}
  */
 export function createDocumentBuilders() {
   return DOCUMENT_TYPES.map((type) => ({
     name: type.name,
     aliases: type.aliases,
-    file: type.file,
+    dir: type.dir,
     run: (/** @type {BuildConfig} */ config) => buildDocuments(config, type),
   }));
 }
