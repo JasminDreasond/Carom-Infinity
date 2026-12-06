@@ -63,10 +63,10 @@ The build runs in **production** mode unless told otherwise. The mode can be set
 with `--mode <name>`, `--production` / `--development`, the `RI_MODE`
 environment variable, `NODE_ENV`, or the `mode` key of `ricochet.config.json`.
 
-| Mode          | Behaviour                                                                                                                                                                             |
-| :------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mode          | Behaviour                                                                                                                                                                                                                         |
+| :------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `production`  | The whole `dump/` folder is packed into a single standard ZIP archive (`r-dump.dat` by default) that any ZIP library can open. Every JSON manifest is minified. `dump/` and `extracted/` are deleted once the archive is written. |
-| `development` | The `dump/` folder is kept on disk, with pretty-printed JSON, so it can be inspected and diffed.                                                                                      |
+| `development` | The `dump/` folder is kept on disk, with pretty-printed JSON, so it can be inspected and diffed.                                                                                                                                  |
 
 Colors are enabled automatically when stdout is a TTY. Set `NO_COLOR=1` (or pass
 `--no-color`) to disable them, or `FORCE_COLOR=1` (or `--color`) to keep them
