@@ -165,7 +165,7 @@ export function stringifyReflexiveObjectText(node, options = {}) {
     if (value !== null && typeof value === 'object') {
       // `__class__` may have been coerced to a number by `coerceTree` (e.g. the
       // `Dynamic Properties=3` block), so stringify whatever is there.
-      const className = value.__class !== undefined ? String(value.__class__) : key;
+      const className = value.__class__ !== undefined ? String(value.__class__) : key;
       lines.push(`${pad}${key}=${className}`);
       lines.push(`${pad}{`);
 
