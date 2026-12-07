@@ -169,7 +169,10 @@ to numbers. Integers that would lose precision as a double are kept as strings.
    - `extracted/mods` — every `.red` archive, unpacked into its own folder.
 2. **sprites** — decodes the `CFrame` texture streams (`Mode 0` JPEG + delta
    alpha, `Mode 1` planar delta RGBA) into `dump/assets/sprites/**/*.png` and
-   writes one `data/sprites/<key>.json` per sprite.
+   writes one `data/sprites/<key>.json` per sprite. A `.Sequence` keeps its
+   decoded `CSequence` / `CSequenceFrameInfoList` metadata tree verbatim under
+   `metadata` (the same shape as every other Reflexive document), while a
+   `.Frame` keeps its 8-byte `hotspot`.
 3. **bricks** — parses `*.BrickStyleSheet` into `data/brick_styles/`.
 4. **backgrounds** — parses `*.Background` into `data/backgrounds/`.
 5. **powerups** — parses `*.PowerUp` into `data/powerups/`.
@@ -269,8 +272,11 @@ hand-picked subset of fields:
 }
 ```
 
-`data/levels/<slug>.json` follows the same rule: `rounds` is the raw list of
-`CBrickLayout` objects, so every brick, plug-in and note is preserved.
+`data/levels/<slug>.json` follows the same rule: the whole level file is kept
+verbatim (the `Round List` of `CBrickLayout` objects, or a single `CBrickLayout`
+for a bare `.Ricochet`), so every brick, plug-in and note is preserved. The
+`_packs.json` index lists the pack summaries and `_quests.json` holds the parsed
+`.Quest.txt` files.
 
 Because each entry lives in its own file, the path already tells you where it
 came from: `data/backgrounds/Environments/Alien/Alien.json` holds the

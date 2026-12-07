@@ -3,22 +3,14 @@
 /**
  * A level pack, as written to `data/levels/<slug>.json`.
  *
- * `rounds` keeps the raw Reflexive tree of every round, in file order, so the
- * original keys, values and their order are preserved.
+ * The raw Reflexive tree is kept verbatim, so every original key, value and
+ * their order survive. A `.RicochetI` file wraps its rounds in `Round List`;
+ * a bare `.Ricochet` file is a single `CBrickLayout` round.
  */
-interface LevelPack {
-  /** Path relative to `Resources/Rounds/`, without the extension. */
-  key: string;
-  /** URL-safe identifier derived from {@link key}. */
-  slug: string;
-  /** File name without its extension. */
-  name: string;
-  /** Raw rounds, in file order. */
-  rounds: ReflexiveObject[];
-}
+type LevelPack = ReflexiveObject;
 
 /**
- * A level pack as listed in `quests.json` (rounds replaced by their names).
+ * A level pack as listed in the `_packs` index (rounds replaced by their names).
  */
 interface LevelPackSummary {
   /** Path relative to `Resources/Rounds/`, without the extension. */

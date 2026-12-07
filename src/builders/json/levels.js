@@ -2,9 +2,8 @@ import { readFile } from 'node:fs/promises';
 import { join, basename, extname } from 'node:path';
 
 import { blogger } from '../../logger.js';
-import { coerceTree } from '../utils/coerce.js';
 import { fileExists, stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js';
-import { parseReflexiveObjectText } from '../utils/reflexive.js';
+import { ricochetToJson } from '../utils/ricochet.js';
 
 /**
  * @typedef {import('../config.js').BuildConfig} BuildConfig
@@ -36,7 +35,7 @@ function slugify(value) {
  * @param {any} object
  * @returns {any[]}
  */
-function extractRounds(object) {
+export function extractRounds(object) {
   if (object === null || typeof object !== 'object') return [];
   if (object.__class__ === 'CBrickLayout') return [object];
 
@@ -72,8 +71,8 @@ export async function buildQuestsAndLevels(config) {
     const questPath = join(roundsRoot, questFile);
     if (!(await fileExists(questPath))) continue;
 
-    const text = await readFile(questPath, 'latin1');
-    quests[questFile] = /** @type {Quest} */ (coerceTree(parseReflexiveObjectText(text)));
+    const buffer = await readFile(questPath);
+    quests[questFile] = /** @type {Quest} */ (ricochetToJson(buffer, questFile));
   }
 
   // ----- Level packs --------------------------------------------------------
@@ -99,25 +98,21 @@ export async function buildQuestsAndLevels(config) {
 
   for (const [levelKey, fullPath] of levelFiles) {
     const slug = slugify(levelKey);
-    const text = await readFile(fullPath, 'latin1');
-    const object = coerceTree(parseReflexiveObjectText(text));
+    const buffer = await readFile(fullPath);
+
+    // `ricochetToJson` decodes both the compressed container and the plain
+    // text flavour, so the raw tree below is exactly what the game reads.
+    const object = /** @type {Record<string, any>} */ (ricochetToJson(buffer, basename(fullPath)));
     const rounds = extractRounds(object);
 
-    /** @type {LevelPack} */
-    const packData = {
-      key: levelKey,
-      slug,
-      name: basename(fullPath, extname(fullPath)),
-      rounds,
-    };
-
     // One file per pack, named after its slug (e.g. `levels/<slug>.json`).
-    levels[slug] = packData;
+    // The raw tree is kept verbatim, so every original key and value survives.
+    levels[slug] = /** @type {LevelPack} */ (object);
 
     packs.push({
       key: levelKey,
       slug,
-      name: packData.name,
+      name: basename(fullPath, extname(fullPath)),
       author: object?.Author ?? '',
       description: object?.Description ?? '',
       roundCount: rounds.length,

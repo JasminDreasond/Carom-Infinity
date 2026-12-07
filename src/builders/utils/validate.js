@@ -2,6 +2,7 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { basename, join, posix, extname, sep } from 'node:path';
 
 import { blogger, style, symbols } from '../../logger.js';
+import { extractRounds } from '../json/levels.js';
 import { fileExists, stripExtension, toPosixRelative, walkFiles } from './fs-utils.js';
 
 /**
@@ -104,8 +105,8 @@ function collectStrings(value, out = []) {
  * Counts the level packs and rounds stored under `data/levels`.
  *
  * Every pack is written to its own file, so a file is only counted as a pack
- * when it actually holds a `rounds` array (the folder also stores the quest
- * index and the pack summaries).
+ * when it actually holds a level tree (the folder also stores the `_quests` and
+ * `_packs` indexes, which are skipped by their leading underscore).
  *
  * @param {string} levelsDir Absolute path to the `data/levels` folder.
  * @returns {Promise<LevelStats>}
@@ -116,14 +117,14 @@ async function countLevels(levelsDir) {
 
   for (const file of walkFiles(levelsDir)) {
     if (!file.toLowerCase().endsWith('.json')) continue;
+    if (basename(file).startsWith('_')) continue;
 
     try {
       const parsed = JSON.parse(await readFile(file, 'utf8'));
       if (parsed === null || typeof parsed !== 'object') continue;
-      if (!Array.isArray(parsed.rounds)) continue;
 
       packs += 1;
-      rounds += parsed.rounds.length;
+      rounds += extractRounds(parsed).length;
     } catch {
       // A malformed pack is already reported by the asset pass; skip it here.
     }

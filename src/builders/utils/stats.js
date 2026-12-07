@@ -18,12 +18,6 @@ import { parseReflexiveObjectText, stringifyReflexiveObjectText } from './reflex
  * @typedef {import('./reflexive-container.js').ReflexiveContainer} StatsFile
  */
 
-/** Size of the fixed header that precedes the zlib stream. */
-export const STATS_HEADER_SIZE = CONTAINER_HEADER_SIZE;
-
-/** Version written by the retail game. */
-export const STATS_VERSION = CONTAINER_VERSION;
-
 /**
  * @param {Buffer} buffer
  * @returns {boolean} `true` when `buffer` looks like a `Stats.dat` container.

@@ -1,37 +1,15 @@
 import { mkdir, readFile } from 'node:fs/promises';
 import { join, extname, dirname } from 'node:path';
-import { inflateSync } from 'node:zlib';
 import sharp from 'sharp';
 
 import { blogger } from '../../logger.js';
 import { fileExists, stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js';
-import { parseReflexiveObjectText } from '../utils/reflexive.js';
+import { ricochetToJson } from '../utils/ricochet.js';
 import { decodeImageStream } from '../image/image-stream.js';
 
 /**
  * @typedef {import('../config.js').BuildConfig} BuildConfig
  */
-
-/**
- * Builds the centered frame rectangle used by single-frame sprites.
- *
- * @param {number} width
- * @param {number} height
- * @returns {SpriteFrame[]}
- */
-function buildCenteredFrame(width, height) {
-  return [
-    {
-      x: 0,
-      y: 0,
-      w: width,
-      h: height,
-      // Python's `-w // 2` is floor division, not truncation.
-      ox: Math.floor(-width / 2),
-      oy: Math.floor(-height / 2),
-    },
-  ];
-}
 
 /**
  * @param {BuildConfig} config
@@ -79,45 +57,16 @@ export async function buildSprites(config) {
     let remainder;
 
     if (extension === '.sequence') {
+      // A `.Sequence` is the shared Reflexive container followed by the image
+      // stream, so the native codec decodes the metadata verbatim (keeping the
+      // original keys, order and values) and the image starts right after it.
       const compressedSize = buffer.readUInt32LE(1);
-      const metaText = inflateSync(buffer.subarray(9, 9 + compressedSize)).toString('latin1');
-      const meta = /** @type {Record<string, any>} */ (parseReflexiveObjectText(metaText));
+      entry.metadata = /** @type {ReflexiveObject} */ (ricochetToJson(buffer, fullPath));
       remainder = buffer.subarray(9 + compressedSize);
-
-      const sequencePart = meta.CSequence ?? {};
-      const infoPart = meta.CSequenceFrameInfoList ?? {};
-
-      entry.fps = Number.parseFloat(infoPart.FPS ?? sequencePart['Frames Per Second'] ?? 15);
-      entry.blitType = sequencePart['Blit Type'] ?? 'Transparent Mask';
-      entry.centerHotSpot = Number.parseInt(sequencePart['Center Hot Spot'] ?? 1, 10);
-      entry.blendedWithBlack = Number.parseInt(sequencePart['Blended With Black'] ?? 0, 10);
-
-      const rawFrames = infoPart['Frame Infos']?.['Frame Info'] ?? [];
-      const frameList = Array.isArray(rawFrames) ? rawFrames : [rawFrames];
-
-      /** @type {SpriteFrame[]} */
-      const frames = [];
-      for (const frame of frameList) {
-        if (frame === null || typeof frame !== 'object') continue;
-        const left = Number.parseInt(frame.Left ?? 0, 10);
-        const top = Number.parseInt(frame.Top ?? 0, 10);
-        const right = Number.parseInt(frame.Right ?? 0, 10);
-        const bottom = Number.parseInt(frame.Bottom ?? 0, 10);
-        frames.push({
-          x: left,
-          y: top,
-          w: right - left,
-          h: bottom - top,
-          ox: Number.parseInt(frame.UpperLeftXOffset ?? 0, 10),
-          oy: Number.parseInt(frame.UpperLeftYOffset ?? 0, 10),
-        });
-      }
-      entry.frames = frames;
     } else {
-      const hotX = buffer.readInt32LE(0);
-      const hotY = buffer.readInt32LE(4);
+      // A `.Frame` has no text metadata: an 8-byte hotspot precedes the image.
+      entry.hotspot = [buffer.readInt32LE(0), buffer.readInt32LE(4)];
       remainder = buffer.subarray(8);
-      entry.hotspot = [hotX, hotY];
     }
 
     const pngRelative = `${stripExtension(relativeCache)}.png`;
@@ -147,14 +96,10 @@ export async function buildSprites(config) {
       entry.url = pngUrl;
       entry.sheetW = size.width;
       entry.sheetH = size.height;
-      if (extension === '.frame') {
-        entry.frames = buildCenteredFrame(size.width, size.height);
-      }
     } else {
       entry.url = null;
       entry.sheetW = 0;
       entry.sheetH = 0;
-      entry.frames = [];
     }
 
     manifest[logicalKeyNoExt] = entry;
