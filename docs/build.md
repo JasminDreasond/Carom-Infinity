@@ -322,6 +322,17 @@ against the files on disk and prints a report:
     ]
   }
   ```
+
+  To get a flat array with only the digests (useful for CI caches or an
+  integrity check), run `npm run hashes`. It reads `dump/hash.json` and writes
+  `hashes.json` in the project root — a sorted `string[]` of SHA-256 digests
+  that is git-ignored:
+
+  ```sh
+  npm run hashes
+  # or, for another manifest:
+  npm run hashes -- --input other/hash.json --output other.json
+  ```
 - **Levels** — how many level packs and levels live under `dump/data/levels`.
 - **Items** — how many files every `dump/data/<builder>/` folder holds (one per
   entry). Files whose name starts with `_` are indexes and are not counted.

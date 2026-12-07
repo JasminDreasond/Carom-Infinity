@@ -10,6 +10,7 @@
   "scripts": {
     "build": "node src/builders/index.js",
     "test": "node test/run-all.mjs",
+    "hashes": "node scripts/export-hashes.mjs",
     "prettier": "npm run prettier:src && npm run prettier:markdown",
     "prettier:src": "prettier --write \"./src/**/*.js\"",
     "prettier:markdown": "prettier --write \"**/*.md\""
