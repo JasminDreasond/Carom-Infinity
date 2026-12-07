@@ -1,3 +1,18 @@
+/**
+ * SHA-256 digests of every file a valid Ricochet Infinity installation produces.
+ *
+ * The build pipeline hashes each file it is about to write into `dump/` and only
+ * lets it through when its digest is present in this list. A file whose hash is
+ * not listed is treated as foreign and skipped (and reported at the end of the
+ * build). Once every builder has finished, the pipeline asserts that **every**
+ * hash below was used at least once; if any is missing the dump is considered
+ * corrupt and both `dump/` and `extracted/` are deleted.
+ *
+ * The list is generated from a known-good installation (`npm run hashes`
+ * exports the same digests as a flat array) and must not be edited by hand.
+ *
+ * @type {readonly string[]}
+ */
 export const gameFileHashes = [
   '0017702ee033e4070b5a43793b11cac5073ae891d63e76a60cfa5c58fdbcc86a',
   '001b08a921c8258522589e069e04cee46fa5bbb90e90db5de90fd16c855996ac',
