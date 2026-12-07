@@ -1,0 +1,76 @@
+# `src/builders/` — build pipeline & CLI
+
+Everything the `carom-infinity-builder` binary runs lives here. The entry point
+is [`index.js`](index.js); everything else is either a builder, a codec or a
+sub-command.
+
+## Entry point (`index.js`)
+
+`main()` parses the CLI and dispatches to one of two things:
+
+1. **A standalone sub-command** — `mods`, `scc`, `stats`, `ricochet`. Each one
+   is fully handled by its `run*()` function and returns early.
+2. **The build pipeline** — `runBuild(cli)`:
+   1. `resolveConfig(cli)` + `assertConfig(config)` ([`config.js`](config.js)).
+   2. `extractGameData()` ([`utils/extract.js`](utils/extract.js)) unless
+      `--assets` points at an existing folder.
+   3. For every builder in `BUILDERS`: `run(config)` → `writeManifestTree()` →
+      `writeManifestIndex()` ([`utils/tree.js`](utils/tree.js)).
+   4. `reportValidation()` ([`utils/validate.js`](utils/validate.js)).
+   5. In production, `finalizeProduction()` zips `dump/` into `r-dump.dat`.
+
+### The `BUILDERS` registry
+
+```js
+{ name: 'sprites', aliases: [], dir: 'sprites', run: buildSprites }
+```
+
+- `name` / `aliases` — accepted by `--only`.
+- `dir` — folder under `dump/data/` that receives one JSON file per entry.
+- `run(config)` — async, returns a `Record<key, value>` manifest.
+
+To add a builder: implement `run(config)` in `json/`, import it, and append an
+entry to `BUILDERS`. The tree writer and the validator pick it up automatically.
+
+## Files
+
+| File | Responsibility |
+| :--- | :--- |
+| `index.js` | CLI dispatch, `BUILDERS` registry, production zip. |
+| `cli.js` | `parseArgs` wrappers, `USAGE`, `CliOptions` typedef. |
+| `config.js` | `resolveConfig()` (CLI > env > `ricochet.config.json`), `assertConfig()`. |
+| `json/` | One module per manifest builder. See [`json/AGENTS.md`](json/AGENTS.md). |
+| `utils/` | Binary codecs + helpers. See [`utils/AGENTS.md`](utils/AGENTS.md). |
+| `zip/` | Dependency-free ZIP reader/writer. See [`zip/AGENTS.md`](zip/AGENTS.md). |
+| `mods/` | `.red` mod archives. See [`mods/AGENTS.md`](mods/AGENTS.md). |
+| `ricochet/` | `ricochet decode|encode` command. |
+| `stats/` | `stats decode|encode` command. |
+| `scc/` | `scc` command (decode-only). |
+
+## Config resolution (`config.js`)
+
+`resolveConfig(cli)` returns a `BuildConfig` (see the typedef at the top of the
+file). Precedence for every value is **CLI flag > `RI_*` env var >
+`ricochet.config.json` > default**. Key derived paths:
+
+- `assetsDir` — `extracted/assets` (or `--assets`).
+- `outDir` — `dump/assets`.
+- `dataDir` — `dump/data`.
+- `gameOutDir` — `extracted/game`.
+- `modsDir` — `extracted/mods`.
+
+`mode` is `production` by default; only `--development` keeps `dump/` on disk.
+
+## Adding a sub-command
+
+1. Create `src/builders/<name>/commands/<name>.js` exporting `run<Name>(cli)`.
+2. Add the command to `parseCli()` in [`cli.js`](cli.js) (and `USAGE`).
+3. Dispatch it from `main()` in [`index.js`](index.js).
+4. Document it in `docs/` and add a round-trip test under `test/` if it can
+   write a binary format.
+
+## Golden rules
+
+- Builders **never** call `process.exit()`; throw and let `main()` handle it.
+- Builders **never** write outside `config.outDir` / `config.dataDir`.
+- The build must be idempotent: running it twice produces the same tree.

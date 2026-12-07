@@ -1,0 +1,87 @@
+# AGENTS.md — Carom Infinity builder
+
+Guidance for AI agents and contributors working in this repository. Read this
+first, then the `AGENTS.md` of the folder you are about to touch.
+
+## What this project is
+
+A **Node.js (ESM) asset & level extractor for Ricochet Infinity**. It reads a
+local game installation, unpacks `data.dat`, decodes every proprietary format
+and dumps everything as PNGs plus JSON manifests under `dump/`.
+
+> **No game assets live in this repo.** Every byte it produces is derived from
+the user's own installation. Never commit `extracted/`, `dump/` or `r-dump.dat`.
+
+## Quick start
+
+```sh
+npm install
+npm run build -- --game "/path/to/Ricochet Infinity"   # production: packs r-dump.dat
+npm run build -- --development                          # keeps dump/ on disk
+npm test                                                # round-trip test suite
+```
+
+## Where things live
+
+```
+src/
+  logger.js                 Shared console output (TinyDebugger-backed).
+  builders/
+    index.js                CLI entry point + builder registry (see below).
+    cli.js                  Argument parsing (parseArgs) and USAGE text.
+    config.js               resolveConfig(): merges CLI > env > ricochet.config.json.
+    json/                   One module per manifest builder (sprites, levels, ...).
+    utils/                  Binary codecs and helpers (the sensitive part).
+    zip/                    Dependency-free ZIP reader/writer.
+    mods/                   `.red` mod handling (list/extract/pack).
+    ricochet/ stats/ scc/   Standalone sub-commands (see their AGENTS.md).
+  types/                    Global `.d.ts` ambient types (JSDoc, checked by tsc).
+
+test/                       Round-trip test suite (see test/AGENTS.md).
+docs/                       User-facing documentation.
+```
+
+## The two pipelines
+
+1. **Build pipeline** (`npm run build`) — `src/builders/index.js` runs every
+   builder in `BUILDERS`, writing one JSON file per entry under `dump/data/`.
+   See [`src/builders/AGENTS.md`](src/builders/AGENTS.md).
+2. **Standalone commands** — `ricochet`, `stats`, `scc`, `mods`. They never run
+   as part of a build; they are invoked explicitly and are the only place that
+   round-trips data back to a binary format.
+
+## Golden rules
+
+- **The Reflexive text format is the source of truth.** Builders keep the raw
+  tree (key order, casing, values). Only `coerce.js` may convert scalars, and
+  only when the value is unambiguous. See `src/builders/utils/AGENTS.md`.
+- **Round-trips must be lossless.** If you touch anything under
+  `src/builders/utils/`, run `npm test` — it decodes and re-encodes every level
+  file and the player profile and asserts the bytes/content survive.
+- **Never write outside the configured output dirs.** Builds write to `dump/`
+  and `extracted/`; tests write to `temp/`. Both are git-ignored.
+- **Types are JSDoc + `tsc --noEmit`.** There is no build step for the source;
+  `npm run build` runs the CLI. Type-check with `npx tsc --noEmit -p tsconfig.json`.
+- **Match the surrounding style**: 2 spaces, single quotes, trailing commas,
+  100-col lines (see `.prettierrc.json`). Run `npm run prettier` before committing.
+
+## Conventions
+
+- ESM only (`"type": "module"`). Use `node:` prefixed built-ins.
+- Every exported function has a JSDoc block with `@param`/`@returns`; the code is
+  type-checked with `checkJs`.
+- Errors are thrown with a `FunctionName: message` prefix.
+- Log through `src/logger.js` (`blogger`, `style`, `symbols`), never `console.log`
+  in `src/` (tests may use the reporter in `test/lib/report.mjs`).
+
+## Folder guides
+
+| Path | Guide |
+| :--- | :--- |
+| `src/builders/` | Build pipeline, CLI, config resolution. |
+| `src/builders/utils/` | Binary codecs (Reflexive container, level/stats/coerce). |
+| `src/builders/json/` | Per-format manifest builders. |
+| `src/builders/zip/` | ZIP reader/writer. |
+| `src/builders/mods/` | `.red` mod archives. |
+| `src/types/` | Ambient type declarations. |
+| `test/` | Round-trip test suite. |
