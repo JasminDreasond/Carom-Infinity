@@ -317,9 +317,7 @@ against the files on disk and prints a report:
   {
     "algorithm": "sha256",
     "count": 3963,
-    "files": [
-      { "file": "assets/fonts/Infinity.ttf", "hash": "f76f…", "size": 231652 }
-    ]
+    "files": [{ "file": "assets/fonts/Infinity.ttf", "hash": "f76f…", "size": 231652 }]
   }
   ```
 
@@ -333,6 +331,7 @@ against the files on disk and prints a report:
   # or, for another manifest:
   npm run hashes -- --input other/hash.json --output other.json
   ```
+
 - **Levels** — how many level packs and levels live under `dump/data/levels`.
 - **Items** — how many files every `dump/data/<builder>/` folder holds (one per
   entry). Files whose name starts with `_` are indexes and are not counted.
