@@ -33,7 +33,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DEFAULT_INPUT = join(ROOT, 'dump', 'hash.json');
 
 /** Default location of the exported array. */
-const DEFAULT_OUTPUT = join(ROOT, 'hashes.json');
+const DEFAULT_OUTPUT = join(ROOT, 'dump', 'hashes.json');
 
 /** Prefix of the entries that belong to the SCC export. */
 const SCC_PREFIX = 'data/scc/';
@@ -42,7 +42,7 @@ const USAGE = `Usage: npm run hashes -- [options]
 
 Options:
   -i, --input <path>   Manifest to read (default: dump/hash.json).
-  -o, --output <path>  Array to write (default: hashes.json).
+  -o, --output <path>  Array to write (default: dump/hashes.json).
   -h, --help           Show this message.
 
 A second file ("<output>.scc.json") receives only the data/scc/ digests.`;

@@ -12,12 +12,28 @@ import { HASH_MANIFEST_NAME } from './validate.js';
  */
 
 /**
+ * Files below this folder are kept in `dump/` but never validated: the
+ * source-control indexes are optional and may legitimately differ between
+ * installations.
+ */
+const OPTIONAL_PREFIX = 'data/scc/';
+
+/**
  * @typedef {object} DumpVerification
  * @property {number} total Number of files found in `dump/`.
  * @property {number} accepted Files whose hash is part of the allow-list.
+ * @property {number} optional Files kept without being validated (`data/scc/`).
  * @property {string[]} ignored Files removed from `dump/` (unknown hash).
  * @property {string[]} missing Hashes from `hashes.js` that were never seen.
  */
+
+/**
+ * @param {string} file Path relative to `dump/`, POSIX style.
+ * @returns {boolean} `true` when the file is optional and must not be validated.
+ */
+function isOptional(file) {
+  return file.replace(/\\/g, '/').startsWith(OPTIONAL_PREFIX);
+}
 
 /**
  * Hashes every file in `dump/` and keeps only the ones that belong to a valid
@@ -27,6 +43,9 @@ import { HASH_MANIFEST_NAME } from './validate.js';
  * [`hashes.js`](../hashes.js). Anything else is deleted from `dump/` and
  * reported back in {@link DumpVerification.ignored}, so the caller can tell the
  * user exactly what was dropped.
+ *
+ * Files below `data/scc/` are always kept and never validated: they are
+ * optional for the dump to be considered valid.
  *
  * The function never throws for a corrupt dump: it returns the list of hashes
  * that were never seen in {@link DumpVerification.missing} and lets the caller
@@ -40,11 +59,19 @@ export async function verifyDump(config) {
   const used = new Set();
   /** @type {string[]} */
   const ignored = [];
+  let optional = 0;
 
   const manifest = join(config.dumpDir, HASH_MANIFEST_NAME);
   const files = walkFiles(config.dumpDir).filter((file) => file !== manifest);
 
   for (const file of files) {
+    const relative = toPosixRelative(config.dumpDir, file);
+
+    if (isOptional(relative)) {
+      optional += 1;
+      continue;
+    }
+
     const digest = await hashFile(file);
 
     if (allowed.has(digest)) {
@@ -53,12 +80,12 @@ export async function verifyDump(config) {
     }
 
     await unlink(file);
-    ignored.push(toPosixRelative(config.dumpDir, file));
+    ignored.push(relative);
   }
 
   const missing = [...allowed].filter((digest) => !used.has(digest));
 
-  return { total: files.length, accepted: used.size, ignored, missing };
+  return { total: files.length, accepted: used.size, optional, ignored, missing };
 }
 
 /**
@@ -71,8 +98,9 @@ export function reportDumpVerification(report) {
   blogger.log(style.bold(style.cyan('Dump integrity')));
 
   if (report.ignored.length === 0) {
+    const optional = report.optional > 0 ? ` (${report.optional} optional)` : '';
     blogger.log(
-      `  ${style.green(symbols.success)} All ${report.total} file(s) match a known game hash`,
+      `  ${style.green(symbols.success)} All ${report.total} file(s) match a known game hash${optional}`,
     );
     return;
   }
