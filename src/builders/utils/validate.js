@@ -1,9 +1,10 @@
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { open, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, join, posix, extname, sep } from 'node:path';
 
 import { blogger, style, symbols } from '../../logger.js';
 import { extractRounds } from '../json/levels.js';
 import { fileExists, stripExtension, toPosixRelative, walkFiles } from './fs-utils.js';
+import { DEFAULT_HASH_ALGORITHM, hashBuffer, hashFile } from './hash.js';
 
 /**
  * @typedef {import('../config.js').BuildConfig} BuildConfig
@@ -15,6 +16,12 @@ const ASSET_PREFIX = 'assets/';
 /** Audio files copied verbatim into `dump/assets` by the audio builder. */
 const AUDIO_EXTENSIONS = new Set(['.ogg', '.wav']);
 
+/** Name of the hash manifest, written at the root of `dump/`. */
+export const HASH_MANIFEST_NAME = 'hash.json';
+
+/** First bytes of a PNG file, used to validate the decoded sprites. */
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
 /**
  * @param {string} target
  * @returns {Promise<boolean>} `true` when `target` exists and is empty.
@@ -24,6 +31,26 @@ async function isEmptyFile(target) {
     return (await stat(target)).size === 0;
   } catch {
     return false;
+  }
+}
+
+/**
+ * @param {string} target
+ * @returns {Promise<boolean>} `true` when `target` starts with the PNG signature.
+ */
+async function isPng(target) {
+  let handle;
+
+  try {
+    handle = await open(target, 'r');
+    const header = Buffer.alloc(PNG_SIGNATURE.length);
+    const { bytesRead } = await handle.read(header, 0, header.length, 0);
+
+    return bytesRead === header.length && header.equals(PNG_SIGNATURE);
+  } catch {
+    return false;
+  } finally {
+    await handle?.close();
   }
 }
 
@@ -52,6 +79,7 @@ async function isEmptyFile(target) {
  * @property {string} output Absolute output directory (inside `dump/assets`).
  * @property {number} total Number of source files considered.
  * @property {string[]} missing Source files with no matching output file.
+ * @property {string[]} mismatched Source files whose output is not valid.
  */
 
 /**
@@ -59,6 +87,21 @@ async function isEmptyFile(target) {
  * @property {CoverageGroup[]} groups One entry per mirrored folder.
  * @property {number} total Number of source files considered.
  * @property {number} missing Number of source files with no output file.
+ * @property {number} mismatched Number of files whose output is not valid.
+ */
+
+/**
+ * @typedef {object} HashEntry
+ * @property {string} file Path relative to `dump/`, always POSIX style.
+ * @property {string} hash Lowercase hex digest of the file contents.
+ * @property {number} size Size of the file in bytes.
+ */
+
+/**
+ * @typedef {object} HashManifest
+ * @property {string} algorithm Digest used for every entry.
+ * @property {number} count Number of hashed files.
+ * @property {HashEntry[]} files One entry per file, sorted by path.
  */
 
 /**
@@ -71,6 +114,7 @@ async function isEmptyFile(target) {
  * @property {LevelStats} levels Level pack and round counters.
  * @property {ItemCount[]} items Number of entries stored in each manifest.
  * @property {CoverageReport} coverage Source-to-output coverage of `extracted/assets`.
+ * @property {HashManifest} hashes Digest of every file written to `dump/`.
  */
 
 /**
@@ -81,6 +125,7 @@ async function isEmptyFile(target) {
  * @property {Set<string> | null} extensions Lowercase extensions to consider.
  * @property {(relative: string) => string} mapOutput Output path for a source file.
  * @property {boolean} [skipEmpty] Ignore empty source files (placeholders).
+ * @property {'hash' | 'png' | 'exists'} [verify] How the output is validated.
  */
 
 /**
@@ -176,6 +221,14 @@ async function countItems(dataDir) {
  * Each rule maps a source folder to the folder the builder writes to, so the
  * validator can assert that every single source file produced an output file.
  *
+ * `verify` decides how the output is checked once it exists:
+ * - `'hash'` — the output is a byte-for-byte copy of the source, so the two
+ *   digests must match.
+ * - `'png'` — the output is a decoded image, so only the PNG signature is
+ *   validated (the bytes are expected to differ).
+ * - `'exists'` — the output is a re-encoded video, so only its presence is
+ *   checked.
+ *
  * @param {BuildConfig} config
  * @returns {MirrorRule[]}
  */
@@ -196,6 +249,7 @@ function buildMirrorRules(config) {
       output: join(config.outDir, 'sprites'),
       extensions: new Set(['.frame', '.sequence']),
       mapOutput: toPng,
+      verify: 'png',
     },
     {
       label: 'music',
@@ -203,6 +257,7 @@ function buildMirrorRules(config) {
       output: join(config.outDir, 'music'),
       extensions: AUDIO_EXTENSIONS,
       mapOutput: samePath,
+      verify: 'hash',
     },
     {
       label: 'sounds',
@@ -210,6 +265,7 @@ function buildMirrorRules(config) {
       output: join(config.outDir, 'sounds'),
       extensions: AUDIO_EXTENSIONS,
       mapOutput: samePath,
+      verify: 'hash',
     },
     {
       label: 'movies',
@@ -218,6 +274,7 @@ function buildMirrorRules(config) {
       extensions: new Set(['.swf']),
       mapOutput: toMp4,
       skipEmpty: true,
+      verify: 'exists',
     },
     {
       label: 'fonts',
@@ -225,8 +282,23 @@ function buildMirrorRules(config) {
       output: join(config.outDir, 'fonts'),
       extensions: new Set(['.ttf']),
       mapOutput: flat,
+      verify: 'hash',
     },
   ];
+}
+
+/**
+ * Decides whether the output of `rule` for `source` is valid.
+ *
+ * @param {MirrorRule} rule
+ * @param {string} source Absolute path of the source file.
+ * @param {string} output Absolute path of the generated file.
+ * @returns {Promise<boolean>}
+ */
+async function isValidOutput(rule, source, output) {
+  if (rule.verify === 'png') return isPng(output);
+  if (rule.verify === 'hash') return (await hashFile(source)) === (await hashFile(output));
+  return true;
 }
 
 /**
@@ -245,6 +317,7 @@ async function checkCoverage(config) {
   const groups = [];
   let total = 0;
   let missing = 0;
+  let mismatched = 0;
 
   for (const rule of buildMirrorRules(config)) {
     // `--skip-movies` intentionally leaves `movies/` empty.
@@ -261,6 +334,8 @@ async function checkCoverage(config) {
 
     /** @type {string[]} */
     const gaps = [];
+    /** @type {string[]} */
+    const changed = [];
     let considered = 0;
 
     for (const fullPath of files) {
@@ -272,21 +347,72 @@ async function checkCoverage(config) {
       const relative = toPosixRelative(rule.source, fullPath);
       const expected = join(rule.output, rule.mapOutput(relative));
 
-      if (!(await fileExists(expected))) gaps.push(relative);
+      if (!(await fileExists(expected))) {
+        gaps.push(relative);
+        continue;
+      }
+
+      // Sprites are decoded to PNG and movies are re-encoded, so only their
+      // presence (and, for sprites, a valid PNG header) can be asserted.
+      if (!(await isValidOutput(rule, fullPath, expected))) {
+        changed.push(relative);
+      }
     }
 
     total += considered;
     missing += gaps.length;
+    mismatched += changed.length;
     groups.push({
       label: rule.label,
       source: rule.source,
       output: rule.output,
       total: considered,
       missing: gaps,
+      mismatched: changed,
     });
   }
 
-  return { groups, total, missing };
+  return { groups, total, missing, mismatched };
+}
+
+/**
+ * Hashes every file that was written below `dump/` and stores the result in
+ * `dump/hash.json`.
+ *
+ * The manifest is written **inside** `dump/`, so it is packed into the
+ * production archive (`r-dump.dat`) together with the files it describes. The
+ * manifest never hashes itself.
+ *
+ * @param {BuildConfig} config
+ * @param {string} [algorithm]
+ * @returns {Promise<HashManifest>}
+ */
+export async function writeHashManifest(config, algorithm = DEFAULT_HASH_ALGORITHM) {
+  const target = join(config.dumpDir, HASH_MANIFEST_NAME);
+
+  const files = walkFiles(config.dumpDir).filter((file) => file !== target);
+
+  /** @type {HashEntry[]} */
+  const entries = [];
+
+  for (const file of files) {
+    const data = await readFile(file);
+
+    entries.push({
+      file: toPosixRelative(config.dumpDir, file),
+      hash: await hashBuffer(data, algorithm),
+      size: data.length,
+    });
+  }
+
+  entries.sort((a, b) => a.file.localeCompare(b.file));
+
+  /** @type {HashManifest} */
+  const manifest = { algorithm, count: entries.length, files: entries };
+
+  await writeFile(target, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+
+  return manifest;
 }
 
 /**
@@ -365,6 +491,7 @@ export async function validateAssets(config) {
   const levels = await countLevels(join(config.dataDir, 'levels'));
   const items = await countItems(config.dataDir);
   const coverage = await checkCoverage(config);
+  const hashes = await writeHashManifest(config);
 
   return {
     dataFiles: dataFiles.length,
@@ -375,6 +502,7 @@ export async function validateAssets(config) {
     levels,
     items,
     coverage,
+    hashes,
   };
 }
 
@@ -421,6 +549,11 @@ export async function reportValidation(config) {
     `  ${style.gray(symbols.bullet)} Levels: ${style.bold(report.levels.packs)} pack(s), ${style.bold(report.levels.rounds)} level(s)`,
   );
 
+  blogger.log(
+    `  ${style.gray(symbols.bullet)} Hashed ${style.bold(report.hashes.count)} file(s) into ` +
+      `${style.gray(`dump/${HASH_MANIFEST_NAME}`)} (${report.hashes.algorithm})`,
+  );
+
   if (report.items.length > 0) {
     blogger.log(style.bold(style.cyan('Items per manifest')));
     const width = Math.max(...report.items.map((item) => item.file.length));
@@ -433,7 +566,9 @@ export async function reportValidation(config) {
 }
 
 /**
- * Prints how many files of `extracted/assets` reached `dump/assets`.
+ * Prints how many files of `extracted/assets` reached `dump/assets` and, for the
+ * folders that are copied verbatim, whether the copied bytes still match the
+ * source (compared through their SHA-256 digest).
  *
  * @param {CoverageReport} coverage
  * @returns {void}
@@ -445,20 +580,47 @@ function reportCoverage(coverage) {
     blogger.log(
       `  ${style.green(symbols.success)} All ${coverage.total} file(s) in extracted/assets were converted into dump/assets`,
     );
-    return;
+  } else {
+    blogger.error(
+      `  ${style.red(symbols.error)} ${coverage.missing} of ${coverage.total} file(s) in extracted/assets have no output:`,
+    );
+
+    for (const group of coverage.groups) {
+      if (group.missing.length === 0) continue;
+
+      blogger.error(
+        `      ${style.bold(group.label)}: ${style.red(`${group.missing.length}/${group.total} missing`)}`,
+      );
+      for (const file of group.missing) {
+        blogger.error(`        ${style.gray(file)}`);
+      }
+    }
   }
 
+  reportInvalidOutputs(coverage);
+}
+
+/**
+ * Prints the outputs that failed their integrity check (hash mismatch for the
+ * copied folders, invalid PNG header for the decoded sprites).
+ *
+ * @param {CoverageReport} coverage
+ * @returns {void}
+ */
+function reportInvalidOutputs(coverage) {
+  if (coverage.mismatched === 0) return;
+
   blogger.error(
-    `  ${style.red(symbols.error)} ${coverage.missing} of ${coverage.total} file(s) in extracted/assets have no output:`,
+    `  ${style.red(symbols.error)} ${coverage.mismatched} output file(s) failed their integrity check:`,
   );
 
   for (const group of coverage.groups) {
-    if (group.missing.length === 0) continue;
+    if (group.mismatched.length === 0) continue;
 
     blogger.error(
-      `      ${style.bold(group.label)}: ${style.red(`${group.missing.length}/${group.total} missing`)}`,
+      `      ${style.bold(group.label)}: ${style.red(`${group.mismatched.length} invalid`)}`,
     );
-    for (const file of group.missing) {
+    for (const file of group.mismatched) {
       blogger.error(`        ${style.gray(file)}`);
     }
   }

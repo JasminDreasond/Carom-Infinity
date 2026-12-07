@@ -32,6 +32,7 @@ src/
     config.js               resolveConfig(): merges CLI > env > ricochet.config.json.
     json/                   One module per manifest builder (sprites, levels, ...).
     utils/                  Binary codecs and helpers (the sensitive part).
+                            hash.js is the single content-comparison layer.
     image/                  CFrame image-stream decoder (sharp-backed).
     zip/                    Dependency-free ZIP reader/writer.
     mods/                   `.red` mod handling (list/extract/pack).
@@ -59,6 +60,13 @@ docs/                       User-facing documentation.
 - **Round-trips must be lossless.** If you touch anything under
   `src/builders/utils/`, run `npm test` — it decodes and re-encodes every level
   file and the player profile and asserts the bytes/content survive.
+- **One hash implementation.** Every content comparison (round-trip tests,
+  coverage validation) goes through [`src/builders/utils/hash.js`](src/builders/utils/hash.js),
+  which is built **only** on the Web Crypto API (`globalThis.crypto.subtle`) —
+  there is no `node:crypto` fallback. Every helper is `async`. Never call
+  `node:crypto` directly and never compare raw buffers with `Buffer#equals()` in
+  new code. The build writes `dump/hash.json` with the digest of every file in
+  `dump/`, so it ships inside `r-dump.dat`.
 - **Never write outside the configured output dirs.** Builds write to `dump/`
   and `extracted/`; tests write to `temp/`. All three (plus `r-dump.dat`) are
   git-ignored.

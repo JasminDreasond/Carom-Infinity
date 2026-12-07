@@ -22,6 +22,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { resolveConfig } from '../src/builders/config.js';
+import { hashText, shortHash, textsMatch } from '../src/builders/utils/hash.js';
 import { c, glyph, formatBytes, printSection, printField, printResult } from './lib/report.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -37,7 +38,7 @@ function inflateText(buffer) {
   return inflateSync(buffer.subarray(9, 9 + compressed)).toString('latin1');
 }
 
-export function run() {
+export async function run() {
   const started = performance.now();
   printSection('stats', 'decode → encode round-trip of the player profile');
 
@@ -71,14 +72,20 @@ export function run() {
   const before = inflateText(original);
   const after = inflateText(back);
 
-  if (before === after) {
+  // The zlib stream is not reproducible, so the contract is that the inflated
+  // text hashes to the same SHA-256 digest after the round-trip.
+  if (await textsMatch(before, after)) {
     passed = 1;
   } else {
     failed = 1;
     const n = Math.min(before.length, after.length);
     let i = 0;
     while (i < n && before[i] === after[i]) i += 1;
-    console.log(`  ${c.red(glyph.fail)} content differs at ${i} (${before.length}->${after.length})`);
+    const left = shortHash(await hashText(before));
+    const right = shortHash(await hashText(after));
+    console.log(
+      `  ${c.red(glyph.fail)} content differs at ${i} (${before.length}->${after.length}, ${left} != ${right})`,
+    );
   }
 
   const elapsed = performance.now() - started;
@@ -90,6 +97,6 @@ export function run() {
 
 // Allow running this file directly (`node test/roundtrip-stats.mjs`).
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const result = run();
+  const result = await run();
   process.exit(result.failed > 0 ? 1 : 0);
 }

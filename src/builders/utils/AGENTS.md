@@ -39,7 +39,17 @@ CClassName
 - [`tree.js`](tree.js) — turns a manifest `Record<key, value>` into one JSON
   file per entry, mirroring the key as a path.
 - [`validate.js`](validate.js) — cross-checks manifests against `dump/assets`
-  and prints the validation report.
+  and prints the validation report. The coverage pass validates every generated
+  file: the folders copied verbatim (`Music/`, `Sounds/`, `Resources/Fonts/`)
+  are compared through their SHA-256 digest, and the decoded sprites are checked
+  for a valid PNG header. It then writes `dump/hash.json` with the digest of
+  every file under `dump/` (see below).
+- [`hash.js`](hash.js) — the **only** module allowed to hash data. Built
+  exclusively on the **Web Crypto API** (`globalThis.crypto.subtle.digest`),
+  with no `node:crypto` fallback, so the same code runs in Node and in the
+  browser. Exposes `hashBuffer`, `hashText`, `hashFile`, `compareBuffers`,
+  `compareText`, `compareFiles`, `buffersMatch`, `textsMatch`, `filesMatch` and
+  `shortHash`. Every helper is `async`.
 - [`fs-utils.js`](fs-utils.js) — `walkFiles`, `fileExists`, `toPosixRelative`,
   `stripExtension`.
 
@@ -73,10 +83,37 @@ and `coerceTree()` leaves it untouched. `0 bytes of binary in ASCII esc` has
 - **Keep the `{ coerce }` switch.** It is the difference between a lossy build
   tree and a lossless CLI.
 
+## Hashing
+
+Never call `node:crypto` directly. Import from [`hash.js`](hash.js) so the
+project keeps a single implementation (and a single algorithm) for content
+comparison. The module is built **only** on the Web Crypto API
+(`globalThis.crypto.subtle`), so every helper is `async`:
+
+```js
+import { filesMatch, hashFile, shortHash } from './hash.js';
+
+await filesMatch(a, b); // boolean, hashes both files
+await hashFile(a); // hex digest (sha256 by default)
+```
+
+`validate.js` writes `dump/hash.json` on every build with the digest of every
+file under `dump/` (the manifest never hashes itself). Because it lives inside
+`dump/`, it is packed into the production `r-dump.dat` archive automatically:
+
+```json
+{
+  "algorithm": "sha256",
+  "count": 3963,
+  "files": [{ "file": "assets/fonts/Infinity.ttf", "hash": "f76f…", "size": 231652 }]
+}
+```
+
 ## Testing a codec change
 
 ```sh
 npm test                              # full suite
+node test/hash.mjs                    # just the hash layer
 node test/roundtrip-ricochet.mjs      # just the level files
 node test/roundtrip-stats.mjs         # just the profile
 ```

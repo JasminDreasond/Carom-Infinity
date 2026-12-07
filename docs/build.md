@@ -302,6 +302,26 @@ against the files on disk and prints a report:
   `sprites/*.png`, `Music/` → `music/`, `Sounds/` → `sounds/`, `Movies/` →
   `movies/`, `Resources/Fonts/` → `fonts/`). A source file that no builder ever
   emitted is reported by name.
+- **Hash** — the folders that are copied verbatim (`Music/`, `Sounds/` and
+  `Resources/Fonts/`) are compared byte-for-byte through their SHA-256 digest,
+  and every decoded sprite is checked for a valid PNG header, so a truncated or
+  corrupted output is reported even when the file exists. Every comparison goes
+  through [`src/builders/utils/hash.js`](../src/builders/utils/hash.js), which is
+  built exclusively on the Web Crypto API (`crypto.subtle`).
+- **Hash manifest** — `dump/hash.json` lists the SHA-256 digest and size of
+  every file written under `dump/`. Because it lives inside `dump/`, it is
+  packed into the production `r-dump.dat` archive together with the files it
+  describes:
+
+  ```json
+  {
+    "algorithm": "sha256",
+    "count": 3963,
+    "files": [
+      { "file": "assets/fonts/Infinity.ttf", "hash": "f76f…", "size": 231652 }
+    ]
+  }
+  ```
 - **Levels** — how many level packs and levels live under `dump/data/levels`.
 - **Items** — how many files every `dump/data/<builder>/` folder holds (one per
   entry). Files whose name starts with `_` are indexes and are not counted.

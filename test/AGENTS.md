@@ -30,12 +30,21 @@ Run these whenever you touch `src/builders/utils/reflexive.js`,
 test/
   AGENTS.md               This file.
   lib/report.mjs          Console reporter built on top of src/logger.js.
+  hash.mjs                Exercises the shared hash layer (no game data).
   roundtrip-ricochet.mjs  decode→encode every level file and compare bytes.
   roundtrip-stats.mjs     decode→encode Stats.dat and compare the content.
   run-all.mjs             Run every check and print a summary.
 ```
 
 ## What each test does
+
+### `hash.mjs`
+
+Self-contained check of [`src/builders/utils/hash.js`](../src/builders/utils/hash.js):
+known SHA-256 vectors, buffer/string/file comparison and the `shortHash()`
+helper. It needs no game data, so it runs everywhere (including CI) and is the
+first check in `run-all.mjs`. The module is built only on the Web Crypto API
+(`crypto.subtle`), so every helper is `async` and must be awaited.
 
 ### `roundtrip-ricochet.mjs`
 
@@ -74,9 +83,10 @@ Pass `--no-color` to disable ANSI colors (also honours `NO_COLOR`).
 
 ## Adding a new check
 
-1. Create `test/<name>.mjs` that exports a `run()` returning
+1. Create `test/<name>.mjs` that exports an **async** `run()` returning
    `{ title, passed, failed, elapsed }` and reads from `extracted/` while
-   writing to `temp/`.
+   writing to `temp/`. The runner `await`s every check, so it may be sync or
+   async.
 2. Use the helpers in `test/lib/report.mjs` (`printSection`, `printField`,
    `printResult`, `c`, `glyph`, ...) so the output stays consistent. The
    reporter is a thin layer over `src/logger.js` (and therefore over the

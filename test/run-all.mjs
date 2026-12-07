@@ -9,19 +9,20 @@
  * @module test/run-all
  */
 import { printBanner, printSummary } from './lib/report.mjs';
+import { run as runHash } from './hash.mjs';
 import { run as runRicochet } from './roundtrip-ricochet.mjs';
 import { run as runStats } from './roundtrip-stats.mjs';
 
-const CHECKS = [runRicochet, runStats];
+const CHECKS = [runHash, runRicochet, runStats];
 
-function main() {
+async function main() {
   printBanner();
 
   /** @type {Array<{ title: string; passed: number; failed: number; elapsed: number }>} */
   const results = [];
 
   for (const check of CHECKS) {
-    results.push(check());
+    results.push(await check());
   }
 
   const ok = printSummary(results);

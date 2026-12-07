@@ -16,6 +16,7 @@ import { execFileSync } from 'node:child_process';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { buffersMatch, hashBuffer, shortHash } from '../src/builders/utils/hash.js';
 import {
   c,
   glyph,
@@ -48,7 +49,7 @@ function walk(dir) {
   return out;
 }
 
-export function run() {
+export async function run() {
   const started = performance.now();
   printSection('ricochet', 'decode → encode round-trip of every level file');
 
@@ -81,7 +82,7 @@ export function run() {
   /** @type {string[]} */
   const failures = [];
 
-  files.forEach((file, index) => {
+  for (const [index, file] of files.entries()) {
     const name = relative(ROUNDS, file);
     progress.tick(index + 1, name);
 
@@ -90,27 +91,30 @@ export function run() {
 
     try {
       execFileSync('node', [CLI, 'ricochet', 'decode', file, '-o', jsonPath], { stdio: 'ignore' });
-      execFileSync(
-        'node',
-        [CLI, 'ricochet', 'encode', jsonPath, '-o', backPath, '--no-compress'],
-        { stdio: 'ignore' },
-      );
+      execFileSync('node', [CLI, 'ricochet', 'encode', jsonPath, '-o', backPath, '--no-compress'], {
+        stdio: 'ignore',
+      });
 
       const back = readFileSync(backPath);
-      if (original.equals(back)) {
+
+      // Compare the SHA-256 digests instead of the raw buffers: it is the same
+      // contract (identical bytes) but goes through the shared hash layer.
+      if (await buffersMatch(original, back)) {
         passed += 1;
       } else {
         failed += 1;
         const n = Math.min(original.length, back.length);
         let i = 0;
         while (i < n && original[i] === back[i]) i += 1;
-        failures.push(`${name} @${i} (${original.length}->${back.length})`);
+        const before = shortHash(await hashBuffer(original));
+        const after = shortHash(await hashBuffer(back));
+        failures.push(`${name} @${i} (${original.length}->${back.length}, ${before} != ${after})`);
       }
     } catch (error) {
       failed += 1;
       failures.push(`${name}: ${error.message}`);
     }
-  });
+  }
 
   progress.clear();
 
@@ -127,6 +131,6 @@ export function run() {
 
 // Allow running this file directly (`node test/roundtrip-ricochet.mjs`).
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const result = run();
+  const result = await run();
   process.exit(result.failed > 0 ? 1 : 0);
 }
