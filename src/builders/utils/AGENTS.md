@@ -50,6 +50,11 @@ CClassName
   browser. Exposes `hashBuffer`, `hashText`, `hashFile`, `compareBuffers`,
   `compareText`, `compareFiles`, `buffersMatch`, `textsMatch`, `filesMatch` and
   `shortHash`. Every helper is `async`.
+- [`dump-guard.js`](dump-guard.js) — verifies that every file written to
+  `dump/` has a SHA-256 digest listed in [`../hashes.js`](../hashes.js).
+  `verifyDump()` deletes the unknown files (reported by
+  `reportDumpVerification()`) and `assertDumpComplete()` wipes `dump/` and
+  `extracted/` when a single expected hash is missing.
 - [`fs-utils.js`](fs-utils.js) — `walkFiles`, `fileExists`, `toPosixRelative`,
   `stripExtension`.
 

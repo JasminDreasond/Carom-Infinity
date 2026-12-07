@@ -332,6 +332,19 @@ against the files on disk and prints a report:
   npm run hashes -- --input other/hash.json --output other.json
   ```
 
+### Dump integrity check
+
+[`src/builders/hashes.js`](../src/builders/hashes.js) ships the SHA-256 digest
+of every file a valid Ricochet Infinity installation produces. Once every
+builder has finished, the pipeline hashes each file it wrote into `dump/`:
+
+- **Unknown files are rejected.** A file whose digest is not in the allow-list
+  is deleted from `dump/` and listed under **Dump integrity** in the report.
+- **Every expected file must be present.** If a single hash from `hashes.js`
+  was never produced, the dump does not match a valid installation: both
+  `dump/` and `extracted/` are deleted and the build fails with a single
+  `The dump is corrupted` error.
+
 - **Levels** — how many level packs and levels live under `dump/data/levels`.
 - **Items** — how many files every `dump/data/<builder>/` folder holds (one per
   entry). Files whose name starts with `_` are indexes and are not counted.

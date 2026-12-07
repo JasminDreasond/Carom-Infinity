@@ -37,6 +37,7 @@ import { createDocumentBuilders } from './json/documents.js';
 import { writeManifestIndex, writeManifestTree } from './utils/tree.js';
 import { zipDirectory } from './zip/archive.js';
 import { reportValidation } from './utils/validate.js';
+import { assertDumpComplete, reportDumpVerification, verifyDump } from './utils/dump-guard.js';
 
 /**
  * @typedef {object} Builder
@@ -159,6 +160,12 @@ async function runBuild(cli) {
 
   logDivider();
   await reportValidation(config);
+
+  // Reject anything that is not a file from a known-good installation. Files
+  // whose hash is not in `hashes.js` are deleted from `dump/` and reported.
+  const dumpReport = await verifyDump(config);
+  reportDumpVerification(dumpReport);
+  await assertDumpComplete(config, dumpReport);
 
   if (config.isProduction) {
     await finalizeProduction(config);
