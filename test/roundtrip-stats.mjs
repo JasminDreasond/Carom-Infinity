@@ -22,6 +22,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { resolveConfig } from '../src/builders/config.js';
+import { c, glyph, formatBytes, printSection, printField, printResult } from './lib/report.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const CLI = join(ROOT, 'src/builders/index.js');
@@ -36,7 +37,10 @@ function inflateText(buffer) {
   return inflateSync(buffer.subarray(9, 9 + compressed)).toString('latin1');
 }
 
-function main() {
+export function run() {
+  const started = performance.now();
+  printSection('stats', 'decode → encode round-trip of the player profile');
+
   const config = resolveConfig({});
   const statsPath = join(config.gameDir, 'Stats.dat');
 
@@ -44,20 +48,23 @@ function main() {
   try {
     original = readFileSync(statsPath);
   } catch {
-    console.error(`Could not read ${statsPath}`);
-    process.exit(1);
+    console.log(`  ${c.red(glyph.fail)} ${c.red(`Could not read ${statsPath}`)}`);
+    return { title: 'stats', passed: 0, failed: 1, elapsed: 0 };
   }
 
   mkdirSync(SANDBOX, { recursive: true });
   const jsonPath = join(SANDBOX, 'stats.json');
   const backPath = join(SANDBOX, 'stats_rt.dat');
 
+  let passed = 0;
+  let failed = 0;
+
   try {
     execFileSync('node', [CLI, 'stats', 'decode', statsPath, '-o', jsonPath], { stdio: 'ignore' });
     execFileSync('node', [CLI, 'stats', 'encode', jsonPath, '-o', backPath], { stdio: 'ignore' });
   } catch (error) {
-    console.error(`stats round-trip failed: ${error.message}`);
-    process.exit(1);
+    console.log(`  ${c.red(glyph.fail)} ${c.red(`stats round-trip failed: ${error.message}`)}`);
+    return { title: 'stats', passed: 0, failed: 1, elapsed: performance.now() - started };
   }
 
   const back = readFileSync(backPath);
@@ -65,15 +72,24 @@ function main() {
   const after = inflateText(back);
 
   if (before === after) {
-    console.log(`stats: content identical (${before.length} bytes)`);
-    process.exit(0);
+    passed = 1;
+  } else {
+    failed = 1;
+    const n = Math.min(before.length, after.length);
+    let i = 0;
+    while (i < n && before[i] === after[i]) i += 1;
+    console.log(`  ${c.red(glyph.fail)} content differs at ${i} (${before.length}->${after.length})`);
   }
 
-  const n = Math.min(before.length, after.length);
-  let i = 0;
-  while (i < n && before[i] === after[i]) i += 1;
-  console.log(`FAIL stats content differs at ${i} (${before.length}->${after.length})`);
-  process.exit(1);
+  const elapsed = performance.now() - started;
+  printField('profile', `${formatBytes(original.length)} (${before.length} bytes of text)`);
+  printResult({ passed, failed, elapsed });
+
+  return { title: 'stats', passed, failed, elapsed };
 }
 
-main();
+// Allow running this file directly (`node test/roundtrip-stats.mjs`).
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const result = run();
+  process.exit(result.failed > 0 ? 1 : 0);
+}

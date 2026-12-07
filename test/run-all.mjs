@@ -2,30 +2,30 @@
 /**
  * Runs every round-trip check and prints a summary.
  *
- * Each check is a standalone script that exits non-zero on failure, so this
- * runner simply spawns them in order and aggregates the result.
+ * Each check is a standalone module that exports a `run()` returning
+ * `{ title, passed, failed, elapsed }`, so this runner can aggregate the
+ * results without spawning child processes.
  *
  * @module test/run-all
  */
-import { spawnSync } from 'node:child_process';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { printBanner, printSummary } from './lib/report.mjs';
+import { run as runRicochet } from './roundtrip-ricochet.mjs';
+import { run as runStats } from './roundtrip-stats.mjs';
 
-const HERE = fileURLToPath(new URL('.', import.meta.url));
+const CHECKS = [runRicochet, runStats];
 
-const CHECKS = ['roundtrip-ricochet.mjs', 'roundtrip-stats.mjs'];
+function main() {
+  printBanner();
 
-let failed = 0;
+  /** @type {Array<{ title: string; passed: number; failed: number; elapsed: number }>} */
+  const results = [];
 
-for (const check of CHECKS) {
-  console.log(`\n=== ${check} ===`);
-  const result = spawnSync('node', [join(HERE, check)], { stdio: 'inherit' });
-  if (result.status !== 0) failed += 1;
+  for (const check of CHECKS) {
+    results.push(check());
+  }
+
+  const ok = printSummary(results);
+  process.exit(ok ? 0 : 1);
 }
 
-if (failed > 0) {
-  console.error(`\n${failed} check(s) failed`);
-  process.exit(1);
-}
-
-console.log('\nAll checks passed');
+main();

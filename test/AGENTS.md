@@ -28,7 +28,8 @@ Run these whenever you touch `src/builders/utils/reflexive.js`,
 
 ```
 test/
-  AGENTS.md            This file.
+  AGENTS.md               This file.
+  lib/report.mjs          Console reporter built on top of src/logger.js.
   roundtrip-ricochet.mjs  decode→encode every level file and compare bytes.
   roundtrip-stats.mjs     decode→encode Stats.dat and compare the content.
   run-all.mjs             Run every check and print a summary.
@@ -63,16 +64,24 @@ for editing a profile.
 ## Usage
 
 ```sh
-node test/run-all.mjs
+npm test                 # runs every check with a summary
 # or individually
 node test/roundtrip-ricochet.mjs
 node test/roundtrip-stats.mjs
 ```
 
+Pass `--no-color` to disable ANSI colors (also honours `NO_COLOR`).
+
 ## Adding a new check
 
-1. Create `test/<name>.mjs` that reads from `extracted/` and writes to `temp/`.
-2. Print one line per failure and a final `N passed, M failed`.
-3. `process.exit(1)` when anything failed.
-4. Import it from `run-all.mjs` (or run it as a child process).
+1. Create `test/<name>.mjs` that exports a `run()` returning
+   `{ title, passed, failed, elapsed }` and reads from `extracted/` while
+   writing to `temp/`.
+2. Use the helpers in `test/lib/report.mjs` (`printSection`, `printField`,
+   `printResult`, `c`, `glyph`, ...) so the output stays consistent. The
+   reporter is a thin layer over `src/logger.js` (and therefore over the
+   project's `tiny-essentials` `TinyDebugger`), so every line is prefixed and
+   colored exactly like the builder output.
+3. `process.exit(1)` from the `import.meta.url` guard when anything failed.
+4. Register it in the `CHECKS` array of `run-all.mjs`.
 5. Document it in this file.
