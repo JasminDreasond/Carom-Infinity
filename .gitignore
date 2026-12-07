@@ -163,8 +163,9 @@ dump/
 extracted/
 temp/
 
-# Flat hash array exported from dump/hash.json (`npm run hashes`).
+# Flat hash arrays exported from dump/hash.json (`npm run hashes`).
 hashes.json
+hashes.scc.json
 
 # Local game install. Holds machine-specific data (absolute paths, player
 # stats, activation info) that must never be committed.

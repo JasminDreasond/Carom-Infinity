@@ -1,22 +1,28 @@
 #!/usr/bin/env node
 /**
- * Exports `dump/hash.json` as a flat JSON array of hashes in the project root.
+ * Exports `dump/hash.json` as flat JSON arrays of hashes in the project root.
  *
  * The build writes `dump/hash.json` as `{ algorithm, count, files: [...] }` so
  * it can be packed into `r-dump.dat` next to the files it describes. Consumers
  * that only need the list of hashes (CI caches, integrity checks, a CDN
- * manifest, ...) can run this command to get a plain array of strings instead:
+ * manifest, ...) can run this command to get plain arrays of strings instead:
  *
  *   npm run hashes
  *   npm run hashes -- --input other/hash.json --output other.json
  *
- * The output is always a flat `string[]` of lowercase hex digests, sorted so it
- * can be diffed and consumed without knowing the wrapper shape.
+ * Two disjoint files are written:
+ *
+ * - `hashes.json` — every digest **except** the `data/scc/` ones.
+ * - `hashes.scc.json` — only the digests of the `data/scc/` files.
+ *
+ * Both outputs are flat, sorted `string[]` of lowercase hex digests, so they can
+ * be diffed and consumed without knowing the wrapper shape. A digest appears in
+ * exactly one of them.
  *
  * @module scripts/export-hashes
  */
 import { readFile, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { logError, logInfo, style } from '../src/logger.js';
@@ -29,12 +35,17 @@ const DEFAULT_INPUT = join(ROOT, 'dump', 'hash.json');
 /** Default location of the exported array. */
 const DEFAULT_OUTPUT = join(ROOT, 'hashes.json');
 
+/** Prefix of the entries that belong to the SCC export. */
+const SCC_PREFIX = 'data/scc/';
+
 const USAGE = `Usage: npm run hashes -- [options]
 
 Options:
   -i, --input <path>   Manifest to read (default: dump/hash.json).
   -o, --output <path>  Array to write (default: hashes.json).
-  -h, --help           Show this message.`;
+  -h, --help           Show this message.
+
+A second file ("<output>.scc.json") receives only the data/scc/ digests.`;
 
 /**
  * @param {string[]} argv
@@ -68,11 +79,18 @@ function parseArgs(argv) {
 }
 
 /**
+ * @typedef {object} ManifestEntry
+ * @property {string} file Path relative to `dump/`.
+ * @property {string} hash Lowercase hex digest.
+ * @property {number} size Size of the file in bytes.
+ */
+
+/**
  * @param {unknown} value
- * @returns {string[]} Every digest in the manifest, sorted.
+ * @returns {ManifestEntry[]}
  * @throws {TypeError} When the manifest does not have the expected shape.
  */
-function toHashes(value) {
+function toEntries(value) {
   if (value === null || typeof value !== 'object') {
     throw new TypeError('Invalid manifest: expected a JSON object.');
   }
@@ -83,21 +101,39 @@ function toHashes(value) {
     throw new TypeError('Invalid manifest: missing the "files" array.');
   }
 
-  return files
-    .map((entry) => {
-      if (entry === null || typeof entry !== 'object') {
-        throw new TypeError('Invalid manifest: every entry must be an object.');
-      }
+  return files.map((entry) => {
+    if (entry === null || typeof entry !== 'object') {
+      throw new TypeError('Invalid manifest: every entry must be an object.');
+    }
 
-      const hash = /** @type {Record<string, unknown>} */ (entry).hash;
+    const { file, hash, size } = /** @type {Record<string, unknown>} */ (entry);
 
-      if (typeof hash !== 'string') {
-        throw new TypeError('Invalid manifest: every entry needs a "hash" string.');
-      }
+    if (typeof file !== 'string' || typeof hash !== 'string') {
+      throw new TypeError('Invalid manifest: every entry needs a "file" and a "hash".');
+    }
 
-      return hash;
-    })
-    .sort();
+    return { file, hash, size: typeof size === 'number' ? size : 0 };
+  });
+}
+
+/**
+ * @param {string} file
+ * @returns {string} `hashes.json` -> `hashes.scc.json`.
+ */
+function sccOutputPath(file) {
+  const extension = extname(file);
+  const name = basename(file, extension);
+  return join(dirname(file), `${name}.scc${extension}`);
+}
+
+/**
+ * @param {string} file
+ * @param {string[]} hashes
+ * @returns {Promise<void>}
+ */
+async function writeHashes(file, hashes) {
+  await writeFile(file, `${JSON.stringify(hashes, null, 2)}\n`, 'utf8');
+  logInfo(`Exported ${style.bold(String(hashes.length))} hash(es) to ${style.gray(file)}`);
 }
 
 async function main() {
@@ -115,13 +151,23 @@ async function main() {
     throw new Error(`Could not read ${options.input}. Run the build first.`);
   }
 
-  const hashes = toHashes(JSON.parse(raw));
+  const entries = toEntries(JSON.parse(raw));
 
-  await writeFile(options.output, `${JSON.stringify(hashes, null, 2)}\n`, 'utf8');
+  // The two exports are disjoint: the SCC digests live only in the `.scc.json`
+  // file, so a consumer never has to de-duplicate them.
+  const scc = [];
+  const all = [];
 
-  logInfo(
-    `Exported ${style.bold(String(hashes.length))} hash(es) to ${style.gray(options.output)}`,
-  );
+  for (const entry of entries) {
+    const isScc = entry.file.replace(/\\/g, '/').startsWith(SCC_PREFIX);
+    (isScc ? scc : all).push(entry.hash);
+  }
+
+  all.sort();
+  scc.sort();
+
+  await writeHashes(options.output, all);
+  await writeHashes(sccOutputPath(options.output), scc);
 }
 
 main().catch((error) => {

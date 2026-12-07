@@ -321,14 +321,20 @@ against the files on disk and prints a report:
   }
   ```
 
-  To get a flat array with only the digests (useful for CI caches or an
+  To get flat arrays with only the digests (useful for CI caches or an
   integrity check), run `npm run hashes`. It reads `dump/hash.json` and writes
-  `hashes.json` in the project root — a sorted `string[]` of SHA-256 digests
-  that is git-ignored:
+  two **disjoint** sorted `string[]` files in the project root (both
+  git-ignored):
+
+  - `hashes.json` — every digest **except** the `data/scc/` ones.
+  - `hashes.scc.json` — only the `data/scc/` digests, so the source-control
+    indexes can be validated on their own.
+
+  A digest appears in exactly one of the two files.
 
   ```sh
   npm run hashes
-  # or, for another manifest:
+  # or, for another manifest (writes other.json and other.scc.json):
   npm run hashes -- --input other/hash.json --output other.json
   ```
 
