@@ -55,6 +55,33 @@ export function extractRounds(object) {
 }
 
 /**
+ * Collects the official level paths declared by the quest files, in file order.
+ *
+ * Every planet points at a `Round Set` (a level file path without extension).
+ * Those are the only levels that belong to the campaign, so they are the only
+ * ones written to `data/levels/`.
+ *
+ * @param {Record<string, Quest>} quests
+ * @returns {string[]}
+ */
+function collectRoundSets(quests) {
+  /** @type {Set<string>} */
+  const roundSets = new Set();
+
+  for (const quest of Object.values(quests)) {
+    const planets = /** @type {any} */ (quest)?.Planets?.Planet;
+    const list = Array.isArray(planets) ? planets : planets === undefined ? [] : [planets];
+
+    for (const planet of list) {
+      const roundSet = planet?.['Round Set'];
+      if (typeof roundSet === 'string' && roundSet.length > 0) roundSets.add(roundSet);
+    }
+  }
+
+  return [...roundSets];
+}
+
+/**
  * @param {BuildConfig} config
  * @returns {Promise<QuestAndLevelsResult>}
  * @throws {TypeError} When `config` is not a valid build configuration.
@@ -84,26 +111,20 @@ export async function buildQuestsAndLevels(config) {
     quests[questFile] = /** @type {Quest} */ (ricochetToJson(buffer, questFile));
   }
 
-  // ----- Level packs --------------------------------------------------------
-  /** @type {Array<[string, string]>} */
-  const levelFiles = [];
+  // ----- Official level packs -----------------------------------------------
+  // The quest files are the source of truth: every `Round Set` they reference is
+  // an official level, and its value is the path the JSON is written to. Any
+  // other file (main-menu brick patterns, templates, community packs, ...) is
+  // left out of the dump.
+  const roundSets = collectRoundSets(quests);
 
+  /** @type {Map<string, string>} */
+  const levelFiles = new Map();
   for (const fullPath of walkFiles(roundsRoot)) {
     const lower = fullPath.toLowerCase();
     if (!LEVEL_EXTENSIONS.some((extension) => lower.endsWith(extension))) continue;
     const relative = `Rounds/${toPosixRelative(roundsRoot, fullPath)}`;
-    levelFiles.push([stripExtension(relative), fullPath]);
-  }
-
-  // The retail game keeps its own level packs (including the `.RicochetLW`
-  // exports from the Lost Worlds editor) next to `data.dat`, outside the
-  // extracted assets. They share the same container, so scan that folder too.
-  const gameRoundsRoot = join(config.gameDir, 'Rounds');
-  for (const fullPath of walkFiles(gameRoundsRoot)) {
-    const lower = fullPath.toLowerCase();
-    if (!LEVEL_EXTENSIONS.some((extension) => lower.endsWith(extension))) continue;
-    const relative = `Rounds/${toPosixRelative(gameRoundsRoot, fullPath)}`;
-    levelFiles.push([stripExtension(relative), fullPath]);
+    levelFiles.set(stripExtension(relative), fullPath);
   }
 
   /** @type {LevelPackSummary[]} */
@@ -111,8 +132,13 @@ export async function buildQuestsAndLevels(config) {
   /** @type {Record<string, LevelPack>} */
   const levels = {};
 
-  for (const [levelKey, fullPath] of levelFiles) {
-    const slug = slugify(levelKey);
+  for (const roundSet of roundSets) {
+    const fullPath = levelFiles.get(roundSet);
+    if (fullPath === undefined) {
+      blogger.log(`Skipping missing level pack "${roundSet}".`);
+      continue;
+    }
+
     const buffer = await readFile(fullPath);
 
     // `ricochetToJson` decodes both the compressed container and the plain
@@ -120,13 +146,13 @@ export async function buildQuestsAndLevels(config) {
     const object = /** @type {Record<string, any>} */ (ricochetToJson(buffer, basename(fullPath)));
     const rounds = extractRounds(object);
 
-    // One file per pack, named after its slug (e.g. `levels/<slug>.json`).
-    // The raw tree is kept verbatim, so every original key and value survives.
-    levels[slug] = /** @type {LevelPack} */ (object);
+    // The `Round Set` value is the path of the JSON, so the folder mirrors the
+    // quest hierarchy (e.g. `levels/Rounds/Planets STANDARD Pack/<name>.json`).
+    levels[roundSet] = /** @type {LevelPack} */ (object);
 
     packs.push({
-      key: levelKey,
-      slug,
+      key: roundSet,
+      slug: slugify(roundSet),
       name: basename(fullPath, extname(fullPath)),
       author: object?.Author ?? '',
       description: object?.Description ?? '',
@@ -136,7 +162,7 @@ export async function buildQuestsAndLevels(config) {
   }
 
   const totalRounds = packs.reduce((sum, pack) => sum + pack.roundCount, 0);
-  blogger.log(`Parsed ${packs.length} level packs (${totalRounds} total rounds).`);
+  blogger.log(`Parsed ${packs.length} official level packs (${totalRounds} total rounds).`);
 
   // `_quests` and `_packs` are indexes, not level packs: the leading
   // underscore keeps them apart from the per-pack files (and out of the item

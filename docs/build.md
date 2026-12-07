@@ -178,11 +178,12 @@ to numbers. Integers that would lose precision as a double are kept as strings.
 4. **backgrounds** — parses `*.Background` into `data/backgrounds/`.
 5. **powerups** — parses `*.PowerUp` into `data/powerups/`.
 6. **ships** — parses `*.PlayerShipStyleSheet.txt` into `data/ships/`.
-7. **levels** — parses `*.Quest.txt` and every `*.RicochetI` / `*.Ricochet` /
-   `*.RicochetLW` level pack (from both `Resources/Rounds` and the game
-   `Rounds/` folder) into
-   one `data/levels/<slug>.json` per pack, plus the `_quests.json` and
-   `_packs.json` indexes.
+7. **levels** — parses the `*.Quest.txt` files and, for every `Round Set`
+   they reference, writes the matching official `*.RicochetI` / `*.Ricochet` /
+   `*.RicochetLW` pack to `data/levels/<Round Set>.json` (the path comes from
+   the quest itself), plus the `_quests.json` and `_packs.json` indexes. Only
+   the official campaign levels are written here; community packs are handled
+   exclusively by the `ricochet` command.
 8. **audio** — copies `Music/` and `Sounds/` and writes one
    `data/audio/<Music|Sounds>/<path>.json` per file. The key already carries the
    location, so the same relative path can live under both `Music/` and
