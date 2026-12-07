@@ -76,11 +76,16 @@ export function encodeRicochet(text, options = {}) {
  *
  * @param {Buffer} buffer Raw file contents.
  * @param {string} [label] Name used in error messages.
- * @returns {Record<string, unknown>} Coerced Reflexive tree.
+ * @param {{ coerce?: boolean }} [options] Set `coerce: false` to keep every leaf
+ *   as the original string (lossless round-trip, used by the `ricochet` CLI).
+ * @returns {Record<string, unknown>} Parsed Reflexive tree.
  */
-export function ricochetToJson(buffer, label) {
+export function ricochetToJson(buffer, label, options = {}) {
   const { text } = decodeRicochet(buffer, label);
-  return /** @type {Record<string, unknown>} */ (coerceTree(parseReflexiveObjectText(text)));
+  const tree = parseReflexiveObjectText(text);
+  return /** @type {Record<string, unknown>} */ (
+    options.coerce === false ? tree : coerceTree(tree)
+  );
 }
 
 /**

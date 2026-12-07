@@ -76,6 +76,10 @@ export function coerceTree(value) {
   if (Array.isArray(value)) return value.map((item) => coerceTree(item));
 
   if (value !== null && typeof value === 'object') {
+    // Opaque binary blocks are kept exactly as parsed so they can be written
+    // back byte-for-byte.
+    if (Array.isArray(/** @type {any} */ (value).__binary__)) return value;
+
     /** @type {Record<string, unknown>} */
     const result = {};
     for (const [key, item] of Object.entries(value)) {

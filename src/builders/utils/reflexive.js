@@ -4,6 +4,16 @@
  */
 
 /**
+ * Matches the value of a `Key=<n> bytes of binary in ASCII esc` header.
+ *
+ * Some fields (the `Compressed Thumbnail` of a level, for example) embed an
+ * opaque binary blob right after the `=` sign, followed by a braced block whose
+ * contents must be preserved byte-for-byte. The parser keeps the whole block
+ * verbatim so the tree can be written back without touching a single byte.
+ */
+const BINARY_HEADER = /^\d+ bytes of binary in ASCII esc$/;
+
+/**
  * Parses Reflexive Entertainment's hierarchical serialized C++ object text format.
  *
  * ```
@@ -27,10 +37,7 @@ export function parseReflexiveObjectText(text) {
     throw new TypeError('parseReflexiveObjectText: "text" must be a string.');
   }
 
-  const lines = text
-    .replace(/\r\n/g, '\n')
-    .split('\n')
-    .map((line) => line.trim());
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
   const total = lines.length;
   let index = 0;
 
@@ -40,7 +47,9 @@ export function parseReflexiveObjectText(text) {
    */
   const skipTrivia = (from) => {
     let cursor = from;
-    while (cursor < total && (lines[cursor] === '' || lines[cursor].startsWith('//'))) {
+    while (cursor < total) {
+      const line = lines[cursor].trim();
+      if (line !== '' && !line.startsWith('//')) break;
       cursor += 1;
     }
     return cursor;
@@ -64,6 +73,33 @@ export function parseReflexiveObjectText(text) {
   };
 
   /**
+   * Consumes a `{ ... }` block that holds an opaque binary payload and returns
+   * the raw lines between the braces (indentation included).
+   *
+   * @returns {string[]|null}
+   */
+  const readBinaryBlock = () => {
+    // An empty payload (`0 bytes of binary in ASCII esc`) has no block at all.
+    const open = skipTrivia(index);
+    if (open >= total || lines[open].trim() !== '{') return null;
+
+    index = open + 1;
+
+    const data = [];
+    while (index < total) {
+      const raw = lines[index];
+      if (raw.trim() === '}') {
+        index += 1;
+        break;
+      }
+      data.push(raw);
+      index += 1;
+    }
+
+    return data;
+  };
+
+  /**
    * @param {string} className
    * @returns {ReflexiveNode}
    */
@@ -72,7 +108,8 @@ export function parseReflexiveObjectText(text) {
     const node = { __class__: className };
 
     while (index < total) {
-      const line = lines[index];
+      const raw = lines[index];
+      const line = raw.trim();
       index += 1;
 
       if (line === '' || line.startsWith('//')) continue;
@@ -83,9 +120,21 @@ export function parseReflexiveObjectText(text) {
 
       if (separator !== -1) {
         const key = line.slice(0, separator).trim();
-        const value = line.slice(separator + 1).trim();
+        // Keep the value exactly as written (trailing whitespace included) so
+        // the document can be written back byte-for-byte. The key never holds
+        // an `=`, so the first one in the raw line is always the separator.
+        const value = raw.slice(raw.indexOf('=') + 1);
+
+        if (BINARY_HEADER.test(value)) {
+          const data = readBinaryBlock();
+          if (data !== null) {
+            assign(node, key, /** @type {any} */ ({ __class__: value, __binary__: data }));
+            continue;
+          }
+        }
+
         const peek = skipTrivia(index);
-        if (peek < total && lines[peek] === '{') {
+        if (peek < total && lines[peek].trim() === '{') {
           index = peek + 1;
           assign(node, key, parseBlock(value));
         } else {
@@ -95,7 +144,7 @@ export function parseReflexiveObjectText(text) {
       }
 
       const peek = skipTrivia(index);
-      if (peek < total && lines[peek] === '{') {
+      if (peek < total && lines[peek].trim() === '{') {
         index = peek + 1;
         assign(node, line, parseBlock(line));
       }
@@ -108,12 +157,12 @@ export function parseReflexiveObjectText(text) {
   const roots = {};
 
   while (index < total) {
-    const line = lines[index];
+    const line = lines[index].trim();
     index += 1;
     if (line === '' || line.startsWith('//')) continue;
 
     const peek = skipTrivia(index);
-    if (peek < total && lines[peek] === '{') {
+    if (peek < total && lines[peek].trim() === '{') {
       index = peek + 1;
       roots[line] = parseBlock(line);
     }
@@ -129,9 +178,10 @@ export function parseReflexiveObjectText(text) {
  * Serialises a parsed Reflexive tree back into the hierarchical text format.
  *
  * This is the inverse of {@link parseReflexiveObjectText}: every object becomes
- * a `Key=ClassName` line followed by a braced block, arrays are written as
- * repeated keys and scalars are written verbatim. The output uses one tab per
- * nesting level and CRLF line endings, matching the retail `Stats.dat`.
+ * a `Key=ClassName` line followed by a braced block, arrays of numbers are
+ * written back as `1,2,3`, arrays of objects become repeated keys and binary
+ * blocks are emitted verbatim. The output uses one tab per nesting level and
+ * CRLF line endings, matching the retail files.
  *
  * @param {ReflexiveNode} node Parsed tree, usually the root object.
  * @param {{ indent?: string; eol?: string }} [options]
@@ -158,11 +208,27 @@ export function stringifyReflexiveObjectText(node, options = {}) {
     const pad = indent.repeat(depth);
 
     if (Array.isArray(value)) {
+      // A list of numbers is a single `1,2,3` value, not a repeated key.
+      if (value.length > 0 && value.every((item) => typeof item === 'number')) {
+        lines.push(`${pad}${key}=${value.join(',')}`);
+        return;
+      }
+
       for (const item of value) emit(key, item, depth);
       return;
     }
 
     if (value !== null && typeof value === 'object') {
+      // Binary payloads are written back exactly as they were read.
+      if (Array.isArray(/** @type {any} */ (value).__binary__)) {
+        const binary = /** @type {any} */ (value);
+        lines.push(`${pad}${key}=${binary.__class__}`);
+        lines.push(`${pad}{`);
+        for (const raw of binary.__binary__) lines.push(raw);
+        lines.push(`${pad}}`);
+        return;
+      }
+
       // `__class__` may have been coerced to a number by `coerceTree` (e.g. the
       // `Dynamic Properties=3` block), so stringify whatever is there.
       const className = value.__class__ !== undefined ? String(value.__class__) : key;

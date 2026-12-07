@@ -73,7 +73,7 @@ export async function runRicochet(cli) {
  */
 async function decodeCommand(cli, input, root) {
   const buffer = await readFile(input);
-  const json = ricochetToJson(buffer, basename(input));
+  const json = ricochetToJson(buffer, basename(input), { coerce: false });
   const serialized = `${JSON.stringify(json, null, 2)}\n`;
 
   if (cli.out !== undefined) {

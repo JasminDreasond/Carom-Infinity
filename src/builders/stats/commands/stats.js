@@ -78,7 +78,7 @@ async function decodeCommand(cli, input, root) {
     throw new Error(`${input} is not a valid Stats.dat container.`);
   }
 
-  const json = statsToJson(buffer);
+  const json = statsToJson(buffer, { coerce: false });
   const serialized = `${JSON.stringify(json, null, 2)}\n`;
 
   if (cli.out !== undefined) {

@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "node src/builders/index.js",
+    "test": "node test/run-all.mjs",
     "prettier": "npm run prettier:src && npm run prettier:markdown && npm run prettier:data",
     "prettier:src": "prettier --write \"./src/**/*.js\"",
     "prettier:data": "prettier --write ./dump/data/*",

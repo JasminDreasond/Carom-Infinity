@@ -54,11 +54,16 @@ export function encodeStats(text, options = {}) {
  * Converts a `Stats.dat` buffer into the JSON tree used across the project.
  *
  * @param {Buffer} buffer Raw file contents.
- * @returns {Record<string, unknown>} Coerced Reflexive tree.
+ * @param {{ coerce?: boolean }} [options] Set `coerce: false` to keep every leaf
+ *   as the original string (lossless round-trip, used by the `stats` CLI).
+ * @returns {Record<string, unknown>} Parsed Reflexive tree.
  */
-export function statsToJson(buffer) {
+export function statsToJson(buffer, options = {}) {
   const { text } = decodeStats(buffer);
-  return /** @type {Record<string, unknown>} */ (coerceTree(parseReflexiveObjectText(text)));
+  const tree = parseReflexiveObjectText(text);
+  return /** @type {Record<string, unknown>} */ (
+    options.coerce === false ? tree : coerceTree(tree)
+  );
 }
 
 /**
