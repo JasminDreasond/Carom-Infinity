@@ -3,7 +3,7 @@ import { deflateSync, inflateSync } from 'node:zlib';
 /**
  * Codec for Reflexive's compressed text container.
  *
- * Several retail files (`Stats.dat`, `*.RicochetI`, `*.Ricochet`, ...) share the
+ * Several retail files (`Stats.dat`, `*.RicochetI`, `*.Ricochet`, `*.RicochetLW`, ...) share the
  * exact same envelope: a 9-byte header followed by a zlib stream that inflates
  * to the hierarchical `Key=Value` text used across the game.
  *

@@ -7,7 +7,7 @@ import {
 import { parseReflexiveObjectText, stringifyReflexiveObjectText } from './reflexive.js';
 
 /**
- * Codec for the `*.RicochetI` / `*.Ricochet` level files.
+ * Codec for the `*.RicochetI` / `*.Ricochet` / `*.RicochetLW` level files.
  *
  * These files come in two shapes:
  *
@@ -33,7 +33,7 @@ export function isCompressedRicochet(buffer) {
 }
 
 /**
- * Decodes a `.RicochetI` / `.Ricochet` buffer, compressed or not.
+ * Decodes a `.RicochetI` / `.Ricochet` / `.RicochetLW` buffer, compressed or not.
  *
  * @param {Buffer} buffer Raw file contents.
  * @param {string} [label] Name used in error messages.
@@ -54,7 +54,7 @@ export function decodeRicochet(buffer, label = 'file') {
 }
 
 /**
- * Encodes Reflexive object text into a `.RicochetI` / `.Ricochet` buffer.
+ * Encodes Reflexive object text into a `.RicochetI` / `.Ricochet` / `.RicochetLW` buffer.
  *
  * @param {string} text Reflexive object text.
  * @param {{ compress?: boolean; version?: number }} [options]
@@ -71,7 +71,7 @@ export function encodeRicochet(text, options = {}) {
 }
 
 /**
- * Converts a `.RicochetI` / `.Ricochet` buffer into the JSON tree used across
+ * Converts a `.RicochetI` / `.Ricochet` / `.RicochetLW` buffer into the JSON tree used across
  * the project.
  *
  * @param {Buffer} buffer Raw file contents.
@@ -84,7 +84,7 @@ export function ricochetToJson(buffer, label) {
 }
 
 /**
- * Converts a JSON tree back into a `.RicochetI` / `.Ricochet` buffer.
+ * Converts a JSON tree back into a `.RicochetI` / `.Ricochet` / `.RicochetLW` buffer.
  *
  * @param {Record<string, unknown>} json Coerced Reflexive tree.
  * @param {{ compress?: boolean; version?: number }} [options]

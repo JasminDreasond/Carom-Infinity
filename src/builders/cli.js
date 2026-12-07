@@ -22,7 +22,7 @@ Commands:
   scc <file-or-dir>     Decode vssver2.scc source-control index files.
   stats decode <file>   Convert a Stats.dat profile into JSON.
   stats encode <file>   Convert a JSON profile back into Stats.dat.
-  ricochet decode <f>   Convert a .RicochetI/.Ricochet level file into JSON.
+  ricochet decode <f>   Convert a .RicochetI/.Ricochet/.RicochetLW file into JSON.
   ricochet encode <f>   Convert a JSON level file back into .RicochetI.
 
 Build options:

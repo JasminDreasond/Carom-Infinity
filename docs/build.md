@@ -136,12 +136,13 @@ their `__class__`, repeated keys become arrays and numeric values are converted
 to numbers. Integers that would lose precision as a double (such as the saved
 `Start Time`) are kept as strings.
 
-## Converting `.RicochetI` / `.Ricochet` levels
+## Converting `.RicochetI` / `.Ricochet` / `.RicochetLW` levels
 
-Level packs (`.RicochetI`) and single rounds (`.Ricochet`) use the same
-container as `Stats.dat`: a 9-byte header followed by a zlib stream with the
-hierarchical `Key=Value` text. Some files ship as plain text instead, and the
-command detects both transparently.
+Level packs (`.RicochetI`), single rounds (`.Ricochet`) and Lost Worlds
+exports (`.RicochetLW`) use the same container as `Stats.dat`: a 9-byte
+header followed by a zlib stream with the hierarchical `Key=Value` text.
+Some files ship as plain text instead, and the command detects both
+transparently.
 
 ```sh
 # Decode a level pack into JSON (stdout by default).
@@ -177,7 +178,9 @@ to numbers. Integers that would lose precision as a double are kept as strings.
 4. **backgrounds** — parses `*.Background` into `data/backgrounds/`.
 5. **powerups** — parses `*.PowerUp` into `data/powerups/`.
 6. **ships** — parses `*.PlayerShipStyleSheet.txt` into `data/ships/`.
-7. **levels** — parses `*.Quest.txt` and `*.RicochetI` level packs into
+7. **levels** — parses `*.Quest.txt` and every `*.RicochetI` / `*.Ricochet` /
+   `*.RicochetLW` level pack (from both `Resources/Rounds` and the game
+   `Rounds/` folder) into
    one `data/levels/<slug>.json` per pack, plus the `_quests.json` and
    `_packs.json` indexes.
 8. **audio** — copies `Music/` and `Sounds/` and writes one

@@ -16,6 +16,15 @@ const QUEST_FILES = [
 ];
 
 /**
+ * Level pack extensions, lower-cased. They all share the same container:
+ *
+ * - `.RicochetI` — a standard level pack (`CRoundSetUserMade`);
+ * - `.Ricochet` — a single round (`CBrickLayout`);
+ * - `.RicochetLW` — a level pack exported by the Lost Worlds editor.
+ */
+const LEVEL_EXTENSIONS = ['.ricocheti', '.ricochet', '.ricochetlw'];
+
+/**
  * @param {string} value
  * @returns {string}
  */
@@ -81,14 +90,20 @@ export async function buildQuestsAndLevels(config) {
 
   for (const fullPath of walkFiles(roundsRoot)) {
     const lower = fullPath.toLowerCase();
-    if (!lower.endsWith('.ricocheti') && !lower.endsWith('.ricochet')) continue;
+    if (!LEVEL_EXTENSIONS.some((extension) => lower.endsWith(extension))) continue;
     const relative = `Rounds/${toPosixRelative(roundsRoot, fullPath)}`;
     levelFiles.push([stripExtension(relative), fullPath]);
   }
 
-  const examplesPath = join(config.gameDir, 'Rounds', 'Examples.RicochetI');
-  if (await fileExists(examplesPath)) {
-    levelFiles.push(['Rounds/Examples', examplesPath]);
+  // The retail game keeps its own level packs (including the `.RicochetLW`
+  // exports from the Lost Worlds editor) next to `data.dat`, outside the
+  // extracted assets. They share the same container, so scan that folder too.
+  const gameRoundsRoot = join(config.gameDir, 'Rounds');
+  for (const fullPath of walkFiles(gameRoundsRoot)) {
+    const lower = fullPath.toLowerCase();
+    if (!LEVEL_EXTENSIONS.some((extension) => lower.endsWith(extension))) continue;
+    const relative = `Rounds/${toPosixRelative(gameRoundsRoot, fullPath)}`;
+    levelFiles.push([stripExtension(relative), fullPath]);
   }
 
   /** @type {LevelPackSummary[]} */
