@@ -132,9 +132,9 @@ npx carom-infinity-builder stats encode stats.json -o Stats.dat
 ```
 
 > The JSON mirrors the shape used by the other builders: nested objects keep
-their `__class__`, repeated keys become arrays and numeric values are converted
-to numbers. Integers that would lose precision as a double (such as the saved
-`Start Time`) are kept as strings.
+> their `__class__`, repeated keys become arrays and numeric values are converted
+> to numbers. Integers that would lose precision as a double (such as the saved
+> `Start Time`) are kept as strings.
 
 ## Converting `.RicochetI` / `.Ricochet` / `.RicochetLW` levels
 
@@ -156,8 +156,8 @@ npx carom-infinity-builder ricochet encode choices.json -o Choices.RicochetI --n
 ```
 
 > The JSON mirrors the shape used by the other builders: nested objects keep
-their `__class__`, repeated keys become arrays and numeric values are converted
-to numbers. Integers that would lose precision as a double are kept as strings.
+> their `__class__`, repeated keys become arrays and numeric values are converted
+> to numbers. Integers that would lose precision as a double are kept as strings.
 
 ## Pipeline
 

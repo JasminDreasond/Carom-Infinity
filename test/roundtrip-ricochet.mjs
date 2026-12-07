@@ -48,16 +48,6 @@ function walk(dir) {
   return out;
 }
 
-/**
- * @param {string} file
- * @returns {string} Lower-case extension without the dot, e.g. `ricocheti`.
- */
-function extensionOf(file) {
-  const base = file.slice(file.lastIndexOf('/') + 1);
-  const dot = base.lastIndexOf('.');
-  return dot === -1 ? '' : base.slice(dot + 1).toLowerCase();
-}
-
 export function run() {
   const started = performance.now();
   printSection('ricochet', 'decode → encode round-trip of every level file');

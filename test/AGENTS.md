@@ -12,11 +12,11 @@ Run these whenever you touch `src/builders/utils/reflexive.js`,
 ## Golden rules
 
 1. **Never write test fixtures by hand.** The source of truth is the real game
-   data, already extracted in the repo:
+   data, already extracted locally (never committed):
    - `extracted/` — the unpacked game (`extracted/assets`, `extracted/game`).
    - `dump/` — the last build output (`dump/data`, `dump/assets`).
    - `Stats.dat` lives in the game install folder (see `ricochet.config.json`).
-2. **`/temp` is the sandbox.** Every script must read from `extracted/` (or the
+2. **`temp/` is the sandbox.** Every script must read from `extracted/` (or the
    game install) and write only inside `temp/`. Never write to `extracted/`,
    `dump/` or `src/`.
 3. **Tests must be idempotent.** They may be run at any time and must clean up
@@ -58,7 +58,7 @@ them exactly. This exercises the parser, the stringifier, the binary
 
 The zlib stream itself is not compared: the retail file was produced by a
 2007-era zlib and no modern `deflate` level reproduces it bit-for-bit. The
-contract is that the *content* survives the round-trip, which is what matters
+contract is that the _content_ survives the round-trip, which is what matters
 for editing a profile.
 
 ## Usage

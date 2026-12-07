@@ -13,7 +13,7 @@ sub-command.
 2. **The build pipeline** — `runBuild(cli)`:
    1. `resolveConfig(cli)` + `assertConfig(config)` ([`config.js`](config.js)).
    2. `extractGameData()` ([`utils/extract.js`](utils/extract.js)) unless
-      `--assets` points at an existing folder.
+      `--assets` / `RI_ASSETS` / `assets` is set (`config.shouldExtract`).
    3. For every builder in `BUILDERS`: `run(config)` → `writeManifestTree()` →
       `writeManifestIndex()` ([`utils/tree.js`](utils/tree.js)).
    4. `reportValidation()` ([`utils/validate.js`](utils/validate.js)).
@@ -34,18 +34,19 @@ entry to `BUILDERS`. The tree writer and the validator pick it up automatically.
 
 ## Files
 
-| File | Responsibility |
-| :--- | :--- |
-| `index.js` | CLI dispatch, `BUILDERS` registry, production zip. |
-| `cli.js` | `parseArgs` wrappers, `USAGE`, `CliOptions` typedef. |
+| File        | Responsibility                                                            |
+| :---------- | :------------------------------------------------------------------------ |
+| `index.js`  | CLI dispatch, `BUILDERS` registry, production zip.                        |
+| `cli.js`    | `parseArgs` wrappers, `USAGE`, `CliOptions` typedef.                      |
 | `config.js` | `resolveConfig()` (CLI > env > `ricochet.config.json`), `assertConfig()`. |
-| `json/` | One module per manifest builder. See [`json/AGENTS.md`](json/AGENTS.md). |
-| `utils/` | Binary codecs + helpers. See [`utils/AGENTS.md`](utils/AGENTS.md). |
-| `zip/` | Dependency-free ZIP reader/writer. See [`zip/AGENTS.md`](zip/AGENTS.md). |
-| `mods/` | `.red` mod archives. See [`mods/AGENTS.md`](mods/AGENTS.md). |
-| `ricochet/` | `ricochet decode|encode` command. |
-| `stats/` | `stats decode|encode` command. |
-| `scc/` | `scc` command (decode-only). |
+| `json/`     | One module per manifest builder. See [`json/AGENTS.md`](json/AGENTS.md).  |
+| `utils/`    | Binary codecs + helpers. See [`utils/AGENTS.md`](utils/AGENTS.md).        |
+| `image/`    | CFrame image-stream decoder (`image-stream.js`, sharp-backed).            |
+| `zip/`      | Dependency-free ZIP reader/writer. See [`zip/AGENTS.md`](zip/AGENTS.md).  |
+| `mods/`     | `.red` mod archives. See [`mods/AGENTS.md`](mods/AGENTS.md).              |
+| `ricochet/` | `ricochet decode                                                          | encode` command. |
+| `stats/`    | `stats decode                                                             | encode` command. |
+| `scc/`      | `scc` command (decode-only).                                              |
 
 ## Config resolution (`config.js`)
 
@@ -59,7 +60,10 @@ file). Precedence for every value is **CLI flag > `RI_*` env var >
 - `gameOutDir` — `extracted/game`.
 - `modsDir` — `extracted/mods`.
 
-`mode` is `production` by default; only `--development` keeps `dump/` on disk.
+`mode` is `production` by default. It can be set with `--development`,
+`--mode development`, `RI_MODE`, `NODE_ENV` or the `mode` config key; only a
+non-production mode keeps `dump/` on disk (production zips it into
+`r-dump.dat` and deletes `dump/` + `extracted/`).
 
 ## Adding a sub-command
 

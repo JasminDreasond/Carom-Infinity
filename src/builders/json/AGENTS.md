@@ -20,25 +20,25 @@ export async function buildSomething(config) { ... }
 - **Key = output path.** A key `Environments/Alien/Alien` becomes
   `dump/data/backgrounds/Environments/Alien/Alien.json`.
 - **Keep the raw tree.** Most builders just `coerceTree(parseReflexiveObjectText(
-  text))` and return it untouched. Do not hand-pick fields — see the root
+text))` and return it untouched. Do not hand-pick fields — see the root
   `AGENTS.md` golden rules.
 
 ## Builders
 
-| Module | Source | Notes |
-| :--- | :--- | :--- |
-| `sprites.js` | `Cache/**/*.Frame`, `*.Sequence` | Decodes PNGs; `.Sequence` keeps its `metadata` tree, `.Frame` keeps its `hotspot`. |
-| `levels.js` | `Resources/Rounds/**` | **Only** the official `Round Set`s referenced by the quest files. See below. |
-| `brick-styles.js` | `*.BrickStyleSheet` | Raw tree. |
-| `backgrounds.js` | `*.Background` | Raw tree. |
-| `powerups.js` | `*.PowerUp` | Raw tree. |
-| `ships.js` | `*.PlayerShipStyleSheet.txt` | Raw tree. |
-| `documents.js` | many `*.txt`/`*.pgen`/... | Table-driven catch-all (`DOCUMENT_TYPES`). |
-| `fonts.js` | `*.font.txt` + `*.ttf` | Wraps `documents.js` and copies the TTFs. |
-| `audio.js` | `Music/`, `Sounds/` | Copies files, returns URL map. |
-| `movies.js` | `Movies/*.swf` | Transcodes to MP4 via `ffmpeg`. |
-| `misc.js` | `Credits.txt`, `Affiliate.txt` | Loose metadata. |
-| `scc.js` | `**/vssver2.scc` | Decodes source-control indexes. |
+| Module            | Source                           | Notes                                                                              |
+| :---------------- | :------------------------------- | :--------------------------------------------------------------------------------- |
+| `sprites.js`      | `Cache/**/*.Frame`, `*.Sequence` | Decodes PNGs; `.Sequence` keeps its `metadata` tree, `.Frame` keeps its `hotspot`. |
+| `levels.js`       | `Resources/Rounds/**`            | **Only** the official `Round Set`s referenced by the quest files. See below.       |
+| `brick-styles.js` | `*.BrickStyleSheet`              | Raw tree.                                                                          |
+| `backgrounds.js`  | `*.Background`                   | Raw tree.                                                                          |
+| `powerups.js`     | `*.PowerUp`                      | Raw tree.                                                                          |
+| `ships.js`        | `*.PlayerShipStyleSheet.txt`     | Raw tree.                                                                          |
+| `documents.js`    | many `*.txt`/`*.pgen`/...        | Table-driven catch-all (`DOCUMENT_TYPES`).                                         |
+| `fonts.js`        | `*.font.txt` + `*.ttf`           | Wraps `documents.js` and copies the TTFs.                                          |
+| `audio.js`        | `Music/`, `Sounds/`              | Copies files, returns URL map.                                                     |
+| `movies.js`       | `Movies/*.swf`                   | Transcodes to MP4 via `ffmpeg`.                                                    |
+| `misc.js`         | `Credits.txt`, `Affiliate.txt`   | Loose metadata.                                                                    |
+| `scc.js`          | `**/vssver2.scc`                 | Decodes source-control indexes.                                                    |
 
 ## `levels.js` in detail
 

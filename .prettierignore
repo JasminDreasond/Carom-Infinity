@@ -11,5 +11,9 @@ package-lock.json
 LICENSE
 *.ini
 
+dump/
+extracted/
+node_modules
+
 # Vendor
 vendor

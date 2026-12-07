@@ -5,10 +5,10 @@ own assets. This folder implements the `mods` sub-command.
 
 ## Files
 
-| File | Responsibility |
-| :--- | :--- |
-| `mods.js` | Pure helpers: `findMods`, `readMod`, `extractMod`, `packMod`, `isZipFile`. |
-| `commands/mods.js` | CLI wiring for `mods list|extract|pack`. |
+| File               | Responsibility                                                             |
+| :----------------- | :------------------------------------------------------------------------- |
+| `mods.js`          | Pure helpers: `findMods`, `readMod`, `extractMod`, `packMod`, `isZipFile`. |
+| `commands/mods.js` | CLI wiring for `mods list                                                  | extract | pack`. |
 
 ## Commands
 

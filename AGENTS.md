@@ -10,7 +10,7 @@ local game installation, unpacks `data.dat`, decodes every proprietary format
 and dumps everything as PNGs plus JSON manifests under `dump/`.
 
 > **No game assets live in this repo.** Every byte it produces is derived from
-the user's own installation. Never commit `extracted/`, `dump/` or `r-dump.dat`.
+> the user's own installation. Never commit `extracted/`, `dump/` or `r-dump.dat`.
 
 ## Quick start
 
@@ -32,9 +32,10 @@ src/
     config.js               resolveConfig(): merges CLI > env > ricochet.config.json.
     json/                   One module per manifest builder (sprites, levels, ...).
     utils/                  Binary codecs and helpers (the sensitive part).
+    image/                  CFrame image-stream decoder (sharp-backed).
     zip/                    Dependency-free ZIP reader/writer.
     mods/                   `.red` mod handling (list/extract/pack).
-    ricochet/ stats/ scc/   Standalone sub-commands (see their AGENTS.md).
+    ricochet/ stats/ scc/   Standalone sub-commands (no nested guide).
   types/                    Global `.d.ts` ambient types (JSDoc, checked by tsc).
 
 test/                       Round-trip test suite (see test/AGENTS.md).
@@ -59,7 +60,8 @@ docs/                       User-facing documentation.
   `src/builders/utils/`, run `npm test` — it decodes and re-encodes every level
   file and the player profile and asserts the bytes/content survive.
 - **Never write outside the configured output dirs.** Builds write to `dump/`
-  and `extracted/`; tests write to `temp/`. Both are git-ignored.
+  and `extracted/`; tests write to `temp/`. All three (plus `r-dump.dat`) are
+  git-ignored.
 - **Types are JSDoc + `tsc --noEmit`.** There is no build step for the source;
   `npm run build` runs the CLI. Type-check with `npx tsc --noEmit -p tsconfig.json`.
 - **Match the surrounding style**: 2 spaces, single quotes, trailing commas,
@@ -76,12 +78,13 @@ docs/                       User-facing documentation.
 
 ## Folder guides
 
-| Path | Guide |
-| :--- | :--- |
-| `src/builders/` | Build pipeline, CLI, config resolution. |
+| Path                  | Guide                                                    |
+| :-------------------- | :------------------------------------------------------- |
+| `src/builders/`       | Build pipeline, CLI, config resolution.                  |
 | `src/builders/utils/` | Binary codecs (Reflexive container, level/stats/coerce). |
-| `src/builders/json/` | Per-format manifest builders. |
-| `src/builders/zip/` | ZIP reader/writer. |
-| `src/builders/mods/` | `.red` mod archives. |
-| `src/types/` | Ambient type declarations. |
-| `test/` | Round-trip test suite. |
+| `src/builders/json/`  | Per-format manifest builders.                            |
+| `src/builders/image/` | CFrame image-stream decoder (sharp-backed).              |
+| `src/builders/zip/`   | ZIP reader/writer.                                       |
+| `src/builders/mods/`  | `.red` mod archives.                                     |
+| `src/types/`          | Ambient type declarations.                               |
+| `test/`               | Round-trip test suite.                                   |

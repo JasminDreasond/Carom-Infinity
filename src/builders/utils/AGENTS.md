@@ -1,7 +1,9 @@
 # `src/builders/utils/` — binary codecs & helpers
 
-This is the most sensitive folder in the project. Everything here is pure (no
-`console`, no `process.exit`) and covered by the round-trip suite in `test/`.
+This is the most sensitive folder in the project. Nothing here writes to the
+console or calls `process.exit`, and the codecs are covered by the round-trip
+suite in `test/`. The `extract`/`tree`/`validate` helpers are the only modules
+that touch the filesystem; the codecs themselves are pure.
 
 ## The Reflexive text format
 
@@ -44,8 +46,8 @@ CClassName
 ## The `coerce` contract
 
 ```js
-ricochetToJson(buffer, label)                    // coerced (build pipeline)
-ricochetToJson(buffer, label, { coerce: false }) // lossless (CLI round-trip)
+ricochetToJson(buffer, label); // coerced (build pipeline)
+ricochetToJson(buffer, label, { coerce: false }); // lossless (CLI round-trip)
 ```
 
 - **Build pipeline** wants typed values → leave `coerce` on.

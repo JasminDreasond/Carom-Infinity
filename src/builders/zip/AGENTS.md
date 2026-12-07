@@ -5,11 +5,11 @@ just to read `data.dat` and write `.red` mods / the production archive.
 
 ## Files
 
-| File | Responsibility |
-| :--- | :--- |
-| `zip.js` | **Reader.** `listZipEntries()`, `readZipEntry()`, `restoreZipSignature()`. |
-| `zip-writer.js` | **Writer.** `createZip(inputs, { compression, mtime })`. |
-| `archive.js` | High-level `zipDirectory(sourceDir, targetFile)` used by the build. |
+| File            | Responsibility                                                             |
+| :-------------- | :------------------------------------------------------------------------- |
+| `zip.js`        | **Reader.** `listZipEntries()`, `readZipEntry()`, `restoreZipSignature()`. |
+| `zip-writer.js` | **Writer.** `createZip(inputs, { compression, mtime })`.                   |
+| `archive.js`    | High-level `zipDirectory(sourceDir, targetFile)` used by the build.        |
 
 ## The patched signature
 
