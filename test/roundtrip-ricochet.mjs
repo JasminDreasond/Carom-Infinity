@@ -11,7 +11,7 @@
  *
  * @module test/roundtrip-ricochet
  */
-import { readFileSync, readdirSync, mkdirSync, rmSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdirSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +20,6 @@ import {
   c,
   glyph,
   formatBytes,
-  formatDuration,
   printSection,
   printField,
   printResult,
