@@ -1,51 +1,32 @@
 import { rm, unlink } from 'node:fs/promises';
-import { join } from 'node:path';
 
 import { blogger, style, symbols } from '../../logger.js';
 import { gameFileHashes } from '../hashes.js';
 import { toPosixRelative, walkFiles } from './fs-utils.js';
 import { hashFile } from './hash.js';
-import { HASH_MANIFEST_NAME } from './validate.js';
 
 /**
  * @typedef {import('../config.js').BuildConfig} BuildConfig
  */
 
 /**
- * Files below this folder are kept in `dump/` but never validated: the
- * source-control indexes are optional and may legitimately differ between
- * installations.
- */
-const OPTIONAL_PREFIX = 'data/scc/';
-
-/**
  * @typedef {object} DumpVerification
- * @property {number} total Number of files found in `dump/`.
+ * @property {number} total Number of files found in `dump/assets/`.
  * @property {number} accepted Files whose hash is part of the allow-list.
- * @property {number} optional Files kept without being validated (`data/scc/`).
- * @property {string[]} ignored Files removed from `dump/` (unknown hash).
+ * @property {string[]} ignored Files removed from `dump/assets/` (unknown hash).
  * @property {string[]} missing Hashes from `hashes.js` that were never seen.
  */
 
 /**
- * @param {string} file Path relative to `dump/`, POSIX style.
- * @returns {boolean} `true` when the file is optional and must not be validated.
- */
-function isOptional(file) {
-  return file.replace(/\\/g, '/').startsWith(OPTIONAL_PREFIX);
-}
-
-/**
- * Hashes every file in `dump/` and keeps only the ones that belong to a valid
- * Ricochet Infinity installation.
+ * Hashes every file in `dump/assets/` and keeps only the ones that belong to a
+ * valid Ricochet Infinity installation.
  *
- * A file is accepted when its SHA-256 digest is present in
- * [`hashes.js`](../hashes.js). Anything else is deleted from `dump/` and
- * reported back in {@link DumpVerification.ignored}, so the caller can tell the
- * user exactly what was dropped.
- *
- * Files below `data/scc/` are always kept and never validated: they are
- * optional for the dump to be considered valid.
+ * Only the files that came from `data.dat` are considered: the JSON manifests
+ * under `dump/data/` are generated from them and are never hashed. A file is
+ * accepted when its SHA-256 digest is present in [`hashes.js`](../hashes.js).
+ * Anything else is deleted from `dump/assets/` and reported back in
+ * {@link DumpVerification.ignored}, so the caller can tell the user exactly
+ * what was dropped.
  *
  * The function never throws for a corrupt dump: it returns the list of hashes
  * that were never seen in {@link DumpVerification.missing} and lets the caller
@@ -59,19 +40,12 @@ export async function verifyDump(config) {
   const used = new Set();
   /** @type {string[]} */
   const ignored = [];
-  let optional = 0;
 
-  const manifest = join(config.dumpDir, HASH_MANIFEST_NAME);
-  const files = walkFiles(config.dumpDir).filter((file) => file !== manifest);
+  // Only the files that came from `data.dat` are validated. `dump/data/` holds
+  // generated JSON and must never be hashed or deleted here.
+  const files = walkFiles(config.outDir);
 
   for (const file of files) {
-    const relative = toPosixRelative(config.dumpDir, file);
-
-    if (isOptional(relative)) {
-      optional += 1;
-      continue;
-    }
-
     const digest = await hashFile(file);
 
     if (allowed.has(digest)) {
@@ -80,12 +54,12 @@ export async function verifyDump(config) {
     }
 
     await unlink(file);
-    ignored.push(relative);
+    ignored.push(toPosixRelative(config.outDir, file));
   }
 
   const missing = [...allowed].filter((digest) => !used.has(digest));
 
-  return { total: files.length, accepted: used.size, optional, ignored, missing };
+  return { total: files.length, accepted: used.size, ignored, missing };
 }
 
 /**
@@ -98,9 +72,8 @@ export function reportDumpVerification(report) {
   blogger.log(style.bold(style.cyan('Dump integrity')));
 
   if (report.ignored.length === 0) {
-    const optional = report.optional > 0 ? ` (${report.optional} optional)` : '';
     blogger.log(
-      `  ${style.green(symbols.success)} All ${report.total} file(s) match a known game hash${optional}`,
+      `  ${style.green(symbols.success)} All ${report.total} file(s) match a known game hash`,
     );
     return;
   }

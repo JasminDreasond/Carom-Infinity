@@ -376,12 +376,16 @@ async function checkCoverage(config) {
 }
 
 /**
- * Hashes every file that was written below `dump/` and stores the result in
+ * Hashes every file that came from `data.dat` and stores the result in
  * `dump/hash.json`.
  *
+ * Only `dump/assets/` is hashed. The JSON manifests under `dump/data/` are
+ * generated from those files and must never enter the allow-list: their
+ * formatting is an implementation detail, not a property of the game
+ * installation.
+ *
  * The manifest is written **inside** `dump/`, so it is packed into the
- * production archive (`r-dump.dat`) together with the files it describes. The
- * manifest never hashes itself.
+ * production archive (`r-dump.dat`) together with the files it describes.
  *
  * @param {BuildConfig} config
  * @param {string} [algorithm]
@@ -390,7 +394,9 @@ async function checkCoverage(config) {
 export async function writeHashManifest(config, algorithm = DEFAULT_HASH_ALGORITHM) {
   const target = join(config.dumpDir, HASH_MANIFEST_NAME);
 
-  const files = walkFiles(config.dumpDir).filter((file) => file !== target);
+  // Only the files that came from `data.dat` are hashed. `dump/data/` holds
+  // generated JSON and must never be part of the allow-list.
+  const files = walkFiles(config.outDir);
 
   /** @type {HashEntry[]} */
   const entries = [];
@@ -400,6 +406,21 @@ export async function writeHashManifest(config, algorithm = DEFAULT_HASH_ALGORIT
 
     entries.push({
       file: toPosixRelative(config.dumpDir, file),
+      hash: await hashBuffer(data, algorithm),
+      size: data.length,
+    });
+  }
+
+  // The `.scc` source-control indexes are decoded to JSON under `dump/data/scc/`
+  // instead of being copied, so they are hashed straight from the extracted
+  // assets. They are the only files that do not live under `dump/assets/`.
+  for (const file of walkFiles(config.assetsDir)) {
+    if (extname(file).toLowerCase() !== '.scc') continue;
+
+    const data = await readFile(file);
+
+    entries.push({
+      file: toPosixRelative(config.assetsDir, file),
       hash: await hashBuffer(data, algorithm),
       size: data.length,
     });

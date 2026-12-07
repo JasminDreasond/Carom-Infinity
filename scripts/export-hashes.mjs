@@ -35,8 +35,8 @@ const DEFAULT_INPUT = join(ROOT, 'dump', 'hash.json');
 /** Default location of the exported array. */
 const DEFAULT_OUTPUT = join(ROOT, 'dump', 'hashes.json');
 
-/** Prefix of the entries that belong to the SCC export. */
-const SCC_PREFIX = 'data/scc/';
+/** Suffix of the entries that belong to the SCC export. */
+const SCC_SUFFIX = '.scc';
 
 const USAGE = `Usage: npm run hashes -- [options]
 
@@ -159,7 +159,7 @@ async function main() {
   const all = [];
 
   for (const entry of entries) {
-    const isScc = entry.file.replace(/\\/g, '/').startsWith(SCC_PREFIX);
+    const isScc = entry.file.toLowerCase().endsWith(SCC_SUFFIX);
     (isScc ? scc : all).push(entry.hash);
   }
 
