@@ -441,6 +441,33 @@ export async function run() {
   );
 
   await step(
+    'writeHashManifest: pretty-prints by default',
+    async () => {
+      const config = sandbox({ 'a.txt': 'alpha' });
+
+      await writeHashManifest(config);
+
+      const raw = readFileSync(join(config.dumpDir, 'hash.json'), 'utf8');
+      check('indents the JSON', raw.includes('\n  "algorithm"'), failures);
+    },
+    failures,
+  );
+
+  await step(
+    'writeHashManifest: minifies when asked',
+    async () => {
+      const config = sandbox({ 'a.txt': 'alpha' });
+
+      await writeHashManifest(config, undefined, { minify: true });
+
+      const raw = readFileSync(join(config.dumpDir, 'hash.json'), 'utf8');
+      check('writes a single line', raw.trim().split('\n').length === 1, failures);
+      check('keeps the payload', JSON.parse(raw).count === 1, failures);
+    },
+    failures,
+  );
+
+  await step(
     'writeHashManifest: never hashes dump/data',
     async () => {
       const config = sandbox({ 'a.txt': 'alpha' });

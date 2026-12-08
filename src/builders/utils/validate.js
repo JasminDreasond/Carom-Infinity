@@ -105,6 +105,11 @@ async function isPng(target) {
  */
 
 /**
+ * @typedef {object} HashManifestOptions
+ * @property {boolean} [minify] When `true`, `hash.json` is written without whitespace.
+ */
+
+/**
  * @typedef {object} ValidationReport
  * @property {number} dataFiles Number of JSON manifests inspected.
  * @property {number} references Number of asset URLs found.
@@ -389,9 +394,10 @@ async function checkCoverage(config) {
  *
  * @param {BuildConfig} config
  * @param {string} [algorithm]
+ * @param {HashManifestOptions} [options]
  * @returns {Promise<HashManifest>}
  */
-export async function writeHashManifest(config, algorithm = DEFAULT_HASH_ALGORITHM) {
+export async function writeHashManifest(config, algorithm = DEFAULT_HASH_ALGORITHM, options = {}) {
   const target = join(config.dumpDir, HASH_MANIFEST_NAME);
 
   // Hash every file that came from `data.dat`, including the text formats that
@@ -416,7 +422,11 @@ export async function writeHashManifest(config, algorithm = DEFAULT_HASH_ALGORIT
   /** @type {HashManifest} */
   const manifest = { algorithm, count: entries.length, files: entries };
 
-  await writeFile(target, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+  // A production build ships `hash.json` inside `r-dump.dat`, so it is written
+  // minified to keep the archive small. Development keeps it readable.
+  const json =
+    options.minify === true ? JSON.stringify(manifest) : JSON.stringify(manifest, null, 2);
+  await writeFile(target, `${json}\n`, 'utf8');
 
   return manifest;
 }
@@ -497,7 +507,9 @@ export async function validateAssets(config) {
   const levels = await countLevels(join(config.dataDir, 'levels'));
   const items = await countItems(config.dataDir);
   const coverage = await checkCoverage(config);
-  const hashes = await writeHashManifest(config);
+  const hashes = await writeHashManifest(config, DEFAULT_HASH_ALGORITHM, {
+    minify: config.isProduction,
+  });
 
   return {
     dataFiles: dataFiles.length,

@@ -317,7 +317,8 @@ against the files on disk and prints a report:
 - **Hash manifest** — `dump/hash.json` lists the SHA-256 digest and size of
   every file written under `dump/`. Because it lives inside `dump/`, it is
   packed into the production `r-dump.dat` archive together with the files it
-  describes:
+  describes. A production build writes it minified (a single line); a
+  development build keeps it indented for reading:
 
   ```json
   {
