@@ -1,6 +1,6 @@
 import { mkdir, writeFile, readFile, rm, readdir, copyFile } from 'node:fs/promises';
 import { existsSync, readdirSync } from 'node:fs';
-import { join, dirname, basename, resolve, relative, extname } from 'node:path';
+import { join, dirname, basename, resolve, relative } from 'node:path';
 
 import { blogger } from '../../logger.js';
 import { listZipEntries, readZipEntry, restoreZipSignature } from '../zip/zip.js';
@@ -13,7 +13,6 @@ import { listZipEntries, readZipEntry, restoreZipSignature } from '../zip/zip.js
  * @typedef {object} ExtractResult
  * @property {number} assets Number of files written under `extracted/assets`.
  * @property {number} game Number of files written under `extracted/game`.
- * @property {number} mods Number of `.red` archives unpacked under `extracted/mods`.
  * @property {boolean} cached Whether a previous extraction was reused.
  */
 
@@ -179,56 +178,13 @@ async function copyGameFolder(config, force) {
 }
 
 /**
- * Unpacks every `.red` mod archive into `<extracted>/mods/<name>`.
- *
- * `.red` files are plain ZIP archives that the retail game overlays on top of
- * its own assets, so they are unpacked verbatim and left for the caller to
- * apply.
- *
- * @param {BuildConfig} config
- * @param {boolean} force
- * @returns {Promise<number>} Number of mods unpacked (0 when cached).
- */
-async function extractMods(config, force) {
-  if (!force && isNonEmptyDir(config.modsDir)) return 0;
-
-  let names;
-  try {
-    names = await readdir(config.gameDir);
-  } catch {
-    return 0;
-  }
-
-  const archives = names.filter((name) => name.toLowerCase().endsWith('.red')).sort();
-  if (archives.length === 0) return 0;
-
-  await rm(config.modsDir, { recursive: true, force: true });
-
-  let unpacked = 0;
-
-  for (const name of archives) {
-    const buffer = await readFile(join(config.gameDir, name));
-
-    // Some mods ship as 0-byte placeholders; skip anything that is not a ZIP.
-    if (buffer.length < 4 || buffer.readUInt32LE(0) !== 0x04034b50) continue;
-
-    const target = join(config.modsDir, basename(name, extname(name)));
-    await mkdir(target, { recursive: true });
-    await unpackZipBuffer(buffer, target);
-    unpacked += 1;
-  }
-
-  blogger.log(`mods: ${unpacked} .red archives unpacked.`);
-
-  return unpacked;
-}
-
-/**
- * Materialises the whole game into `<extracted>`:
+ * Materialises the game into `<extracted>`:
  *
  * - `<extracted>/assets` — contents of `data.dat`.
  * - `<extracted>/game`   — the loose installation files.
- * - `<extracted>/mods`   — every `.red` archive, unpacked.
+ *
+ * `.red` mods are intentionally **not** unpacked here: mod management lives in
+ * the standalone `mods` command (`carom-infinity-builder mods`).
  *
  * @param {BuildConfig} config
  * @param {{ force?: boolean }} [options]
@@ -239,7 +195,6 @@ export async function extractGameData(config, options = {}) {
 
   const assets = await extractAssets(config, force);
   const game = await copyGameFolder(config, force);
-  const mods = await extractMods(config, force);
 
-  return { assets, game, mods, cached: assets === 0 && game === 0 && mods === 0 };
+  return { assets, game, cached: assets === 0 && game === 0 };
 }

@@ -167,7 +167,11 @@ npx carom-infinity-builder ricochet encode choices.json -o Choices.RicochetI --n
      ZIP End Of Central Directory signature.
    - `extracted/game` — the loose installation files (`data.dat` and the
      regenerable `GLCache` are skipped).
-   - `extracted/mods` — every `.red` archive, unpacked into its own folder.
+
+   > `.red` mods are **not** unpacked by the build. Use the standalone
+   > [`mods`](mods.md) command (`carom-infinity-builder mods`) to list,
+   > extract and repack them.
+
 2. **sprites** — decodes the `CFrame` texture streams (`Mode 0` JPEG + delta
    alpha, `Mode 1` planar delta RGBA) into `dump/assets/sprites/**/*.png` and
    writes one `data/sprites/<key>.json` per sprite. A `.Sequence` keeps its

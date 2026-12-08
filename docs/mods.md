@@ -3,6 +3,9 @@
 `.red` files are plain ZIP archives that the game overlays on top of its own
 assets. The CLI can list, unpack and repack them.
 
+> Mod handling lives **only** in this command. `npm run build` no longer
+> unpacks `.red` files into `extracted/mods`; use the commands below instead.
+
 - [Builder reference](build.md) — installation, CLI options and pipeline.
 - [Back to the README](../README.md)
 

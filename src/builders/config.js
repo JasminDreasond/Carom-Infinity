@@ -19,7 +19,6 @@ const DEFAULT_ARCHIVE_NAME = 'r-dump.dat';
  * @property {string} extractedDir Absolute path where the game gets unpacked.
  * @property {string} assetsDir Absolute path to the extracted "assets" folder.
  * @property {string} gameOutDir Absolute path to the copied game install folder.
- * @property {string} modsDir Absolute path to the unpacked `.red` mods folder.
  * @property {string} dumpDir Absolute path to the `dump` folder.
  * @property {string} outDir Absolute path to the output directory.
  * @property {string} dataDir Absolute path to the JSON manifest output directory.
@@ -188,7 +187,6 @@ export function resolveConfig(cli) {
     extractedDir,
     assetsDir,
     gameOutDir: join(extractedDir, 'game'),
-    modsDir: join(extractedDir, 'mods'),
     dumpDir,
     outDir,
     dataDir,

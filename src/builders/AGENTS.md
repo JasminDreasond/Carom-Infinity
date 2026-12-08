@@ -61,7 +61,6 @@ file). Precedence for every value is **CLI flag > `RI_*` env var >
 - `outDir` — `dump/assets`.
 - `dataDir` — `dump/data`.
 - `gameOutDir` — `extracted/game`.
-- `modsDir` — `extracted/mods`.
 
 `mode` is `production` by default. It can be set with `--development`,
 `--mode development`, `RI_MODE`, `NODE_ENV` or the `mode` config key; only a
