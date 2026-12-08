@@ -135,9 +135,10 @@ async function extractModCommand(cli) {
     throw new Error(`Refusing to overwrite ${target} (pass --force).`);
   }
 
-  const files = await extractMod(file, target);
+  const files = await extractMod(file, target, { editable: cli.editable === true });
+  const suffix = cli.editable === true ? ' (editable)' : '';
   mlogger.log(
-    `${style.green(symbols.success)} Extracted ${style.bold(files)} file(s) to ${style.gray(target)}`,
+    `${style.green(symbols.success)} Extracted ${style.bold(files)} file(s) to ${style.gray(target)}${suffix}`,
   );
 }
 

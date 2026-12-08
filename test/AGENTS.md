@@ -49,6 +49,7 @@ test/
   dump-guard.mjs          Exercises the dump allow-list (no game data).
   roundtrip-ricochet.mjs  decode→encode every level file and compare bytes.
   roundtrip-stats.mjs     decode→encode Stats.dat and compare the content.
+  roundtrip-mods.mjs      extract --editable → pack every .red and compare entries.
   run-all.mjs             Run every check and print a summary.
 ```
 
@@ -102,6 +103,21 @@ The zlib stream itself is not compared: the retail file was produced by a
 2007-era zlib and no modern `deflate` level reproduces it bit-for-bit. The
 contract is that the _content_ survives the round-trip, which is what matters
 for editing a profile.
+
+### `roundtrip-mods.mjs`
+
+Exercises the editable mod pipeline on every `.red` archive of the installation:
+
+1. `mods extract <file> -o <sandbox>/mod --editable --force`
+2. `mods pack <sandbox>/mod -o <sandbox>/back.red --force`
+3. Assert every entry of the repacked archive is **byte-identical** to the
+   original (same name, same bytes, same order).
+
+`--editable` turns Reflexive documents into JSON and renames known binaries to
+carry their real extension, so this is the check that proves the manifest can
+rebuild what the game expects. Whole-archive equality is reported as an extra
+signal but not enforced: the ZIP envelope (compression, extra fields) is not
+part of the game's contract.
 
 ## Usage
 

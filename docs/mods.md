@@ -26,9 +26,38 @@ npx carom-infinity-builder mods pack MyMod -o MyMod.red --force
 | `mods extract <file>` | Unpack a `.red` into a folder.                                                                         |
 | `mods pack <dir>`     | Pack a folder into a `.red`.                                                                           |
 
-| Option               | Description                                      |
-| :------------------- | :----------------------------------------------- |
-| `-o`, `--out <path>` | Output file or directory.                        |
-| `--compression <m>`  | `stored` (default, matches retail) or `deflate`. |
-| `--force`            | Overwrite the output when it already exists.     |
-| `--json`             | Print machine-readable JSON (`mods list` only).  |
+| Option               | Description                                            |
+| :------------------- | :----------------------------------------------------- |
+| `-o`, `--out <path>` | Output file or directory.                              |
+| `--compression <m>`  | `stored` (default, matches retail) or `deflate`.       |
+| `--editable`         | Convert every entry to an editable format (see below). |
+| `--force`            | Overwrite the output when it already exists.           |
+| `--json`             | Print machine-readable JSON (`mods list` only).        |
+
+## Editable extraction
+
+Passing `--editable` to `mods extract` makes the archive human-editable:
+
+```sh
+npx carom-infinity-builder mods extract MyMod.red -o MyMod --editable
+# ...edit MyMod/Levels/*.json...
+npx carom-infinity-builder mods pack MyMod -o MyMod.red --force
+```
+
+Every entry is converted according to its **magic number**, never its name:
+
+| Detected           | Extracted as        | Restored as                 |
+| :----------------- | :------------------ | :-------------------------- |
+| Reflexive document | `<name>.json`       | Original text, recompressed |
+| PNG/JPEG/OGG/...   | `<name>.<ext>`      | Original bytes              |
+| Anything else      | `<name>` (verbatim) | Original bytes              |
+
+A `.carom-mod.json` manifest is written next to the files. It records the
+original entry name, the on-disk path and how each file was encoded, so
+`mods pack` can rebuild the archive the game expects. The manifest is what makes
+the round-trip lossless: `pack` restores the Reflexive documents (recompressing
+them into the original container) and renames the binaries back to their real
+entry names.
+
+Without `--editable`, `extract` and `pack` are byte-for-byte pass-throughs and
+no manifest is written.

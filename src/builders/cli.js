@@ -47,6 +47,9 @@ Build options:
 Mod options:
   -o, --out <path>    Output file or directory.
   --compression <m>   "stored" (default) or "deflate" when packing.
+  --editable          Convert every entry to an editable format on extract and
+                      restore it on pack (Reflexive text becomes JSON, known
+                      binaries get their real extension).
   --force             Overwrite the output when it already exists.
   --json              Print machine-readable JSON.
 
@@ -116,6 +119,7 @@ const MODS_OPTIONS = {
   ...SHARED_OPTIONS,
   out: { type: 'string', short: 'o' },
   compression: { type: 'string' },
+  editable: { type: 'boolean', default: false },
   force: { type: 'boolean', default: false },
   color: { type: 'boolean' },
   'no-color': { type: 'boolean' },
@@ -166,6 +170,7 @@ const RICOCHET_OPTIONS = {
  * @property {string | undefined} only
  * @property {boolean} skipMovies
  * @property {string | undefined} compression
+ * @property {boolean} editable
  * @property {boolean} force
  * @property {boolean | undefined} clean
  * @property {boolean | undefined} color
@@ -228,6 +233,7 @@ export function parseCli(argv) {
       only: values.only,
       skipMovies: values['skip-movies'] === true,
       compression: undefined,
+      editable: false,
       force: values.force,
       clean: values['no-clean'] === true ? false : values.clean,
       color: values['no-color'] === true ? false : values.color,
@@ -280,6 +286,7 @@ function parseMods(argv) {
     only: undefined,
     skipMovies: false,
     compression: values.compression,
+    editable: values.editable === true,
     force: values.force,
     clean: undefined,
     color: values['no-color'] === true ? false : values.color,
@@ -322,6 +329,7 @@ function parseSccCommand(argv) {
     only: undefined,
     skipMovies: false,
     compression: undefined,
+    editable: false,
     force: false,
     clean: undefined,
     color: values['no-color'] === true ? false : values.color,
@@ -374,6 +382,7 @@ function parseStatsCommand(argv) {
     only: undefined,
     skipMovies: false,
     compression: undefined,
+    editable: false,
     force: false,
     clean: undefined,
     color: values['no-color'] === true ? false : values.color,
@@ -426,6 +435,7 @@ function parseRicochetCommand(argv) {
     only: undefined,
     skipMovies: false,
     compression: undefined,
+    editable: false,
     force: false,
     clean: undefined,
     color: values['no-color'] === true ? false : values.color,
