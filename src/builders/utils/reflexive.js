@@ -175,6 +175,24 @@ export function parseReflexiveObjectText(text) {
 }
 
 /**
+ * @param {ReflexiveNode} node
+ * @returns {boolean} `true` when `node` is a document with several top-level
+ *   objects (a `.Sequence` file, for example, holds a `CSequence` and a
+ *   `CSequenceFrameInfoList` side by side).
+ */
+export function isReflexiveDocument(node) {
+  if (node === null || typeof node !== 'object' || Array.isArray(node)) return false;
+  if (typeof node.__class__ === 'string') return false;
+
+  const values = Object.values(node);
+  if (values.length === 0) return false;
+
+  return values.every(
+    (value) => value !== null && typeof value === 'object' && !Array.isArray(value),
+  );
+}
+
+/**
  * Serialises a parsed Reflexive tree back into the hierarchical text format.
  *
  * This is the inverse of {@link parseReflexiveObjectText}: every object becomes
@@ -182,6 +200,10 @@ export function parseReflexiveObjectText(text) {
  * written back as `1,2,3`, arrays of objects become repeated keys and binary
  * blocks are emitted verbatim. The output uses one tab per nesting level and
  * CRLF line endings, matching the retail files.
+ *
+ * A document with several top-level objects (see {@link isReflexiveDocument})
+ * is written as one block per root, which is how the retail `.Sequence` files
+ * are stored.
  *
  * @param {ReflexiveNode} node Parsed tree, usually the root object.
  * @param {{ indent?: string; eol?: string }} [options]
@@ -247,16 +269,37 @@ export function stringifyReflexiveObjectText(node, options = {}) {
     lines.push(`${pad}${key}=${value === null || value === undefined ? '' : value}`);
   };
 
-  const rootName = typeof node.__class__ === 'string' ? node.__class__ : 'CObject';
-  lines.push(rootName);
-  lines.push('{');
+  /**
+   * Writes a top-level object: the class name on its own line, then the braced
+   * block. Unlike {@link emit} there is no `Key=` prefix, which is what makes
+   * a multi-root document (`.Sequence`) round-trip.
+   *
+   * @param {string} key
+   * @param {ReflexiveNode} value
+   * @returns {void}
+   */
+  const emitRoot = (key, value) => {
+    const className = value.__class !== undefined ? String(value.__class__) : key;
+    lines.push(className);
+    lines.push('{');
 
-  for (const [key, value] of Object.entries(node)) {
-    if (key === '__class__') continue;
-    emit(key, value, 1);
+    for (const [childKey, childValue] of Object.entries(value)) {
+      if (childKey === '__class__') continue;
+      emit(childKey, childValue, 1);
+    }
+
+    lines.push('}');
+  };
+
+  if (isReflexiveDocument(node)) {
+    for (const [key, value] of Object.entries(node)) {
+      emitRoot(key, /** @type {ReflexiveNode} */ (value));
+    }
+
+    return lines.join(eol) + eol;
   }
 
-  lines.push('}');
+  emitRoot(typeof node.__class__ === 'string' ? node.__class__ : 'CObject', node);
 
   return lines.join(eol) + eol;
 }
