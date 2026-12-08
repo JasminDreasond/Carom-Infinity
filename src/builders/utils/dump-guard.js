@@ -13,6 +13,7 @@ import { hashFile } from './hash.js';
  * @typedef {object} DumpVerification
  * @property {number} total Number of files found in `dump/assets/`.
  * @property {number} accepted Files whose hash is part of the allow-list.
+ * @property {number} expected Number of hashes in `hashes.js`.
  * @property {string[]} ignored Files removed from `dump/assets/` (unknown hash).
  * @property {string[]} missing Hashes from `hashes.js` that were never seen.
  */
@@ -59,7 +60,13 @@ export async function verifyDump(config) {
 
   const missing = [...allowed].filter((digest) => !used.has(digest));
 
-  return { total: files.length, accepted: used.size, ignored, missing };
+  return {
+    total: files.length,
+    accepted: used.size,
+    expected: allowed.size,
+    ignored,
+    missing,
+  };
 }
 
 /**
@@ -71,18 +78,28 @@ export async function verifyDump(config) {
 export function reportDumpVerification(report) {
   blogger.log(style.bold(style.cyan('Dump integrity')));
 
+  // 1. Was the whole directory consumed by the allow-list?
   if (report.ignored.length === 0) {
     blogger.log(
       `  ${style.green(symbols.success)} All ${report.total} file(s) match a known game hash`,
     );
-    return;
+  } else {
+    blogger.log(
+      `  ${style.yellow(symbols.warning)} ${report.ignored.length} of ${report.total} file(s) ignored (unknown hash):`,
+    );
+    for (const file of report.ignored) {
+      blogger.log(`      ${style.gray(file)}`);
+    }
   }
 
-  blogger.log(
-    `  ${style.yellow(symbols.warning)} ${report.ignored.length} of ${report.total} file(s) ignored (unknown hash):`,
-  );
-  for (const file of report.ignored) {
-    blogger.log(`      ${style.gray(file)}`);
+  // 2. How many optional hashes were left behind (never matched a file).
+  const optional = report.missing.length;
+  if (optional === 0) {
+    blogger.log(
+      `  ${style.green(symbols.success)} All ${report.expected} known hash(es) were used`,
+    );
+  } else {
+    blogger.log(`  ${style.yellow(symbols.warning)} ${optional} optional hash(es) were not used`);
   }
 }
 
