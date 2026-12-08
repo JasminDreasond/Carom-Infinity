@@ -36,12 +36,15 @@ through `fromEditable()`. The split is deliberate:
   verbatim, which keeps `extract` + `pack` a byte-for-byte pass-through.
 
 `test/roundtrip-mods.mjs` enforces that every entry of every retail `.red`
-survives `extract --editable` → `pack` byte-for-byte.
+survives `extract --editable` → `pack`. Binaries must match byte-for-byte;
+Reflexive documents are compared **after decoding**, because no modern deflate
+level reproduces the 2007-era zlib stream bit for bit.
 
 ## Notes
 
 - Some retail `.red` files are **0-byte placeholders**; every reader tolerates
-  non-ZIP input instead of throwing (`isZipFile()` guards the fast path).
+  non-ZIP input instead of throwing (`readArchive()` reports `Empty file` and
+  `Not a ZIP archive` instead of crashing).
 - Packing defaults to `stored` compression so repacked mods stay byte-identical
   to the originals (see [`../zip/AGENTS.md`](../zip/AGENTS.md)).
 - The command falls back to the configured game folder (`resolveGameDir()`), so

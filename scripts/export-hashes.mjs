@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Exports `dump/hash.json` as flat JSON arrays of hashes in the project root.
+ * Exports `dump/hash.json` as flat JSON arrays of hashes.
  *
  * The build writes `dump/hash.json` as `{ algorithm, count, files: [...] }` so
  * it can be packed into `r-dump.dat` next to the files it describes. Consumers
@@ -10,10 +10,10 @@
  *   npm run hashes
  *   npm run hashes -- --input other/hash.json --output other.json
  *
- * Two disjoint files are written:
+ * Two disjoint files are written (in `dump/` by default):
  *
- * - `hashes.json` — every digest **except** the `data/scc/` ones.
- * - `hashes.scc.json` — only the digests of the `data/scc/` files.
+ * - `hashes.json` — every digest **except** the `.scc` ones.
+ * - `hashes.scc.json` — only the digests of the `.scc` files.
  *
  * Both outputs are flat, sorted `string[]` of lowercase hex digests, so they can
  * be diffed and consumed without knowing the wrapper shape. A digest appears in

@@ -9,10 +9,12 @@
  * `--editable` converts every entry to a human-editable format (Reflexive text
  * becomes JSON, known binaries get their real extension) and writes a manifest.
  * `mods pack` reads that manifest and rebuilds the original entries, so the
- * contract is that **every entry of the repacked archive is byte-identical to
- * the original**. Whole-archive equality is reported as well, but only the
- * entry-level comparison is enforced: the ZIP envelope (compression, extra
- * fields) is not part of the game's contract.
+ * contract is that **every entry of the repacked archive matches the
+ * original**: binaries byte-for-byte, Reflexive documents after decoding (the
+ * container is a zlib stream and no modern deflate level reproduces the
+ * 2007-era one bit for bit). Whole-archive equality is reported as well, but
+ * only the entry-level comparison is enforced: the ZIP envelope (compression,
+ * extra fields) is not part of the game's contract.
  *
  * The archives come from the configured installation and are never modified;
  * everything is written to `temp/sandbox/` and removed afterwards.

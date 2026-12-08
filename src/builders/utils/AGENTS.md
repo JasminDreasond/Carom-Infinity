@@ -2,8 +2,8 @@
 
 This is the most sensitive folder in the project. Nothing here writes to the
 console or calls `process.exit`, and the codecs are covered by the round-trip
-suite in `test/`. The `extract`/`tree`/`validate` helpers are the only modules
-that touch the filesystem; the codecs themselves are pure.
+suite in `test/`. `extract`, `tree`, `validate`, `dump-guard` and `fs-utils`
+are the only modules that touch the filesystem; the codecs themselves are pure.
 
 ## The Reflexive text format
 
@@ -34,8 +34,10 @@ CClassName
   accepts `{ coerce }`; the `ricochet` command disables it.
 - [`stats.js`](stats.js) — codec for `Stats.dat`. Same `{ coerce }` switch.
 - [`scc.js`](scc.js) — parser for `vssver2.scc` source-control indexes.
-- [`extract.js`](extract.js) — unpacks `data.dat`, copies the game folder and
-  unpacks `.red` mods into `extracted/`.
+- [`extract.js`](extract.js) — unpacks `data.dat` into `extracted/assets` and
+  copies the loose game files the CLIs read (`Rounds/`, `Stats.dat`) into
+  `extracted/game`. `.red` mods are **not** unpacked here; that is the
+  standalone `mods` command (see [`../mods/AGENTS.md`](../mods/AGENTS.md)).
 - [`tree.js`](tree.js) — turns a manifest `Record<key, value>` into one JSON
   file per entry, mirroring the key as a path.
 - [`validate.js`](validate.js) — cross-checks manifests against `dump/assets`
@@ -122,9 +124,10 @@ guard:
   and does not fail the build.
 
 `validate.js` also writes `dump/hash.json` with the digest of every file under
-`dump/` (the manifest never hashes itself). Because it lives inside `dump/`, it
-is packed into the production `r-dump.dat` archive automatically. Run
-`npm run hashes` to export it as flat arrays (`hashes.json` + `hashes.scc.json`).
+`extracted/assets` (the manifest never hashes itself). Because it lives inside
+`dump/`, it is packed into the production `r-dump.dat` archive automatically.
+Run `npm run hashes` to export it as flat arrays (`hashes.json` +
+`hashes.scc.json`).
 
 ## Testing a codec change
 
@@ -134,4 +137,5 @@ node test/hash.mjs                    # just the hash layer
 node test/dump-guard.mjs              # just the dump allow-list
 node test/roundtrip-ricochet.mjs      # just the level files
 node test/roundtrip-stats.mjs         # just the profile
+node test/roundtrip-mods.mjs          # just the .red archives
 ```

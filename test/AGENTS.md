@@ -110,8 +110,10 @@ Exercises the editable mod pipeline on every `.red` archive of the installation:
 
 1. `mods extract <file> -o <sandbox>/mod --editable --force`
 2. `mods pack <sandbox>/mod -o <sandbox>/back.red --force`
-3. Assert every entry of the repacked archive is **byte-identical** to the
-   original (same name, same bytes, same order).
+3. Assert every entry of the repacked archive matches the original (same name,
+   same order). Binaries must be **byte-identical**; Reflexive documents are
+   compared **after decoding**, because no modern deflate level reproduces the
+   2007-era zlib stream bit for bit (same caveat as `roundtrip-stats.mjs`).
 
 `--editable` turns Reflexive documents into JSON and renames known binaries to
 carry their real extension, so this is the check that proves the manifest can
@@ -124,8 +126,11 @@ part of the game's contract.
 ```sh
 npm test                 # runs every check with a summary
 # or individually
+node test/hash.mjs
+node test/dump-guard.mjs
 node test/roundtrip-ricochet.mjs
 node test/roundtrip-stats.mjs
+node test/roundtrip-mods.mjs
 ```
 
 Pass `--no-color` to disable ANSI colors (also honours `NO_COLOR`).

@@ -50,7 +50,8 @@ a `Round Set` (a level path). `buildQuestsAndLevels()`:
 3. For each one, finds the matching `*.RicochetI` / `*.Ricochet` /
    `*.RicochetLW` under `Resources/Rounds` and writes it verbatim to
    `data/levels/<Round Set>.json`.
-4. Emits `_packs` (summaries).
+4. Emits `_quests` (the parsed `.Quest.txt` files) and `_packs` (summaries).
+   The leading underscore keeps both indexes out of the per-folder item count.
 
 Community packs are **never** written to `dump/`; use the `ricochet` command for
 those. See [`../utils/AGENTS.md`](../utils/AGENTS.md).

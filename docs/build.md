@@ -315,7 +315,7 @@ against the files on disk and prints a report:
   through [`src/builders/utils/hash.js`](../src/builders/utils/hash.js), which is
   built exclusively on the Web Crypto API (`crypto.subtle`).
 - **Hash manifest** — `dump/hash.json` lists the SHA-256 digest and size of
-  every file written under `dump/`. Because it lives inside `dump/`, it is
+  every file under `extracted/assets`. Because it lives inside `dump/`, it is
   packed into the production `r-dump.dat` archive together with the files it
   describes. A production build writes it minified (a single line); a
   development build keeps it indented for reading:
@@ -330,12 +330,12 @@ against the files on disk and prints a report:
 
   To get flat arrays with only the digests (useful for CI caches or an
   integrity check), run `npm run hashes`. It reads `dump/hash.json` and writes
-  two **disjoint** sorted `string[]` files in the project root (both
+  two **disjoint** sorted `string[]` files next to it in `dump/` (both
   git-ignored):
 
-  - `hashes.json` — every digest **except** the `data/scc/` ones.
-  - `hashes.scc.json` — only the `data/scc/` digests, so the source-control
-    indexes can be validated on their own.
+  - `hashes.json` — every digest **except** the `.scc` ones.
+  - `hashes.scc.json` — only the `.scc` digests, so the source-control indexes
+    can be validated on their own.
 
   A digest appears in exactly one of the two files.
 

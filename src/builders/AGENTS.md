@@ -40,15 +40,16 @@ entry to `BUILDERS`. The tree writer and the validator pick it up automatically.
 | File        | Responsibility                                                            |
 | :---------- | :------------------------------------------------------------------------ |
 | `index.js`  | CLI dispatch, `BUILDERS` registry, production zip.                        |
-| `cli.js`    | `parseArgs` wrappers, `USAGE`, `CliOptions` typedef.                      |
+| `cli.js`    | `parseCli()` wrappers, `USAGE`, `CliOptions` typedef.                     |
 | `config.js` | `resolveConfig()` (CLI > env > `ricochet.config.json`), `assertConfig()`. |
+| `hashes.js` | SHA-256 allow-list of a valid installation (see `utils/dump-guard.js`).   |
 | `json/`     | One module per manifest builder. See [`json/AGENTS.md`](json/AGENTS.md).  |
 | `utils/`    | Binary codecs + helpers. See [`utils/AGENTS.md`](utils/AGENTS.md).        |
 | `image/`    | CFrame image-stream decoder (`image-stream.js`, sharp-backed).            |
 | `zip/`      | Dependency-free ZIP reader/writer. See [`zip/AGENTS.md`](zip/AGENTS.md).  |
 | `mods/`     | `.red` mod archives. See [`mods/AGENTS.md`](mods/AGENTS.md).              |
-| `ricochet/` | `ricochet decode                                                          | encode` command. |
-| `stats/`    | `stats decode                                                             | encode` command. |
+| `ricochet/` | `ricochet decode` / `ricochet encode` command.                            |
+| `stats/`    | `stats decode` / `stats encode` command.                                  |
 | `scc/`      | `scc` command (decode-only).                                              |
 
 ## Config resolution (`config.js`)

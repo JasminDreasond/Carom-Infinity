@@ -28,8 +28,9 @@ src/
   logger.js                 Shared console output (TinyDebugger-backed).
   builders/
     index.js                CLI entry point + builder registry (see below).
-    cli.js                  Argument parsing (parseArgs) and USAGE text.
+    cli.js                  Argument parsing (parseCli) and USAGE text.
     config.js               resolveConfig(): merges CLI > env > ricochet.config.json.
+    hashes.js               SHA-256 allow-list of a valid installation.
     json/                   One module per manifest builder (sprites, levels, ...).
     utils/                  Binary codecs and helpers (the sensitive part).
                             hash.js is the single content-comparison layer.
@@ -39,6 +40,7 @@ src/
     ricochet/ stats/ scc/   Standalone sub-commands (no nested guide).
   types/                    Global `.d.ts` ambient types (JSDoc, checked by tsc).
 
+scripts/export-hashes.mjs   `npm run hashes`: dump/hash.json -> flat arrays.
 test/                       Round-trip test suite (see test/AGENTS.md).
 docs/                       User-facing documentation.
 ```
@@ -66,7 +68,7 @@ docs/                       User-facing documentation.
   there is no `node:crypto` fallback. Every helper is `async`. Never call
   `node:crypto` directly and never compare raw buffers with `Buffer#equals()` in
   new code. The build writes `dump/hash.json` with the digest of every file in
-  `dump/`, so it ships inside `r-dump.dat`.
+  `extracted/assets`, so it ships inside `r-dump.dat`.
 - **The dump guard runs before the builders.**
   [`src/builders/hashes.js`](src/builders/hashes.js) is the reference list of a
   valid **Reflexive** installation. `verifyDump()` deletes every extracted file
