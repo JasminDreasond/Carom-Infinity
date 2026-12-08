@@ -73,6 +73,31 @@ and every other document is plain text. See `COMPRESSED_EXTENSIONS` in
 [`src/builders/mods/convert.js`](../src/builders/mods/convert.js) to add a new
 one.
 
+### Multi-container files (`.Sequence`)
+
+A `.Sequence` is **not** a single container. The `CSequence` document is
+followed by one container per frame payload (the actual pixels), all
+concatenated back to back:
+
+```
+[ header + zlib: CSequence text ][ header + zlib: frame data ][ ... ]
+```
+
+Only the first container is text. The remaining ones are opaque and are carried
+verbatim in a reserved `__containers__` key (base64), which is stripped again on
+pack:
+
+```json
+{
+  "__class__": "CSequence",
+  "Frames Per Second": "15",
+  "__containers__": ["eJzs...", "eJzs..."]
+}
+```
+
+Dropping that key would silently truncate the animation to its first frame, so
+never delete it by hand. Files with a single container never get the key.
+
 If a document cannot be represented as JSON without losing information (the
 shared parser drops whitespace-only lines, for example), it is copied verbatim
 instead, so `extract --editable` never corrupts an archive it does not

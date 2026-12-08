@@ -36,6 +36,12 @@ name is the whole contract:
 - **The conversion must be provably lossless.** `toEditable()` re-serialises the
   document and falls back to a verbatim copy when the text does not survive the
   trip, so an archive the parser cannot represent is never corrupted.
+- **A `.Sequence` is several containers, not one.** The `CSequence` document is
+  followed by one container per frame payload, concatenated back to back. Only
+  the first one is text; the rest are opaque and are carried verbatim in the
+  reserved `__containers__` key (base64) so `pack` can append them again. Use
+  `splitReflexiveContainers()` from `../utils/reflexive-container.js` — reading
+  only the first container silently truncates the animation to one frame.
 
 `test/roundtrip-mods.mjs` enforces that every entry of every retail `.red`
 survives `extract --editable` → `pack`. Binaries must match byte-for-byte;

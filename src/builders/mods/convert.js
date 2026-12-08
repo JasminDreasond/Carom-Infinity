@@ -1,6 +1,10 @@
 import { extname } from 'node:path';
 
-import { isReflexiveContainer, decodeReflexiveContainer } from '../utils/reflexive-container.js';
+import {
+  isReflexiveContainer,
+  inflateReflexiveSegment,
+  readReflexiveContainer,
+} from '../utils/reflexive-container.js';
 import { parseReflexiveObjectText, stringifyReflexiveObjectText } from '../utils/reflexive.js';
 import { encodeRicochet } from '../utils/ricochet.js';
 
@@ -22,6 +26,18 @@ import { encodeRicochet } from '../utils/ricochet.js';
 
 /** Suffix appended to every Reflexive document written by `extract --editable`. */
 export const EDITABLE_EXTENSION = '.json';
+
+/**
+ * Key that holds the bytes that follow the document, as a base64 string.
+ *
+ * A `.Sequence` is **not** a single container: the `CSequence` document is
+ * followed by the frame payloads (the actual pixels), all concatenated back to
+ * back. Only the first container is text, so the JSON tree cannot represent the
+ * rest; it is carried verbatim in this reserved key and appended again by
+ * {@link fromEditable}. A document that is a single container never gets the
+ * key.
+ */
+export const TAIL_KEY = '__tail__';
 
 /**
  * Extensions whose Reflexive documents are stored inside a compressed
@@ -69,20 +85,53 @@ function looksLikeReflexiveText(buffer) {
 }
 
 /**
- * Decodes a Reflexive document, compressed or not.
+ * Splits a compressed entry into its document and the bytes that follow it.
+ *
+ * The first container is the Reflexive document. Everything after it is opaque
+ * frame data that the game appends to the same file, so it is returned as-is
+ * instead of being parsed.
  *
  * @param {Buffer} buffer
- * @returns {{ text: string; compressed: boolean; version: number | undefined } | null}
- *   `null` when the buffer is not a Reflexive document.
+ * @returns {{ text: string; version: number; tail: Buffer } | null}
+ */
+function decodeContainer(buffer) {
+  try {
+    const segment = readReflexiveContainer(buffer, 0, 'mod entry');
+    const text = inflateReflexiveSegment(segment, 'mod entry');
+
+    return { text, version: segment.version, tail: segment.tail };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Decodes a Reflexive document, compressed or not.
+ *
+ * A compressed entry may hold more than one container (a `.Sequence` is the
+ * `CSequence` document followed by the frame payloads). Only the first one is
+ * text; the rest is returned untouched in `tail` so {@link toEditable} can
+ * preserve it.
+ *
+ * @param {Buffer} buffer
+ * @returns {{
+ *   text: string;
+ *   compressed: boolean;
+ *   version: number | undefined;
+ *   tail: Buffer;
+ * } | null} `null` when the buffer is not a Reflexive document.
  */
 export function decodeReflexiveBuffer(buffer) {
   if (isReflexiveContainer(buffer)) {
-    try {
-      const { text, version } = decodeReflexiveContainer(buffer, 'mod entry');
-      return { text, compressed: true, version };
-    } catch {
-      return null;
-    }
+    const document = decodeContainer(buffer);
+    if (document === null) return null;
+
+    return {
+      text: document.text,
+      compressed: true,
+      version: document.version,
+      tail: document.tail,
+    };
   }
 
   if (!looksLikeReflexiveText(buffer)) return null;
@@ -92,7 +141,7 @@ export function decodeReflexiveBuffer(buffer) {
 
   if (tree === null || typeof tree !== 'object' || Object.keys(tree).length === 0) return null;
 
-  return { text, compressed: false, version: undefined };
+  return { text, compressed: false, version: undefined, tail: Buffer.alloc(0) };
 }
 
 /**
@@ -138,7 +187,9 @@ function trailingWhitespace(text) {
  *
  * The whitespace that terminated the original document is appended to the JSON
  * file, where it is insignificant to {@link JSON.parse} but lets
- * {@link fromEditable} rebuild the exact same bytes.
+ * {@link fromEditable} rebuild the exact same bytes. The bytes that follow the
+ * document (the frame payloads of a `.Sequence`) are kept verbatim under
+ * {@link TAIL_KEY}.
  *
  * @param {Buffer} buffer Raw entry contents.
  * @param {string} name Entry name inside the archive (forward slashes).
@@ -150,8 +201,12 @@ export function toEditable(buffer, name) {
   if (document === null) return null;
 
   const tree = parseReflexiveObjectText(document.text);
+  const payload =
+    document.tail.length === 0
+      ? tree
+      : { ...tree, [TAIL_KEY]: document.tail.toString('base64') };
   const data = Buffer.from(
-    `${JSON.stringify(tree, null, 2)}${trailingWhitespace(document.text)}`,
+    `${JSON.stringify(payload, null, 2)}${trailingWhitespace(document.text)}`,
     'utf8',
   );
   const path = `${name}${EDITABLE_EXTENSION}`;
@@ -168,7 +223,8 @@ export function toEditable(buffer, name) {
  *
  * @param {Buffer} buffer Contents of the file on disk.
  * @param {string} path Path of the file, relative to the extraction root.
- * @returns {{ name: string; text: string }} The entry name and its document.
+ * @returns {{ name: string; text: string; tail: Buffer }} The entry name, its
+ *   document and the bytes that follow it.
  * @throws {Error} When `path` is not an editable file or holds invalid JSON.
  */
 function renderEditable(buffer, path) {
@@ -191,11 +247,18 @@ function renderEditable(buffer, path) {
     throw new Error(`${path} must hold a JSON object.`);
   }
 
+  const { [TAIL_KEY]: encoded, ...document } = /** @type {Record<string, unknown>} */ (tree);
+
+  if (encoded !== undefined && typeof encoded !== 'string') {
+    throw new Error(`${path} has an invalid ${TAIL_KEY} entry.`);
+  }
+
   return {
     name,
     text: stringifyReflexiveObjectText(
-      /** @type {import('../utils/reflexive.js').ReflexiveNode} */ (tree),
+      /** @type {import('../utils/reflexive.js').ReflexiveNode} */ (document),
     ),
+    tail: encoded === undefined ? Buffer.alloc(0) : Buffer.from(encoded, 'base64'),
   };
 }
 
@@ -208,10 +271,8 @@ function renderEditable(buffer, path) {
  * @throws {Error} When `path` is not an editable file or holds invalid JSON.
  */
 export function fromEditable(buffer, path) {
-  const { name, text } = renderEditable(buffer, path);
+  const { name, text, tail } = renderEditable(buffer, path);
+  const data = encodeRicochet(text, { compress: isCompressedName(name) });
 
-  return {
-    name,
-    data: encodeRicochet(text, { compress: isCompressedName(name) }),
-  };
+  return { name, data: tail.length === 0 ? data : Buffer.concat([data, tail]) };
 }
