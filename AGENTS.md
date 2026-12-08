@@ -35,7 +35,7 @@ src/
                             hash.js is the single content-comparison layer.
     image/                  CFrame image-stream decoder (sharp-backed).
     zip/                    Dependency-free ZIP reader/writer.
-    mods/                   `.red` mod handling (list/extract/pack).
+    mods/                   `.red` mods (list/extract/pack, --editable).
     ricochet/ stats/ scc/   Standalone sub-commands (no nested guide).
   types/                    Global `.d.ts` ambient types (JSDoc, checked by tsc).
 

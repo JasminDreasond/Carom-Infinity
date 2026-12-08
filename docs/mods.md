@@ -13,8 +13,9 @@ assets. The CLI can list, unpack and repack them.
 # List every mod in a folder, with file counts and sizes.
 npx carom-infinity-builder mods list "/path/to/game"
 
-# Unpack a mod so you can edit it.
-npx carom-infinity-builder mods extract MyMod.red -o MyMod
+# Unpack a mod so you can edit it (`--editable` turns Reflexive
+# documents into JSON and gives binaries their real extension).
+npx carom-infinity-builder mods extract MyMod.red -o MyMod --editable
 
 # Repack it once you are done.
 npx carom-infinity-builder mods pack MyMod -o MyMod.red --force

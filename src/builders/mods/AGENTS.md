@@ -9,7 +9,7 @@ own assets. This folder implements the `mods` sub-command.
 | :----------------- | :--------------------------------------------------------------------------------- |
 | `mods.js`          | Pure helpers: `findMods`, `readMod`, `extractMod`, `packMod`, `isZipFile`.         |
 | `convert.js`       | `--editable` codec: magic-number detection, Reflexive ⇄ JSON, manifest read/write. |
-| `commands/mods.js` | CLI wiring for `mods list                                                          | extract | pack`. |
+| `commands/mods.js` | CLI wiring for `mods list`, `extract` and `pack`.                                  |
 
 ## Commands
 

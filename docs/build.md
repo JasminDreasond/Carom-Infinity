@@ -396,7 +396,6 @@ installation: it is regenerated from scratch and never committed.
 extracted/
   assets/        Contents of data.dat
   game/          Loose game installation files
-  mods/          Every .red archive, unpacked
 
 dump/assets/
   sprites/       Decoded PNG atlases
