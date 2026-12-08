@@ -14,10 +14,13 @@ sub-command.
    1. `resolveConfig(cli)` + `assertConfig(config)` ([`config.js`](config.js)).
    2. `extractGameData()` ([`utils/extract.js`](utils/extract.js)) unless
       `--assets` / `RI_ASSETS` / `assets` is set (`config.shouldExtract`).
-   3. For every builder in `BUILDERS`: `run(config)` → `writeManifestTree()` →
+   3. `verifyDump()` ([`utils/dump-guard.js`](utils/dump-guard.js)) deletes
+      every extracted file whose digest is not in `hashes.js`, so no foreign
+      file ever reaches `dump/`.
+   4. For every builder in `BUILDERS`: `run(config)` → `writeManifestTree()` →
       `writeManifestIndex()` ([`utils/tree.js`](utils/tree.js)).
-   4. `reportValidation()` ([`utils/validate.js`](utils/validate.js)).
-   5. In production, `finalizeProduction()` zips `dump/` into `r-dump.dat`.
+   5. `reportValidation()` ([`utils/validate.js`](utils/validate.js)).
+   6. In production, `finalizeProduction()` zips `dump/` into `r-dump.dat`.
 
 ### The `BUILDERS` registry
 

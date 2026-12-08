@@ -1,5 +1,4 @@
 import { rm, unlink } from 'node:fs/promises';
-import { join } from 'node:path';
 
 import { blogger, style, symbols } from '../../logger.js';
 import { gameFileHashes } from '../hashes.js';
@@ -20,16 +19,18 @@ import { hashFile } from './hash.js';
  */
 
 /**
- * Hashes every file extracted from `data.dat` and keeps only the ones that
- * belong to a valid Ricochet Infinity installation.
+ * Removes every extracted file that does not belong to a valid Ricochet
+ * Infinity installation.
  *
- * The **source** tree (`config.assetsDir`) is validated, not `dump/assets/`:
- * most formats (`.BrickStyleSheet`, `.PowerUp`, `.txt`, ...) are decoded into
- * JSON under `dump/data/` instead of being copied, so hashing the output would
- * silently skip them. A file is accepted when its SHA-256 digest is present in
- * [`hashes.js`](../hashes.js); anything else is reported in
- * {@link DumpVerification.ignored} and, when it produced an output file, that
- * file is removed from `dump/assets/`.
+ * This runs **before** the builders: a file whose SHA-256 digest is not in
+ * [`hashes.js`](../hashes.js) is deleted from `config.assetsDir`, so neither
+ * the copied asset (`dump/assets/`) nor the JSON decoded from it
+ * (`dump/data/`) is ever produced.
+ *
+ * The **source** tree is validated, not `dump/assets/`: most formats
+ * (`.BrickStyleSheet`, `.PowerUp`, `.txt`, ...) are decoded into JSON under
+ * `dump/data/` instead of being copied, so hashing the output would silently
+ * skip them.
  *
  * The function never throws for a corrupt dump: it returns the list of hashes
  * that were never seen in {@link DumpVerification.missing} and lets the caller
@@ -56,11 +57,10 @@ export async function verifyDump(config) {
       continue;
     }
 
-    const relative = toPosixRelative(config.assetsDir, file);
-    ignored.push(relative);
-
-    // Best effort: drop the decoded output too, when the file was copied as-is.
-    await unlink(join(config.outDir, relative)).catch(() => {});
+    // Drop the foreign file from the source so no builder ever sees it. This
+    // keeps both `dump/assets/` and `dump/data/` free of unknown files.
+    await unlink(file);
+    ignored.push(toPosixRelative(config.assetsDir, file));
   }
 
   const missing = [...allowed].filter((digest) => !used.has(digest));
@@ -97,42 +97,39 @@ export function reportDumpVerification(report) {
     }
   }
 
-  // 2. How many optional hashes were left behind (never matched a file).
-  const optional = report.missing.length;
-  if (optional === 0) {
+  // 2. The reference list is the Reflexive build. Other distributions ship a subset of those files, so a missing hash is expected
+  //    and must not fail the build.
+  if (report.missing.length === 0) {
     blogger.log(
       `  ${style.green(symbols.success)} All ${report.expected} known hash(es) were used`,
     );
   } else {
-    blogger.log(`  ${style.yellow(symbols.warning)} ${optional} optional hash(es) were not used`);
+    blogger.log(
+      `  ${style.gray(symbols.info)} ${report.missing.length} known hash(es) not shipped by this version`,
+    );
   }
 }
 
 /**
- * Throws when the dump is incomplete, deleting `dump/` and `extracted/` first.
+ * Throws when the dump is not a Ricochet Infinity installation at all.
  *
- * A dump is complete when every hash in [`hashes.js`](../hashes.js) was seen at
- * least once while scanning `dump/`. A single missing hash means the game files
- * are not the ones this build expects, so the scratch folders are wiped and the
- * user is left with a single, actionable error.
+ * The reference hash list is the Reflexive build. Other distributions
+ * ship a subset of those files, so missing hashes are expected and
+ * do not fail the build. Only a dump where **nothing** matched is rejected.
  *
  * @param {BuildConfig} config
  * @param {DumpVerification} report
  * @returns {Promise<void>}
- * @throws {Error} When at least one expected hash was never produced.
+ * @throws {Error} When no extracted file matched a known game hash.
  */
 export async function assertDumpComplete(config, report) {
-  if (report.missing.length === 0) return;
+  if (report.accepted > 0) return;
 
   await rm(config.dumpDir, { recursive: true, force: true });
   await rm(config.extractedDir, { recursive: true, force: true });
 
-  const sample = report.missing.slice(0, 5).join(', ');
-  const suffix = report.missing.length > 5 ? ', …' : '';
-
   throw new Error(
-    `The dump is corrupted: ${report.missing.length} expected file(s) are missing ` +
-      `(${sample}${suffix}).\n` +
+    'The dump is corrupted: none of the extracted files match a known game hash.\n' +
       'The generated files do not match a valid Ricochet Infinity installation. ' +
       'Both dump/ and extracted/ were deleted.',
   );

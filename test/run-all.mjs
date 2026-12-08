@@ -9,11 +9,12 @@
  * @module test/run-all
  */
 import { printBanner, printSummary } from './lib/report.mjs';
+import { run as runDumpGuard } from './dump-guard.mjs';
 import { run as runHash } from './hash.mjs';
 import { run as runRicochet } from './roundtrip-ricochet.mjs';
 import { run as runStats } from './roundtrip-stats.mjs';
 
-const CHECKS = [runHash, runRicochet, runStats];
+const CHECKS = [runHash, runDumpGuard, runRicochet, runStats];
 
 async function main() {
   printBanner();

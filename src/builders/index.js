@@ -136,6 +136,13 @@ async function runBuild(cli) {
     logInfo('Using pre-extracted assets, skipping data.dat.');
   }
 
+  // Reject anything that is not a file from a known-good installation *before*
+  // running the builders, so neither `dump/assets/` nor `dump/data/` ever sees
+  // a foreign file. Unknown files are deleted from the extracted tree.
+  const dumpReport = await verifyDump(config);
+  reportDumpVerification(dumpReport);
+  await assertDumpComplete(config, dumpReport);
+
   await mkdir(config.dataDir, { recursive: true });
 
   for (const [index, builder] of selected.entries()) {
@@ -160,12 +167,6 @@ async function runBuild(cli) {
 
   logDivider();
   await reportValidation(config);
-
-  // Reject anything that is not a file from a known-good installation. Files
-  // whose hash is not in `hashes.js` are deleted from `dump/` and reported.
-  const dumpReport = await verifyDump(config);
-  reportDumpVerification(dumpReport);
-  await assertDumpComplete(config, dumpReport);
 
   if (config.isProduction) {
     await finalizeProduction(config);

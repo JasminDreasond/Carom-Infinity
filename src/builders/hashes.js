@@ -7,10 +7,8 @@
  *
  * The build pipeline hashes each extracted file and only lets it through when
  * its digest is present in this list. A file whose hash is not listed is
- * treated as foreign and reported at the end of the build. Once every builder
- * has finished, the pipeline asserts that **every** hash below was used at
- * least once; if any is missing the dump is considered corrupt and both
- * `dump/` and `extracted/` are deleted.
+ * deleted from the extracted tree before any builder runs, so neither
+ * `dump/assets/` nor `dump/data/` ever contains a foreign file.
  *
  * The list is generated from a known-good installation and must not be edited by
  * hand.
@@ -309,6 +307,7 @@ export const gameFileHashes = [
   '1fb22a0256549eab42ce88ef330d07d11a69b326debea79427a42497873f99f0',
   '1fd84ca3133ce4e490cb40a0d8d530517a5431acf19d394c4cdff8c2d989f5ce',
   '1fdc0fdc10a94694542b6f01aa2f6341a6bcdc8853cb00e5c512daa797a36e38',
+  '1fde6d6edce5cb5f7ead814ff1ab7ca95e12b462fadf69686747f37601dff320',
   '1ff990cc7f607734206121a2d9c1519c94751b73d6f06d773ce4fd4c5ed15105',
   '2001de894f0437a1cf2cff0ea62c85dbaaac08899aaba773a432379223cc4df4',
   '20071b06be56782e378291f84baf163e3c38aab6d710f282ada76816487d4afb',
@@ -387,6 +386,7 @@ export const gameFileHashes = [
   '28376e28025444fc8965647cc519a60e60f5752c0503062fc57934fa02787bdd',
   '284a472940de65157a5d59f48a8a0b9c55732cce0d12ea8ba2807a8a6e39a57f',
   '2864fe5bfaed5cc4d8980a7d86f92803f77c1d09408b896ef146aba1f8eeb7c2',
+  '28832fe88ff9ef16a0f17867bd6a9848190672a8e80c4ecc32d8f17c2e0699ab',
   '2883432695302ec512f585afedea0db46e3c76ec48ab849ce616e5c2181d6602',
   '288633a151b44cae959506fb841deaefe5c855fab3be70e26384253094daba60',
   '28896973ea3fd4d522b45d1ab0630b4d8fa96e00d1d9947719f934bcbc142bf5',
@@ -1206,6 +1206,7 @@ export const gameFileHashes = [
   '75a6f1b278b23f2bb595b960c65766a88cdc157a8de06a09fe945cb68b7e29df',
   '75d68e26dd3dd5389f5e16ddaa6e77c4888a6167199b46f27ac1567c16b428a7',
   '75ed2eeb21a077ed356a7ced88fb06e434ebeeaaeaf0b5828e742aaa82e2aea2',
+  '75f31002434ea9cbe06549f3c45a3312ca2a4599df95206103b1bc56fc1ca48c',
   '764f445cc16fc3df0ef01ff0f35cf41cc284aa7b0620c7bcfcc920981b51adc4',
   '7660cca5039eafd07dbc3090a20ac9f2c3f7ace8f132052c8665a1fbf5d4c41d',
   '7677f19928a5187a57a5d97baa39bcbbc3797256ca98ef3b2d466754f4d728f4',
@@ -1930,6 +1931,7 @@ export const gameFileHashes = [
   'c7a3910858c4e92f8568b499ab23532130679ebf76e4185af6570e76c1ad295b',
   'c7aa68404fff39bc16e4dc63cf826820dceae1a7138261f21c8fcc45af1ae0ec',
   'c7b57324798e35e115c968100b6d7ee23ef4b4e669cc3ff54626981a08d78588',
+  'c7cef8ab0dbbe4f302796610940aa3e13493cc02f7628a342a8eb6f80c0651e5',
   'c7eabce349dac9922ec9f4ab1409c524dfa3c097f6255c163265cbc378162ca4',
   'c7eb6e4cb290ad71c18c3d78d863499cadb635bfbe93f1315897b4ca48f22d42',
   'c7f0c82291d009e442053d54bf107306d2ec2b3f1ab10cd0b576ef5f141225d4',
@@ -2032,6 +2034,7 @@ export const gameFileHashes = [
   'd184b0c1c79a3b4cf20257baf7478d8aa529f663c4d1e9221b24a1d3fd357e1b',
   'd1a1110f4fd51aaa2c8c38383f58279a50838121aff653e44c98b64fb0e82225',
   'd1aae2f3d43d4c639bf1b59d0f0d1088d258344f87acd86cb0561540473e161d',
+  'd1b67fddd5e0564d8f05bb838091ad7446da7719d6cb0c5937da8a23d2c38acb',
   'd1b9a724c5022d58bdf9cf63f0d1eae6ab138c689357c3054b190502227baed8',
   'd1d480e9ed1be0b0a8cbe56272b2eb9e9387c037edad43f8cd441eb8d9d959b6',
   'd24cdc221463cb4328ca8f5ae3af8185d3bd98f78e0609a18ed18d45fee0d7c4',

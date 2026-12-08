@@ -67,6 +67,13 @@ docs/                       User-facing documentation.
   `node:crypto` directly and never compare raw buffers with `Buffer#equals()` in
   new code. The build writes `dump/hash.json` with the digest of every file in
   `dump/`, so it ships inside `r-dump.dat`.
+- **The dump guard runs before the builders.**
+  [`src/builders/hashes.js`](src/builders/hashes.js) is the reference list of a
+  valid **Reflexive** installation. `verifyDump()` deletes every extracted file
+  whose digest is unknown, so no foreign file reaches `dump/assets/` or
+  `dump/data/`. Other distributions ship a subset and are
+  accepted; only a dump where nothing matches is rejected. Regenerate the list
+  from a clean `extracted/` tree when the reference build changes.
 - **Never write outside the configured output dirs.** Builds write to `dump/`
   and `extracted/`; tests write to `temp/`. All three (plus `r-dump.dat`) are
   git-ignored.

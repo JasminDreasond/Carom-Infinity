@@ -50,11 +50,14 @@ CClassName
   browser. Exposes `hashBuffer`, `hashText`, `hashFile`, `compareBuffers`,
   `compareText`, `compareFiles`, `buffersMatch`, `textsMatch`, `filesMatch` and
   `shortHash`. Every helper is `async`.
-- [`dump-guard.js`](dump-guard.js) — verifies that every file written to
-  `dump/` has a SHA-256 digest listed in [`../hashes.js`](../hashes.js).
-  `verifyDump()` deletes the unknown files (reported by
-  `reportDumpVerification()`) and `assertDumpComplete()` wipes `dump/` and
-  `extracted/` when a single expected hash is missing.
+- [`dump-guard.js`](dump-guard.js) — enforces the allow-list in
+  [`../hashes.js`](../hashes.js) **before** the builders run. `verifyDump()`
+  hashes every extracted file and deletes the ones whose digest is unknown, so
+  neither `dump/assets/` nor `dump/data/` ever sees a foreign file.
+  `reportDumpVerification()` prints the summary and `assertDumpComplete()` wipes
+  `dump/` and `extracted/` only when **nothing** matched (the reference list is
+  the Reflexive build; and other distributions ship a subset and
+  are accepted).
 - [`fs-utils.js`](fs-utils.js) — `walkFiles`, `fileExists`, `toPosixRelative`,
   `stripExtension`.
 
@@ -102,23 +105,30 @@ await filesMatch(a, b); // boolean, hashes both files
 await hashFile(a); // hex digest (sha256 by default)
 ```
 
-`validate.js` writes `dump/hash.json` on every build with the digest of every
-file under `dump/` (the manifest never hashes itself). Because it lives inside
-`dump/`, it is packed into the production `r-dump.dat` archive automatically:
+## The dump allow-list
 
-```json
-{
-  "algorithm": "sha256",
-  "count": 3963,
-  "files": [{ "file": "assets/fonts/Infinity.ttf", "hash": "f76f…", "size": 231652 }]
-}
-```
+[`../hashes.js`](../hashes.js) is the reference list of every file a valid
+**Reflexive** installation ships. It is the only source of truth for the dump
+guard:
+
+- `verifyDump()` runs **before** the builders and deletes every extracted file
+  whose digest is not in the list, so no foreign file ever reaches `dump/`.
+- `assertDumpComplete()` only aborts when **nothing** matched. Other
+  distributions ship a subset of the Reflexive files, so a
+  missing hash is reported as `N known hash(es) not shipped by this version`
+  and does not fail the build.
+
+`validate.js` also writes `dump/hash.json` with the digest of every file under
+`dump/` (the manifest never hashes itself). Because it lives inside `dump/`, it
+is packed into the production `r-dump.dat` archive automatically. Run
+`npm run hashes` to export it as flat arrays (`hashes.json` + `hashes.scc.json`).
 
 ## Testing a codec change
 
 ```sh
 npm test                              # full suite
 node test/hash.mjs                    # just the hash layer
+node test/dump-guard.mjs              # just the dump allow-list
 node test/roundtrip-ricochet.mjs      # just the level files
 node test/roundtrip-stats.mjs         # just the profile
 ```

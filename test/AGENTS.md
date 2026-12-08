@@ -31,6 +31,7 @@ test/
   AGENTS.md               This file.
   lib/report.mjs          Console reporter built on top of src/logger.js.
   hash.mjs                Exercises the shared hash layer (no game data).
+  dump-guard.mjs          Exercises the dump allow-list (no game data).
   roundtrip-ricochet.mjs  decode→encode every level file and compare bytes.
   roundtrip-stats.mjs     decode→encode Stats.dat and compare the content.
   run-all.mjs             Run every check and print a summary.
@@ -45,6 +46,15 @@ known SHA-256 vectors, buffer/string/file comparison and the `shortHash()`
 helper. It needs no game data, so it runs everywhere (including CI) and is the
 first check in `run-all.mjs`. The module is built only on the Web Crypto API
 (`crypto.subtle`), so every helper is `async` and must be awaited.
+
+### `dump-guard.mjs`
+
+Self-contained check of
+[`src/builders/utils/dump-guard.js`](../src/builders/utils/dump-guard.js):
+builds throw-away trees under `temp/` and asserts that unknown files are deleted
+from the source, that `assertDumpComplete()` rejects an empty dump and that a
+partial dump (a subset of the reference hashes) is
+accepted. It needs no game data.
 
 ### `roundtrip-ricochet.mjs`
 

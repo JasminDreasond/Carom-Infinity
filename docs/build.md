@@ -341,17 +341,19 @@ against the files on disk and prints a report:
 ### Dump integrity check
 
 [`src/builders/hashes.js`](../src/builders/hashes.js) ships the SHA-256 digest
-of every file a valid Ricochet Infinity installation produces. Once every
-builder has finished, the pipeline hashes each file it wrote into
-`dump/assets/` — the JSON under `dump/data/` is generated from those files and
-is **never** hashed:
+of every file a valid **Reflexive** installation produces. The guard runs
+**before** the builders, so a foreign file never reaches `dump/`:
 
-- **Unknown files are rejected.** A file whose digest is not in the allow-list
-  is deleted from `dump/assets/` and listed under **Dump integrity** in the
-  report.
-- **Every expected file must be present.** If a single hash from `hashes.js`
-  was never produced, the dump does not match a valid installation: both
-  `dump/` and `extracted/` are deleted and the build fails with a single
+- **Unknown files are rejected.** Every extracted file is hashed; when the
+  digest is not in the allow-list the file is deleted from `extracted/assets/`
+  and listed under **Dump integrity** in the report. Neither `dump/assets/` nor
+  the JSON decoded into `dump/data/` is ever produced for it.
+- **Other distributions are supported.** The reference list is the Reflexive
+  build. Other editions ship a subset of those files, so a
+  missing hash is reported as `N known hash(es) not shipped by this version`
+  and does not fail the build.
+- **A dump with no match at all is rejected.** When nothing matches, `dump/`
+  and `extracted/` are deleted and the build fails with a single
   `The dump is corrupted` error.
 
 - **Levels** — how many level packs and levels live under `dump/data/levels`.
