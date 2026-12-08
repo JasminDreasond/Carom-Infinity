@@ -8,14 +8,7 @@
  *
  * @module test/lib/report
  */
-import {
-  blogger,
-  logBanner,
-  logField,
-  logSummary,
-  style,
-  symbols,
-} from '../../src/logger.js';
+import { blogger, logBanner, logField, logSummary, style, symbols } from '../../src/logger.js';
 
 /** Project palette, re-exported under the short name the tests use. */
 export const c = style;

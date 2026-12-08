@@ -12,17 +12,31 @@ Run these whenever you touch `src/builders/utils/reflexive.js`,
 ## Golden rules
 
 1. **Never write test fixtures by hand.** The source of truth is the real game
-   data, already extracted locally (never committed):
-   - `extracted/` — the unpacked game (`extracted/assets`, `extracted/game`).
-   - `dump/` — the last build output (`dump/data`, `dump/assets`).
-   - `Stats.dat` lives in the game install folder (see `ricochet.config.json`).
-2. **`temp/` is the sandbox.** Every script must read from `extracted/` (or the
-   game install) and write only inside `temp/`. Never write to `extracted/`,
-   `dump/` or `src/`.
+   installation, pointed at by `ricochet.config.json` (never committed).
+2. **`temp/` is the sandbox.** Every script builds its own environment under
+   `temp/sandbox/` and deletes it when it finishes. Never write to
+   `extracted/`, `dump/` or `src/`.
 3. **Tests must be idempotent.** They may be run at any time and must clean up
    after themselves (or overwrite their own scratch files in `temp/`).
 4. **Exit code matters.** Every script must `process.exit(1)` when a check
    fails so it can be chained in CI.
+
+## The sandbox
+
+[`lib/sandbox.mjs`](lib/sandbox.mjs) builds a throw-away tree from the game
+folder on every run and removes it afterwards:
+
+```
+temp/sandbox/
+  extracted/
+    assets/            data.dat, unpacked by the regular build pipeline
+    game/              Rounds/ + Stats.dat (only what the CLI reads)
+  mods/<name>/         every .red archive, unpacked
+```
+
+`createSandbox()` calls the real `extractGameData()`, so the tests exercise the
+same extraction path (including the `extracted/game` allow-list) as a build.
+`disposeSandbox()` deletes the whole tree, whatever the outcome.
 
 ## Layout
 
@@ -30,6 +44,7 @@ Run these whenever you touch `src/builders/utils/reflexive.js`,
 test/
   AGENTS.md               This file.
   lib/report.mjs          Console reporter built on top of src/logger.js.
+  lib/sandbox.mjs         Builds/removes the temp/sandbox tree.
   hash.mjs                Exercises the shared hash layer (no game data).
   dump-guard.mjs          Exercises the dump allow-list (no game data).
   roundtrip-ricochet.mjs  decode→encode every level file and compare bytes.
@@ -65,21 +80,22 @@ Without the game it still runs every structural case.
 
 ### `roundtrip-ricochet.mjs`
 
-For every `*.Ricochet`, `*.RicochetI` and `*.RicochetLW` under
-`extracted/assets/Resources/Rounds`:
+Builds the sandbox and then round-trips **two** sources:
 
-1. `ricochet decode <file> -o temp/rt/out.json`
-2. `ricochet encode temp/rt/out.json -o temp/rt/back.bin --no-compress`
-3. Assert `back.bin` is **byte-for-byte identical** to the source file.
-
-The `.Ricochet*` files ship as plain text, so a correct codec must reproduce
-them exactly. This exercises the parser, the stringifier, the binary
-(`Compressed Thumbnail`) block handling and the number-array formatting.
+1. **Levels** - every `*.Ricochet`, `*.RicochetI` and `*.RicochetLW` under
+   `temp/sandbox/extracted/game/Rounds`:
+   1. `ricochet decode <file> -o <sandbox>/out.json`
+   2. `ricochet encode <sandbox>/out.json -o <sandbox>/back.bin --no-compress`
+   3. Assert the decoded text matches the source.
+2. **Mods** - every Reflexive document unpacked from a `.red` archive under
+   `temp/sandbox/mods`. Community archives mix single- and multi-document
+   files, so the contract is **stability**: decoding the text, re-encoding it
+   and decoding again must yield the same tree.
 
 ### `roundtrip-stats.mjs`
 
-1. `stats decode <Stats.dat> -o temp/stats.json`
-2. `stats encode temp/stats.json -o temp/stats_rt.dat`
+1. `stats decode <sandbox>/game/Stats.dat -o <sandbox>/stats.json`
+2. `stats encode <sandbox>/stats.json -o <sandbox>/stats_rt.dat`
 3. Inflate both files and assert the **decompressed text is identical**.
 
 The zlib stream itself is not compared: the retail file was produced by a

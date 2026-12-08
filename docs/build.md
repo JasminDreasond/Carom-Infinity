@@ -165,8 +165,10 @@ npx carom-infinity-builder ricochet encode choices.json -o Choices.RicochetI --n
    `--force` to redo it):
    - `extracted/assets` — contents of `data.dat`, after repairing its patched
      ZIP End Of Central Directory signature.
-   - `extracted/game` — the loose installation files (`data.dat` and the
-     regenerable `GLCache` are skipped).
+   - `extracted/game` — only the loose files the CLI reads: `Rounds/`
+     (community level packs) and `Stats.dat` (the player profile). Everything
+     else is either unpacked from `data.dat` into `extracted/assets` or not
+     used at all, so it is never copied.
 
    > `.red` mods are **not** unpacked by the build. Use the standalone
    > [`mods`](mods.md) command (`carom-infinity-builder mods`) to list,

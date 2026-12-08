@@ -16,8 +16,43 @@ import { listZipEntries, readZipEntry, restoreZipSignature } from '../zip/zip.js
  * @property {boolean} cached Whether a previous extraction was reused.
  */
 
-/** Files that are either huge, useless, or handled separately. */
+/**
+ * Files that are either huge, useless, or handled separately.
+ *
+ * `data.dat` is unpacked into `assets/` and `GLCache` is a regenerable shader
+ * cache, so neither belongs in the copy.
+ */
 const GAME_SKIP_FILES = new Set(['data.dat', 'glcache']);
+
+/**
+ * Loose game files (and folders) the CLI actually reads from the install.
+ *
+ * Only these are copied into `extracted/game`, so the scratch folder never
+ * holds a full duplicate of the installation:
+ *
+ * - `Rounds/` — community level packs (`.RicochetI`, `.Ricochet`,
+ *   `.RicochetLW`) that the `ricochet` command and the test suite consume.
+ * - `Stats.dat` — the player profile decoded by the `stats` command.
+ *
+ * Everything else the build needs lives inside `data.dat` and is unpacked into
+ * `extracted/assets` instead.
+ */
+const GAME_ALLOWED_FILES = new Set(['stats.dat']);
+
+/**
+ * Folders (matched case-insensitively at the root of the install) that are
+ * copied verbatim into `extracted/game`.
+ */
+const GAME_ALLOWED_DIRS = new Set(['rounds']);
+
+/**
+ * @param {string} name Entry name to test.
+ * @returns {boolean} `true` when the entry is copied into `extracted/game`.
+ */
+function isWantedGameEntry(name) {
+  const normalized = name.toLowerCase();
+  return GAME_ALLOWED_FILES.has(normalized) || GAME_ALLOWED_DIRS.has(normalized);
+}
 
 /**
  * Locates the retail `data.dat` archive inside the game installation.
@@ -125,10 +160,12 @@ async function extractAssets(config, force) {
 }
 
 /**
- * Copies the loose game installation into `<extracted>/game`.
+ * Copies the loose game files the CLI actually reads into `<extracted>/game`.
  *
- * `data.dat` is skipped because it is unpacked into `assets/`, and `GLCache` is
- * a regenerable shader cache.
+ * Only the entries in {@link GAME_ALLOWED_DIRS} / {@link GAME_ALLOWED_FILES}
+ * are copied, so the scratch folder never becomes a full duplicate of the
+ * installation. `data.dat` is unpacked into `assets/` and `GLCache` is a
+ * regenerable shader cache, so neither is copied.
  *
  * @param {BuildConfig} config
  * @param {boolean} force
@@ -146,23 +183,32 @@ async function copyGameFolder(config, force) {
 
   let files = 0;
 
-  /** @param {string} dir */
-  const visit = async (dir) => {
+  /**
+   * @param {string} dir Absolute directory to walk.
+   * @param {boolean} isRoot Whether `dir` is the installation root.
+   * @returns {Promise<void>}
+   */
+  const visit = async (dir, isRoot) => {
     const entries = await readdir(dir, { withFileTypes: true });
 
     for (const entry of entries) {
+      const name = entry.name.toLowerCase();
+      if (GAME_SKIP_FILES.has(name)) continue;
+
+      // Only the allow-listed entries at the installation root are copied, so
+      // `extracted/game` never becomes a full copy of the install.
+      if (isRoot && !isWantedGameEntry(entry.name)) continue;
+
       const from = join(dir, entry.name);
       const to = join(target, relative(source, from));
 
       if (entry.isDirectory()) {
-        if (GAME_SKIP_FILES.has(entry.name.toLowerCase())) continue;
         await mkdir(to, { recursive: true });
-        await visit(from);
+        await visit(from, false);
         continue;
       }
 
       if (!entry.isFile()) continue;
-      if (GAME_SKIP_FILES.has(entry.name.toLowerCase())) continue;
 
       await mkdir(dirname(to), { recursive: true });
       await copyFile(from, to);
@@ -170,9 +216,9 @@ async function copyGameFolder(config, force) {
     }
   };
 
-  await visit(source);
+  await visit(source, true);
 
-  blogger.log(`game: ${files} files copied to ${relative(config.root, target)}.`);
+  blogger.log(`game: ${files} file(s) copied to ${relative(config.root, target)}.`);
 
   return files;
 }
@@ -181,19 +227,21 @@ async function copyGameFolder(config, force) {
  * Materialises the game into `<extracted>`:
  *
  * - `<extracted>/assets` — contents of `data.dat`.
- * - `<extracted>/game`   — the loose installation files.
+ * - `<extracted>/game`   — the loose files the CLI reads (`Rounds/`, `Stats.dat`).
  *
  * `.red` mods are intentionally **not** unpacked here: mod management lives in
  * the standalone `mods` command (`carom-infinity-builder mods`).
  *
  * @param {BuildConfig} config
- * @param {{ force?: boolean }} [options]
+ * @param {{ force?: boolean; assets?: boolean }} [options] Set `assets: false` to
+ *   skip unpacking `data.dat` (the test sandbox only needs `extracted/game`).
  * @returns {Promise<ExtractResult>}
  */
 export async function extractGameData(config, options = {}) {
   const force = options.force === true;
+  const withAssets = options.assets !== false;
 
-  const assets = await extractAssets(config, force);
+  const assets = withAssets ? await extractAssets(config, force) : 0;
   const game = await copyGameFolder(config, force);
 
   return { assets, game, cached: assets === 0 && game === 0 };
