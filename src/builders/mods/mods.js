@@ -4,13 +4,7 @@ import { join, basename, extname, dirname } from 'node:path';
 
 import { listZipEntries, readZipEntry, restoreZipSignature } from '../zip/zip.js';
 import { createZip } from '../zip/zip-writer.js';
-import {
-  MANIFEST_NAME,
-  createManifest,
-  fromEditable,
-  parseManifest,
-  toEditable,
-} from './convert.js';
+import { fromEditable, isEditableName, toEditable } from './convert.js';
 
 /**
  * Helpers for the `.red` mod format.
@@ -126,8 +120,8 @@ export async function readMod(file) {
 
 /**
  * @typedef {object} ExtractOptions
- * @property {boolean} [editable] Convert every entry to an editable format and
- *   write a {@link MANIFEST_NAME} manifest so {@link packMod} can rebuild it.
+ * @property {boolean} [editable] Write every Reflexive document as JSON (see
+ *   {@link toEditable}) so {@link packMod} can rebuild the archive.
  */
 
 /**
@@ -141,9 +135,6 @@ export async function readMod(file) {
  */
 export async function extractMod(file, targetDir, options = {}) {
   const buffer = await readArchive(file);
-
-  /** @type {import('./convert.js').EditableEntry[]} */
-  const manifest = [];
   let files = 0;
 
   for (const entry of listZipEntries(buffer)) {
@@ -154,29 +145,12 @@ export async function extractMod(file, targetDir, options = {}) {
     }
 
     const data = readZipEntry(buffer, entry);
+    const editable = options.editable === true ? toEditable(data, relative) : null;
+    const target = join(targetDir, editable?.path ?? relative);
 
-    if (options.editable !== true) {
-      const target = join(targetDir, relative);
-      await mkdir(dirname(target), { recursive: true });
-      await writeFile(target, data);
-      files += 1;
-      continue;
-    }
-
-    const editable = toEditable(data, relative);
-    const target = join(targetDir, editable.entry.path);
     await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, editable.data);
-    manifest.push(editable.entry);
+    await writeFile(target, editable?.data ?? data);
     files += 1;
-  }
-
-  if (options.editable === true) {
-    await writeFile(
-      join(targetDir, MANIFEST_NAME),
-      `${JSON.stringify(createManifest(manifest), null, 2)}\n`,
-      'utf8',
-    );
   }
 
   return files;
@@ -209,28 +183,17 @@ function walkRelative(dir, prefix = '') {
 }
 
 /**
- * Reads the editable manifest of `sourceDir`, when there is one.
- *
- * @param {string} sourceDir
- * @returns {Promise<import('./convert.js').ModManifest | null>}
- */
-async function readManifest(sourceDir) {
-  const buffer = await readFile(join(sourceDir, MANIFEST_NAME)).catch(() => null);
-  return buffer === null ? null : parseManifest(buffer);
-}
-
-/**
  * Packs a directory into a `.red` archive.
  *
- * When `sourceDir` holds a {@link MANIFEST_NAME} manifest (written by
- * `mods extract --editable`), every entry is converted back to the format the
- * game expects before being written to the archive.
+ * Every `*.json` file is converted back into the Reflexive document it came
+ * from (see {@link fromEditable}) and every other file is copied verbatim, so
+ * `extract --editable` followed by `pack` reproduces the original archive.
  *
  * @param {string} sourceDir Directory whose contents become the archive root.
  * @param {string} targetFile Output `.red` path.
  * @param {{ compression?: 'stored' | 'deflate'; mtime?: Date }} [options]
  * @returns {Promise<{ files: number; bytes: number }>}
- * @throws {Error} When `sourceDir` is not a directory.
+ * @throws {Error} When `sourceDir` is not a directory or a `.json` file is invalid.
  */
 export async function packMod(sourceDir, targetFile, options = {}) {
   const stats = await stat(sourceDir).catch(() => null);
@@ -239,11 +202,24 @@ export async function packMod(sourceDir, targetFile, options = {}) {
     throw new Error(`Not a directory: ${sourceDir}`);
   }
 
-  const manifest = await readManifest(sourceDir);
-  const inputs =
-    manifest === null
-      ? await readPlainInputs(sourceDir)
-      : await readEditableInputs(sourceDir, manifest);
+  /** @type {import('../zip/zip-writer.js').ZipInput[]} */
+  const inputs = [];
+
+  for (const name of walkRelative(sourceDir)) {
+    const buffer = await readFile(join(sourceDir, name));
+
+    if (!isEditableName(name)) {
+      inputs.push({ name, data: buffer });
+      continue;
+    }
+
+    try {
+      inputs.push(fromEditable(buffer, name));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(`${name}: ${message}`);
+    }
+  }
 
   if (inputs.length === 0) {
     throw new Error(`Refusing to pack an empty directory: ${sourceDir}`);
@@ -261,36 +237,4 @@ export async function packMod(sourceDir, targetFile, options = {}) {
     files: inputs.length,
     bytes: inputs.reduce((total, input) => total + input.data.length, 0),
   };
-}
-
-/**
- * @param {string} sourceDir
- * @returns {Promise<import('../zip/zip-writer.js').ZipInput[]>}
- */
-async function readPlainInputs(sourceDir) {
-  const names = walkRelative(sourceDir).filter((name) => name !== MANIFEST_NAME);
-
-  return Promise.all(
-    names.map(async (name) => ({
-      name,
-      data: await readFile(join(sourceDir, name)),
-    })),
-  );
-}
-
-/**
- * @param {string} sourceDir
- * @param {import('./convert.js').ModManifest} manifest
- * @returns {Promise<import('../zip/zip-writer.js').ZipInput[]>}
- */
-async function readEditableInputs(sourceDir, manifest) {
-  /** @type {import('../zip/zip-writer.js').ZipInput[]} */
-  const inputs = [];
-
-  for (const entry of manifest.files) {
-    const buffer = await readFile(join(sourceDir, entry.path));
-    inputs.push({ name: entry.name, data: fromEditable(buffer, entry) });
-  }
-
-  return inputs;
 }

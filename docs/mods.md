@@ -41,24 +41,41 @@ Passing `--editable` to `mods extract` makes the archive human-editable:
 
 ```sh
 npx carom-infinity-builder mods extract MyMod.red -o MyMod --editable
-# ...edit MyMod/Levels/*.json...
+# ...edit MyMod/Levels/Intro.Sequence.json...
 npx carom-infinity-builder mods pack MyMod -o MyMod.red --force
 ```
 
-Every entry is converted according to its **magic number**, never its name:
+Every Reflexive document is written as JSON, and the original name is kept as
+part of the file name — the `.json` suffix is simply appended to it:
 
-| Detected           | Extracted as        | Restored as                 |
-| :----------------- | :------------------ | :-------------------------- |
-| Reflexive document | `<name>.json`       | Original text, recompressed |
-| PNG/JPEG/OGG/...   | `<name>.<ext>`      | Original bytes              |
-| Anything else      | `<name>` (verbatim) | Original bytes              |
+| Entry in the archive | File on disk               |
+| :------------------- | :------------------------- |
+| `Levels/Intro.Sequence` | `Levels/Intro.Sequence.json` |
+| `Sounds/Blip.ogg`    | `Sounds/Blip.ogg` (verbatim) |
 
-A `.carom-mod.json` manifest is written next to the files. It records the
-original entry name, the on-disk path and how each file was encoded, so
-`mods pack` can rebuild the archive the game expects. The manifest is what makes
-the round-trip lossless: `pack` restores the Reflexive documents (recompressing
-them into the original container) and renames the binaries back to their real
-entry names.
+Packing is the exact opposite: a `*.json` file becomes the entry named after it
+without the suffix, and everything else is copied verbatim. **There is no
+manifest** — the file name carries all the information, so a mod is a plain
+folder you can move around, diff and commit.
 
-Without `--editable`, `extract` and `pack` are byte-for-byte pass-throughs and
-no manifest is written.
+### Which envelope is used on the way back?
+
+Reflexive documents come in two flavours, and the extension picks the one the
+game expects:
+
+| Extension            | Written back as                  |
+| :------------------- | :------------------------------- |
+| `.Sequence`          | Compressed container (zlib)      |
+| Anything else        | Plain text                       |
+
+This matches the retail data, where every `.Sequence` is a compressed container
+and every other document is plain text. See `COMPRESSED_EXTENSIONS` in
+[`src/builders/mods/convert.js`](../src/builders/mods/convert.js) to add a new
+one.
+
+If a document cannot be represented as JSON without losing information (the
+shared parser drops whitespace-only lines, for example), it is copied verbatim
+instead, so `extract --editable` never corrupts an archive it does not
+understand.
+
+Without `--editable`, `extract` and `pack` are byte-for-byte pass-throughs.

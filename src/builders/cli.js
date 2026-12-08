@@ -47,9 +47,8 @@ Build options:
 Mod options:
   -o, --out <path>    Output file or directory.
   --compression <m>   "stored" (default) or "deflate" when packing.
-  --editable          Convert every entry to an editable format on extract and
-                      restore it on pack (Reflexive text becomes JSON, known
-                      binaries get their real extension).
+  --editable          Write every Reflexive document as "<name>.<ext>.json" on
+                      extract and rebuild it on pack. No manifest is written.
   --force             Overwrite the output when it already exists.
   --json              Print machine-readable JSON.
 

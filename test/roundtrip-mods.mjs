@@ -6,15 +6,12 @@
  *   mods extract <file.red> -o <sandbox>/mod --editable --force
  *   mods pack <sandbox>/mod -o <sandbox>/back.red --force
  *
- * `--editable` converts every entry to a human-editable format (Reflexive text
- * becomes JSON, known binaries get their real extension) and writes a manifest.
- * `mods pack` reads that manifest and rebuilds the original entries, so the
- * contract is that **every entry of the repacked archive matches the
- * original**: binaries byte-for-byte, Reflexive documents after decoding (the
- * container is a zlib stream and no modern deflate level reproduces the
- * 2007-era one bit for bit). Whole-archive equality is reported as well, but
- * only the entry-level comparison is enforced: the ZIP envelope (compression,
- * extra fields) is not part of the game's contract.
+ * `--editable` writes every Reflexive document as `<name>.<ext>.json` and
+ * copies everything else verbatim; `mods pack` rebuilds the original entries
+ * from the file names alone (there is no side-car manifest). The contract is
+ * that **every entry of the repacked archive matches the original**: binaries
+ * byte-for-byte, Reflexive documents after decoding (the container is a zlib
+ * stream and no modern deflate level reproduces the 2007-era one bit for bit).
  *
  * The archives come from the configured installation and are never modified;
  * everything is written to `temp/sandbox/` and removed afterwards.
@@ -51,57 +48,58 @@ const CLI = join(ROOT, 'src/builders/index.js');
  */
 
 /**
- * Reads every entry of a `.red` archive into memory.
+ * Reads every entry of a `.red` archive into memory, keyed by entry name.
  *
  * @param {string} file
- * @returns {ArchiveEntry[]}
+ * @returns {Map<string, Buffer>}
  */
 function readArchive(file) {
   const buffer = readFileSync(file);
   restoreZipSignature(buffer);
 
-  return listZipEntries(buffer).map((entry) => ({
-    name: entry.name,
-    data: readZipEntry(buffer, entry),
-  }));
+  return new Map(listZipEntries(buffer).map((entry) => [entry.name, readZipEntry(buffer, entry)]));
 }
 
 /**
  * Compares two archives entry by entry.
+ *
+ * Entries are matched by name, not by position: the archive is a name-keyed
+ * overlay, so the order the ZIP writer happens to use is not part of the
+ * contract (and the manifest that used to preserve it is gone).
  *
  * Reflexive documents are compared **after decoding**: the container is a zlib
  * stream, and no modern deflate level reproduces the 2007-era one bit for bit
  * (the same caveat as `roundtrip-stats.mjs`). Every other entry must match
  * byte for byte.
  *
- * @param {ArchiveEntry[]} before
- * @param {ArchiveEntry[]} after
+ * @param {Map<string, Buffer>} before
+ * @param {Map<string, Buffer>} after
  * @returns {Promise<string | null>} A description of the first difference, or `null`.
  */
 async function diffArchives(before, after) {
-  if (before.length !== after.length) {
-    return `entry count ${before.length} -> ${after.length}`;
+  if (before.size !== after.size) {
+    return `entry count ${before.size} -> ${after.size}`;
   }
 
-  for (const [index, original] of before.entries()) {
-    const rebuilt = after[index];
+  for (const [name, original] of before) {
+    const rebuilt = after.get(name);
 
-    if (original.name !== rebuilt.name) {
-      return `entry ${index}: name "${original.name}" -> "${rebuilt.name}"`;
+    if (rebuilt === undefined) {
+      return `missing entry "${name}"`;
     }
 
-    if (original.data.equals(rebuilt.data)) continue;
+    if (original.equals(rebuilt)) continue;
 
-    const originalText = decodeReflexiveBuffer(original.data);
-    const rebuiltText = decodeReflexiveBuffer(rebuilt.data);
+    const originalText = decodeReflexiveBuffer(original);
+    const rebuiltText = decodeReflexiveBuffer(rebuilt);
 
     if (originalText !== null && rebuiltText !== null && originalText.text === rebuiltText.text) {
       continue;
     }
 
-    const left = shortHash(await hashBuffer(original.data));
-    const right = shortHash(await hashBuffer(rebuilt.data));
-    return `entry "${original.name}": ${original.data.length} -> ${rebuilt.data.length} bytes (${left} != ${right})`;
+    const left = shortHash(await hashBuffer(original));
+    const right = shortHash(await hashBuffer(rebuilt));
+    return `entry "${name}": ${original.length} -> ${rebuilt.length} bytes (${left} != ${right})`;
   }
 
   return null;
@@ -188,7 +186,7 @@ export async function run() {
         }
 
         passed += 1;
-        entries += before.length;
+        entries += before.size;
       } catch (error) {
         failed += 1;
         failures.push(`${label}: ${error instanceof Error ? error.message : String(error)}`);

@@ -5,11 +5,11 @@ own assets. This folder implements the `mods` sub-command.
 
 ## Files
 
-| File               | Responsibility                                                                     |
-| :----------------- | :--------------------------------------------------------------------------------- |
-| `mods.js`          | Pure helpers: `findMods`, `readMod`, `extractMod`, `packMod`, `isZipFile`.         |
-| `convert.js`       | `--editable` codec: magic-number detection, Reflexive ⇄ JSON, manifest read/write. |
-| `commands/mods.js` | CLI wiring for `mods list`, `extract` and `pack`.                                  |
+| File               | Responsibility                                                             |
+| :----------------- | :------------------------------------------------------------------------- |
+| `mods.js`          | Pure helpers: `findMods`, `readMod`, `extractMod`, `packMod`, `isZipFile`. |
+| `convert.js`       | `--editable` codec: Reflexive ⇄ JSON, name ⇄ entry mapping.                |
+| `commands/mods.js` | CLI wiring for `mods list`, `extract` and `pack`.                          |
 
 ## Commands
 
@@ -21,30 +21,34 @@ carom-infinity-builder mods pack <dir>        # repack a folder into a .red
 
 ## Editable round-trip
 
-`extract --editable` runs every entry through `toEditable()` and writes a
-`.carom-mod.json` manifest; `pack` reads that manifest and runs each file back
-through `fromEditable()`. The split is deliberate:
+`extract --editable` runs every entry through `toEditable()`; `pack` runs every
+`*.json` file back through `fromEditable()`. **There is no manifest** — the file
+name is the whole contract:
 
-- **Detection is by magic number only** (`detectFormat`). Extensions inside a
-  `.red` are unreliable, so the name is never trusted.
-- **Reflexive documents become JSON** (`reflexive-json`). The manifest records
-  whether the source was a compressed container and its version byte, so `pack`
-  can rebuild the exact envelope.
-- **Everything else is copied verbatim** and only renamed to carry the detected
-  extension, so a human can open it with the right tool.
-- **No manifest, no conversion.** A folder without `.carom-mod.json` is packed
-  verbatim, which keeps `extract` + `pack` a byte-for-byte pass-through.
+- **The `.json` suffix is appended to the original name**, so
+  `Levels/Intro.Sequence` becomes `Levels/Intro.Sequence.json`. Packing strips
+  the suffix again, which is how the entry name is recovered.
+- **The extension picks the envelope.** `COMPRESSED_EXTENSIONS` lists the
+  extensions stored in the 9-byte + zlib container (only `.Sequence` in the
+  retail data); everything else is written back as plain text.
+- **Everything that is not a Reflexive document is copied verbatim**, so
+  binaries keep their bytes and their names.
+- **The conversion must be provably lossless.** `toEditable()` re-serialises the
+  document and falls back to a verbatim copy when the text does not survive the
+  trip, so an archive the parser cannot represent is never corrupted.
 
 `test/roundtrip-mods.mjs` enforces that every entry of every retail `.red`
 survives `extract --editable` → `pack`. Binaries must match byte-for-byte;
 Reflexive documents are compared **after decoding**, because no modern deflate
-level reproduces the 2007-era zlib stream bit for bit.
+level reproduces the 2007-era zlib stream bit for bit. Entries are matched by
+name, not by position: the archive is a name-keyed overlay, so ZIP entry order
+is not part of the contract.
 
 ## Notes
 
 - Some retail `.red` files are **0-byte placeholders**; every reader tolerates
   non-ZIP input instead of throwing (`readArchive()` reports `Empty file` and
-  `Not a ZIP archive` instead of crashing).
+  `Not a zip archive` instead of crashing).
 - Packing defaults to `stored` compression so repacked mods stay byte-identical
   to the originals (see [`../zip/AGENTS.md`](../zip/AGENTS.md)).
 - The command falls back to the configured game folder (`resolveGameDir()`), so
