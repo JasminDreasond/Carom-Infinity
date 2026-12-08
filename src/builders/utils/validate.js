@@ -379,10 +379,10 @@ async function checkCoverage(config) {
  * Hashes every file that came from `data.dat` and stores the result in
  * `dump/hash.json`.
  *
- * Only `dump/assets/` is hashed. The JSON manifests under `dump/data/` are
- * generated from those files and must never enter the allow-list: their
- * formatting is an implementation detail, not a property of the game
- * installation.
+ * The whole extracted tree (`config.assetsDir`) is hashed, not just the files
+ * that end up in `dump/assets/`. Most formats are decoded into JSON under
+ * `dump/data/` (`.BrickStyleSheet`, `.PowerUp`, `.txt`, ...) instead of being
+ * copied verbatim, so hashing the source is the only way to cover them.
  *
  * The manifest is written **inside** `dump/`, so it is packed into the
  * production archive (`r-dump.dat`) together with the files it describes.
@@ -394,29 +394,14 @@ async function checkCoverage(config) {
 export async function writeHashManifest(config, algorithm = DEFAULT_HASH_ALGORITHM) {
   const target = join(config.dumpDir, HASH_MANIFEST_NAME);
 
-  // Only the files that came from `data.dat` are hashed. `dump/data/` holds
-  // generated JSON and must never be part of the allow-list.
-  const files = walkFiles(config.outDir);
+  // Hash every file that came from `data.dat`, including the text formats that
+  // are decoded into `dump/data/` instead of being copied to `dump/assets/`.
+  const files = walkFiles(config.assetsDir);
 
   /** @type {HashEntry[]} */
   const entries = [];
 
   for (const file of files) {
-    const data = await readFile(file);
-
-    entries.push({
-      file: toPosixRelative(config.dumpDir, file),
-      hash: await hashBuffer(data, algorithm),
-      size: data.length,
-    });
-  }
-
-  // The `.scc` source-control indexes are decoded to JSON under `dump/data/scc/`
-  // instead of being copied, so they are hashed straight from the extracted
-  // assets. They are the only files that do not live under `dump/assets/`.
-  for (const file of walkFiles(config.assetsDir)) {
-    if (extname(file).toLowerCase() !== '.scc') continue;
-
     const data = await readFile(file);
 
     entries.push({

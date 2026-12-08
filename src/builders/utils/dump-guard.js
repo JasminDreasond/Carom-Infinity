@@ -1,4 +1,5 @@
 import { rm, unlink } from 'node:fs/promises';
+import { join } from 'node:path';
 
 import { blogger, style, symbols } from '../../logger.js';
 import { gameFileHashes } from '../hashes.js';
@@ -11,23 +12,24 @@ import { hashFile } from './hash.js';
 
 /**
  * @typedef {object} DumpVerification
- * @property {number} total Number of files found in `dump/assets/`.
+ * @property {number} total Number of source files inspected.
  * @property {number} accepted Files whose hash is part of the allow-list.
  * @property {number} expected Number of hashes in `hashes.js`.
- * @property {string[]} ignored Files removed from `dump/assets/` (unknown hash).
+ * @property {string[]} ignored Source files with an unknown hash.
  * @property {string[]} missing Hashes from `hashes.js` that were never seen.
  */
 
 /**
- * Hashes every file in `dump/assets/` and keeps only the ones that belong to a
- * valid Ricochet Infinity installation.
+ * Hashes every file extracted from `data.dat` and keeps only the ones that
+ * belong to a valid Ricochet Infinity installation.
  *
- * Only the files that came from `data.dat` are considered: the JSON manifests
- * under `dump/data/` are generated from them and are never hashed. A file is
- * accepted when its SHA-256 digest is present in [`hashes.js`](../hashes.js).
- * Anything else is deleted from `dump/assets/` and reported back in
- * {@link DumpVerification.ignored}, so the caller can tell the user exactly
- * what was dropped.
+ * The **source** tree (`config.assetsDir`) is validated, not `dump/assets/`:
+ * most formats (`.BrickStyleSheet`, `.PowerUp`, `.txt`, ...) are decoded into
+ * JSON under `dump/data/` instead of being copied, so hashing the output would
+ * silently skip them. A file is accepted when its SHA-256 digest is present in
+ * [`hashes.js`](../hashes.js); anything else is reported in
+ * {@link DumpVerification.ignored} and, when it produced an output file, that
+ * file is removed from `dump/assets/`.
  *
  * The function never throws for a corrupt dump: it returns the list of hashes
  * that were never seen in {@link DumpVerification.missing} and lets the caller
@@ -42,9 +44,9 @@ export async function verifyDump(config) {
   /** @type {string[]} */
   const ignored = [];
 
-  // Only the files that came from `data.dat` are validated. `dump/data/` holds
-  // generated JSON and must never be hashed or deleted here.
-  const files = walkFiles(config.outDir);
+  // Validate the extracted game files, not `dump/assets/`: text formats are
+  // decoded into `dump/data/` and never reach the output folder.
+  const files = walkFiles(config.assetsDir);
 
   for (const file of files) {
     const digest = await hashFile(file);
@@ -54,8 +56,11 @@ export async function verifyDump(config) {
       continue;
     }
 
-    await unlink(file);
-    ignored.push(toPosixRelative(config.outDir, file));
+    const relative = toPosixRelative(config.assetsDir, file);
+    ignored.push(relative);
+
+    // Best effort: drop the decoded output too, when the file was copied as-is.
+    await unlink(join(config.outDir, relative)).catch(() => {});
   }
 
   const missing = [...allowed].filter((digest) => !used.has(digest));
