@@ -49,12 +49,19 @@ first check in `run-all.mjs`. The module is built only on the Web Crypto API
 
 ### `dump-guard.mjs`
 
-Self-contained check of
-[`src/builders/utils/dump-guard.js`](../src/builders/utils/dump-guard.js):
-builds throw-away trees under `temp/` and asserts that unknown files are deleted
-from the source, that `assertDumpComplete()` rejects an empty dump and that a
-partial dump (a subset of the reference hashes) is
-accepted. It needs no game data.
+Exhaustive check of every safety net in the dump pipeline. Each case builds a
+throw-away tree under `temp/` and never touches the real `extracted/` or
+`dump/`:
+
+| Group | Cases |
+| :--- | :--- |
+| `verifyDump()` | unknown file rejected **and deleted**, empty file handled, nested folders walked, empty tree does not throw, `missing` lists every unused hash, a real game file is accepted, a corrupted real file is rejected, mixed tree keeps only the known file |
+| `assertDumpComplete()` | rejects a dump with no match, wipes `dump/` **and** `extracted/`, accepts a partial dump, accepts a complete dump |
+| `writeHashManifest()` | hashes every extracted file, records path + size, never hashes `dump/data/` |
+
+When `extracted/assets` is present it copies a real game file into the sandbox
+to exercise the happy path and corrupts a copy to prove the digest check works.
+Without the game it still runs every structural case.
 
 ### `roundtrip-ricochet.mjs`
 
