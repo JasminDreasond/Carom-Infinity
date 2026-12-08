@@ -353,11 +353,15 @@ of every file a valid **Reflexive** installation produces. The guard runs
 - **Unknown files are rejected.** Every extracted file is hashed; when the
   digest is not in the allow-list the file is deleted from `extracted/assets/`
   and listed under **Dump integrity** in the report. Neither `dump/assets/` nor
-  the JSON decoded into `dump/data/` is ever produced for it.
+  the JSON decoded into `dump/data/` is ever produced for it. Each entry shows
+  the relative path, the full `sha256:` digest, the size and the reason the file
+  was rejected (`Windows thumbnail cache`, `macOS folder settings`, ...), and the
+  list ends with a per-reason count.
 - **Other distributions are supported.** The reference list is the Reflexive
-  build. Other editions ship a subset of those files, so a
-  missing hash is reported as `N known hash(es) not shipped by this version`
-  and does not fail the build.
+  build. Other editions ship a subset of those files, so every digest that was
+  **not** shipped is printed one per line under
+  `N known hash(es) not shipped by this version:` and does not fail the build.
+  The digests are sorted, so two builds can be diffed directly.
 - **A dump with no match at all is rejected.** When nothing matches, `dump/`
   and `extracted/` are deleted and the build fails with a single
   `The dump is corrupted` error.

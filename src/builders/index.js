@@ -156,6 +156,8 @@ async function runBuild(cli) {
       minify: config.isProduction,
     });
 
+    const i = Number(index);
+    if (i === 0) blogger.log(logDivider('_'));
     logStep({
       index: index + 1,
       total: selected.length,
@@ -163,6 +165,7 @@ async function runBuild(cli) {
       detail: `data/${builder.dir}/ (${tree.count} file(s))`,
       elapsed: Number((performance.now() - startedAt).toFixed(0)),
     });
+    if (i !== selected.length - 1) blogger.log(logDivider('_'));
   }
 
   logDivider();

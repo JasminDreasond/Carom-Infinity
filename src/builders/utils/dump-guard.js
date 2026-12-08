@@ -1,4 +1,4 @@
-import { rm, unlink } from 'node:fs/promises';
+import { rm, stat, unlink } from 'node:fs/promises';
 
 import { blogger, style, symbols } from '../../logger.js';
 import { gameFileHashes } from '../hashes.js';
@@ -10,11 +10,65 @@ import { hashFile } from './hash.js';
  */
 
 /**
+ * @typedef {object} IgnoredFile
+ * @property {string} file Path relative to `config.assetsDir`, POSIX style.
+ * @property {string} hash Lowercase hex SHA-256 digest of the rejected file.
+ * @property {number} size Size of the rejected file in bytes.
+ * @property {string} reason Why the file is not part of the reference build.
+ */
+
+/**
+ * Well-known files that are created by the operating system or by the archive
+ * tool, never by the game. Naming them turns a wall of digests into an
+ * actionable report.
+ *
+ * @type {{ pattern: RegExp; reason: string }[]}
+ */
+const KNOWN_NOISE = [
+  { pattern: /(^|\/)Thumbs\.db$/i, reason: 'Windows thumbnail cache' },
+  { pattern: /(^|\/)desktop\.ini$/i, reason: 'Windows folder settings' },
+  { pattern: /(^|\/)\.DS_Store$/, reason: 'macOS folder settings' },
+  { pattern: /(^|\/)\._/, reason: 'macOS resource fork' },
+  { pattern: /(^|\/)\.git(\/|$)/, reason: 'version control metadata' },
+];
+
+/**
+ * @param {string} file Path relative to `config.assetsDir`, POSIX style.
+ * @returns {string} Human readable explanation for a rejected file.
+ */
+function describeIgnored(file) {
+  for (const { pattern, reason } of KNOWN_NOISE) {
+    if (pattern.test(file)) return reason;
+  }
+
+  return 'not part of the reference build';
+}
+
+/**
+ * @param {number} bytes
+ * @returns {string} `1234` -> `1.2 KB`.
+ */
+function formatBytes(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+
+  const units = ['KB', 'MB', 'GB'];
+  let value = bytes / 1024;
+  let unit = 0;
+
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+
+  return `${value.toFixed(1)} ${units[unit]}`;
+}
+
+/**
  * @typedef {object} DumpVerification
  * @property {number} total Number of source files inspected.
  * @property {number} accepted Files whose hash is part of the allow-list.
  * @property {number} expected Number of hashes in `hashes.js`.
- * @property {string[]} ignored Source files with an unknown hash.
+ * @property {IgnoredFile[]} ignored Source files with an unknown hash.
  * @property {string[]} missing Hashes from `hashes.js` that were never seen.
  */
 
@@ -42,7 +96,7 @@ import { hashFile } from './hash.js';
 export async function verifyDump(config) {
   const allowed = new Set(gameFileHashes);
   const used = new Set();
-  /** @type {string[]} */
+  /** @type {IgnoredFile[]} */
   const ignored = [];
 
   // Validate the extracted game files, not `dump/assets/`: text formats are
@@ -59,23 +113,32 @@ export async function verifyDump(config) {
 
     // Drop the foreign file from the source so no builder ever sees it. This
     // keeps both `dump/assets/` and `dump/data/` free of unknown files.
+    const { size } = await stat(file);
     await unlink(file);
-    ignored.push(toPosixRelative(config.assetsDir, file));
+
+    const relative = toPosixRelative(config.assetsDir, file);
+    ignored.push({ file: relative, hash: digest, size, reason: describeIgnored(relative) });
   }
 
-  const missing = [...allowed].filter((digest) => !used.has(digest));
+  const missing = [...allowed].filter((digest) => !used.has(digest)).sort();
 
   return {
     total: files.length,
     accepted: used.size,
     expected: allowed.size,
-    ignored,
+    ignored: ignored.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0)),
     missing,
   };
 }
 
 /**
  * Prints the result of {@link verifyDump}.
+ *
+ * The report is intentionally verbose: it is the only place that explains why a
+ * file was dropped, so every rejected path is printed with its digest, size and
+ * the reason it does not belong to the reference build. The hashes that the
+ * reference build ships but this installation does not are listed too, so a
+ * missing file is as debuggable as an unexpected one.
  *
  * @param {DumpVerification} report
  * @returns {void}
@@ -92,9 +155,28 @@ export function reportDumpVerification(report) {
     blogger.log(
       `  ${style.yellow(symbols.warning)} ${report.ignored.length} of ${report.total} file(s) ignored (unknown hash):`,
     );
-    for (const file of report.ignored) {
-      blogger.log(`      ${style.gray(file)}`);
+
+    const width = Math.max(...report.ignored.map((entry) => entry.file.length));
+
+    for (const entry of report.ignored) {
+      blogger.log(
+        `      ${style.white(entry.file.padEnd(width))}  ` +
+          `${style.gray(`sha256:${entry.hash}`)}  ` +
+          `${style.gray(formatBytes(entry.size).padStart(9))}  ` +
+          `${style.gray(entry.reason)}`,
+      );
     }
+
+    // Group the reasons so a wall of files still reads as a summary.
+    /** @type {Map<string, number>} */
+    const reasons = new Map();
+    for (const entry of report.ignored) {
+      reasons.set(entry.reason, (reasons.get(entry.reason) ?? 0) + 1);
+    }
+
+    const summary = [...reasons].map(([reason, count]) => `${count} × ${reason}`).join(', ');
+
+    blogger.log(`      ${style.gray(`${symbols.arrow} ${summary}`)}`);
   }
 
   // 2. The reference list is the Reflexive build. Other distributions ship a subset of those files, so a missing hash is expected
@@ -105,8 +187,12 @@ export function reportDumpVerification(report) {
     );
   } else {
     blogger.log(
-      `  ${style.gray(symbols.info)} ${report.missing.length} known hash(es) not shipped by this version`,
+      `  ${style.gray(symbols.info)} ${report.missing.length} known hash(es) not shipped by this version:`,
     );
+
+    for (const digest of report.missing) {
+      blogger.log(`      ${style.gray(digest)}`);
+    }
   }
 }
 

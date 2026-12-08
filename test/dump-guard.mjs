@@ -147,8 +147,38 @@ export async function run() {
 
       check('counts the file', report.total === 1, failures);
       check('nothing accepted', report.accepted === 0, failures);
-      check('reports the file', report.ignored.includes('foreign.bin'), failures);
+      check(
+        'reports the file',
+        report.ignored.some((e) => e.file === 'foreign.bin'),
+        failures,
+      );
       check('deletes the file', !existsSync(join(config.assetsDir, 'foreign.bin')), failures);
+    },
+    failures,
+  );
+
+  await step(
+    'verifyDump: ignored entries carry hash, size and reason',
+    async () => {
+      const config = sandbox({
+        'Resources/Interface/HelpMenu/Thumbs.db': 'thumbs',
+        'Resources/Editor.Tutorial.txt': 'tutorial',
+      });
+      const report = await verifyDump(config);
+
+      const thumbs = report.ignored.find((e) => e.file.endsWith('Thumbs.db'));
+      const tutorial = report.ignored.find((e) => e.file.endsWith('Editor.Tutorial.txt'));
+
+      check('reports both files', report.ignored.length === 2, failures);
+      check('keeps the digest', /^[0-9a-f]{64}$/.test(thumbs?.hash ?? ''), failures);
+      check('keeps the size', thumbs?.size === 'thumbs'.length, failures);
+      check('names the thumbnail cache', thumbs?.reason === 'Windows thumbnail cache', failures);
+      check(
+        'falls back to a generic reason',
+        tutorial?.reason === 'not part of the reference build',
+        failures,
+      );
+      check('sorts by path', report.ignored[0].file === 'Resources/Editor.Tutorial.txt', failures);
     },
     failures,
   );
@@ -182,8 +212,16 @@ export async function run() {
       const report = await verifyDump(config);
 
       check('sees both files', report.total === 2, failures);
-      check('reports the nested path', report.ignored.includes('a/b/c/deep.bin'), failures);
-      check('reports the top-level path', report.ignored.includes('top.bin'), failures);
+      check(
+        'reports the nested path',
+        report.ignored.some((e) => e.file === 'a/b/c/deep.bin'),
+        failures,
+      );
+      check(
+        'reports the top-level path',
+        report.ignored.some((e) => e.file === 'top.bin'),
+        failures,
+      );
     },
     failures,
   );
@@ -250,7 +288,7 @@ export async function run() {
 
       check(
         'rejects the corrupted file',
-        report.ignored.includes('Resources/Corrupted.GameFile'),
+        report.ignored.some((e) => e.file === 'Resources/Corrupted.GameFile'),
         failures,
       );
       check('deletes the corrupted file', !existsSync(target), failures);
