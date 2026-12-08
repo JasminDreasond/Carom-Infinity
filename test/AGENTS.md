@@ -68,11 +68,11 @@ Exhaustive check of every safety net in the dump pipeline. Each case builds a
 throw-away tree under `temp/` and never touches the real `extracted/` or
 `dump/`:
 
-| Group                  | Cases                                                                                                                                                                                                                                                 |
-| :--------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `verifyDump()`         | unknown file rejected **and deleted**, empty file handled, nested folders walked, empty tree does not throw, `missing` lists every unused hash, a real game file is accepted, a corrupted real file is rejected, mixed tree keeps only the known file |
-| `assertDumpComplete()` | rejects a dump with no match, wipes `dump/` **and** `extracted/`, accepts a partial dump, accepts a complete dump                                                                                                                                     |
-| `writeHashManifest()`  | hashes every extracted file, records path + size, never hashes `dump/data/`                                                                                                                                                                           |
+| Group                  | Cases                                                                                                                                                                                                                                                                                             |
+| :--------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `verifyDump()`         | unknown file rejected **and deleted**, ignored entries carry hash + size + reason, empty file handled, nested folders walked, empty tree does not throw, `missing` lists every unused hash, a real game file is accepted, a corrupted real file is rejected, mixed tree keeps only the known file |
+| `assertDumpComplete()` | rejects a dump with no match, wipes `dump/` **and** `extracted/`, accepts a partial dump, accepts a complete dump                                                                                                                                                                                 |
+| `writeHashManifest()`  | hashes every extracted file, records path + size, never hashes `dump/data/`                                                                                                                                                                                                                       |
 
 When `extracted/assets` is present it copies a real game file into the sandbox
 to exercise the happy path and corrupts a copy to prove the digest check works.

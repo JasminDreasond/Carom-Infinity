@@ -53,11 +53,14 @@ CClassName
 - [`dump-guard.js`](dump-guard.js) — enforces the allow-list in
   [`../hashes.js`](../hashes.js) **before** the builders run. `verifyDump()`
   hashes every extracted file and deletes the ones whose digest is unknown, so
-  neither `dump/assets/` nor `dump/data/` ever sees a foreign file.
-  `reportDumpVerification()` prints the summary and `assertDumpComplete()` wipes
-  `dump/` and `extracted/` only when **nothing** matched (the reference list is
-  the Reflexive build; and other distributions ship a subset and
-  are accepted).
+  neither `dump/assets/` nor `dump/data/` ever sees a foreign file. Every
+  rejected file is reported as `{ file, hash, size, reason }`, so the report can
+  name the path, the full digest, the size and why it was dropped.
+  `reportDumpVerification()` prints one line per rejected file (plus a
+  per-reason count) and lists every reference digest the installation did not
+  ship, one per line. `assertDumpComplete()` wipes `dump/` and `extracted/`
+  only when **nothing** matched (the reference list is the Reflexive build; and
+  other distributions ship a subset and are accepted).
 - [`fs-utils.js`](fs-utils.js) — `walkFiles`, `fileExists`, `toPosixRelative`,
   `stripExtension`.
 
