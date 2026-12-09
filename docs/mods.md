@@ -123,5 +123,17 @@ A mod is stored as text, so `12` is still the string `"12"`. The command runs
 the same `coerceTree()` the builders use before checking, which is what makes a
 mod and a `dump/data` entry directly comparable.
 
+The report lists how many documents of each interface were validated:
+
+```
+  Background         8
+  BrickStyle         250
+  FrameOverlay       1
+  ParticleGenerator  1
+  PowerUp            50
+  ReflexiveObject    789
+✔ 1 mod(s), 1099 document(s) match src/types.
+```
+
 The command exits with a non-zero status as soon as one document fails, so it
 can gate a release in CI.

@@ -12,6 +12,7 @@ import {
   logInfo,
   logStep,
   logSummary,
+  logWarn,
   style,
   symbols,
 } from '../logger.js';
@@ -35,6 +36,7 @@ import { buildMisc } from './json/misc.js';
 import { buildScc } from './json/scc.js';
 import { createDocumentBuilders } from './json/documents.js';
 import { writeManifestIndex, writeManifestTree } from './utils/tree.js';
+import { checkTypes, groupDumpByType, typeCoverage } from './utils/typecheck.js';
 import { zipDirectory } from './zip/archive.js';
 import { reportValidation } from './utils/validate.js';
 import { assertDumpComplete, reportDumpVerification, verifyDump } from './utils/dump-guard.js';
@@ -219,6 +221,7 @@ async function runBuild(cli) {
 
   logDivider();
   await reportValidation(config);
+  reportTypes(config);
 
   if (config.isProduction) {
     await finalizeProduction(config);
@@ -235,6 +238,82 @@ async function runBuild(cli) {
     `${style.gray('tasks')}  ${selected.length}   ${style.gray('out')}  ${destination}`,
   ]);
 }
+
+/**
+ * Type-checks every document the builders just wrote against `src/types/` and
+ * prints how many files of each interface were validated.
+ *
+ * The check is the same one `mods check` runs, so a document is validated the
+ * same way whether it came from the installation or from a community archive.
+ *
+ * @param {import('./config.js').BuildConfig} config
+ * @returns {void}
+ * @throws {Error} When a document does not match its interface.
+ */
+function reportTypes(config) {
+  const groups = groupDumpByType(config.dataDir);
+
+  if (groups.length === 0) return;
+
+  const result = checkTypes(groups, {
+    outDir: join(config.dumpDir, '.typecheck'),
+    typesDir: join(config.root, 'src/types'),
+    cwd: config.root,
+  });
+
+  if (result.errors.length > 0) {
+    for (const line of result.errors) {
+      blogger.error(`  ${style.red(symbols.error)} ${style.red(line)}`);
+    }
+    throw new Error(`${result.errors.length} type error(s) in dump/data.`);
+  }
+
+  const width = Math.max(...result.groups.map((group) => group.type.length));
+
+  blogger.log(style.bold(style.cyan('Types')));
+  for (const group of result.groups) {
+    blogger.log(`  ${style.gray(group.type.padEnd(width))}  ${style.white(String(group.count))}`);
+  }
+  blogger.log(
+    `  ${style.green(symbols.success)} ${result.files} document(s) match ${style.gray('src/types')}`,
+  );
+
+  reportTypeCoverage(result.groups.map((group) => group.type));
+}
+
+/**
+ * Reports whether every interface in `src/types` was exercised at least once.
+ *
+ * A green type check only proves that the documents the build wrote are valid;
+ * it says nothing about the interfaces no builder produced. This is the only
+ * place that answers "did we actually test every type?".
+ *
+ * A missing interface is a warning, not an error: the retail game ships a
+ * different subset of the files depending on the edition (the `.scc` indexes
+ * are the usual casualty), and a build that only handles what it was given is
+ * still correct.
+ *
+ * @param {string[]} types Interfaces that were exercised.
+ * @returns {void}
+ */
+function reportTypeCoverage(types) {
+  const { covered, missing } = typeCoverage(types);
+
+  if (missing.length === 0) {
+    blogger.log(
+      `  ${style.green(symbols.success)} All ${covered.length} interface(s) were exercised`,
+    );
+    return;
+  }
+
+  logWarn(
+    `${missing.length} of ${covered.length + missing.length} interface(s) were not exercised: ` +
+      style.gray(missing.join(', ')),
+  );
+}
+
+/**
+ * Packs the whole `dump/` folder into a single ZIP archive and removes the
 
 /**
  * Packs the whole `dump/` folder into a single ZIP archive and removes the

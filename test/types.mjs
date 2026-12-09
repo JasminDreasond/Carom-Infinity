@@ -10,34 +10,20 @@
  *   with `mods extract --editable` into `temp/types-mods/` and the resulting
  *   Reflexive documents are checked too.
  *
- * A mod is stored as text, so its numbers are still strings. Before checking it
- * the script runs the same `coerceTree()` the builders use, which is what makes
- * a mod and a `dump/data` entry directly comparable.
- *
- * For every folder we emit a `.ts` module that imports each JSON file and
- * assigns it to the interface that is supposed to describe it. `tsc` then does
- * the verification, so a field that changes type (or a folder without an
- * interface) fails the suite.
- *
- * The generated modules live in `temp/types/` and are thrown away on every run.
+ * Both go through the same engine the build uses (`src/builders/utils/typecheck.js`),
+ * so a document is validated the same way whether it came from the installation
+ * or from a community archive.
  *
  * @module test/types
  */
-import { execFileSync } from 'node:child_process';
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { resolveConfig } from '../src/builders/config.js';
 import { extractMod, findMods } from '../src/builders/mods/mods.js';
 import { groupByType } from '../src/builders/mods/typecheck.js';
+import { checkTypes, groupDumpByType } from '../src/builders/utils/typecheck.js';
 import { c, glyph, printField, printResult, printSection } from './lib/report.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -46,93 +32,8 @@ const OUT = join(ROOT, 'temp/types');
 const MODS_OUT = join(ROOT, 'temp/types-mods');
 
 /**
- * Folder under `dump/data/` -> TypeScript type of one entry.
- *
- * `null` means the folder mixes shapes and is checked by hand below.
- *
- * @type {Record<string, string | null>}
- */
-const TYPES = {
-  achievements: 'Achievement',
-  audio: 'AssetUrl',
-  audio_groups: 'AudioGroup',
-  backgrounds: 'Background',
-  brick_styles: 'BrickStyle',
-  fonts: 'ReflexiveDocument | AssetUrl',
-  game_types: 'GameType',
-  levels: null,
-  mascot_animations: 'MascotAnimation',
-  misc: null,
-  modules: 'ModuleInfo',
-  movies: 'AssetUrl',
-  overlays: 'FrameOverlay',
-  particle_systems: 'ParticleSystem',
-  particles: 'ParticleGenerator',
-  powerups: 'PowerUp',
-  scc: 'SccManifestEntry',
-  ship_controls: 'ShipControl',
-  ships: 'Ship',
-  sprites: 'SpriteEntry',
-  textures: 'Texture',
-  tutorials: 'Tutorial',
-  ui_options: 'ReflexiveObject',
-  window_skins: 'WindowSkin',
-};
-
-/**
- * @param {string} dir
- * @param {string[]} [out]
- * @returns {string[]}
- */
-function walkJson(dir, out = []) {
-  let entries;
-  try {
-    entries = readdirSync(dir, { withFileTypes: true });
-  } catch {
-    return out;
-  }
-
-  for (const entry of entries) {
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) walkJson(full, out);
-    else if (entry.name.endsWith('.json')) out.push(full);
-  }
-
-  return out;
-}
-
-/**
- * @param {string} value
- * @returns {string}
- */
-function quote(value) {
-  return JSON.stringify(value);
-}
-
-/**
- * Returns the TypeScript type of an editable mod entry, or `undefined` when the
- * file is not a Reflexive document (a copied binary, for example).
- *
- * @param {string} name Path of the file, relative to the extraction root.
- * @returns {string | undefined}
- */
-export function modTypeOf(name) {
-  if (!name.toLowerCase().endsWith('.json')) return undefined;
-
-  const withoutJson = name.slice(0, -'.json'.length).toLowerCase();
-  const suffixes = Object.keys(MOD_TYPES).sort((a, b) => b.length - a.length);
-  const suffix = suffixes.find((candidate) => withoutJson.endsWith(candidate));
-
-  return suffix === undefined ? undefined : MOD_TYPES[suffix];
-}
-
-/**
  * Unpacks every `.red` of the installation into `MODS_OUT` and returns the
  * files grouped by TypeScript type.
- *
- * A mod is stored as text, so `12` is still the string `"12"`. The document is
- * run through the same `coerceTree()` the builders use before it is written
- * back, which is what makes a mod and a `dump/data` entry comparable.
  *
  * @returns {Promise<{ groups: Map<string, string[]>; archives: number }>}
  */
@@ -178,59 +79,6 @@ async function extractMods() {
 }
 
 /**
- * Writes one `.ts` module per group and returns the number of assertions.
- *
- * @param {string} name File name (without extension) of the module to write.
- * @param {Map<string, string[]>} groups TypeScript type -> JSON files.
- * @returns {number}
- */
-function writeModules(name, groups) {
-  let assertions = 0;
-
-  for (const [type, files] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
-    if (files.length === 0) continue;
-
-    const lines = [
-      '// Generated by test/types.mjs — do not edit.',
-      `// ${files.length} file(s) -> ${type}`,
-      '',
-      // `resolveJsonModule` widens every literal, so `"type": "sequence"`
-      // arrives as `string`. `Widen` puts the literals back so the rest of the
-      // interface is still checked field by field.
-      'type Widen<T> = T extends string',
-      '  ? string',
-      '  : T extends readonly (infer U)[]',
-      '    ? Widen<U>[]',
-      '    : T extends object',
-      '      ? { [K in keyof T]: Widen<T[K]> }',
-      '      : T;',
-      '',
-    ];
-
-    files.forEach((file, index) => {
-      const specifier = relative(OUT, file).split('\\').join('/');
-      lines.push(`import entry${index} from ${quote(`./${specifier}`)} with { type: 'json' };`);
-    });
-
-    lines.push('');
-
-    files.forEach((file, index) => {
-      const label = relative(OUT, file).split('\\').join('/');
-      lines.push(`const value${index}: Widen<${type}> = entry${index};`);
-      lines.push(`void value${index}; // ${label}`);
-    });
-
-    lines.push('');
-
-    const slug = type.replace(/[^A-Za-z0-9]+/g, '-');
-    writeFileSync(join(OUT, `${name}-${slug}.ts`), lines.join('\n'), 'utf8');
-    assertions += files.length;
-  }
-
-  return assertions;
-}
-
-/**
  * @typedef {object} TypeCheckOptions
  * @property {boolean} [mods] Also check every `.red` archive of the installation.
  * @property {string[]} [only] Only check the folders whose name is listed here.
@@ -257,32 +105,20 @@ export async function run(options = {}) {
 
   /** @type {string[]} */
   const failures = [];
-  let assertions = 0;
 
   // ----- dump/data ---------------------------------------------------------
-  const folders = readdirSync(DATA, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort();
+  const dumpGroups = groupDumpByType(DATA).filter((group) => wanted(group.label));
+  let assertions = 0;
 
-  for (const folder of folders) {
-    const type = TYPES[folder];
+  if (dumpGroups.length > 0) {
+    const result = checkTypes(dumpGroups, {
+      outDir: join(OUT, 'dump'),
+      typesDir: join(ROOT, 'src/types'),
+      cwd: ROOT,
+    });
 
-    if (type === undefined) {
-      failures.push(`dump/data/${folder} has no entry in test/types.mjs`);
-      continue;
-    }
-
-    if (!wanted(folder)) continue;
-
-    // `levels` and `misc` mix several shapes in one folder, so they are checked
-    // against their own union instead of a single interface.
-    if (type === null) continue;
-
-    const files = walkJson(join(DATA, folder)).sort();
-    if (files.length === 0) continue;
-
-    assertions += writeModules(folder, new Map([[type, files]]));
+    assertions += result.files;
+    failures.push(...result.errors);
   }
 
   // ----- .red mods (opt-in) ------------------------------------------------
@@ -291,50 +127,20 @@ export async function run(options = {}) {
     const { groups, archives } = await extractMods();
     modArchives = archives;
 
-    for (const [type, files] of groups) {
-      if (!wanted(type)) continue;
-      assertions += writeModules(`mods-${type}`, new Map([[type, files]]));
-    }
-  }
+    const modGroups = [...groups]
+      .filter(([type]) => wanted(type))
+      .map(([type, files]) => ({ label: `mods-${type}`, type, files }));
 
-  writeFileSync(
-    join(OUT, 'tsconfig.json'),
-    `${JSON.stringify(
-      {
-        compilerOptions: {
-          target: 'ESNext',
-          module: 'NodeNext',
-          moduleResolution: 'NodeNext',
-          strict: true,
-          noEmit: true,
-          skipLibCheck: true,
-          resolveJsonModule: true,
-          allowSyntheticDefaultImports: true,
-          types: ['node'],
-        },
-        include: [
-          join(ROOT, 'src/types/**/*.d.ts').split('\\').join('/'),
-          './*.ts',
-        ],
-      },
-      null,
-      2,
-    )}\n`,
-    'utf8',
-  );
+    if (modGroups.length > 0) {
+      const result = checkTypes(modGroups, {
+        outDir: join(OUT, 'mods'),
+        typesDir: join(ROOT, 'src/types'),
+        cwd: ROOT,
+      });
 
-  try {
-    execFileSync('npx', ['tsc', '--noEmit', '-p', join(OUT, 'tsconfig.json')], {
-      cwd: ROOT,
-      stdio: 'pipe',
-      encoding: 'utf8',
-    });
-  } catch (error) {
-    const output = /** @type {any} */ (error).stdout ?? String(error);
-    for (const line of String(output).trim().split('\n').slice(0, 40)) {
-      console.log(`  ${c.red(glyph.fail)} ${c.red(line)}`);
+      assertions += result.files;
+      failures.push(...result.errors);
     }
-    failures.push('tsc reported type errors');
   }
 
   for (const failure of failures) {
@@ -342,7 +148,7 @@ export async function run(options = {}) {
   }
 
   const elapsed = performance.now() - started;
-  printField('folders', `${Object.keys(TYPES).length} mapped`);
+  printField('folders', `${dumpGroups.length} mapped`);
   if (options.mods === true) {
     printField('mods', `${modArchives} archive(s) unpacked`);
   }

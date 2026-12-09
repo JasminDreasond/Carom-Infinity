@@ -235,6 +235,8 @@ async function checkModsCommand(cli) {
 
   /** @type {string[]} */
   const failures = [];
+  /** @type {Map<string, number>} */
+  const counts = new Map();
   let checked = 0;
   let files = 0;
 
@@ -259,6 +261,10 @@ async function checkModsCommand(cli) {
       checked += 1;
       files += result.files;
 
+      for (const group of result.groups) {
+        counts.set(group.type, (counts.get(group.type) ?? 0) + group.count);
+      }
+
       for (const line of result.errors) {
         failures.push(`${basename(archive)}: ${line}`);
       }
@@ -275,8 +281,27 @@ async function checkModsCommand(cli) {
     throw new Error(`${failures.length} type error(s) in ${checked} mod(s).`);
   }
 
+  reportTypeCounts(counts);
+
   mlogger.log(
     `${style.green(symbols.success)} ${style.bold(String(checked))} mod(s), ` +
       `${style.bold(String(files))} document(s) match src/types.`,
   );
+}
+
+/**
+ * Prints how many documents of each interface were validated.
+ *
+ * @param {Map<string, number>} counts TypeScript type -> number of documents.
+ * @returns {void}
+ */
+function reportTypeCounts(counts) {
+  if (counts.size === 0) return;
+
+  const rows = [...counts].sort(([a], [b]) => a.localeCompare(b));
+  const width = Math.max(...rows.map(([type]) => type.length));
+
+  for (const [type, count] of rows) {
+    mlogger.log(`  ${style.gray(type.padEnd(width))}  ${style.white(String(count))}`);
+  }
 }
