@@ -1,6 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join, relative } from 'node:path';
 
 /**
  * Type-checks a tree of JSON files against the ambient interfaces in
@@ -94,6 +96,8 @@ export const EXPECTED_TYPES = Object.freeze([
   'ParticleSystem',
   'PowerUp',
   'Record<string, Quest>',
+  // `data/fonts/` mixes the `CFont` documents with the copied TTF URLs.
+  'ReflexiveDocument | AssetUrl',
   'SccManifestEntry',
   'Ship',
   'ShipControl',
@@ -256,7 +260,9 @@ function writeModules(outDir, groups) {
 
     files.forEach((file, index) => {
       const specifier = relative(outDir, file).split('\\').join('/');
-      lines.push(`import entry${index} from ${JSON.stringify(`./${specifier}`)} with { type: 'json' };`);
+      lines.push(
+        `import entry${index} from ${JSON.stringify(`./${specifier}`)} with { type: 'json' };`,
+      );
     });
 
     lines.push('');
@@ -275,79 +281,119 @@ function writeModules(outDir, groups) {
 }
 
 /**
+ * Resolves the `tsc` entry point of the local TypeScript installation.
+ *
+ * The build must not depend on `npx` (it can reach the network) nor on a global
+ * `tsc`, so the binary that ships with the `typescript` dependency is used.
+ *
+ * @param {string} cwd Project root, used to resolve `node_modules`.
+ * @returns {{ command: string; args: string[] }}
+ */
+function resolveTsc(cwd) {
+  try {
+    const require = createRequire(join(cwd, 'package.json'));
+    // `typescript/bin/tsc` is not an exported subpath, so the binary is
+    // derived from the package location instead of being resolved directly.
+    const manifest = require.resolve('typescript/package.json');
+    const binary = join(dirname(manifest), 'bin', 'tsc');
+
+    if (existsSync(binary)) return { command: process.execPath, args: [binary] };
+  } catch {
+    // Fall through to the PATH lookup below.
+  }
+
+  return { command: 'tsc', args: [] };
+}
+
+/**
  * Type-checks every group against `src/types/`.
  *
+ * The generated modules are written to `options.outDir` when it is given and to
+ * a throw-away folder under the OS temp directory otherwise. The scratch folder
+ * must never live inside `dump/`: the production build zips that folder into
+ * `r-dump.dat` and hashes every file it contains.
+ *
  * @param {TypeGroup[]} groups
- * @param {{ outDir: string; typesDir: string; cwd: string }} options
+ * @param {{ outDir?: string; typesDir: string; cwd: string }} options
  *   `outDir` receives the generated modules, `typesDir` is the `src/types`
  *   folder and `cwd` is where `tsc` runs.
  * @returns {TypeCheckResult}
  */
 export function checkTypes(groups, options) {
-  rmSync(options.outDir, { recursive: true, force: true });
-  mkdirSync(options.outDir, { recursive: true });
+  const outDir = options.outDir ?? mkdtempSync(join(tmpdir(), 'carom-typecheck-'));
 
-  writeModules(options.outDir, groups);
-
-  // The generated folder lives outside the project, so it needs its own module
-  // type: without it `tsc` treats the files as CommonJS and rejects the JSON
-  // import attributes.
-  writeFileSync(
-    join(options.outDir, 'package.json'),
-    `${JSON.stringify({ type: 'module' }, null, 2)}\n`,
-    'utf8',
-  );
-
-  writeFileSync(
-    join(options.outDir, 'tsconfig.json'),
-    `${JSON.stringify(
-      {
-        compilerOptions: {
-          target: 'ESNext',
-          module: 'NodeNext',
-          moduleResolution: 'NodeNext',
-          strict: true,
-          noEmit: true,
-          skipLibCheck: true,
-          resolveJsonModule: true,
-          allowSyntheticDefaultImports: true,
-          // The generated modules only import JSON, so they need no ambient
-          // types. Leaving `types` empty also keeps `tsc` from looking for
-          // `@types/node` next to the throw-away `tsconfig.json`.
-          types: [],
-        },
-        include: [join(options.typesDir, '**/*.d.ts').split('\\').join('/'), './*.ts'],
-      },
-      null,
-      2,
-    )}\n`,
-    'utf8',
-  );
-
-  /** @type {string[]} */
-  let errors = [];
+  rmSync(outDir, { recursive: true, force: true });
+  mkdirSync(outDir, { recursive: true });
 
   try {
-    execFileSync('npx', ['tsc', '--noEmit', '-p', join(options.outDir, 'tsconfig.json')], {
-      cwd: options.cwd,
-      stdio: 'pipe',
-      encoding: 'utf8',
-    });
-  } catch (error) {
-    const output = /** @type {any} */ (error).stdout ?? String(error);
-    errors = String(output)
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0);
+    writeModules(outDir, groups);
+
+    // The generated folder lives outside the project, so it needs its own module
+    // type: without it `tsc` treats the files as CommonJS and rejects the JSON
+    // import attributes.
+    writeFileSync(
+      join(outDir, 'package.json'),
+      `${JSON.stringify({ type: 'module' }, null, 2)}\n`,
+      'utf8',
+    );
+
+    writeFileSync(
+      join(outDir, 'tsconfig.json'),
+      `${JSON.stringify(
+        {
+          compilerOptions: {
+            target: 'ESNext',
+            module: 'NodeNext',
+            moduleResolution: 'NodeNext',
+            strict: true,
+            noEmit: true,
+            skipLibCheck: true,
+            resolveJsonModule: true,
+            allowSyntheticDefaultImports: true,
+            // The generated modules only import JSON, so they need no ambient
+            // types. Leaving `types` empty also keeps `tsc` from looking for
+            // `@types/node` next to the throw-away `tsconfig.json`.
+            types: [],
+          },
+          include: [join(options.typesDir, '**/*.d.ts').split('\\').join('/'), './*.ts'],
+        },
+        null,
+        2,
+      )}\n`,
+      'utf8',
+    );
+
+    /** @type {string[]} */
+    let errors = [];
+
+    try {
+      const tsc = resolveTsc(options.cwd);
+
+      execFileSync(tsc.command, [...tsc.args, '--noEmit', '-p', join(outDir, 'tsconfig.json')], {
+        cwd: options.cwd,
+        stdio: 'pipe',
+        encoding: 'utf8',
+      });
+    } catch (error) {
+      const output = /** @type {any} */ (error).stdout ?? String(error);
+      errors = String(output)
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0);
+    }
+
+    const results = groups
+      .map(({ label, type, files }) => ({ label, type, count: files.length }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+
+    return {
+      files: results.reduce((total, group) => total + group.count, 0),
+      groups: results,
+      errors,
+    };
+  } finally {
+    // The generated modules are an implementation detail; keeping them around
+    // would leak `.ts` files into the dump (and into the production archive).
+    rmSync(outDir, { recursive: true, force: true });
   }
-
-  const results = groups
-    .map(({ label, type, files }) => ({ label, type, count: files.length }))
-    .sort((a, b) => a.label.localeCompare(b.label));
-
-  return {
-    files: results.reduce((total, group) => total + group.count, 0),
-    groups: results,
-    errors,
-  };
 }

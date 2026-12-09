@@ -255,8 +255,10 @@ function reportTypes(config) {
 
   if (groups.length === 0) return;
 
+  // No `outDir`: the generated modules are scratch files, so `checkTypes()`
+  // keeps them in the OS temp folder. Writing them under `dump/` would make
+  // them part of the hash manifest and of the production archive.
   const result = checkTypes(groups, {
-    outDir: join(config.dumpDir, '.typecheck'),
     typesDir: join(config.root, 'src/types'),
     cwd: config.root,
   });

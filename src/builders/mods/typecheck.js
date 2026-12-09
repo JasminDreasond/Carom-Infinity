@@ -110,8 +110,9 @@ export function groupByType(root) {
  * whatever the outcome.
  *
  * @param {string} root Directory that holds the editable mod.
- * @param {{ outDir: string; typesDir: string; cwd: string }} options
- *   Forwarded to {@link checkTypes}.
+ * @param {{ outDir?: string; typesDir: string; cwd: string }} options
+ *   Forwarded to {@link checkTypes}. The generated modules always go to the
+ *   temporary tree this function creates, never to `options.outDir`.
  * @returns {import('../utils/typecheck.js').TypeCheckResult}
  */
 export function validateModDirectory(root, options) {
@@ -133,9 +134,9 @@ export function validateModDirectory(root, options) {
  * The files are coerced **in place**, so `root` must be a throw-away copy.
  *
  * @param {string} root Directory that holds the extracted mod.
- * @param {{ outDir: string; typesDir: string; cwd: string }} options
- *   `outDir` receives the generated modules, `typesDir` is the `src/types`
- *   folder and `cwd` is where `tsc` runs.
+ * @param {{ outDir?: string; typesDir: string; cwd: string }} options
+ *   `outDir` receives the generated modules (a temp folder when omitted),
+ *   `typesDir` is the `src/types` folder and `cwd` is where `tsc` runs.
  * @returns {import('../utils/typecheck.js').TypeCheckResult}
  */
 export function checkModTypes(root, options) {

@@ -48,7 +48,6 @@ function stripExtension(value) {
 function validateOrThrow(dir, cli, label) {
   const root = cli.root ?? process.cwd();
   const result = validateModDirectory(dir, {
-    outDir: join(root, 'temp/mod-types'),
     typesDir: join(root, 'src/types'),
     cwd: root,
   });

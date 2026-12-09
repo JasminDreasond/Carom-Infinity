@@ -81,6 +81,13 @@ docs/                       User-facing documentation.
   git-ignored.
 - **Types are JSDoc + `tsc --noEmit`.** There is no build step for the source;
   `npm run build` runs the CLI. Type-check with `npx tsc --noEmit -p tsconfig.json`.
+- **The build type-checks its own output.** After the builders run,
+  [`src/builders/utils/typecheck.js`](src/builders/utils/typecheck.js) assigns
+  every file in `dump/data/` to the interface in `src/types/` that describes it
+  and runs `tsc` over the result. The generated modules are scratch files in the
+  OS temp dir (never inside `dump/`, which is hashed and zipped). A new builder
+  needs an entry in `DUMP_TYPES` and, if it introduces an interface, in
+  `EXPECTED_TYPES`.
 - **Match the surrounding style**: 2 spaces, single quotes, trailing commas,
   100-col lines (see `.prettierrc.json`). Run `npm run prettier` before committing.
 

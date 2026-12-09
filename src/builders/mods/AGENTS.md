@@ -5,11 +5,12 @@ own assets. This folder implements the `mods` sub-command.
 
 ## Files
 
-| File               | Responsibility                                                             |
-| :----------------- | :------------------------------------------------------------------------- |
-| `mods.js`          | Pure helpers: `findMods`, `readMod`, `extractMod`, `packMod`, `isZipFile`. |
-| `convert.js`       | `--editable` codec: Reflexive ⇄ JSON, name ⇄ entry mapping.                |
-| `commands/mods.js` | CLI wiring for `mods list`, `extract` and `pack`.                          |
+| File               | Responsibility                                                                      |
+| :----------------- | :---------------------------------------------------------------------------------- |
+| `mods.js`          | Pure helpers: `findMods`, `readMod`, `extractMod`, `packMod`, `isZipFile`.          |
+| `convert.js`       | `--editable` codec: Reflexive ⇄ JSON, name ⇄ entry mapping.                         |
+| `typecheck.js`     | `MOD_TYPES` (suffix -> interface) and `checkModTypes()` / `validateModDirectory()`. |
+| `commands/mods.js` | CLI wiring for `mods list`, `extract`, `pack` and `check`.                          |
 
 ## Commands
 
@@ -17,7 +18,25 @@ own assets. This folder implements the `mods` sub-command.
 carom-infinity-builder mods list [dir]        # list .red files + entry counts
 carom-infinity-builder mods extract <file>    # unpack a .red into a folder
 carom-infinity-builder mods pack <dir>        # repack a folder into a .red
+carom-infinity-builder mods check <file...>   # type-check the documents of .red files
 ```
+
+## Type checking a mod
+
+`mods check` (and `mods pack`, before it writes anything) runs every Reflexive
+document through the same engine the build uses
+([`../utils/typecheck.js`](../utils/typecheck.js)), so a mod and a `dump/data`
+entry are validated the same way:
+
+1. the archive is unpacked with `--editable` into a throw-away folder;
+2. every `*.json` is coerced with `coerceTree()` (a mod is stored as text, so
+   `12` is still `"12"`);
+3. `MOD_TYPES` maps the original extension to the interface that describes it
+   (the longest suffix wins, so `.achievement.txt` beats `.txt`);
+4. `checkTypes()` writes one `.ts` module per interface and runs `tsc`.
+
+The generated modules live in the OS temp dir and are deleted afterwards, so a
+check never writes inside the mod folder or the project.
 
 ## Editable round-trip
 

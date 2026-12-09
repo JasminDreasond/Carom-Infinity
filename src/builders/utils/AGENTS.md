@@ -65,6 +65,16 @@ CClassName
   other distributions ship a subset and are accepted).
 - [`fs-utils.js`](fs-utils.js) — `walkFiles`, `fileExists`, `toPosixRelative`,
   `stripExtension`.
+- [`typecheck.js`](typecheck.js) — the type checker shared by the build and by
+  `mods check`. `DUMP_TYPES` maps every `dump/data/<folder>/` to the interface in
+  `src/types/` that describes one entry of it; `groupDumpByType()` builds the
+  groups and `checkTypes()` writes one `.ts` module per group and runs `tsc`.
+  The generated modules are **scratch files**: they go to a `mkdtemp()` folder
+  under the OS temp dir and are deleted in a `finally`, so they are never hashed
+  into `dump/hash.json` nor packed into `r-dump.dat`. `tsc` is resolved from the
+  local `typescript` dependency (never `npx`, which can hit the network).
+  `EXPECTED_TYPES` lists every interface the build is expected to exercise, so a
+  folder that silently stops being produced is reported by `typeCoverage()`.
 
 ## The `coerce` contract
 

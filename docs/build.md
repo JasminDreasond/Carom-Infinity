@@ -371,6 +371,31 @@ of every file a valid **Reflexive** installation produces. The guard runs
 - **Items** — how many files every `dump/data/<builder>/` folder holds (one per
   entry). Files whose name starts with `_` are indexes and are not counted.
 
+### Type check
+
+Once every manifest is on disk, the whole `dump/data/` tree is type-checked
+against the ambient interfaces in [`src/types/`](../src/types/AGENTS.md):
+
+- every folder is mapped to the interface that describes one entry of it
+  (`DUMP_TYPES` in
+  [`src/builders/utils/typecheck.js`](../src/builders/utils/typecheck.js));
+- one `.ts` module per interface is generated, importing each JSON file and
+  assigning it to that interface;
+- `tsc --noEmit` runs over the result, so a field that changes type fails the
+  build instead of reaching the game.
+
+The generated modules are scratch files: they are written to a temporary folder
+under the OS temp directory and deleted before the build continues, so they are
+never hashed into `dump/hash.json` nor packed into `r-dump.dat`. `tsc` is
+resolved from the local `typescript` dependency (never from `npx`), so the check
+works offline.
+
+The same engine backs `mods check` and `mods pack`, so a document is validated
+the same way whether it came from the installation or from a community archive.
+A green check also reports which interfaces were exercised; an interface that no
+builder produced is printed as a warning (some editions ship a different subset
+of the files, so it is not an error).
+
 A clean build ends with:
 
 ```

@@ -6,39 +6,51 @@ global and picked up by `tsc --noEmit` and by editors.
 
 ## Files
 
-| File                   | Describes                                                                 |
-| :--------------------- | :------------------------------------------------------------------------ |
+| File                   | Describes                                                                                         |
+| :--------------------- | :------------------------------------------------------------------------------------------------ |
 | `reflexive.d.ts`       | `ReflexiveObject`, `ReflexiveValue`, `ReflexiveDocument`, `ReflexiveBinaryBlock` — the base tree. |
-| `level.d.ts`           | `LevelPack`, `LevelPackSummary`, `Quest`, `QuestAndLevelsResult`.         |
-| `sprite.d.ts`          | `SpriteEntry` (frame/sequence).                                           |
-| `background.d.ts`      | `Background`.                                                             |
-| `brick-style.d.ts`     | `BrickStyle`.                                                             |
-| `powerup.d.ts`         | `PowerUp`.                                                                |
-| `ship.d.ts`            | `Ship`.                                                                   |
-| `misc.d.ts`            | `MiscManifest`, `CreditLine`.                                             |
-| `scc.d.ts`             | `SccManifestEntry`, `SccEntry` (the `vssver2.scc` index).                 |
-| `asset.d.ts`           | `AssetUrl`, `AudioManifest`, `MovieManifest`, `FontManifest`.             |
+| `level.d.ts`           | `LevelPack`, `LevelPackSummary`, `Quest`, `QuestAndLevelsResult`.                                 |
+| `sprite.d.ts`          | `SpriteEntry` (frame/sequence).                                                                   |
+| `background.d.ts`      | `Background`.                                                                                     |
+| `brick-style.d.ts`     | `BrickStyle`.                                                                                     |
+| `powerup.d.ts`         | `PowerUp`.                                                                                        |
+| `ship.d.ts`            | `Ship`.                                                                                           |
+| `misc.d.ts`            | `MiscManifest`, `CreditLine`.                                                                     |
+| `scc.d.ts`             | `SccManifestEntry`, `SccEntry` (the `vssver2.scc` index).                                         |
+| `asset.d.ts`           | `AssetUrl`, `AudioManifest`, `MovieManifest`, `FontManifest`.                                     |
+| `texture.d.ts`         | `Texture` (a `CStandAloneFrame` document).                                                        |
+| `overlay.d.ts`         | `FrameOverlay` (`.foo`).                                                                          |
+| `particle.d.ts`        | `ParticleGenerator` (`.PGen`).                                                                    |
+| `particle-system.d.ts` | `ParticleSystem` (`.ParticleSystem.txt`).                                                         |
+| `window-skin.d.ts`     | `WindowSkin` (`.JWindowSkin`).                                                                    |
+| `audio-group.d.ts`     | `AudioGroup` (`.Audio.txt`).                                                                      |
+| `game-type.d.ts`       | `GameType` (`.GameType.txt`).                                                                     |
+| `tutorial.d.ts`        | `Tutorial` (`.Tutorial.txt`).                                                                     |
+| `ship-control.d.ts`    | `ShipControl` (`.ShipControlMethod.txt`).                                                         |
+| `mascot.d.ts`          | `MascotAnimation` (`.Animation.txt`).                                                             |
+| `module.d.ts`          | `ModuleInfo` (`.modinfo` / `.modDB`).                                                             |
+| `achievement.d.ts`     | `Achievement` (`.Achievement.txt`).                                                               |
 
 ### Document formats
 
 Each of these describes the `data` of one `documents.js` builder. They all
 extend `ReflexiveObject`, so unknown keys still type-check.
 
-| File                     | Interface          | Source                          |
-| :----------------------- | :----------------- | :------------------------------ |
-| `achievement.d.ts`       | `Achievement`      | `.Achievement.txt`              |
-| `audio-group.d.ts`       | `AudioGroup`       | `.Audio.txt`                    |
-| `game-type.d.ts`         | `GameType`         | `.GameType.txt`                 |
-| `mascot.d.ts`            | `MascotAnimation`  | `.Animation.txt`                |
-| `module.d.ts`            | `ModuleInfo`       | `.modinfo` / `.modDB`           |
-| `overlay.d.ts`           | `FrameOverlay`     | `.foo`                          |
-| `particle.d.ts`          | `ParticleGenerator`| `.PGen`                         |
-| `particle-system.d.ts`   | `ParticleSystem`   | `.ParticleSystem.txt`           |
-| `ship-control.d.ts`      | `ShipControl`      | `.ShipControlMethod.txt`        |
-| `texture.d.ts`           | `Texture`          | `CStandAloneFrame` `.txt`       |
-| `tutorial.d.ts`          | `Tutorial`         | `.Tutorial.txt`                 |
-| `window-skin.d.ts`       | `WindowSkin`       | `.JWindowSkin`                  |
-| `documents.d.ts`         | `DocumentTypeMap`  | Maps every `data/` folder above to its interface. |
+| File                   | Interface           | Source                                            |
+| :--------------------- | :------------------ | :------------------------------------------------ |
+| `achievement.d.ts`     | `Achievement`       | `.Achievement.txt`                                |
+| `audio-group.d.ts`     | `AudioGroup`        | `.Audio.txt`                                      |
+| `game-type.d.ts`       | `GameType`          | `.GameType.txt`                                   |
+| `mascot.d.ts`          | `MascotAnimation`   | `.Animation.txt`                                  |
+| `module.d.ts`          | `ModuleInfo`        | `.modinfo` / `.modDB`                             |
+| `overlay.d.ts`         | `FrameOverlay`      | `.foo`                                            |
+| `particle.d.ts`        | `ParticleGenerator` | `.PGen`                                           |
+| `particle-system.d.ts` | `ParticleSystem`    | `.ParticleSystem.txt`                             |
+| `ship-control.d.ts`    | `ShipControl`       | `.ShipControlMethod.txt`                          |
+| `texture.d.ts`         | `Texture`           | `CStandAloneFrame` `.txt`                         |
+| `tutorial.d.ts`        | `Tutorial`          | `.Tutorial.txt`                                   |
+| `window-skin.d.ts`     | `WindowSkin`        | `.JWindowSkin`                                    |
+| `documents.d.ts`       | `DocumentTypeMap`   | Maps every `data/` folder above to its interface. |
 
 ## Conventions
 
@@ -56,13 +68,20 @@ extend `ReflexiveObject`, so unknown keys still type-check.
 - **Never write `**/` inside a doc comment.** It closes the block; write
   `Resources/Environments` instead of a glob.
 
-## Checking
+## How the types are enforced
 
-```sh
-npx tsc --noEmit -p tsconfig.json
-```
+Two different checks use these files, and they are not the same thing:
 
-There is no emit step for the source; the types exist only for the editor and
-CI. `tsconfig.json` only includes `src`, so `test/` is **not** type-checked —
-only `src/` must be clean. Errors coming from `node_modules/tiny-essentials` are
-pre-existing and can be ignored.
+1. **`npx tsc --noEmit -p tsconfig.json`** — checks the JSDoc in `src/`.
+   `tsconfig.json` only includes `src`, so `test/` is not covered. Errors coming
+   from `node_modules/tiny-essentials` are pre-existing and can be ignored.
+2. **`npm run build` / `mods check`** — checks the _data_. Every document the
+   builders write is imported by a generated `.ts` module and assigned to the
+   interface `DUMP_TYPES` maps its folder to
+   ([`src/builders/utils/typecheck.js`](../builders/utils/typecheck.js)). A
+   folder that is not in `DUMP_TYPES` is silently skipped, so add the mapping
+   when you add a builder.
+
+When you add or rename an interface, also update `EXPECTED_TYPES` in
+`src/builders/utils/typecheck.js`: it is the list the coverage report uses to
+warn about an interface no builder produced.
