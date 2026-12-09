@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
  * split into its own file, mirroring the key path as folders:
  *
  * ```
- * dump/data/backgrounds/Environments/Alien/Alien.json
+ * dump/data/backgrounds/Environments/Alien/Alien.Background.json
  * ```
  *
  * This module is the single place that knows how a key becomes a path, so the
@@ -20,6 +20,20 @@ const INVALID_SEGMENT = /[<>:"\\|?*\u0000-\u001f]/g;
 
 /** Keep every segment well below the 255-byte limit of common filesystems. */
 const MAX_SEGMENT_LENGTH = 120;
+
+/**
+ * Returns the original extension to keep in the file name.
+ *
+ * A builder that mirrors a single format passes the extension as a string
+ * (`.Background`); a builder that mixes formats (`.Frame` and `.Sequence`, or
+ * one extension per level pack) passes a function that receives the entry.
+ *
+ * @callback ManifestExtension
+ * @param {string} key Manifest key, exactly as returned by the builder.
+ * @param {unknown} value Entry stored under `key`.
+ * @param {Record<string, unknown>} entries Every entry of the manifest.
+ * @returns {string} Extension to insert before `.json`, dot included.
+ */
 
 /**
  * Turns a single path segment into a safe file name.
@@ -45,11 +59,18 @@ export function sanitizeSegment(segment) {
 /**
  * Converts a manifest key into a unique, relative `.json` path.
  *
+ * The original extension is kept so a file in the dump can be traced back to
+ * the game file it was built from: `Environments/Alien/Alien` becomes
+ * `Environments/Alien/Alien.Background.json`.
+ *
  * @param {string} key
  * @param {Set<string>} used Paths already handed out, used to break collisions.
+ * @param {ManifestExtension | string | undefined} extension
+ * @param {unknown} value Entry stored under `key`.
+ * @param {Record<string, unknown>} entries Every entry of the manifest.
  * @returns {string} POSIX-style path, relative to the tree root.
  */
-function toRelativePath(key, used) {
+function toRelativePath(key, used, extension, value, entries) {
   const segments = key
     .split('/')
     .map((segment) => sanitizeSegment(segment))
@@ -58,11 +79,12 @@ function toRelativePath(key, used) {
   if (segments.length === 0) segments.push('_');
 
   const base = segments.join('/');
-  let relative = `${base}.json`;
+  const suffix = typeof extension === 'function' ? extension(key, value, entries) : (extension ?? '');
+  let relative = `${base}${suffix}.json`;
   let counter = 1;
 
   while (used.has(relative)) {
-    relative = `${base}~${counter}.json`;
+    relative = `${base}~${counter}${suffix}.json`;
     counter += 1;
   }
 
@@ -79,6 +101,8 @@ function toRelativePath(key, used) {
 /**
  * @typedef {object} ManifestWriteOptions
  * @property {boolean} [minify] When `true`, JSON is written without whitespace.
+ * @property {ManifestExtension | string} [extension] Original extension to keep
+ *   in the file name, so `Alien` becomes `Alien.Background.json`.
  */
 
 /**
@@ -117,7 +141,7 @@ export async function writeManifestTree(rootDir, entries, options = {}) {
   const files = {};
 
   for (const key of Object.keys(entries).sort()) {
-    const relative = toRelativePath(key, used);
+    const relative = toRelativePath(key, used, options.extension, entries[key], entries);
     const target = join(rootDir, ...relative.split('/'));
 
     await mkdir(dirname(target), { recursive: true });

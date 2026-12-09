@@ -239,5 +239,12 @@ export function createDocumentBuilders() {
     aliases: type.aliases,
     dir: type.dir,
     run: (/** @type {BuildConfig} */ config) => buildDocuments(config, type),
+    // `entry.path` keeps the original casing of the file on disk, so the JSON
+    // is written as `<name><suffix>.json` (e.g. `Brick.ParticleSystem.txt.json`).
+    extension: (/** @type {string} */ _key, /** @type {any} */ entry) => {
+      const path = typeof entry?.path === 'string' ? entry.path : '';
+      const suffix = type.suffixes.find((candidate) => path.toLowerCase().endsWith(candidate));
+      return suffix === undefined ? '' : path.slice(path.length - suffix.length);
+    },
   }));
 }

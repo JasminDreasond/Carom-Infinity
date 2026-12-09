@@ -153,6 +153,7 @@ export async function buildQuestsAndLevels(config) {
     packs.push({
       key: roundSet,
       slug: slugify(roundSet),
+      extension: extname(fullPath),
       name: basename(fullPath, extname(fullPath)),
       author: object?.Author ?? '',
       description: object?.Description ?? '',

@@ -17,6 +17,8 @@ interface LevelPackSummary {
   key: string;
   /** URL-safe identifier derived from {@link key}. */
   slug: string;
+  /** Extension of the source file (`.RicochetI`, `.Ricochet`, `.RicochetLW`). */
+  extension: string;
   /** File name without its extension. */
   name: string;
   /** Pack author, as declared by the file. */

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { mkdir, rm } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import { extname, join, relative } from 'node:path';
 
 import {
   alogger,
@@ -45,21 +45,69 @@ import { assertDumpComplete, reportDumpVerification, verifyDump } from './utils/
  * @property {string[]} aliases
  * @property {string} dir Folder (under `data/`) that receives one JSON file per entry.
  * @property {(config: import('./config.js').BuildConfig) => Promise<unknown>} run
+ * @property {import('./utils/tree.js').ManifestExtension | string} [extension]
+ *   Extension of the game file each entry was built from, so the JSON keeps it
+ *   (`Alien.Background.json`). Omit it for indexes that mirror no single file.
  */
 
 /** @type {Builder[]} */
 const BUILDERS = [
-  { name: 'sprites', aliases: [], dir: 'sprites', run: buildSprites },
-  { name: 'bricks', aliases: ['brick-styles'], dir: 'brick_styles', run: buildBrickStyles },
-  { name: 'backgrounds', aliases: [], dir: 'backgrounds', run: buildBackgrounds },
-  { name: 'powerups', aliases: [], dir: 'powerups', run: buildPowerUps },
-  { name: 'ships', aliases: [], dir: 'ships', run: buildShips },
-  { name: 'levels', aliases: ['quests'], dir: 'levels', run: buildQuestsAndLevels },
-  { name: 'audio', aliases: [], dir: 'audio', run: copyAudioAndFonts },
-  { name: 'fonts', aliases: [], dir: 'fonts', run: buildFonts },
-  { name: 'movies', aliases: ['videos'], dir: 'movies', run: buildMovies },
-  { name: 'misc', aliases: ['credits'], dir: 'misc', run: buildMisc },
-  { name: 'scc', aliases: ['source-control'], dir: 'scc', run: buildScc },
+  {
+    name: 'sprites',
+    aliases: [],
+    dir: 'sprites',
+    run: buildSprites,
+    extension: (/** @type {string} */ _key, /** @type {any} */ entry) =>
+      entry?.type === 'sequence' ? '.Sequence' : '.Frame',
+  },
+  {
+    name: 'bricks',
+    aliases: ['brick-styles'],
+    dir: 'brick_styles',
+    run: buildBrickStyles,
+    extension: '.BrickStyleSheet',
+  },
+  {
+    name: 'backgrounds',
+    aliases: [],
+    dir: 'backgrounds',
+    run: buildBackgrounds,
+    extension: '.Background',
+  },
+  { name: 'powerups', aliases: [], dir: 'powerups', run: buildPowerUps, extension: '.PowerUp' },
+  { name: 'ships', aliases: [], dir: 'ships', run: buildShips, extension: '.PlayerShipStyleSheet' },
+  {
+    name: 'levels',
+    aliases: ['quests'],
+    dir: 'levels',
+    run: buildQuestsAndLevels,
+    extension: (/** @type {string} */ _key, /** @type {any} */ entry) => {
+      // `_quests` and `_packs` are indexes, not level packs.
+      if (typeof entry?.extension === 'string') return entry.extension;
+      return _key.startsWith('_') ? '' : '.RicochetI';
+    },
+  },
+  {
+    name: 'audio',
+    aliases: [],
+    dir: 'audio',
+    run: copyAudioAndFonts,
+    // The value is the public URL, so the extension is the source one.
+    extension: (/** @type {string} */ _key, /** @type {any} */ entry) =>
+      typeof entry === 'string' ? extname(entry) : '',
+  },
+  {
+    name: 'fonts',
+    aliases: [],
+    dir: 'fonts',
+    run: buildFonts,
+    // A `.font.txt` document is an object; a copied TTF is its public URL.
+    extension: (/** @type {string} */ _key, /** @type {any} */ entry) =>
+      typeof entry === 'string' ? '.ttf' : '.font.txt',
+  },
+  { name: 'movies', aliases: ['videos'], dir: 'movies', run: buildMovies, extension: '.swf' },
+  { name: 'misc', aliases: ['credits'], dir: 'misc', run: buildMisc, extension: '.txt' },
+  { name: 'scc', aliases: ['source-control'], dir: 'scc', run: buildScc, extension: '.scc' },
   ...createDocumentBuilders(),
 ];
 
@@ -151,6 +199,7 @@ async function runBuild(cli) {
     const result = /** @type {Record<string, unknown>} */ (await builder.run(config));
     const tree = await writeManifestTree(join(config.dataDir, builder.dir), result, {
       minify: config.isProduction,
+      extension: builder.extension,
     });
     await writeManifestIndex(config.dataDir, builder.dir, tree.files, {
       minify: config.isProduction,

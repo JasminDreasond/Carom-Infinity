@@ -18,7 +18,11 @@ export async function buildSomething(config) { ... }
   The only side effects allowed are copying/decoding files into `config.outDir`
   (sprites, audio, movies, fonts).
 - **Key = output path.** A key `Environments/Alien/Alien` becomes
-  `dump/data/backgrounds/Environments/Alien/Alien.json`.
+  `dump/data/backgrounds/Environments/Alien/Alien.Background.json`: the
+  extension of the game file the entry was built from is kept before `.json`,
+  so every file in the dump can be traced back to its source. A builder that
+  mixes formats passes a function instead of a string (see
+  `Builder.extension` in [`../index.js`](../index.js)).
 - **Keep the raw tree.** Most builders just `coerceTree(parseReflexiveObjectText(
 text))` and return it untouched. Do not hand-pick fields — see the root
   `AGENTS.md` golden rules.
