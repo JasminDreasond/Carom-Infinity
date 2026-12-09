@@ -50,6 +50,7 @@ test/
   roundtrip-ricochet.mjs  decode→encode every level file and compare bytes.
   roundtrip-stats.mjs     decode→encode Stats.dat and compare the content.
   roundtrip-mods.mjs      extract --editable → pack every .red and compare entries.
+  types.mjs               Type-check every dump/data JSON against src/types/.
   run-all.mjs             Run every check and print a summary.
 ```
 
@@ -121,6 +122,29 @@ rebuild what the game expects. Whole-archive equality is reported as an extra
 signal but not enforced: the ZIP envelope (compression, extra fields) is not
 part of the game's contract.
 
+### `types.mjs`
+
+Turns `dump/data/` into a compile-time contract for `src/types/`.
+
+For every builder folder it writes a `.ts` module under `temp/types/` that
+imports each JSON file and assigns it to the interface that is supposed to
+describe it, then runs `tsc --noEmit` over the result. A field that changes type
+(or a folder without an interface) fails the suite, so the `.d.ts` files can no
+longer drift away from what the builders actually write.
+
+```
+dump/data/backgrounds/Environments/Space/Space.Background.json
+  -> const value0: Widen<Background> = entry0;
+```
+
+The `Widen<T>` helper exists because `resolveJsonModule` widens every string
+literal, so `"type": "sequence"` arrives as `string`. `Widen` puts the literals
+back, which keeps the rest of the interface checked field by field.
+
+`levels` and `misc` are mapped to `null` and skipped: they mix several shapes in
+one folder (a level pack, the `_quests` index and the `_packs` summary), so
+there is no single interface to assert against.
+
 ## Usage
 
 ```sh
@@ -131,6 +155,7 @@ node test/dump-guard.mjs
 node test/roundtrip-ricochet.mjs
 node test/roundtrip-stats.mjs
 node test/roundtrip-mods.mjs
+node test/types.mjs
 ```
 
 Pass `--no-color` to disable ANSI colors (also honours `NO_COLOR`).

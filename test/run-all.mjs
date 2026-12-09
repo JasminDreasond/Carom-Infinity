@@ -14,8 +14,9 @@ import { run as runHash } from './hash.mjs';
 import { run as runMods } from './roundtrip-mods.mjs';
 import { run as runRicochet } from './roundtrip-ricochet.mjs';
 import { run as runStats } from './roundtrip-stats.mjs';
+import { run as runTypes } from './types.mjs';
 
-const CHECKS = [runHash, runDumpGuard, runRicochet, runStats, runMods];
+const CHECKS = [runHash, runDumpGuard, runRicochet, runStats, runMods, runTypes];
 
 async function main() {
   printBanner();

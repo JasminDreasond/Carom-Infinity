@@ -25,8 +25,13 @@ interface BrickStyle extends ReflexiveObject {
   'Attracting Sequence'?: string;
   /** Sequence used for the blank power-up layer. */
   'Blank Power Up Layer'?: string;
-  /** Spaceship spawned by the brick, if any. */
-  'Bombing Spaceship To Spawn'?: ReflexiveObject;
+  /**
+   * Spaceship spawned by the brick, if any.
+   *
+   * A plain `string` names a shared spaceship definition; the object form
+   * inlines the whole spaceship in the sheet.
+   */
+  'Bombing Spaceship To Spawn'?: string | ReflexiveObject;
   /** `1` when the brick cannot be destroyed. */
   Indestructible?: number;
   /** Power-up dropped when the brick is destroyed. */
