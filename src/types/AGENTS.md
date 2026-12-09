@@ -6,18 +6,39 @@ global and picked up by `tsc --noEmit` and by editors.
 
 ## Files
 
-| File               | Describes                                                                 |
-| :----------------- | :------------------------------------------------------------------------ |
-| `reflexive.d.ts`   | `ReflexiveObject`, `ReflexiveValue`, `ReflexiveDocument`, `ReflexiveBinaryBlock` — the base tree. |
-| `level.d.ts`       | `LevelPack`, `LevelPackSummary`, `Quest`, `QuestAndLevelsResult`.         |
-| `sprite.d.ts`      | `SpriteEntry` (frame/sequence).                                           |
-| `background.d.ts`  | `Background`.                                                             |
-| `brick-style.d.ts` | `BrickStyle`.                                                             |
-| `powerup.d.ts`     | `PowerUp`.                                                                |
-| `ship.d.ts`        | `Ship`.                                                                   |
-| `misc.d.ts`        | `MiscManifest`, `CreditLine`.                                             |
-| `scc.d.ts`         | `SccManifestEntry`, `SccEntry` (the `vssver2.scc` index).                 |
-| `asset.d.ts`       | `AssetUrl`, `AudioManifest`, `MovieManifest`, `FontManifest`.             |
+| File                   | Describes                                                                 |
+| :--------------------- | :------------------------------------------------------------------------ |
+| `reflexive.d.ts`       | `ReflexiveObject`, `ReflexiveValue`, `ReflexiveDocument`, `ReflexiveBinaryBlock` — the base tree. |
+| `level.d.ts`           | `LevelPack`, `LevelPackSummary`, `Quest`, `QuestAndLevelsResult`.         |
+| `sprite.d.ts`          | `SpriteEntry` (frame/sequence).                                           |
+| `background.d.ts`      | `Background`.                                                             |
+| `brick-style.d.ts`     | `BrickStyle`.                                                             |
+| `powerup.d.ts`         | `PowerUp`.                                                                |
+| `ship.d.ts`            | `Ship`.                                                                   |
+| `misc.d.ts`            | `MiscManifest`, `CreditLine`.                                             |
+| `scc.d.ts`             | `SccManifestEntry`, `SccEntry` (the `vssver2.scc` index).                 |
+| `asset.d.ts`           | `AssetUrl`, `AudioManifest`, `MovieManifest`, `FontManifest`.             |
+
+### Document formats
+
+Each of these describes the `data` of one `documents.js` builder. They all
+extend `ReflexiveObject`, so unknown keys still type-check.
+
+| File                     | Interface          | Source                          |
+| :----------------------- | :----------------- | :------------------------------ |
+| `achievement.d.ts`       | `Achievement`      | `.Achievement.txt`              |
+| `audio-group.d.ts`       | `AudioGroup`       | `.Audio.txt`                    |
+| `game-type.d.ts`         | `GameType`         | `.GameType.txt`                 |
+| `mascot.d.ts`            | `MascotAnimation`  | `.Animation.txt`                |
+| `module.d.ts`            | `ModuleInfo`       | `.modinfo` / `.modDB`           |
+| `overlay.d.ts`           | `FrameOverlay`     | `.foo`                          |
+| `particle.d.ts`          | `ParticleGenerator`| `.PGen`                         |
+| `particle-system.d.ts`   | `ParticleSystem`   | `.ParticleSystem.txt`           |
+| `ship-control.d.ts`      | `ShipControl`      | `.ShipControlMethod.txt`        |
+| `texture.d.ts`           | `Texture`          | `CStandAloneFrame` `.txt`       |
+| `tutorial.d.ts`          | `Tutorial`         | `.Tutorial.txt`                 |
+| `window-skin.d.ts`       | `WindowSkin`       | `.JWindowSkin`                  |
+| `documents.d.ts`         | `DocumentTypeMap`  | Maps every `data/` folder above to its interface. |
 
 ## Conventions
 
@@ -32,6 +53,8 @@ global and picked up by `tsc --noEmit` and by editors.
 - **One type per JSON shape.** A builder that writes a URL string, an array or a
   wrapper object gets a named type here, so the shape is documented in one place
   instead of being repeated in the JSDoc of the builder.
+- **Never write `**/` inside a doc comment.** It closes the block; write
+  `Resources/Environments` instead of a glob.
 
 ## Checking
 

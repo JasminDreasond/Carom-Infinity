@@ -27,6 +27,10 @@ import { parseReflexiveObjectText } from '../utils/reflexive.js';
  * {@link parseReflexiveObjectText} and emitted verbatim as JSON, keyed by its
  * path relative to the `Resources/` folder.
  *
+ * The `dir` of every entry is a key of `DocumentTypeMap` (see
+ * `src/types/documents.d.ts`), so the interface that describes the JSON of a
+ * folder is one lookup away from the builder that writes it.
+ *
  * @type {DocumentType[]}
  */
 export const DOCUMENT_TYPES = [
