@@ -145,6 +145,24 @@ back, which keeps the rest of the interface checked field by field.
 one folder (a level pack, the `_quests` index and the `_packs` summary), so
 there is no single interface to assert against.
 
+#### Checking the installed mods
+
+`--mods` also unpacks every `.red` of the installation with
+`mods extract --editable` into `temp/types-mods/` and checks the documents it
+finds there. A mod is stored as text, so `12` is still the string `"12"`; the
+script runs the same `coerceTree()` the builders use before writing the module
+back, which is what makes a mod and a `dump/data` entry comparable.
+
+```sh
+node test/types.mjs                       # dump/data only
+node test/types.mjs --mods                # also every .red of the install
+node test/types.mjs --only=sprites,ships  # only these folders
+node test/types.mjs --mods --only=PowerUp # both flags combine
+```
+
+`--only` matches the `dump/data` folder name and the TypeScript type of a mod
+(`PowerUp`, `BrickStyle`, ...), so the same flag narrows both sources.
+
 ## Usage
 
 ```sh
