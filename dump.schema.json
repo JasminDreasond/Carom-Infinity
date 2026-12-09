@@ -1,0 +1,130 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/JasminDreasond/Carom-Infinity/dump.schema.json",
+  "title": "Carom Infinity dump",
+  "description": "Every JSON file written below `dump/data/`. The dump is generated from a local Ricochet Infinity installation, so the schema is intentionally permissive: it only describes the shapes the builders emit, never the game's own vocabulary.",
+  "anyOf": [
+    { "$ref": "#/definitions/spriteEntry" },
+    { "$ref": "#/definitions/documentEntry" },
+    { "$ref": "#/definitions/levelPackList" },
+    { "$ref": "#/definitions/credits" },
+    { "$ref": "#/definitions/url" },
+    { "$ref": "#/definitions/reflexiveObject" }
+  ],
+  "definitions": {
+    "scalar": {
+      "description": "A leaf value of the Reflexive text format.",
+      "type": ["string", "number", "boolean", "null"]
+    },
+    "reflexiveValue": {
+      "description": "Any node of a parsed Reflexive document.",
+      "anyOf": [
+        { "$ref": "#/definitions/scalar" },
+        { "$ref": "#/definitions/reflexiveObject" },
+        { "type": "array", "items": { "$ref": "#/definitions/reflexiveValue" } }
+      ]
+    },
+    "reflexiveObject": {
+      "description": "A parsed Reflexive document. Keys keep the original casing and order; only the values are coerced.",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/definitions/reflexiveValue" }
+    },
+    "spriteEntry": {
+      "description": "One `.Frame` or `.Sequence` decoded into `dump/data/sprites/`.",
+      "type": "object",
+      "required": ["type", "key"],
+      "properties": {
+        "type": { "enum": ["frame", "sequence"] },
+        "key": {
+          "type": "string",
+          "description": "Path relative to `Cache/`, without the extension."
+        },
+        "url": {
+          "type": ["string", "null"],
+          "description": "Public URL of the decoded PNG, or `null` when it could not be decoded."
+        },
+        "sheetW": { "type": "number", "description": "Width of the decoded PNG, in pixels." },
+        "sheetH": { "type": "number", "description": "Height of the decoded PNG, in pixels." },
+        "metadata": {
+          "$ref": "#/definitions/reflexiveObject",
+          "description": "Raw `CSequence` tree (`.Sequence` only)."
+        },
+        "hotspot": {
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Hotspot of a `.Frame` file, as `[x, y]`."
+        }
+      }
+    },
+    "documentEntry": {
+      "description": "A Reflexive document wrapped with its origin, as written by the `documents.js` builders.",
+      "type": "object",
+      "required": ["key", "class", "path", "data"],
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "Path relative to `Resources/`, without the extension."
+        },
+        "class": {
+          "type": "string",
+          "description": "Root class of the document (`CAchievement`, `CFrameOverlayOptions`, ...)."
+        },
+        "path": {
+          "type": "string",
+          "description": "Path of the source file, relative to `Resources/`."
+        },
+        "data": { "$ref": "#/definitions/reflexiveObject" }
+      }
+    },
+    "levelPackSummary": {
+      "type": "object",
+      "required": [
+        "key",
+        "slug",
+        "extension",
+        "name",
+        "author",
+        "description",
+        "roundCount",
+        "roundNames"
+      ],
+      "properties": {
+        "key": { "type": "string" },
+        "slug": { "type": "string" },
+        "extension": {
+          "type": "string",
+          "description": "Extension of the source file (`.RicochetI`, `.Ricochet`, `.RicochetLW`)."
+        },
+        "name": { "type": "string" },
+        "author": { "type": "string" },
+        "description": { "type": "string" },
+        "roundCount": { "type": "number" },
+        "roundNames": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "levelPackList": {
+      "description": "The `levels/_packs.json` index.",
+      "type": "array",
+      "items": { "$ref": "#/definitions/levelPackSummary" }
+    },
+    "creditsLine": {
+      "type": "object",
+      "required": ["type", "value"],
+      "properties": {
+        "type": { "enum": ["frame", "text"] },
+        "value": { "type": "string" }
+      }
+    },
+    "credits": {
+      "description": "`misc/credits.txt.json`.",
+      "type": "array",
+      "items": { "$ref": "#/definitions/creditsLine" }
+    },
+    "url": {
+      "description": "A public asset URL, e.g. `assets/sounds/Recall.ogg`.",
+      "type": "string"
+    }
+  }
+}

@@ -3,6 +3,22 @@
     {
       "fileMatch": ["ricochet.config.json", "ricochet.config.example.json"],
       "url": "./ricochet.config.schema.json"
+    },
+    {
+      "fileMatch": ["dump/data/**/*.json"],
+      "url": "./dump.schema.json"
     }
-  ]
+  ],
+  "files.associations": {
+    "**/dump/**/*.json": "plaintext",
+    "**/extracted/**/*.json": "plaintext"
+  },
+  "files.watcherExclude": {
+    "**/dump/**": true,
+    "**/extracted/**": true
+  },
+  "search.exclude": {
+    "**/dump": true,
+    "**/extracted": true
+  }
 }
