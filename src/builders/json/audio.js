@@ -14,7 +14,7 @@ const AUDIO_EXTENSIONS = new Set(['.ogg', '.wav']);
  * Copies the `Music/` and `Sounds/` folders into the output directory.
  *
  * @param {BuildConfig} config
- * @returns {Promise<Record<string, string>>} Map of logical audio keys to public URLs.
+ * @returns {Promise<AudioManifest>} Map of logical audio keys to public URLs.
  * @throws {TypeError} When `config` is not a valid build configuration.
  */
 export async function copyAudioAndFonts(config) {
@@ -28,7 +28,7 @@ export async function copyAudioAndFonts(config) {
     throw new TypeError('copyAudioAndFonts: "config.outDir" must be a non-empty string.');
   }
 
-  /** @type {Record<string, string>} */
+  /** @type {AudioManifest} */
   const audioManifest = {};
 
   for (const folder of ['Music', 'Sounds']) {

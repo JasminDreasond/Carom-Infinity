@@ -10,16 +10,6 @@ import { isScc, parseScc } from '../utils/scc.js';
  */
 
 /**
- * @typedef {object} SccManifestEntry
- * @property {string} path Path of the `.scc` file, relative to the assets folder.
- * @property {number} version Format version (always `1` in the retail data).
- * @property {string} signature File signature, as a `0x`-prefixed hex string.
- * @property {string} guid 12-byte GUID, as a lower-case hex string.
- * @property {string} root Source-control root the folder was built from.
- * @property {import('../utils/scc.js').SccEntry[]} entries One entry per file.
- */
-
-/**
  * Decodes every `vssver2.scc` file shipped with the game.
  *
  * These are Visual SourceSafe metadata files that the original build process

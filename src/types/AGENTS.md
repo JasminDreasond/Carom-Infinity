@@ -8,14 +8,16 @@ global and picked up by `tsc --noEmit` and by editors.
 
 | File               | Describes                                                                 |
 | :----------------- | :------------------------------------------------------------------------ |
-| `reflexive.d.ts`   | `ReflexiveObject`, `ReflexiveValue`, `ReflexiveDocument` — the base tree. |
+| `reflexive.d.ts`   | `ReflexiveObject`, `ReflexiveValue`, `ReflexiveDocument`, `ReflexiveBinaryBlock` — the base tree. |
 | `level.d.ts`       | `LevelPack`, `LevelPackSummary`, `Quest`, `QuestAndLevelsResult`.         |
 | `sprite.d.ts`      | `SpriteEntry` (frame/sequence).                                           |
 | `background.d.ts`  | `Background`.                                                             |
 | `brick-style.d.ts` | `BrickStyle`.                                                             |
 | `powerup.d.ts`     | `PowerUp`.                                                                |
 | `ship.d.ts`        | `Ship`.                                                                   |
-| `misc.d.ts`        | `MiscManifest`.                                                           |
+| `misc.d.ts`        | `MiscManifest`, `CreditLine`.                                             |
+| `scc.d.ts`         | `SccManifestEntry`, `SccEntry` (the `vssver2.scc` index).                 |
+| `asset.d.ts`       | `AssetUrl`, `AudioManifest`, `MovieManifest`, `FontManifest`.             |
 
 ## Conventions
 
@@ -27,6 +29,9 @@ global and picked up by `tsc --noEmit` and by editors.
   `/// <reference path="./reflexive.d.ts" />` when you use `ReflexiveObject`.
 - **Keep in sync with the builder.** If `src/builders/json/<x>.js` changes the
   shape it returns, update the matching `*.d.ts` in the same commit.
+- **One type per JSON shape.** A builder that writes a URL string, an array or a
+  wrapper object gets a named type here, so the shape is documented in one place
+  instead of being repeated in the JSDoc of the builder.
 
 ## Checking
 

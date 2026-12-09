@@ -1,7 +1,7 @@
 /// <reference path="./reflexive.d.ts" />
 
 /**
- * A level pack, as written to `data/levels/<slug>.json`.
+ * A level pack, as written to `data/levels/<path>.<ext>.json`.
  *
  * The raw Reflexive tree is kept verbatim, so every original key, value and
  * their order survive. A `.RicochetI` file wraps its rounds in `Round List`;
@@ -32,27 +32,30 @@ interface LevelPackSummary {
 }
 
 /**
- * The result of building quests and level packs.
- *
- * Every level pack is written to its own file (`levels/<slug>.json`), so the
- * result is a flat map of `slug -> LevelPack` plus two bookkeeping entries:
- * `_quests` (the parsed `.Quest.txt` files) and `_packs` (the summaries).
- *
- * The leading underscore keeps both indexes out of the per-pack item count while
- * a single folder still holds everything the level browser needs.
- */
-interface QuestAndLevelsResult {
-  [slug: string]: LevelPack | Record<string, Quest> | LevelPackSummary[];
-  /** Every `.Quest.txt` file, keyed by file name. */
-  _quests: Record<string, Quest>;
-  /** One entry per level pack. */
-  _packs: LevelPackSummary[];
-}
-
-/**
  * A parsed `.Quest.txt` file.
  *
  * The raw Reflexive tree is kept verbatim (key order included); only numeric
  * values are converted.
  */
 type Quest = ReflexiveObject;
+
+/**
+ * The result of building quests and level packs.
+ *
+ * Every level pack is written to its own file, so the result is a flat map of
+ * `path -> LevelPack` plus two bookkeeping entries that the writer turns into
+ * their own files:
+ *
+ * - `_quests` becomes `levels/_quests.json` (one entry per `.Quest.txt`);
+ * - `_packs` becomes `levels/_packs.json` (the summaries).
+ *
+ * The leading underscore keeps both indexes out of the per-pack item count while
+ * a single folder still holds everything the level browser needs.
+ */
+interface QuestAndLevelsResult {
+  [path: string]: LevelPack | Record<string, Quest> | LevelPackSummary[];
+  /** Every `.Quest.txt` file, keyed by file name. */
+  _quests: Record<string, Quest>;
+  /** One entry per level pack. */
+  _packs: LevelPackSummary[];
+}

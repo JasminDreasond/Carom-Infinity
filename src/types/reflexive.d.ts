@@ -7,6 +7,9 @@
  * - `12`, `-1.5`, `1e3` become `number`;
  * - `1, 2, 3` becomes `number[]`;
  * - everything else stays a `string`.
+ *
+ * Booleans never appear: the game stores them as `0` / `1`, which the parser
+ * keeps as numbers.
  */
 type ReflexiveScalar = string | number | number[];
 
@@ -14,6 +17,21 @@ type ReflexiveScalar = string | number | number[];
  * A value produced by the Reflexive object parser.
  */
 type ReflexiveValue = ReflexiveScalar | ReflexiveObject | ReflexiveValue[];
+
+/**
+ * An opaque binary payload embedded in a document.
+ *
+ * A few fields (the `Compressed Thumbnail` of a level, for example) store a
+ * `Key=<n> bytes of binary in ASCII esc` header followed by a braced block that
+ * must survive a round-trip byte for byte. The parser keeps the raw lines so the
+ * document can be written back untouched.
+ */
+interface ReflexiveBinaryBlock {
+  /** Header value, e.g. `1234 bytes of binary in ASCII esc`. */
+  __class__: string;
+  /** Raw lines between the braces, indentation included. */
+  __binary__: string[];
+}
 
 /**
  * A parsed Reflexive object: an ordered map of keys to values.
@@ -28,6 +46,10 @@ interface ReflexiveObject {
 /**
  * A generic Reflexive document, as emitted by the catch-all document builders
  * (`.foo`, `.PGen`, `.JWindowSkin`, `.Achievement`, `.Animation`, ...).
+ *
+ * This is the value written to `dump/data/<builder>/<path>.<ext>.json` for every
+ * entry of a `documents.js` builder: the parsed tree is wrapped with the path it
+ * came from so a consumer can resolve the original file without the file name.
  */
 interface ReflexiveDocument {
   /** Path relative to `Resources/`, without the file extension. */

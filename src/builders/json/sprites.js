@@ -47,11 +47,8 @@ export async function buildSprites(config) {
 
     const buffer = await readFile(fullPath);
 
-    /** @type {SpriteEntry} */
-    const entry = {
-      type: extension === '.sequence' ? 'sequence' : 'frame',
-      key: logicalKeyNoExt,
-    };
+    /** @type {Partial<SpriteEntry>} */
+    const entry = {};
 
     /** @type {Buffer} */
     let remainder;
@@ -61,7 +58,9 @@ export async function buildSprites(config) {
       // stream, so the native codec decodes the metadata verbatim (keeping the
       // original keys, order and values) and the image starts right after it.
       const compressedSize = buffer.readUInt32LE(1);
-      entry.metadata = /** @type {ReflexiveObject} */ (ricochetToJson(buffer, fullPath));
+      entry.metadata = /** @type {Record<string, ReflexiveObject>} */ (
+        ricochetToJson(buffer, fullPath)
+      );
       remainder = buffer.subarray(9 + compressedSize);
     } else {
       // A `.Frame` has no text metadata: an 8-byte hotspot precedes the image.
@@ -92,17 +91,14 @@ export async function buildSprites(config) {
       }
     }
 
-    if (size !== null) {
-      entry.url = pngUrl;
-      entry.sheetW = size.width;
-      entry.sheetH = size.height;
-    } else {
-      entry.url = null;
-      entry.sheetW = 0;
-      entry.sheetH = 0;
-    }
-
-    manifest[logicalKeyNoExt] = entry;
+    manifest[logicalKeyNoExt] = {
+      .../** @type {SpriteEntry} */ (entry),
+      type: extension === '.sequence' ? 'sequence' : 'frame',
+      key: logicalKeyNoExt,
+      url: size === null ? null : pngUrl,
+      sheetW: size?.width ?? 0,
+      sheetH: size?.height ?? 0,
+    };
     count += 1;
   }
 

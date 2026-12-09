@@ -34,7 +34,7 @@ export const FONT_DOCUMENT_TYPE = {
  * folder.
  *
  * @param {BuildConfig} config
- * @returns {Promise<Record<string, unknown>>}
+ * @returns {Promise<FontManifest>}
  * @throws {TypeError} When `config` is not a valid build configuration.
  */
 export async function buildFonts(config) {
@@ -49,7 +49,7 @@ export async function buildFonts(config) {
   }
 
   // 1. The `CFont` definitions, keyed by their path under `Resources/`.
-  /** @type {Record<string, unknown>} */
+  /** @type {FontManifest} */
   const manifest = { ...(await buildDocuments(config, FONT_DOCUMENT_TYPE)) };
 
   // 2. The TTF files themselves, exposed as `assets/fonts/<name>.ttf`.

@@ -139,7 +139,7 @@ async function removeStale(root, produced) {
  * folder is still created, but it is left empty and the manifest stays empty.
  *
  * @param {BuildConfig} config
- * @returns {Promise<Record<string, string>>} Map of logical movie keys to public URLs.
+ * @returns {Promise<MovieManifest>} Map of logical movie keys to public URLs.
  * @throws {TypeError} When `config` is not a valid build configuration.
  * @throws {Error} When ffmpeg is not installed.
  */
@@ -157,7 +157,7 @@ export async function buildMovies(config) {
   const sourceRoot = join(config.assetsDir, 'Movies');
   const targetRoot = join(config.outDir, 'movies');
 
-  /** @type {Record<string, string>} */
+  /** @type {MovieManifest} */
   const manifest = {};
 
   if (!(await fileExists(sourceRoot))) {
