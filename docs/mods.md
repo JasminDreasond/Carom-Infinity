@@ -21,11 +21,12 @@ npx carom-infinity-builder mods extract MyMod.red -o MyMod --editable
 npx carom-infinity-builder mods pack MyMod -o MyMod.red --force
 ```
 
-| Command               | Description                                                                                            |
-| :-------------------- | :----------------------------------------------------------------------------------------------------- |
-| `mods list [dir]`     | List the `.red` files in a folder. Defaults to the configured game folder, then the current directory. |
-| `mods extract <file>` | Unpack a `.red` into a folder.                                                                         |
-| `mods pack <dir>`     | Pack a folder into a `.red`.                                                                           |
+| Command                | Description                                                                                            |
+| :--------------------- | :----------------------------------------------------------------------------------------------------- |
+| `mods list [dir]`      | List the `.red` files in a folder. Defaults to the configured game folder, then the current directory. |
+| `mods extract <file>`  | Unpack a `.red` into a folder.                                                                         |
+| `mods pack <dir>`      | Pack a folder into a `.red`.                                                                           |
+| `mods check <path...>` | Type-check the documents of one or more `.red` files against `src/types/`.                             |
 
 | Option               | Description                                            |
 | :------------------- | :----------------------------------------------------- |
@@ -104,3 +105,23 @@ instead, so `extract --editable` never corrupts an archive it does not
 understand.
 
 Without `--editable`, `extract` and `pack` are byte-for-byte pass-throughs.
+
+## Checking a mod against `src/types`
+
+`mods check` unpacks each archive with the same `--editable` pipeline and runs
+the result through `tsc`, so a mod that drifts away from the interfaces in
+[`src/types/`](../src/types/AGENTS.md) fails before it reaches the game.
+
+```sh
+# One file, several files or a whole folder (walked recursively).
+npx carom-infinity-builder mods check MyMod.red
+npx carom-infinity-builder mods check Mods/*.red
+npx carom-infinity-builder mods check "/path/to/game"
+```
+
+A mod is stored as text, so `12` is still the string `"12"`. The command runs
+the same `coerceTree()` the builders use before checking, which is what makes a
+mod and a `dump/data` entry directly comparable.
+
+The command exits with a non-zero status as soon as one document fails, so it
+can gate a release in CI.

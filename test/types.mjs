@@ -37,7 +37,7 @@ import { fileURLToPath } from 'node:url';
 
 import { resolveConfig } from '../src/builders/config.js';
 import { extractMod, findMods } from '../src/builders/mods/mods.js';
-import { coerceTree } from '../src/builders/utils/coerce.js';
+import { groupByType } from '../src/builders/mods/typecheck.js';
 import { c, glyph, printField, printResult, printSection } from './lib/report.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -77,40 +77,6 @@ const TYPES = {
   tutorials: 'Tutorial',
   ui_options: 'ReflexiveObject',
   window_skins: 'WindowSkin',
-};
-
-/**
- * Suffix of an editable mod entry -> TypeScript type of the document.
- *
- * `mods extract --editable` writes every Reflexive document as
- * `<original name>.<original ext>.json`, so the suffix is the extension of the
- * game file the document came from. The longest match wins, which is what makes
- * `.Achievement.txt` beat a bare `.txt`.
- *
- * @type {Record<string, string>}
- */
-const MOD_TYPES = {
-  '.sequence': 'ReflexiveObject',
-  '.frame': 'ReflexiveObject',
-  '.brickstylesheet': 'BrickStyle',
-  '.powerup': 'PowerUp',
-  '.background': 'Background',
-  '.pgen': 'ParticleGenerator',
-  '.foo': 'FrameOverlay',
-  '.jwindowskin': 'WindowSkin',
-  '.playersshipstylesheet': 'Ship',
-  '.playersshipstylesheet.txt': 'Ship',
-  '.achievement.txt': 'Achievement',
-  '.animation.txt': 'MascotAnimation',
-  '.audio.txt': 'AudioGroup',
-  '.gametype.txt': 'GameType',
-  '.tutorial.txt': 'Tutorial',
-  '.shipcontrolmethod.txt': 'ShipControl',
-  '.object.txt': 'ReflexiveObject',
-  '.particlesystem.txt': 'ParticleSystem',
-  '.modinfo': 'ModuleInfo',
-  '.moddb': 'ModuleInfo',
-  '.txt': 'ReflexiveObject',
 };
 
 /**
@@ -201,17 +167,9 @@ async function extractMods() {
       continue;
     }
 
-    for (const file of walkJson(target)) {
-      const type = modTypeOf(file);
-      if (type === undefined) continue;
-
-      // Coerce in place: the file is already a throw-away copy, and rewriting
-      // it keeps the module importable without a second temporary tree.
-      const tree = JSON.parse(readFileSync(file, 'utf8'));
-      writeFileSync(file, JSON.stringify(coerceTree(tree)), 'utf8');
-
+    for (const [type, files] of groupByType(target)) {
       const list = groups.get(type) ?? [];
-      list.push(file);
+      list.push(...files);
       groups.set(type, list);
     }
   }

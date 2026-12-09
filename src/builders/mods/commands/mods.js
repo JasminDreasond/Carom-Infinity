@@ -1,9 +1,12 @@
-import { stat } from 'node:fs/promises';
-import { resolve, basename, extname } from 'node:path';
+import { mkdtemp, rm, stat } from 'node:fs/promises';
+import { statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, extname, join, resolve } from 'node:path';
 
 import { resolveGameDir, resolveRoot } from '../../config.js';
 import { mlogger, style, symbols } from '../../../logger.js';
 import { extractMod, findMods, packMod, readMod } from '../mods.js';
+import { checkModTypes } from '../typecheck.js';
 
 /**
  * @typedef {import('../../cli.js').CliOptions} CliOptions
@@ -35,6 +38,7 @@ function stripExtension(value) {
 export async function runMods(cli) {
   if (cli.action === 'list') return listMods(cli);
   if (cli.action === 'extract') return extractModCommand(cli);
+  if (cli.action === 'check') return checkModsCommand(cli);
   return packModCommand(cli);
 }
 
@@ -171,5 +175,108 @@ async function packModCommand(cli) {
 
   mlogger.log(
     `${style.green(symbols.success)} Packed ${style.bold(result.files)} file(s) (${formatBytes(result.bytes)}) into ${style.gray(basename(target))}`,
+  );
+}
+
+/**
+ * Expands the positional arguments into a list of `.red` files.
+ *
+ * A directory is walked recursively, so `mods check .` works from the game
+ * folder. Everything is de-duplicated and sorted, which keeps the output stable
+ * no matter how many times a file is reachable.
+ *
+ * @param {string} root
+ * @param {string[]} positionals
+ * @returns {string[]} Absolute paths, sorted.
+ */
+function resolveModArchives(root, positionals) {
+  /** @type {Set<string>} */
+  const archives = new Set();
+
+  for (const positional of positionals) {
+    const target = resolve(root, positional);
+
+    if (statSync(target, { throwIfNoEntry: false })?.isDirectory() === true) {
+      for (const file of findMods(target)) archives.add(file);
+      continue;
+    }
+
+    archives.add(target);
+  }
+
+  return [...archives].sort();
+}
+
+/**
+ * Type-checks every `.red` passed on the command line against `src/types/`.
+ *
+ * A directory is walked recursively, so `mods check .` works from the game
+ * folder. Each archive is unpacked into a throw-away folder with the same
+ * `mods extract --editable` pipeline, so what is checked is exactly what the
+ * game would load.
+ *
+ * @param {CliOptions} cli
+ * @returns {Promise<void>}
+ * @throws {Error} When no archive is given or one of them cannot be read.
+ */
+async function checkModsCommand(cli) {
+  if (cli.positionals.length === 0) {
+    throw new Error('mods check requires at least one .red file or directory.');
+  }
+
+  const root = cli.root ?? process.cwd();
+  const archives = resolveModArchives(root, cli.positionals);
+
+  if (archives.length === 0) {
+    throw new Error('mods check found no .red file to check.');
+  }
+
+  const workDir = await mkdtemp(join(tmpdir(), 'carom-mod-check-'));
+
+  /** @type {string[]} */
+  const failures = [];
+  let checked = 0;
+  let files = 0;
+
+  try {
+    for (const [index, archive] of archives.entries()) {
+      const target = join(workDir, String(index));
+
+      try {
+        await extractMod(archive, target, { editable: true });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        failures.push(`${basename(archive)}: ${message}`);
+        continue;
+      }
+
+      const result = checkModTypes(target, {
+        outDir: join(workDir, `.types-${index}`),
+        typesDir: resolve(root, 'src/types'),
+        cwd: root,
+      });
+
+      checked += 1;
+      files += result.files;
+
+      for (const line of result.errors) {
+        failures.push(`${basename(archive)}: ${line}`);
+      }
+    }
+  } finally {
+    await rm(workDir, { recursive: true, force: true });
+  }
+
+  for (const failure of failures) {
+    mlogger.error(`  ${style.red(symbols.error)} ${style.red(failure)}`);
+  }
+
+  if (failures.length > 0) {
+    throw new Error(`${failures.length} type error(s) in ${checked} mod(s).`);
+  }
+
+  mlogger.log(
+    `${style.green(symbols.success)} ${style.bold(String(checked))} mod(s), ` +
+      `${style.bold(String(files))} document(s) match src/types.`,
   );
 }

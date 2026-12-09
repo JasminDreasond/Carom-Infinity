@@ -7,6 +7,7 @@ Usage:
   carom-infinity-builder mods list [dir] [options]
   carom-infinity-builder mods extract <file.red> [options]
   carom-infinity-builder mods pack <dir> [options]
+  carom-infinity-builder mods check <file.red...> [options]
   carom-infinity-builder scc <file-or-dir> [options]
   carom-infinity-builder stats decode <file.dat> [options]
   carom-infinity-builder stats encode <file.json> [options]
@@ -19,6 +20,7 @@ Commands:
                         Defaults to the configured game folder.
   mods extract <file>   Unpack a .red mod into a folder.
   mods pack <dir>       Repack a folder into a .red mod.
+  mods check <file...>  Type-check the documents of one or more .red mods.
   scc <file-or-dir>     Decode vssver2.scc source-control index files.
   stats decode <file>   Convert a Stats.dat profile into JSON.
   stats encode <file>   Convert a JSON profile back into Stats.dat.
@@ -255,10 +257,10 @@ function parseMods(argv) {
   const action = argv[0];
 
   if (action === undefined || action.startsWith('-')) {
-    throw new Error(`mods requires a sub-command: list, extract or pack.\n\n${USAGE}`);
+    throw new Error(`mods requires a sub-command: list, extract, pack or check.\n\n${USAGE}`);
   }
 
-  if (!['list', 'extract', 'pack'].includes(action)) {
+  if (!['list', 'extract', 'pack', 'check'].includes(action)) {
     throw new Error(`Unknown mods sub-command: ${action}\n\n${USAGE}`);
   }
 
