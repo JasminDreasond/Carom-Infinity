@@ -1,4 +1,6 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { coerceTree } from '../utils/coerce.js';
 import { checkTypes, walkJson } from '../utils/typecheck.js';
@@ -101,7 +103,34 @@ export function groupByType(root) {
 }
 
 /**
+ * Type-checks a directory the user owns, without touching it.
+ *
+ * `extract` and `pack` work on a real folder, so the documents are copied to a
+ * temporary tree before {@link groupByType} coerces them. The copy is removed
+ * whatever the outcome.
+ *
+ * @param {string} root Directory that holds the editable mod.
+ * @param {{ outDir: string; typesDir: string; cwd: string }} options
+ *   Forwarded to {@link checkTypes}.
+ * @returns {import('../utils/typecheck.js').TypeCheckResult}
+ */
+export function validateModDirectory(root, options) {
+  const workDir = mkdtempSync(join(tmpdir(), 'carom-mod-types-'));
+
+  try {
+    const copy = join(workDir, 'files');
+    cpSync(root, copy, { recursive: true });
+
+    return checkModTypes(copy, { ...options, outDir: join(workDir, 'types') });
+  } finally {
+    rmSync(workDir, { recursive: true, force: true });
+  }
+}
+
+/**
  * Type-checks every Reflexive document below `root` against `src/types/`.
+ *
+ * The files are coerced **in place**, so `root` must be a throw-away copy.
  *
  * @param {string} root Directory that holds the extracted mod.
  * @param {{ outDir: string; typesDir: string; cwd: string }} options

@@ -6,7 +6,7 @@ import { basename, extname, join, resolve } from 'node:path';
 import { resolveGameDir, resolveRoot } from '../../config.js';
 import { mlogger, style, symbols } from '../../../logger.js';
 import { extractMod, findMods, packMod, readMod } from '../mods.js';
-import { checkModTypes } from '../typecheck.js';
+import { checkModTypes, validateModDirectory } from '../typecheck.js';
 
 /**
  * @typedef {import('../../cli.js').CliOptions} CliOptions
@@ -29,6 +29,37 @@ function formatBytes(bytes) {
 function stripExtension(value) {
   const ext = extname(value);
   return ext.length > 0 ? value.slice(0, -ext.length) : value;
+}
+
+/**
+ * Type-checks an editable mod folder and throws when a document is invalid.
+ *
+ * `extract` and `pack` both work on a folder the user owns, so the check runs
+ * on a copy (see {@link validateModDirectory}) and never mutates it. A failure
+ * aborts the command before the output file is written, which is what keeps a
+ * corrupted document from reaching the game.
+ *
+ * @param {string} dir Folder that holds the editable mod.
+ * @param {CliOptions} cli
+ * @param {string} label Name used in the error message.
+ * @returns {void}
+ * @throws {Error} When a document does not match its interface.
+ */
+function validateOrThrow(dir, cli, label) {
+  const root = cli.root ?? process.cwd();
+  const result = validateModDirectory(dir, {
+    outDir: join(root, 'temp/mod-types'),
+    typesDir: join(root, 'src/types'),
+    cwd: root,
+  });
+
+  if (result.errors.length === 0) return;
+
+  for (const line of result.errors) {
+    mlogger.error(`  ${style.red(symbols.error)} ${style.red(line)}`);
+  }
+
+  throw new Error(`${label}: ${result.errors.length} type error(s).`);
 }
 
 /**
@@ -144,6 +175,10 @@ async function extractModCommand(cli) {
   mlogger.log(
     `${style.green(symbols.success)} Extracted ${style.bold(files)} file(s) to ${style.gray(target)}${suffix}`,
   );
+
+  if (cli.editable === true) {
+    validateOrThrow(target, cli, basename(file));
+  }
 }
 
 /**
@@ -168,6 +203,10 @@ async function packModCommand(cli) {
   if (!cli.force && (await stat(target).catch(() => null)) !== null) {
     throw new Error(`Refusing to overwrite ${target} (pass --force).`);
   }
+
+  // Refuse to build an archive the game cannot load. The check runs on a copy,
+  // so a broken document never reaches the output file.
+  validateOrThrow(dir, cli, basename(dir));
 
   const result = await packMod(dir, target, {
     compression: /** @type {'stored' | 'deflate'} */ (cli.compression ?? 'stored'),
