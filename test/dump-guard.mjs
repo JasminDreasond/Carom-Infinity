@@ -90,6 +90,33 @@ function digestOf(file) {
 }
 
 /**
+ * Builds a minimal but valid `vssver2.scc` buffer.
+ *
+ * @returns {Buffer}
+ */
+function makeScc() {
+  const names = ['$/Ricochet Infinity/Game/Data/Music/Alien', 'alien.ogg'];
+  const strings = Buffer.concat(
+    names.map((name) => Buffer.concat([Buffer.from(name, 'latin1'), Buffer.from([0])])),
+  );
+
+  const header = Buffer.alloc(32);
+  header.writeUInt16LE(0x1234, 0);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt32LE(0x7e259eae, 4);
+  Buffer.from('b32b334ab206d2ff787bcf69', 'hex').copy(header, 8);
+  header.writeUInt32LE(1, 28);
+
+  const entry = Buffer.alloc(16);
+  entry.writeUInt32LE(1, 0);
+  entry.writeUInt32LE(0xdeadbeef, 4);
+  entry.writeUInt32LE(0xcafebabe, 8);
+  entry.writeUInt32LE(2, 12);
+
+  return Buffer.concat([header, entry, strings]);
+}
+
+/**
  * Finds a real game file whose digest is part of the allow-list.
  *
  * @returns {string | null} Absolute path, or `null` when the game is not extracted.
@@ -248,6 +275,43 @@ export async function run() {
 
       check('expected matches the allow-list', report.expected === unique, failures);
       check('all hashes are missing', report.missing.length === unique, failures);
+    },
+    failures,
+  );
+
+  await step(
+    'verifyDump: a well-formed .scc index is accepted',
+    async () => {
+      // The `vssver2.scc` files are generated per installation (they embed the
+      // source-control root of the build machine), so they can never be in the
+      // digest allow-list. They must be accepted by structure instead of being
+      // deleted, otherwise the `scc` builder never sees them.
+      const config = sandbox({ 'Music/Alien/vssver2.scc': makeScc() });
+      const report = await verifyDump(config);
+
+      check(
+        'keeps the .scc file',
+        existsSync(join(config.assetsDir, 'Music/Alien/vssver2.scc')),
+        failures,
+      );
+      check('counts it as structural', report.structural === 1, failures);
+      check('does not ignore it', report.ignored.length === 0, failures);
+    },
+    failures,
+  );
+
+  await step(
+    'verifyDump: a corrupt .scc is still rejected',
+    async () => {
+      const config = sandbox({ 'Music/Alien/vssver2.scc': 'not an scc file' });
+      const report = await verifyDump(config);
+
+      check(
+        'deletes the corrupt file',
+        !existsSync(join(config.assetsDir, 'Music/Alien/vssver2.scc')),
+        failures,
+      );
+      check('reports it', report.ignored.length === 1, failures);
     },
     failures,
   );

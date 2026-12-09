@@ -366,6 +366,12 @@ of every file a valid **Reflexive** installation produces. The guard runs
 - **A dump with no match at all is rejected.** When nothing matches, `dump/`
   and `extracted/` are deleted and the build fails with a single
   `The dump is corrupted` error.
+- **`.scc` indexes are accepted by structure.** The `vssver2.scc` files are
+  generated per installation (they embed the source-control root of the machine
+  the game was built on), so no two copies share a digest and a hash allow-list
+  can never match them. They are validated with `isScc()` instead and reported
+  as `N .scc index(es) accepted by structure`, so the `scc` builder can decode
+  them into `data/scc/`.
 
 - **Levels** — how many level packs and levels live under `dump/data/levels`.
 - **Items** — how many files every `dump/data/<builder>/` folder holds (one per

@@ -1,9 +1,10 @@
-import { rm, stat, unlink } from 'node:fs/promises';
+import { readFile, rm, stat, unlink } from 'node:fs/promises';
 
 import { blogger, style, symbols } from '../../logger.js';
 import { gameFileHashes } from '../hashes.js';
 import { toPosixRelative, walkFiles } from './fs-utils.js';
-import { hashFile } from './hash.js';
+import { hashBuffer } from './hash.js';
+import { isScc } from './scc.js';
 
 /**
  * @typedef {import('../config.js').BuildConfig} BuildConfig
@@ -45,6 +46,23 @@ function describeIgnored(file) {
 }
 
 /**
+ * Files that are accepted by their structure instead of their digest.
+ *
+ * The `vssver2.scc` indexes are generated per installation: they embed the
+ * source-control root of the machine the game was built on, so no two copies
+ * share a digest and a hash allow-list can never match them. They are still
+ * safe to accept, because {@link isScc} checks the magic, the version and the
+ * signature, and the `scc` builder re-parses every entry before writing it.
+ *
+ * @param {string} file Absolute path of the extracted file.
+ * @param {Buffer} data File contents.
+ * @returns {boolean} `true` when the file is a well-formed `.scc` index.
+ */
+function isTrustedByStructure(file, data) {
+  return file.toLowerCase().endsWith('.scc') && isScc(data);
+}
+
+/**
  * @param {number} bytes
  * @returns {string} `1234` -> `1.2 KB`.
  */
@@ -67,6 +85,7 @@ function formatBytes(bytes) {
  * @typedef {object} DumpVerification
  * @property {number} total Number of source files inspected.
  * @property {number} accepted Files whose hash is part of the allow-list.
+ * @property {number} structural Files accepted by {@link isTrustedByStructure}.
  * @property {number} expected Number of hashes in `hashes.js`.
  * @property {IgnoredFile[]} ignored Source files with an unknown hash.
  * @property {string[]} missing Hashes from `hashes.js` that were never seen.
@@ -96,6 +115,7 @@ function formatBytes(bytes) {
 export async function verifyDump(config) {
   const allowed = new Set(gameFileHashes);
   const used = new Set();
+  let structural = 0;
   /** @type {IgnoredFile[]} */
   const ignored = [];
 
@@ -104,10 +124,20 @@ export async function verifyDump(config) {
   const files = walkFiles(config.assetsDir);
 
   for (const file of files) {
-    const digest = await hashFile(file);
+    const data = await readFile(file);
+    const digest = await hashBuffer(data);
 
     if (allowed.has(digest)) {
       used.add(digest);
+      continue;
+    }
+
+    // The `vssver2.scc` indexes are generated per installation (they embed the
+    // source-control root of the build machine), so no digest list can ever
+    // match them. They are accepted by structure instead, which is what the
+    // `scc` builder re-validates before writing them to `dump/data/scc/`.
+    if (isTrustedByStructure(file, data)) {
+      structural += 1;
       continue;
     }
 
@@ -125,6 +155,7 @@ export async function verifyDump(config) {
   return {
     total: files.length,
     accepted: used.size,
+    structural,
     expected: allowed.size,
     ignored: ignored.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0)),
     missing,
@@ -145,6 +176,14 @@ export async function verifyDump(config) {
  */
 export function reportDumpVerification(report) {
   blogger.log(style.bold(style.cyan('Dump integrity')));
+
+  // The `.scc` indexes are generated per installation, so they are accepted by
+  // structure instead of by digest (see `isTrustedByStructure`).
+  if (report.structural > 0) {
+    blogger.log(
+      `  ${style.gray(symbols.bullet)} ${report.structural} .scc index(es) accepted by structure`,
+    );
+  }
 
   // 1. Was the whole directory consumed by the allow-list?
   if (report.ignored.length === 0) {

@@ -55,7 +55,12 @@ CClassName
 - [`dump-guard.js`](dump-guard.js) — enforces the allow-list in
   [`../hashes.js`](../hashes.js) **before** the builders run. `verifyDump()`
   hashes every extracted file and deletes the ones whose digest is unknown, so
-  neither `dump/assets/` nor `dump/data/` ever sees a foreign file. Every
+  neither `dump/assets/` nor `dump/data/` ever sees a foreign file. The
+  `vssver2.scc` indexes are the one exception: they are generated per
+  installation (they embed the source-control root of the build machine), so no
+  digest list can ever match them. They are accepted by structure instead
+  (`isTrustedByStructure()` → `isScc()`) and counted separately in
+  `DumpVerification.structural`. Every
   rejected file is reported as `{ file, hash, size, reason }`, so the report can
   name the path, the full digest, the size and why it was dropped.
   `reportDumpVerification()` prints one line per rejected file (plus a
