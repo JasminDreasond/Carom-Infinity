@@ -1,0 +1,26 @@
+import { readFileSync } from 'node:fs';
+
+/**
+ * Reads `version` straight from the manifest, so the agent never drifts from the
+ * released package.
+ *
+ * @returns {string} The `version` field of the root `package.json`.
+ * @throws {Error} When the manifest is missing or has no version.
+ */
+function readVersion() {
+  const manifest = new URL('../../package.json', import.meta.url);
+  const { version } = JSON.parse(readFileSync(manifest, 'utf8'));
+
+  if (typeof version !== 'string' || version.length === 0) {
+    throw new Error(`${manifest.pathname} has no "version" field.`);
+  }
+
+  return version;
+}
+
+/** 
+ * Version of this package, mirroring `package.json`.
+ *
+ * @type {string}
+ */
+export const VERSION = readVersion();
