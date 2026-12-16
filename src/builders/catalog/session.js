@@ -11,6 +11,11 @@
  * `Catalog URL`, so pointing the CLI at another server (or at a local mirror)
  * never mixes the two sessions up.
  *
+ * The cache is a file on disk, which means it can be edited, truncated or
+ * written by an older version of the CLI. Every read goes through
+ * {@link assertValidCatalog}, so nothing downstream has to defend itself
+ * against a malformed catalog.
+ *
  * @module builders/catalog/session
  */
 
@@ -18,6 +23,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import { getHeader, parseCatalog, serializeCatalog } from '../utils/catalog.js';
+import { assertValidCatalog } from './schema.js';
 
 /** Header fields the CLI caches and reuses. */
 export const CACHED_FIELDS = Object.freeze([
@@ -92,12 +98,17 @@ export async function readSession(root, catalogUrl) {
 /**
  * Reads a cached session or explains how to create one.
  *
+ * The cached document is re-validated against the schema on every read: the
+ * cache is a file on disk, so it can be edited, truncated or written by an
+ * older version of the CLI.
+ *
  * @param {string} root Project root.
  * @param {string} catalogUrl Catalog the session belongs to.
+ * @param {{ strict?: boolean }} [options]
  * @returns {Promise<CatalogSession>}
- * @throws {Error} When the catalog was never fetched.
+ * @throws {Error} When the catalog was never fetched or is not valid.
  */
-export async function requireSession(root, catalogUrl) {
+export async function requireSession(root, catalogUrl, options = {}) {
   const session = await readSession(root, catalogUrl);
 
   if (session === null || typeof session.document !== 'string') {
@@ -105,6 +116,11 @@ export async function requireSession(root, catalogUrl) {
       `No cached catalog for ${catalogUrl}\n` + 'Run "carom-infinity-builder catalog fetch" first.',
     );
   }
+
+  assertValidCatalog(sessionCatalog(session), {
+    source: `cached catalog ${sessionFile(root)}`,
+    strict: options.strict,
+  });
 
   return session;
 }
@@ -139,11 +155,17 @@ export function createSession(catalog, { catalogUrl, document, etag, lastModifie
 /**
  * Writes a session to the cache, keeping the sessions of other catalogs.
  *
+ * The document is validated before it is written, so a corrupted download can
+ * never poison the cache.
+ *
  * @param {string} root Project root.
  * @param {CatalogSession} session
  * @returns {Promise<string>} Path of the cache file.
+ * @throws {Error} When the session does not hold a valid catalog.
  */
 export async function writeSession(root, session) {
+  assertValidCatalog(sessionCatalog(session), { source: `catalog ${session.catalogUrl}` });
+
   const store = await readSessionStore(root);
   store.sessions[session.catalogUrl] = session;
 

@@ -18,6 +18,7 @@ global and picked up by `tsc --noEmit` and by editors.
 | `misc.d.ts`            | `MiscManifest`, `CreditLine`.                                                                     |
 | `scc.d.ts`             | `SccManifestEntry`, `SccEntry` (the `vssver2.scc` index).                                         |
 | `asset.d.ts`           | `AssetUrl`, `AudioManifest`, `MovieManifest`, `FontManifest`.                                     |
+| `catalog.d.ts`         | `CatalogHeader`, `CatalogEntry`, `CatalogFieldSchema`, `CatalogIssue`, `CatalogValidationResult`.  |
 | `texture.d.ts`         | `Texture` (a `CStandAloneFrame` document).                                                        |
 | `overlay.d.ts`         | `FrameOverlay` (`.foo`).                                                                          |
 | `particle.d.ts`        | `ParticleGenerator` (`.PGen`).                                                                    |

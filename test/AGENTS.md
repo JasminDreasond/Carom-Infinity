@@ -50,6 +50,7 @@ test/
   roundtrip-ricochet.mjs  decode→encode every level file and compare bytes.
   roundtrip-stats.mjs     decode→encode Stats.dat and compare the content.
   roundtrip-mods.mjs      extract --editable → pack every .red and compare entries.
+  catalog-schema.mjs      Schema and validator of the level catalog (no game data).
   types.mjs               Type-check every dump/data JSON against src/types/.
   run-all.mjs             Run every check and print a summary.
 ```
@@ -121,6 +122,19 @@ carry their real extension, so this is the check that proves the manifest can
 rebuild what the game expects. Whole-archive equality is reported as an extra
 signal but not enforced: the ZIP envelope (compression, extra fields) is not
 part of the game's contract.
+
+### `catalog-schema.mjs`
+
+Exercises the schema and the validator of the level catalog
+([`src/builders/catalog/schema.js`](../src/builders/catalog/schema.js)). The
+fixture is built in memory, so it runs everywhere:
+
+1. **The schema itself** — every field has a unique key, a known type and a
+   description, and the `REQUIRED_*` lists agree with the `required` flags.
+2. **The validator** — a well-formed document passes, and every class of
+   corruption (missing field, wrong type, out-of-range rating, malformed date
+   or id list, duplicated id, missing column) is reported with the right
+   severity. Unknown columns and header fields are warnings, not errors.
 
 ### `types.mjs`
 

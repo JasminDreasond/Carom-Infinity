@@ -34,24 +34,6 @@ export const CATALOG_CLASS = 'CCatalogWebResponse';
 export const CATALOG_EOL = '\r\n';
 
 /**
- * Header keys the CLI understands, in the order the gateway writes them.
- *
- * @type {readonly string[]}
- */
-export const CATALOG_KEYS = Object.freeze([
-  'Success',
-  'SessionID',
-  'Catalog URL',
-  'Download URL',
-  'Submit URL',
-  'Image URL',
-  'Rate URL',
-  'Can Test PreRelease Levels',
-  'Can Apply Star Tags',
-  'New Build Message',
-]);
-
-/**
  * @typedef {object} CatalogHeaderField
  * @property {string} key
  * @property {string} value
@@ -60,6 +42,10 @@ export const CATALOG_KEYS = Object.freeze([
 /**
  * One CSV row. Every column is a string; `_extra` holds the fields of a row
  * that is wider than the header, so a round-trip never drops data.
+ *
+ * The known columns are described by the global {@link CatalogEntry}
+ * interface (`src/types/catalog.d.ts`), which mirrors the schema in
+ * [`catalog/schema.js`](../catalog/schema.js).
  *
  * @typedef {Record<string, string> & { _extra?: string[] }} CatalogEntry
  */

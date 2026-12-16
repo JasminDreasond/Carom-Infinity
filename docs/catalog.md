@@ -176,6 +176,34 @@ Prints the cached header fields. Fails when the catalog was never fetched.
 carom-infinity-builder catalog session
 ```
 
+### `catalog validate [file]`
+
+Checks a catalog against the schema in
+[`src/builders/catalog/schema.js`](../src/builders/catalog/schema.js) and exits
+non-zero when it finds an error. Without an argument it validates the cached
+session, which is what every other command consumes; with a path it validates
+that file instead, so a captured document can be inspected before it is ever
+cached.
+
+```sh
+carom-infinity-builder catalog validate
+carom-infinity-builder catalog validate catalog.txt --json
+```
+
+`--strict` promotes the schema warnings (an unknown column, an unknown header
+field) to errors, which is what CI should use.
+
+### `catalog schema`
+
+Prints the schema the validator enforces: every header field and every column,
+with its type, whether it is required and a one-line description. `--json`
+prints the same data as a machine-readable document.
+
+```sh
+carom-infinity-builder catalog schema
+carom-infinity-builder catalog schema --json | jq '.columns[].key'
+```
+
 ### `catalog decode` / `catalog encode`
 
 Converts between the wire format and JSON without touching the network. The
@@ -223,6 +251,39 @@ The codec lives in [`src/builders/utils/catalog.js`](../src/builders/utils/catal
 | `entryFileName(entry)`          | `"Auto Mania"` → `"Auto Mania.RicochetLW"`.          |
 | `entryImageUrl(catalog, entry)` | Absolute thumbnail URL.                              |
 | `findEntry(catalog, query)`     | Lookup by id (exact) or name (case-insensitive).     |
+
+## The schema
+
+[`src/builders/catalog/schema.js`](../src/builders/catalog/schema.js) is the
+single source of truth for the shape of the catalog. It describes two things:
+
+| Export                   | Describes                                                |
+| :----------------------- | :------------------------------------------------------- |
+| `CATALOG_HEADER_SCHEMA`  | The `Key=Value` block (`SessionID`, `Download URL`, ...). |
+| `CATALOG_COLUMN_SCHEMA`  | The CSV columns (`id`, `name`, `rating`, ...).            |
+
+Every field has a `type` (`string`, `text`, `integer`, `number`, `url`, `date`,
+`flag`, `list` or `id-list`), a `required` flag and a description. The
+`validateCatalog()` helper turns a parsed catalog into a list of issues, each
+with a `severity`:
+
+- **error** — the document cannot be trusted (a required field is missing, a
+  value has the wrong type, two level sets share an id, …). `catalog fetch`
+  refuses to cache it and every other command refuses to read it.
+- **warning** — the document is usable but the server is telling us something
+  we do not know about (an extra column, an unknown header field).
+
+The validator runs in three places, so a malformed document can never reach the
+rest of the CLI:
+
+1. **After `catalog fetch`**, before the session is written to the cache.
+2. **When the cache is read** (`requireSession()`), because the cache is a file
+   on disk that can be edited, truncated or written by an older version.
+3. **On demand**, through `catalog validate`.
+
+The ambient interfaces in [`src/types/catalog.d.ts`](../src/types/catalog.d.ts)
+(`CatalogHeader`, `CatalogEntry`, `CatalogIssue`, …) mirror the schema, so the
+same contract is available to the editor and to `tsc --noEmit`.
 
 ## JSON output
 

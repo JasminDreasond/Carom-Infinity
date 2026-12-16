@@ -34,6 +34,7 @@ import {
   sessionCatalog,
   writeSession,
 } from '../session.js';
+import { assertValidCatalog, describeSchema, formatIssues, validateCatalog } from '../schema.js';
 
 /**
  * @typedef {import('../../cli.js').CliOptions} CliOptions
@@ -85,9 +86,17 @@ function requireCatalogUrl(cli) {
  * @returns {Promise<{ catalog: Catalog; text: string }>}
  */
 async function downloadCatalog(cli, catalogUrl) {
+  if (!cli.json) logCatalogInfo(`Downloading ${style.gray(catalogUrl)}`);
+
   const buffer = await fetchCatalog(catalogUrl, { timeout: cli.timeout });
   const text = decodeCatalogText(buffer);
   const catalog = parseCatalog(text);
+
+  // The document comes from the network: never cache (or return) something the
+  // rest of the CLI cannot trust.
+  if (!cli.json)
+    logCatalogInfo(`Validating ${style.bold(String(catalog.entries.length))} level set(s)`);
+  assertValidCatalog(catalog, { source: catalogUrl, strict: cli.strict });
 
   const session = createSession(catalog, { catalogUrl, document: text });
   const file = await writeSession(cli.root ?? process.cwd(), session);
@@ -112,7 +121,11 @@ async function downloadCatalog(cli, catalogUrl) {
 async function loadCachedCatalog(cli, catalogUrl) {
   if (cli.force) return downloadCatalog(cli, catalogUrl);
 
-  const session = await requireSession(cli.root ?? process.cwd(), catalogUrl);
+  if (!cli.json) logCatalogInfo('Reading the cached catalog');
+
+  const session = await requireSession(cli.root ?? process.cwd(), catalogUrl, {
+    strict: cli.strict,
+  });
 
   return { catalog: sessionCatalog(session), text: session.document };
 }
@@ -504,6 +517,91 @@ async function convertCommand(cli) {
 }
 
 /**
+ * `catalog validate [file]` - checks a catalog against the schema.
+ *
+ * Without an argument it validates the cached session, which is what every
+ * other command consumes. With a path it validates that file instead, so a
+ * captured document can be inspected before it is ever cached.
+ *
+ * @param {CliOptions} cli
+ * @returns {Promise<void>}
+ * @throws {Error} When the catalog is not valid.
+ */
+async function validateCommand(cli) {
+  const source = cli.positionals[0];
+
+  /** @type {Catalog} */
+  let catalog;
+  /** @type {string} */
+  let label;
+
+  if (source === undefined) {
+    const catalogUrl = requireCatalogUrl(cli);
+    const session = await readSession(cli.root ?? process.cwd(), catalogUrl);
+
+    if (session === null) {
+      throw new Error(`No cached session for ${catalogUrl}. Run "catalog fetch" first.`);
+    }
+
+    catalog = sessionCatalog(session);
+    label = catalogUrl;
+  } else {
+    const loaded = await loadCatalogFile(resolve(cli.root ?? process.cwd(), source));
+    catalog = loaded.catalog;
+    label = source;
+  }
+
+  if (!cli.json) logCatalogInfo(`Validating ${style.gray(label)}`);
+
+  const result = validateCatalog(catalog);
+  const errors = result.issues.filter((issue) => issue.severity === 'error');
+  const warnings = result.issues.filter((issue) => issue.severity === 'warning');
+
+  if (cli.json) {
+    printJson({ source: label, ...result });
+  } else {
+    for (const line of formatIssues(result)) logCatalogInfo(line);
+    logCatalogSuccess(
+      `${style.bold(String(catalog.entries.length))} level set(s), ` +
+        `${result.checked} value(s) checked, ` +
+        `${errors.length} error(s), ${warnings.length} warning(s).`,
+    );
+  }
+
+  if (!result.ok || (cli.strict === true && warnings.length > 0)) {
+    throw new Error(`${label} is not a valid catalog.`);
+  }
+}
+
+/**
+ * `catalog schema` - prints the schema the validator enforces.
+ *
+ * @param {CliOptions} cli
+ * @returns {void}
+ */
+function schemaCommand(cli) {
+  const schema = describeSchema();
+
+  if (cli.json) {
+    printJson(schema);
+    return;
+  }
+
+  for (const [section, fields] of Object.entries(schema)) {
+    logCatalogInfo(style.bold(section));
+    logCatalogTable({
+      columns: ['key', 'type', 'required', 'description'],
+      rows: fields.map((field) => ({
+        key: field.key,
+        type: field.type,
+        required: field.required ? 'yes' : 'no',
+        description: field.description,
+      })),
+    });
+  }
+}
+
+/**
  * Entry point of the `catalog` sub-command.
  *
  * @param {CliOptions} cli
@@ -514,6 +612,10 @@ export async function runCatalog(cli) {
   switch (cli.action) {
     case 'fetch':
       return fetchCommand(cli);
+    case 'validate':
+      return validateCommand(cli);
+    case 'schema':
+      return schemaCommand(cli);
     case 'list':
       return listCommand(cli);
     case 'show':

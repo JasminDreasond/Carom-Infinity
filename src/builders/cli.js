@@ -28,6 +28,8 @@ Commands:
   ricochet decode <f>   Convert a .RicochetI/.Ricochet/.RicochetLW file into JSON.
   ricochet encode <f>   Convert a JSON level file back into .RicochetI.
   catalog <command>     Talk to the level server (see "Catalog options").
+                        fetch|list|show|download|image|submit|rate|session|
+                        validate|schema|decode|encode
 
 Build options:
   --game <path>       Path to the game install folder.
@@ -77,6 +79,21 @@ Catalog options:
   --timeout <ms>      Per-request timeout (default: 30000).
   --force             Re-download the catalog instead of using the cache.
   --json              Print machine-readable JSON instead of a table.
+  --strict            Treat schema warnings as errors (validate/fetch).
+
+Catalog sub-commands:
+  fetch               Download the catalog and refresh the cached session.
+  list [query]        List the level sets of the catalog.
+  show <id|name>      Print every column of one level set.
+  download <id...>    Download one or more level sets.
+  image <id|name>     Print the absolute URL of a thumbnail.
+  submit <file>       Upload a level set through the Submit URL form.
+  rate <file>         Upload player ratings through the Rate URL form.
+  session             Print the cached header fields.
+  validate [file]     Validate the cache (or a file) against the schema.
+  schema              Print the catalog schema as JSON.
+  decode <file>       Convert a catalog document into JSON.
+  encode <file>       Convert a JSON catalog back into the wire format.
 
 Global options:
   --root <path>       Project root (default: current working directory).
@@ -175,6 +192,8 @@ const CATALOG_ACTIONS = [
   'submit',
   'rate',
   'session',
+  'validate',
+  'schema',
   'decode',
   'encode',
 ];
@@ -188,6 +207,7 @@ const CATALOG_OPTIONS = {
   limit: { type: 'string' },
   timeout: { type: 'string' },
   force: { type: 'boolean', default: false },
+  strict: { type: 'boolean', default: false },
   color: { type: 'boolean' },
   'no-color': { type: 'boolean' },
   json: { type: 'boolean', default: false },
@@ -222,6 +242,7 @@ const CATALOG_OPTIONS = {
  * @property {string | undefined} [query] Free-text filter for `catalog list`.
  * @property {number | undefined} [limit] Maximum number of rows to print.
  * @property {number | undefined} [timeout] Per-request timeout in milliseconds.
+ * @property {boolean} [strict] Treat catalog schema warnings as errors.
  */
 
 /**
@@ -539,6 +560,7 @@ function parseCatalogCommand(argv) {
     json: values.json === true,
     list: false,
     help: values.help,
+    strict: values.strict === true,
     catalogUrl: values.url,
     query: values.query,
     limit: values.limit === undefined ? undefined : Number.parseInt(values.limit, 10),
