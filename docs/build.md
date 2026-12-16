@@ -159,6 +159,24 @@ npx carom-infinity-builder ricochet encode choices.json -o Choices.RicochetI --n
 > their `__class__`, repeated keys become arrays and numeric values are converted
 > to numbers. Integers that would lose precision as a double are kept as strings.
 
+### One file, two roots
+
+The three extensions share a container but **not** a root:
+
+| Extension      | Root                     | Where it lives                                        |
+| :------------- | :----------------------- | :---------------------------------------------------- |
+| `.RicochetI`   | `CRoundSetUserMade`      | level packs, one file per campaign episode            |
+| `.RicochetLW`  | `CRoundSetUserMade`      | level packs exported by the Lost Worlds editor        |
+| `.Ricochet`    | `CBrickLayout`           | one bare round — `Resources/Rounds/**` (main menu)    |
+
+A `.Ricochet` file is therefore **not** a pack with one round: it *is* the
+round, with no `Round List` around it. `LevelDocument` is the union of the two,
+and it is what a decoder should use when it does not control the extension.
+
+The `.Ricochet` files in `Resources/Rounds` are the main-menu brick patterns.
+They are ordinary rounds with `Skip Brick Layer` set, which is how the game
+tells the editor not to expose them as playable levels.
+
 ### What a level looks like
 
 A level file is the most structured document the game ships, so it is the only
@@ -169,7 +187,7 @@ version:
 ```
 CRoundSetUserMade          one .RicochetI / .RicochetLW file
 ├── Author, Description
-└── Round List
+└── Round List                  (a .Ricochet file starts here)
     └── Round              one CBrickLayout (a playable round)
         ├── Display Name, Background Type, Music To Play, ...
         ├── DecorationSet  vector background

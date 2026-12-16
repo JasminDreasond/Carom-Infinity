@@ -75,10 +75,65 @@ interface LevelPackSummary {
 /**
  * A parsed `.Quest.txt` file.
  *
- * The raw Reflexive tree is kept verbatim (key order included); only numeric
- * values are converted.
+ * A quest is the campaign index: the level browser shows one entry per
+ * {@link QuestPlanet}, and each planet points at the `Round Set` (a level file
+ * path without extension) the game loads when the player picks it. The three
+ * files that ship with the game are `Ricochet Infinity.Quest.txt`,
+ * `Episode 2.Quest.txt` and `Other Adventures.Quest.txt`.
  */
-type Quest = ReflexiveObject;
+interface Quest {
+  /** Discriminator written by the serializer. */
+  __class__?: 'CQuest';
+  /** Name of the campaign, e.g. `Ricochet Infinity`. */
+  'Display Name'?: string;
+  /** Planets of the campaign, in the order the level browser shows them. */
+  Planets?: ReflexiveList<QuestPlanet, 'Planet'>;
+  /** Icon of the campaign in the quest selection screen. */
+  'Quest Image'?: string;
+  /** Sort key; the campaign with the lowest rank is listed first. */
+  'Sort Rank'?: number;
+  /** Blurb shown under the campaign name. */
+  Description?: string;
+  /** Identifier of the campaign. */
+  'Quest ID'?: number;
+  /** Number of locked planets the player may still enter. */
+  'Number Of Playable Locked Planets'?: number;
+}
+
+/**
+ * One planet of a {@link Quest}.
+ *
+ * A planet is a thin wrapper around a `Round Set`: it owns the artwork of the
+ * planet in the selection screen and the level pack that is loaded when the
+ * player picks it.
+ */
+interface QuestPlanet {
+  /** Discriminator written by the serializer. */
+  __class__?: 'CPlanetInfo';
+  /** Name shown in the level browser, e.g. `Ricochet Station`. */
+  'Display Name'?: string;
+  /** Blurb shown under the planet name. */
+  Description?: string;
+  /**
+   * Level pack the planet plays, relative to `Resources/` and without the
+   * extension, e.g. `Rounds/Planets STANDARD Pack/1 Main 1 Ricochet Station`.
+   *
+   * This is the value the level builder resolves to a file on disk.
+   */
+  'Round Set'?: string;
+  /** How many planets must be completed before this one unlocks. */
+  'Unlock After Completing'?: number;
+  /** Small planet image. */
+  'Small Planet Image'?: string;
+  /** Medium planet image. */
+  'Medium Planet Image'?: string;
+  /** Large planet image. */
+  'Large Planet Image'?: string;
+  /** Backgrounds the planet may pick from, e.g. `Environments/Space/Space`. */
+  Environments?: ReflexiveList<string, 'Environment'>;
+  /** Difficulty, from `1` to `5`. */
+  Difficulty?: number;
+}
 
 /**
  * The result of building quests and level packs.

@@ -9,7 +9,7 @@ global and picked up by `tsc --noEmit` and by editors.
 | File                   | Describes                                                                                         |
 | :--------------------- | :------------------------------------------------------------------------------------------------ |
 | `reflexive.d.ts`       | `ReflexiveObject`, `ReflexiveValue`, `ReflexiveList`, `ReflexiveDocument`, `ReflexiveBinaryBlock` — the base tree. |
-| `level.d.ts`           | `LevelPackFile`, `LevelDocument`, `LevelPackSummary`, `Quest`, `QuestAndLevelsResult`.            |
+| `level.d.ts`           | `LevelPackFile`, `LevelDocument`, `LevelPackSummary`, `Quest`, `QuestPlanet`, `QuestAndLevelsResult`. |
 | `level-brick.d.ts`     | `BrickLayout` (a round), `LevelBrick` (one brick), `DynamicProperties`, `LotteryList`.            |
 | `level-plugin.d.ts`    | `BrickPlugIn` — the behaviour tree every brick carries in `PlugIns`.                              |
 | `level-script.d.ts`    | `ScriptExpression`, `ScriptPosition`, `ScriptAction` and the strategy unions.                     |

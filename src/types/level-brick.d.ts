@@ -95,6 +95,13 @@ interface BrickLayout {
   /** Best possible number of rings; used by the level browser. */
   'Best Number Of Rings'?: number;
   /**
+   * Fastest clear time, in seconds.
+   *
+   * Only written by the editor, which is why the shipped campaign packs do not
+   * have it; `99999` is the "never completed" sentinel.
+   */
+  'Shortest Time Compleated'?: number;
+  /**
    * Embedded JPEG thumbnail.
    *
    * The parser keeps the `N bytes of binary in ASCII esc` block verbatim, so
