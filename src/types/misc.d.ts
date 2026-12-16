@@ -7,7 +7,9 @@
  * they are. Comments (`//`) and blank lines are dropped by the parser.
  */
 interface CreditLine {
+  /** Kind of line: a texture reference or a plain text line. */
   type: 'frame' | 'text';
+  /** Texture name (`frame`) or the text to display (`text`). */
   value: string;
 }
 
