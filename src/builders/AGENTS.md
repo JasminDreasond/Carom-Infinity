@@ -56,7 +56,7 @@ entry to `BUILDERS`. The tree writer and the validator pick it up automatically.
 | `stats/`             | `stats decode` / `stats encode` command.                                                      |
 | `scc/`               | `scc` command (decode-only).                                                                  |
 | `catalog/`           | `catalog` command: level server client. See [`../../docs/catalog.md`](../../docs/catalog.md). |
-| `catalog/schema.js`  | Schema of the catalog (header + columns) and the validator built on it.                      |
+| `catalog/schema.js`  | Schema of the catalog (header + columns) and the validator built on it.                       |
 
 ## Config resolution (`config.js`)
 

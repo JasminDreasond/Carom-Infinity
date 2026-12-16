@@ -163,13 +163,13 @@ npx carom-infinity-builder ricochet encode choices.json -o Choices.RicochetI --n
 
 The three extensions share a container but **not** a root:
 
-| Extension      | Root                     | Where it lives                                        |
-| :------------- | :----------------------- | :---------------------------------------------------- |
-| `.RicochetI`   | `CRoundSetUserMade`      | level packs, one file per campaign episode            |
-| `.RicochetLW`  | `CRoundSetUserMade`      | level packs exported by the Lost Worlds editor        |
-| `.Ricochet`    | `CBrickLayout`           | one bare round — `Resources/Rounds/**` (main menu)    |
+| Extension     | Root                | Where it lives                                     |
+| :------------ | :------------------ | :------------------------------------------------- |
+| `.RicochetI`  | `CRoundSetUserMade` | level packs, one file per campaign episode         |
+| `.RicochetLW` | `CRoundSetUserMade` | level packs exported by the Lost Worlds editor     |
+| `.Ricochet`   | `CBrickLayout`      | one bare round — `Resources/Rounds/**` (main menu) |
 
-A `.Ricochet` file is therefore **not** a pack with one round: it *is* the
+A `.Ricochet` file is therefore **not** a pack with one round: it _is_ the
 round, with no `Round List` around it. `LevelDocument` is the union of the two,
 and it is what a decoder should use when it does not control the extension.
 

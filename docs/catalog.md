@@ -257,10 +257,10 @@ The codec lives in [`src/builders/utils/catalog.js`](../src/builders/utils/catal
 [`src/builders/catalog/schema.js`](../src/builders/catalog/schema.js) is the
 single source of truth for the shape of the catalog. It describes two things:
 
-| Export                   | Describes                                                |
-| :----------------------- | :------------------------------------------------------- |
-| `CATALOG_HEADER_SCHEMA`  | The `Key=Value` block (`SessionID`, `Download URL`, ...). |
-| `CATALOG_COLUMN_SCHEMA`  | The CSV columns (`id`, `name`, `rating`, ...).            |
+| Export                  | Describes                                                 |
+| :---------------------- | :-------------------------------------------------------- |
+| `CATALOG_HEADER_SCHEMA` | The `Key=Value` block (`SessionID`, `Download URL`, ...). |
+| `CATALOG_COLUMN_SCHEMA` | The CSV columns (`id`, `name`, `rating`, ...).            |
 
 Every field has a `type` (`string`, `text`, `integer`, `number`, `url`, `date`,
 `flag`, `list` or `id-list`), a `required` flag and a description. The
