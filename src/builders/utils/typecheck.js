@@ -397,11 +397,24 @@ export function checkTypes(groups, options) {
         encoding: 'utf8',
       });
     } catch (error) {
-      const output = /** @type {any} */ (error).stdout ?? String(error);
-      errors = String(output)
+      const failure = /** @type {any} */ (error);
+      const output = [failure.stdout, failure.stderr]
+        .filter((chunk) => typeof chunk === 'string' && chunk.length > 0)
+        .join('\n');
+
+      errors = output
         .split('\n')
         .map((line) => line.trim())
         .filter((line) => line.length > 0);
+
+      // `tsc` writes every diagnostic to stdout, so a non-zero exit with
+      // nothing to show means it never got to type-check anything: it was
+      // killed (OOM, timeout) or could not be spawned. Reporting "no errors"
+      // here would turn a crashed check into a green build, so the failure
+      // becomes a diagnostic of its own.
+      if (errors.length === 0) {
+        errors = [`tsc did not run to completion: ${failure.message}`];
+      }
     }
 
     const results = groups
