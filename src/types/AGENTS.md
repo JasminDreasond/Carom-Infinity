@@ -8,8 +8,12 @@ global and picked up by `tsc --noEmit` and by editors.
 
 | File                   | Describes                                                                                         |
 | :--------------------- | :------------------------------------------------------------------------------------------------ |
-| `reflexive.d.ts`       | `ReflexiveObject`, `ReflexiveValue`, `ReflexiveDocument`, `ReflexiveBinaryBlock` — the base tree. |
-| `level.d.ts`           | `LevelPack`, `LevelPackSummary`, `Quest`, `QuestAndLevelsResult`.                                 |
+| `reflexive.d.ts`       | `ReflexiveObject`, `ReflexiveValue`, `ReflexiveList`, `ReflexiveDocument`, `ReflexiveBinaryBlock` — the base tree. |
+| `level.d.ts`           | `LevelPackFile`, `LevelDocument`, `LevelPackSummary`, `Quest`, `QuestAndLevelsResult`.            |
+| `level-brick.d.ts`     | `BrickLayout` (a round), `LevelBrick` (one brick), `DynamicProperties`, `LotteryList`.            |
+| `level-plugin.d.ts`    | `BrickPlugIn` — the behaviour tree every brick carries in `PlugIns`.                              |
+| `level-script.d.ts`    | `ScriptExpression`, `ScriptPosition`, `ScriptAction` and the strategy unions.                     |
+| `level-decoration.d.ts`| `DecorationSet`, `Decoration`, `DecorationShape`, `DecorationGroup`, `Decal`.                     |
 | `sprite.d.ts`          | `SpriteEntry` (frame/sequence).                                                                   |
 | `background.d.ts`      | `Background`.                                                                                     |
 | `brick-style.d.ts`     | `BrickStyle`.                                                                                     |
@@ -52,6 +56,54 @@ extend `ReflexiveObject`, so unknown keys still type-check.
 | `tutorial.d.ts`        | `Tutorial`          | `.Tutorial.txt`                                   |
 | `window-skin.d.ts`     | `WindowSkin`        | `.JWindowSkin`                                    |
 | `documents.d.ts`       | `DocumentTypeMap`   | Maps every `data/` folder above to its interface. |
+
+## The level format
+
+`data/levels/` is the one folder whose documents are **not** `ReflexiveObject`:
+a level is the most structured thing the game ships, so the `level-*.d.ts`
+files spell it out. Four ideas are enough to read them.
+
+### 1. `__class__` is a discriminator
+
+Every object in a level names its C++ class in `__class__`. The engine is a
+plugin system, so a union keyed on it is the honest model:
+
+```ts
+type LevelBrick = BrickNormal | BrickCoin | BrickExploder | ...;
+```
+
+The unions are deliberately **open** — a level written by a newer editor build
+must still type-check — so a variant only lists the fields it adds on top of
+`BrickBase`.
+
+### 2. A list is not an array
+
+`ReflexiveList<T, K>` (in `reflexive.d.ts`) models the serializer:
+
+```text
+Bricks
+{
+    __class__=Array
+    Item Count=2      # only when there are two or more items
+    Brick { ... }     # one object per item, under the singular key
+    Brick { ... }
+}
+```
+
+A one-item list is inlined as a bare object and has **no** `Item Count`, which
+is why every list is typed `T | T[]` and why `Item Count` is optional.
+
+### 3. The board is 800x600
+
+`Brick Position`, `Position`, `Tint` and friends are tuples
+(`[number, number]`, `[number, number, number]`), not `number[]`: a position is
+always a point, never a list of arbitrary length.
+
+### 4. Fields are optional unless the game always writes them
+
+The serializer skips anything left at its default, so a missing key means
+"default", not "absent". Only the handful of fields the editor always writes
+are required.
 
 ## Conventions
 

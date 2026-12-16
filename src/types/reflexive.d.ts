@@ -44,6 +44,54 @@ interface ReflexiveObject {
 }
 
 /**
+ * A list, as written by the Reflexive object serializer.
+ *
+ * Lists are plain objects with a discriminator and one property that holds the
+ * items, so they are **not** JSON arrays:
+ *
+ * ```text
+ * Bricks
+ * {
+ *     __class__=Array
+ *     Item Count=2
+ *     Brick
+ *     {
+ *         ...
+ *     }
+ *     Brick
+ *     {
+ *         ...
+ *     }
+ * }
+ * ```
+ *
+ * Two rules are worth memorising, because every level file depends on them:
+ *
+ * 1. `Item Count` is only written when the list holds **two or more** items. A
+ *    one-item list is inlined as a bare object and has no count at all, which
+ *    is why every list is typed `T | T[]` below.
+ * 2. The key that holds the items (`Brick`, `Round`, `Step`, ...) is **not**
+ *    the same as the key of the list itself (`Bricks`, `Round List`,
+ *    `Steps`, ...). It is the singular of the property name and is therefore
+ *    passed as the second type argument.
+ *
+ * @template T Type of one item.
+ * @template K Name of the property that holds the items.
+ */
+type ReflexiveList<T, K extends string> = {
+  /** Always `"Array"`; omitted on a few hand-edited files. */
+  __class__?: 'Array';
+  /**
+   * Number of items, **only** present when the list has two or more of them.
+   *
+   * A missing count therefore means "exactly one item", never "empty".
+   */
+  'Item Count'?: number;
+} & {
+  [P in K]?: T | T[];
+};
+
+/**
  * A generic Reflexive document, as emitted by the catch-all document builders
  * (`.foo`, `.PGen`, `.JWindowSkin`, `.Achievement`, `.Animation`, ...).
  *

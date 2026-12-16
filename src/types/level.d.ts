@@ -1,13 +1,54 @@
 /// <reference path="./reflexive.d.ts" />
+/// <reference path="./level-brick.d.ts" />
 
 /**
  * A level pack, as written to `data/levels/<path>.<ext>.json`.
  *
- * The raw Reflexive tree is kept verbatim, so every original key, value and
- * their order survive. A `.RicochetI` file wraps its rounds in `Round List`;
- * a bare `.Ricochet` file is a single `CBrickLayout` round.
+ * The file is a `CRoundSetUserMade` document: a little metadata plus a
+ * {@link ReflexiveList} of rounds. Every `.RicochetI` and `.RicochetLW` file
+ * has this shape; a bare `.Ricochet` file is a single {@link BrickLayout}
+ * instead (see {@link LevelDocument}).
+ *
+ * The raw Reflexive tree is kept verbatim, so every original key and its order
+ * survive the round-trip. The properties below are the ones the game actually
+ * reads; anything else is preserved but not described here.
  */
-type LevelPack = ReflexiveObject;
+interface LevelPackFile {
+  /** Discriminator written by the serializer. */
+  __class__?: 'CRoundSetUserMade';
+  /** Pack author, shown by the level browser. */
+  Author?: string | number;
+  /** Pack description, shown by the level browser. */
+  Description?: string | number;
+  /** Index of the round the pack thumbnail was captured from. */
+  'Round To Get Image From'?: number;
+  /**
+   * Named brick layers declared by the pack.
+   *
+   * It reuses the {@link BrickLayout} shape (and the `Brick Layer Effect` item
+   * key) even though the items are whole rounds in the files that ship with
+   * the game.
+   */
+  'Brick Layer Effects'?: ReflexiveList<BrickLayout | string, 'Brick Layer Effect'>;
+  /** The rounds of the pack, in play order. */
+  'Round List': ReflexiveList<BrickLayout, 'Round'>;
+}
+
+/**
+ * Any file of `Resources/Rounds/`.
+ *
+ * - A `.RicochetI` / `.RicochetLW` file is a {@link LevelPackFile}.
+ * - A bare `.Ricochet` file is a single {@link BrickLayout} round.
+ */
+type LevelDocument = LevelPackFile | BrickLayout;
+
+/**
+ * A level pack.
+ *
+ * @deprecated Use {@link LevelPackFile}; kept because the builders and the
+ * `data/levels/` type mapping refer to this name.
+ */
+type LevelPack = LevelPackFile;
 
 /**
  * A level pack as listed in the `_packs` index (rounds replaced by their names).

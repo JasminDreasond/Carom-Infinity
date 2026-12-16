@@ -159,6 +159,39 @@ npx carom-infinity-builder ricochet encode choices.json -o Choices.RicochetI --n
 > their `__class__`, repeated keys become arrays and numeric values are converted
 > to numbers. Integers that would lose precision as a double are kept as strings.
 
+### What a level looks like
+
+A level file is the most structured document the game ships, so it is the only
+one with a full type map: see [`src/types/level.d.ts`](../src/types/level.d.ts)
+(and the `level-*.d.ts` files next to it) for the annotated version. The short
+version:
+
+```
+CRoundSetUserMade          one .RicochetI / .RicochetLW file
+├── Author, Description
+└── Round List
+    └── Round              one CBrickLayout (a playable round)
+        ├── Display Name, Background Type, Music To Play, ...
+        ├── DecorationSet  vector background
+        └── Bricks
+            └── Brick      a CBrickNormal, CBrickCoin, ... (32 classes)
+                └── PlugIns
+                    └── ... the behaviour tree of the brick
+```
+
+Four rules explain almost every surprise:
+
+- **`__class__` is the discriminant.** Every object names its C++ class, so the
+  type of a node is a union keyed on it.
+- **A list is not an array.** A list is
+  `{ __class__: "Array", "Item Count"?: number, <Item>: T | T[] }`. The count
+  is only written when there are two or more items, so a missing count means
+  "exactly one item", never "empty".
+- **Fields left at their default are not written.** Everything but a handful of
+  editor-mandatory keys is optional.
+- **The board is 800x600**, so a position is a `[x, y]` pixel offset from the
+  top-left corner, not a grid cell.
+
 ## Pipeline
 
 1. **extract** — materialises the whole game into `extracted/` (cached; use
