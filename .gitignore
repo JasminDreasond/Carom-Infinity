@@ -174,3 +174,5 @@ hashes.scc.json
 # Game archives, mods and save files.
 *.red
 *.RicochetI
+*.Ricochet
+*.RicochetLW
