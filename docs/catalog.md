@@ -5,6 +5,7 @@ downloads the catalog, caches the session header, and exposes the four
 gateway endpoints (`Catalog URL`, `Download URL`, `Submit URL`, `Rate URL`).
 
 - [How the server works](#how-the-server-works)
+- [User agent](#user-agent)
 - [Configuration](#configuration)
 - [Commands](#commands)
 - [The session cache](#the-session-cache)
@@ -51,6 +52,24 @@ id,name,rounds,author,date,featured,gameversion,prerelease,required_build,imageu
 
 The document is Windows-1252 with CRLF line endings, and the server escapes
 commas as `;` inside every field, so a plain `split(',')` is lossless.
+
+## User agent
+
+Every request the CLI sends carries the retail game `User-Agent`, because the
+gateway only accepts `Ricochet *` and `Rebound *` agents on the write endpoints
+and rejects anything else. The value is the `GAME_USER_AGENT` constant exported
+by [`src/utils/version.mjs`](../src/utils/version.mjs):
+
+```js
+import { GAME_USER_AGENT } from './src/utils/version.mjs';
+
+GAME_USER_AGENT; // "Ricochet - Carom Infinity API v<version>"
+```
+
+`<version>` is read straight from `package.json` at import time, so the agent
+never drifts from the released package. Do not hard-code the string anywhere
+else: import `GAME_USER_AGENT` (or pass `userAgent` in the client options) so
+the prefix stays intact.
 
 ## Configuration
 
