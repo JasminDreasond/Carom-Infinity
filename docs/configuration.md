@@ -166,6 +166,19 @@ when you keep a decoded copy of the game around.
 { "assets": "/mnt/dumps/ricochet/assets" }
 ```
 
+### `catalog_url`
+
+- **Type:** `string` (URL)
+- **Default:** _none_ — you must set it
+- **CLI:** `--url <url>` · **Env:** `RI_CATALOG_URL`
+
+Level catalog endpoint used by the [`catalog`](catalog.md) command. There is no
+built-in default: point it at the server you trust.
+
+```json
+{ "catalog_url": "https://<URL>/gateway/catalog.php" }
+```
+
 ### `clean`
 
 - **Type:** `boolean`
@@ -232,6 +245,7 @@ Every key has an environment variable equivalent, which is convenient for CI:
 | `RI_EXTRACTED` | `extracted`      |
 | `RI_ASSETS`    | `assets`         |
 | `RI_CLEAN`     | `clean`          |
+| `RI_CATALOG_URL` | `catalog_url`  |
 
 ```sh
 RI_MODE=development RI_GAME="/games/Ricochet Infinity" npm run build

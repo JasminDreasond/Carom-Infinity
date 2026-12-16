@@ -55,6 +55,7 @@ entry to `BUILDERS`. The tree writer and the validator pick it up automatically.
 | `ricochet/`          | `ricochet decode` / `ricochet encode` command.                            |
 | `stats/`             | `stats decode` / `stats encode` command.                                  |
 | `scc/`               | `scc` command (decode-only).                                              |
+| `catalog/`           | `catalog` command: level server client. See [`../../docs/catalog.md`](../../docs/catalog.md). |
 
 ## Config resolution (`config.js`)
 

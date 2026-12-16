@@ -13,6 +13,7 @@ Usage:
   carom-infinity-builder stats encode <file.json> [options]
   carom-infinity-builder ricochet decode <file> [options]
   carom-infinity-builder ricochet encode <file.json> [options]
+  carom-infinity-builder catalog <command> [options]
 
 Commands:
   build                 Build the game into web-ready assets (default).
@@ -26,6 +27,7 @@ Commands:
   stats encode <file>   Convert a JSON profile back into Stats.dat.
   ricochet decode <f>   Convert a .RicochetI/.Ricochet/.RicochetLW file into JSON.
   ricochet encode <f>   Convert a JSON level file back into .RicochetI.
+  catalog <command>     Talk to the level server (see "Catalog options").
 
 Build options:
   --game <path>       Path to the game install folder.
@@ -66,6 +68,15 @@ Ricochet options:
   -o, --out <path>    Output file (default: stdout for decode, <name>.RicochetI
                       for encode).
   --no-compress       Write plain text instead of a compressed container.
+
+Catalog options:
+  --url <url>         Catalog URL (default: catalog_url from the config file).
+  -o, --out <path>    Output file or directory.
+  --query <text>      Filter the list by name, author or tag.
+  --limit <n>         Maximum number of entries to print.
+  --timeout <ms>      Per-request timeout (default: 30000).
+  --force             Re-download the catalog instead of using the cache.
+  --json              Print machine-readable JSON instead of a table.
 
 Global options:
   --root <path>       Project root (default: current working directory).
@@ -154,10 +165,38 @@ const RICOCHET_OPTIONS = {
   'no-color': { type: 'boolean' },
 };
 
+/** Sub-commands accepted by `catalog`. */
+const CATALOG_ACTIONS = [
+  'fetch',
+  'list',
+  'show',
+  'download',
+  'image',
+  'submit',
+  'rate',
+  'session',
+  'decode',
+  'encode',
+];
+
+/** @satisfies {import('node:util').ParseArgsOptionsConfig} */
+const CATALOG_OPTIONS = {
+  ...SHARED_OPTIONS,
+  url: { type: 'string' },
+  out: { type: 'string', short: 'o' },
+  query: { type: 'string' },
+  limit: { type: 'string' },
+  timeout: { type: 'string' },
+  force: { type: 'boolean', default: false },
+  color: { type: 'boolean' },
+  'no-color': { type: 'boolean' },
+  json: { type: 'boolean', default: false },
+};
+
 /**
  * @typedef {object} CliOptions
- * @property {'build' | 'mods' | 'scc' | 'stats' | 'ricochet'} command
- * @property {string} [action] Mods/stats sub-command.
+ * @property {'build' | 'mods' | 'scc' | 'stats' | 'ricochet' | 'catalog'} command
+ * @property {string} [action] Mods/stats/catalog sub-command.
  * @property {string[]} positionals
  * @property {string | undefined} root
  * @property {string | undefined} game
@@ -179,6 +218,10 @@ const RICOCHET_OPTIONS = {
  * @property {boolean} [compress]
  * @property {boolean} list
  * @property {boolean} help
+ * @property {string | undefined} [catalogUrl] Catalog URL (`--url`).
+ * @property {string | undefined} [query] Free-text filter for `catalog list`.
+ * @property {number | undefined} [limit] Maximum number of rows to print.
+ * @property {number | undefined} [timeout] Per-request timeout in milliseconds.
  */
 
 /**
@@ -203,7 +246,9 @@ function resolveMode(values) {
  * @throws {Error} When the command line is invalid.
  */
 export function parseCli(argv) {
-  const command = ['mods', 'scc', 'stats', 'ricochet'].includes(argv[0]) ? argv[0] : 'build';
+  const command = ['mods', 'scc', 'stats', 'ricochet', 'catalog'].includes(argv[0])
+    ? argv[0]
+    : 'build';
   const rest = command === 'build' ? argv : argv.slice(1);
 
   try {
@@ -211,6 +256,7 @@ export function parseCli(argv) {
     if (command === 'scc') return parseSccCommand(rest);
     if (command === 'stats') return parseStatsCommand(rest);
     if (command === 'ricochet') return parseRicochetCommand(rest);
+    if (command === 'catalog') return parseCatalogCommand(rest);
 
     const { values } = parseArgs({
       args: rest,
@@ -444,5 +490,58 @@ function parseRicochetCommand(argv) {
     compress: values['no-compress'] === true ? false : values.compress,
     list: false,
     help: values.help,
+  };
+}
+
+/**
+ * @param {string[]} argv
+ * @returns {CliOptions}
+ * @throws {Error} When the catalog sub-command is missing or invalid.
+ */
+function parseCatalogCommand(argv) {
+  const action = argv[0];
+
+  if (action === undefined || action.startsWith('-')) {
+    throw new Error(`catalog requires a sub-command.\n\n${USAGE}`);
+  }
+
+  if (!CATALOG_ACTIONS.includes(action)) {
+    throw new Error(`Unknown catalog sub-command: ${action}\n\n${USAGE}`);
+  }
+
+  const { values, positionals } = parseArgs({
+    args: argv.slice(1),
+    allowPositionals: true,
+    strict: true,
+    options: CATALOG_OPTIONS,
+  });
+
+  return {
+    command: 'catalog',
+    action,
+    positionals,
+    root: values.root,
+    game: undefined,
+    extracted: undefined,
+    assets: undefined,
+    dump: undefined,
+    out: values.out,
+    data: undefined,
+    zip: undefined,
+    mode: undefined,
+    only: undefined,
+    skipMovies: false,
+    compression: undefined,
+    editable: false,
+    force: values.force === true,
+    clean: undefined,
+    color: values['no-color'] === true ? false : values.color,
+    json: values.json === true,
+    list: false,
+    help: values.help,
+    catalogUrl: values.url,
+    query: values.query,
+    limit: values.limit === undefined ? undefined : Number.parseInt(values.limit, 10),
+    timeout: values.timeout === undefined ? undefined : Number.parseInt(values.timeout, 10),
   };
 }

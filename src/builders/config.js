@@ -130,6 +130,22 @@ export function resolveGameDir(root) {
 }
 
 /**
+ * Resolves the level catalog URL (`catalog_url`).
+ *
+ * Precedence: `--url` > `RI_CATALOG_URL` > `catalog_url` in the config file.
+ *
+ * @param {string} root Project root, as returned by {@link resolveRoot}.
+ * @param {string} [override] Value of `--url`, when given.
+ * @returns {string | null} `null` when no source defines one.
+ */
+export function resolveCatalogUrl(root, override) {
+  const fileConfig = loadConfigFile(root);
+  const url = firstString(override, process.env.RI_CATALOG_URL, fileConfig.catalog_url);
+
+  return url === undefined ? null : url.trim();
+}
+
+/**
  * @param {import('./cli.js').CliOptions} cli
  * @returns {BuildConfig}
  */

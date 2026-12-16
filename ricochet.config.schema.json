@@ -50,6 +50,11 @@
       "type": "string",
       "description": "Use an already extracted assets folder and skip data.dat entirely."
     },
+    "catalog_url": {
+      "type": "string",
+      "format": "uri",
+      "description": "Level catalog endpoint used by the `catalog` command (the game's `Catalog URL`). There is no default: point it at the server you trust."
+    },
     "clean": {
       "type": "boolean",
       "description": "Whether the extracted/ scratch folder is deleted once the build finishes. Production always cleans up.",

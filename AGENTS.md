@@ -38,6 +38,7 @@ src/
     zip/                    Dependency-free ZIP reader/writer.
     mods/                   `.red` mods (list/extract/pack, --editable).
     ricochet/ stats/ scc/   Standalone sub-commands (no nested guide).
+    catalog/                Level server client (`catalog` command).
   types/                    Global `.d.ts` ambient types (JSDoc, checked by tsc).
 
 scripts/export-hashes.mjs   `npm run hashes`: dump/hash.json -> flat arrays.

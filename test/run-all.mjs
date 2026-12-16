@@ -11,12 +11,13 @@
 import { printBanner, printSummary } from './lib/report.mjs';
 import { run as runDumpGuard } from './dump-guard.mjs';
 import { run as runHash } from './hash.mjs';
+import { run as runCatalog } from './roundtrip-catalog.mjs';
 import { run as runMods } from './roundtrip-mods.mjs';
 import { run as runRicochet } from './roundtrip-ricochet.mjs';
 import { run as runStats } from './roundtrip-stats.mjs';
 import { run as runTypes } from './types.mjs';
 
-const CHECKS = [runHash, runDumpGuard, runRicochet, runStats, runMods, runTypes];
+const CHECKS = [runHash, runDumpGuard, runRicochet, runStats, runMods, runCatalog, runTypes];
 
 async function main() {
   printBanner();
