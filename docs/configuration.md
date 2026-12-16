@@ -233,19 +233,19 @@ Production always cleans up, so this only matters in development mode.
 
 Every key has an environment variable equivalent, which is convenient for CI:
 
-| Variable       | Key              |
-| :------------- | :--------------- |
-| `RI_ROOT`      | — (project root) |
-| `RI_GAME`      | `game`           |
-| `RI_MODE`      | `mode`           |
-| `RI_DUMP`      | `dump`           |
-| `RI_OUT`       | `out`            |
-| `RI_DATA`      | `data`           |
-| `RI_ZIP`       | `zip`            |
-| `RI_EXTRACTED` | `extracted`      |
-| `RI_ASSETS`    | `assets`         |
-| `RI_CLEAN`     | `clean`          |
-| `RI_CATALOG_URL` | `catalog_url`  |
+| Variable         | Key              |
+| :--------------- | :--------------- |
+| `RI_ROOT`        | — (project root) |
+| `RI_GAME`        | `game`           |
+| `RI_MODE`        | `mode`           |
+| `RI_DUMP`        | `dump`           |
+| `RI_OUT`         | `out`            |
+| `RI_DATA`        | `data`           |
+| `RI_ZIP`         | `zip`            |
+| `RI_EXTRACTED`   | `extracted`      |
+| `RI_ASSETS`      | `assets`         |
+| `RI_CLEAN`       | `clean`          |
+| `RI_CATALOG_URL` | `catalog_url`    |
 
 ```sh
 RI_MODE=development RI_GAME="/games/Ricochet Infinity" npm run build

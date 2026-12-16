@@ -97,13 +97,7 @@ function once(target, options, payload, timeout) {
  * @throws {Error} When the request fails or the server answers with a non-2xx status.
  */
 async function send(url, options = {}) {
-  const {
-    method = 'GET',
-    headers = {},
-    body,
-    timeout = DEFAULT_TIMEOUT,
-    redirects = 0,
-  } = options;
+  const { method = 'GET', headers = {}, body, timeout = DEFAULT_TIMEOUT, redirects = 0 } = options;
 
   const target = new URL(url);
   const payload = body === undefined ? undefined : Buffer.from(body);
@@ -232,11 +226,7 @@ export async function submitLevelSet(submitUrl, file, options = {}) {
     'Content-Type: application/octet-stream\r\n\r\n';
   const tail = `\r\n--${boundary}--\r\n`;
 
-  const body = Buffer.concat([
-    Buffer.from(head, 'latin1'),
-    file.data,
-    Buffer.from(tail, 'latin1'),
-  ]);
+  const body = Buffer.concat([Buffer.from(head, 'latin1'), file.data, Buffer.from(tail, 'latin1')]);
 
   const response = await send(submitUrl, {
     method: 'POST',

@@ -38,16 +38,16 @@ id,name,rounds,author,date,featured,gameversion,prerelease,required_build,imageu
 1,Reflexive B Sides,26,Reflexive,2004-04-22,0,2,0,,images/ReflexiveBSides.jpg,4.10638,40633,...,Reflexive;Classic Style;Strategy,11.1459,755,...
 ```
 
-| Header field | Used for |
-| :----------- | :------- |
-| `SessionID` | Sent back on every write request. |
-| `Catalog URL` | Where the catalog came from (the cache key). |
-| `Download URL` | Prefix of a level set download. |
-| `Submit URL` | `multipart/form-data` upload of a level set. |
-| `Image URL` | Prefix of every `imageurl` column. |
-| `Rate URL` | `action=update` + a CSV of player ratings. |
-| `Can Test PreRelease Levels`, `Can Apply Star Tags` | Feature flags, cached verbatim. |
-| `New Build Message` | Shown by the game when it is out of date. |
+| Header field                                        | Used for                                     |
+| :-------------------------------------------------- | :------------------------------------------- |
+| `SessionID`                                         | Sent back on every write request.            |
+| `Catalog URL`                                       | Where the catalog came from (the cache key). |
+| `Download URL`                                      | Prefix of a level set download.              |
+| `Submit URL`                                        | `multipart/form-data` upload of a level set. |
+| `Image URL`                                         | Prefix of every `imageurl` column.           |
+| `Rate URL`                                          | `action=update` + a CSV of player ratings.   |
+| `Can Test PreRelease Levels`, `Can Apply Star Tags` | Feature flags, cached verbatim.              |
+| `New Build Message`                                 | Shown by the game when it is out of date.    |
 
 The document is Windows-1252 with CRLF line endings, and the server escapes
 commas as `;` inside every field, so a plain `split(',')` is lossless.
@@ -194,16 +194,16 @@ file you pass them.
 
 The codec lives in [`src/builders/utils/catalog.js`](../src/builders/utils/catalog.js):
 
-| Function | Purpose |
-| :------- | :------ |
-| `decodeCatalogText(buffer)` | Windows-1252 → string. |
-| `encodeCatalogText(text)` | String → Windows-1252 `Buffer`. |
-| `parseCatalog(text)` | String → `{ class, eol, header, columns, entries }`. |
-| `serializeCatalog(catalog)` | The inverse of `parseCatalog()`. |
-| `getHeader` / `setHeader` | Read or replace one header field. |
-| `entryFileName(entry)` | `"Auto Mania"` → `"Auto Mania.RicochetLW"`. |
-| `entryImageUrl(catalog, entry)` | Absolute thumbnail URL. |
-| `findEntry(catalog, query)` | Lookup by id (exact) or name (case-insensitive). |
+| Function                        | Purpose                                              |
+| :------------------------------ | :--------------------------------------------------- |
+| `decodeCatalogText(buffer)`     | Windows-1252 → string.                               |
+| `encodeCatalogText(text)`       | String → Windows-1252 `Buffer`.                      |
+| `parseCatalog(text)`            | String → `{ class, eol, header, columns, entries }`. |
+| `serializeCatalog(catalog)`     | The inverse of `parseCatalog()`.                     |
+| `getHeader` / `setHeader`       | Read or replace one header field.                    |
+| `entryFileName(entry)`          | `"Auto Mania"` → `"Auto Mania.RicochetLW"`.          |
+| `entryImageUrl(catalog, entry)` | Absolute thumbnail URL.                              |
+| `findEntry(catalog, query)`     | Lookup by id (exact) or name (case-insensitive).     |
 
 ## JSON output
 

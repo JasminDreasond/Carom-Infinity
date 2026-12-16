@@ -79,7 +79,8 @@ function toRelativePath(key, used, extension, value, entries) {
   if (segments.length === 0) segments.push('_');
 
   const base = segments.join('/');
-  const suffix = typeof extension === 'function' ? extension(key, value, entries) : (extension ?? '');
+  const suffix =
+    typeof extension === 'function' ? extension(key, value, entries) : (extension ?? '');
   let relative = `${base}${suffix}.json`;
   let counter = 1;
 

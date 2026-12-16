@@ -202,9 +202,7 @@ export function toEditable(buffer, name) {
 
   const tree = parseReflexiveObjectText(document.text);
   const payload =
-    document.tail.length === 0
-      ? tree
-      : { ...tree, [TAIL_KEY]: document.tail.toString('base64') };
+    document.tail.length === 0 ? tree : { ...tree, [TAIL_KEY]: document.tail.toString('base64') };
   const data = Buffer.from(
     `${JSON.stringify(payload, null, 2)}${trailingWhitespace(document.text)}`,
     'utf8',

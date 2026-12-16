@@ -49,10 +49,10 @@ npx carom-infinity-builder mods pack MyMod -o MyMod.red --force
 Every Reflexive document is written as JSON, and the original name is kept as
 part of the file name — the `.json` suffix is simply appended to it:
 
-| Entry in the archive | File on disk               |
-| :------------------- | :------------------------- |
+| Entry in the archive    | File on disk                 |
+| :---------------------- | :--------------------------- |
 | `Levels/Intro.Sequence` | `Levels/Intro.Sequence.json` |
-| `Sounds/Blip.ogg`    | `Sounds/Blip.ogg` (verbatim) |
+| `Sounds/Blip.ogg`       | `Sounds/Blip.ogg` (verbatim) |
 
 Packing is the exact opposite: a `*.json` file becomes the entry named after it
 without the suffix, and everything else is copied verbatim. **There is no
@@ -64,10 +64,10 @@ folder you can move around, diff and commit.
 Reflexive documents come in two flavours, and the extension picks the one the
 game expects:
 
-| Extension            | Written back as                  |
-| :------------------- | :------------------------------- |
-| `.Sequence`          | Compressed container (zlib)      |
-| Anything else        | Plain text                       |
+| Extension     | Written back as             |
+| :------------ | :-------------------------- |
+| `.Sequence`   | Compressed container (zlib) |
+| Anything else | Plain text                  |
 
 This matches the retail data, where every `.Sequence` is a compressed container
 and every other document is plain text. See `COMPRESSED_EXTENSIONS` in

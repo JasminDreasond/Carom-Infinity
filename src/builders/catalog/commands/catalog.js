@@ -13,21 +13,21 @@ import {
   getHeader,
   parseCatalog,
   serializeCatalog,
-} from '../../utils/catalog.js'
+} from '../../utils/catalog.js';
 import {
   downloadLevelSet,
   fetchCatalog,
   resolveDownloadUrl,
   submitLevelSet,
   syncRatings,
-} from '../client.js'
+} from '../client.js';
 import {
   createSession,
   readSession,
   requireSession,
   sessionCatalog,
   writeSession,
-} from '../session.js'
+} from '../session.js';
 
 /**
  * @typedef {import('../../cli.js').CliOptions} CliOptions
@@ -36,14 +36,14 @@ import {
  */
 
 /** Columns printed by `catalog list` when the terminal is narrow. */
-const LIST_COLUMNS = ['id', 'name', 'author', 'rounds', 'rating', 'downloads']
+const LIST_COLUMNS = ['id', 'name', 'author', 'rounds', 'rating', 'downloads'];
 
 /**
  * @param {string} message
  * @returns {void}
  */
 function info(message) {
-  blogger.log(`${style.blue(symbols.info)} ${message}`)
+  blogger.log(`${style.blue(symbols.info)} ${message}`);
 }
 
 /**
@@ -51,7 +51,7 @@ function info(message) {
  * @returns {void}
  */
 function success(message) {
-  blogger.log(`${style.green(symbols.success)} ${message}`)
+  blogger.log(`${style.green(symbols.success)} ${message}`);
 }
 
 /**
@@ -61,7 +61,7 @@ function success(message) {
  * @returns<void>
  */
 function printJson(payload) {
-  process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`)
+  process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
 }
 
 /**
@@ -156,7 +156,7 @@ function summarize(catalog, entry) {
     tags: entry.tags ?? '',
     file: entryFileName(entry),
     image: entryImageUrl(catalog, entry) ?? '',
-  }
+  };
 }
 
 /**
@@ -165,7 +165,7 @@ function summarize(catalog, entry) {
  * @returns {string}
  */
 function pad(value, width) {
-  return value.length > width ? `${value.slice(0, width - 1)}…` : value.padEnd(width)
+  return value.length > width ? `${value.slice(0, width - 1)}…` : value.padEnd(width);
 }
 
 /**
@@ -176,7 +176,7 @@ function pad(value, width) {
  * @returns {Promise<void>}
  */
 async function fetchCommand(cli) {
-  const catalogUrl = requireCatalogUrl(cli)
+  const catalogUrl = requireCatalogUrl(cli);
   const { catalog, text } = await downloadCatalog(cli, catalogUrl);
 
   if (cli.out !== undefined) {
@@ -337,7 +337,12 @@ async function downloadCommand(cli) {
     const destination = resolve(outDir, fileName);
 
     await writeFile(destination, data);
-    results.push({ id: entry.id ?? '', name: entry.name ?? '', file: destination, bytes: data.length });
+    results.push({
+      id: entry.id ?? '',
+      name: entry.name ?? '',
+      file: destination,
+      bytes: data.length,
+    });
 
     if (!cli.json) success(`${style.bold(entry.name ?? fileName)} ${style.gray(destination)}`);
   }

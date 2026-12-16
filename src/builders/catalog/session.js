@@ -102,8 +102,7 @@ export async function requireSession(root, catalogUrl) {
 
   if (session === null || typeof session.document !== 'string') {
     throw new Error(
-      `No cached catalog for ${catalogUrl}\n` +
-        'Run "carom-infinity-builder catalog fetch" first.',
+      `No cached catalog for ${catalogUrl}\n` + 'Run "carom-infinity-builder catalog fetch" first.',
     );
   }
 

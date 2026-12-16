@@ -40,21 +40,21 @@ entry to `BUILDERS`. The tree writer and the validator pick it up automatically.
 
 ## Files
 
-| File                 | Responsibility                                                            |
-| :------------------- | :------------------------------------------------------------------------ |
-| `index.js`           | CLI dispatch, `BUILDERS` registry, production zip.                        |
-| `cli.js`             | `parseCli()` wrappers, `USAGE`, `CliOptions` typedef.                     |
-| `config.js`          | `resolveConfig()` (CLI > env > `ricochet.config.json`), `assertConfig()`. |
-| `hashes.js`          | SHA-256 allow-list of a valid installation (see `utils/dump-guard.js`).   |
-| `utils/typecheck.js` | `tsc`-backed JSON type checker shared by the build and `mods check`.      |
-| `json/`              | One module per manifest builder. See [`json/AGENTS.md`](json/AGENTS.md).  |
-| `utils/`             | Binary codecs + helpers. See [`utils/AGENTS.md`](utils/AGENTS.md).        |
-| `image/`             | CFrame image-stream decoder (`image-stream.js`, sharp-backed).            |
-| `zip/`               | Dependency-free ZIP reader/writer. See [`zip/AGENTS.md`](zip/AGENTS.md).  |
-| `mods/`              | `.red` mod archives. See [`mods/AGENTS.md`](mods/AGENTS.md).              |
-| `ricochet/`          | `ricochet decode` / `ricochet encode` command.                            |
-| `stats/`             | `stats decode` / `stats encode` command.                                  |
-| `scc/`               | `scc` command (decode-only).                                              |
+| File                 | Responsibility                                                                                |
+| :------------------- | :-------------------------------------------------------------------------------------------- |
+| `index.js`           | CLI dispatch, `BUILDERS` registry, production zip.                                            |
+| `cli.js`             | `parseCli()` wrappers, `USAGE`, `CliOptions` typedef.                                         |
+| `config.js`          | `resolveConfig()` (CLI > env > `ricochet.config.json`), `assertConfig()`.                     |
+| `hashes.js`          | SHA-256 allow-list of a valid installation (see `utils/dump-guard.js`).                       |
+| `utils/typecheck.js` | `tsc`-backed JSON type checker shared by the build and `mods check`.                          |
+| `json/`              | One module per manifest builder. See [`json/AGENTS.md`](json/AGENTS.md).                      |
+| `utils/`             | Binary codecs + helpers. See [`utils/AGENTS.md`](utils/AGENTS.md).                            |
+| `image/`             | CFrame image-stream decoder (`image-stream.js`, sharp-backed).                                |
+| `zip/`               | Dependency-free ZIP reader/writer. See [`zip/AGENTS.md`](zip/AGENTS.md).                      |
+| `mods/`              | `.red` mod archives. See [`mods/AGENTS.md`](mods/AGENTS.md).                                  |
+| `ricochet/`          | `ricochet decode` / `ricochet encode` command.                                                |
+| `stats/`             | `stats decode` / `stats encode` command.                                                      |
+| `scc/`               | `scc` command (decode-only).                                                                  |
 | `catalog/`           | `catalog` command: level server client. See [`../../docs/catalog.md`](../../docs/catalog.md). |
 
 ## Config resolution (`config.js`)
