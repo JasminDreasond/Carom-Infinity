@@ -24,13 +24,7 @@
 
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { VERSION } from '../../utils/version.mjs';
-
-/**
- * `User-Agent` of the retail game. The gateway only accepts `Ricochet *` and
- * `Rebound *` agents on the write endpoints, so the prefix is load-bearing.
- */
-export const GAME_USER_AGENT = `Ricochet - Carom Infinity API v${VERSION}`;
+import { GAME_USER_AGENT } from '../../utils/version.mjs';
 
 /** Default timeout of a single request, in milliseconds. */
 export const DEFAULT_TIMEOUT = 30_000;

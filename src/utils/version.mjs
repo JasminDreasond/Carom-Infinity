@@ -24,3 +24,9 @@ function readVersion() {
  * @type {string}
  */
 export const VERSION = readVersion();
+
+/**
+ * `User-Agent` of the retail game. The gateway only accepts `Ricochet *` and
+ * `Rebound *` agents on the write endpoints, so the prefix is load-bearing.
+ */
+export const GAME_USER_AGENT = `Ricochet - Carom Infinity API v${VERSION}`;

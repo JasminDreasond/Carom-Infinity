@@ -243,7 +243,9 @@ async function listCommand(cli) {
     align: { id: 'right', rounds: 'right', rating: 'right', downloads: 'right' },
   });
 
-  logCatalogSuccess(`${style.bold(String(limited.length))} of ${catalog.entries.length} level set(s).`);
+  logCatalogSuccess(
+    `${style.bold(String(limited.length))} of ${catalog.entries.length} level set(s).`,
+  );
 }
 
 /**
@@ -319,7 +321,8 @@ async function downloadCommand(cli) {
       bytes: data.length,
     });
 
-    if (!cli.json) logCatalogSuccess(`${style.bold(entry.name ?? fileName)} ${style.gray(destination)}`);
+    if (!cli.json)
+      logCatalogSuccess(`${style.bold(entry.name ?? fileName)} ${style.gray(destination)}`);
   }
 
   if (cli.json) printJson(results);

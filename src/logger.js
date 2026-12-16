@@ -290,9 +290,7 @@ export function logCatalogTable({ columns, rows, align = {}, indent = 2 }) {
   );
 
   const margin = ' '.repeat(indent);
-  const header = columns
-    .map((column) => column.toUpperCase().padEnd(widths[column]))
-    .join('  ');
+  const header = columns.map((column) => column.toUpperCase().padEnd(widths[column])).join('  ');
 
   clogger.log(`${margin}${style.bold(header)}`);
   clogger.log(`${margin}${style.gray('─'.repeat(header.length))}`);
@@ -301,7 +299,9 @@ export function logCatalogTable({ columns, rows, align = {}, indent = 2 }) {
     const line = columns
       .map((column) => {
         const value = row[column];
-        return align[column] === 'right' ? value.padStart(widths[column]) : value.padEnd(widths[column]);
+        return align[column] === 'right'
+          ? value.padStart(widths[column])
+          : value.padEnd(widths[column]);
       })
       .join('  ');
 
