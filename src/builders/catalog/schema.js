@@ -36,10 +36,12 @@
  * - `list` — `;`-separated values (may be empty).
  * - `id-list` — `;`-separated integers (may be empty).
  *
- * @typedef {'string' | 'text' | 'integer' | 'number' | 'url' | 'date' | 'flag' | 'list' | 'id-list'} CatalogFieldType
+ * @typedef {'string' | 'text' | 'integer' | 'number' | 'url' | 'date' | 'flag' | 'list' | 'id-list'} CatalogFieldType Kind of value a field holds.
  */
 
 /**
+ * Description of one header or column field.
+ *
  * @typedef {object} CatalogFieldSchema
  * @property {string} key Name of the field, exactly as it appears on the wire.
  * @property {CatalogFieldType} type Contract the value must satisfy.
@@ -53,7 +55,7 @@
 /**
  * Header fields the game understands, in the order the gateway writes them.
  *
- * @type {readonly CatalogFieldSchema[]}
+ * @type {readonly CatalogFieldSchema[]} The header schema.
  */
 export const CATALOG_HEADER_SCHEMA = Object.freeze([
   {
@@ -125,7 +127,7 @@ export const CATALOG_HEADER_SCHEMA = Object.freeze([
 /**
  * CSV columns of the catalog body, in the order the gateway writes them.
  *
- * @type {readonly CatalogFieldSchema[]}
+ * @type {readonly CatalogFieldSchema[]} The column schema.
  */
 export const CATALOG_COLUMN_SCHEMA = Object.freeze([
   {
@@ -295,6 +297,8 @@ export const OPTIONAL_COLUMN_NAMES = Object.freeze(
 );
 
 /**
+ * One problem found while validating a catalog.
+ *
  * @typedef {object} CatalogIssue
  * @property {'error' | 'warning'} severity `error` fails the validation.
  * @property {string} code Machine-readable identifier of the problem.
@@ -303,6 +307,8 @@ export const OPTIONAL_COLUMN_NAMES = Object.freeze(
  */
 
 /**
+ * Result of validating a catalog.
+ *
  * @typedef {object} CatalogValidationResult
  * @property {boolean} ok `true` when no issue has `severity: 'error'`.
  * @property {CatalogIssue[]} issues Every problem found, in document order.
@@ -312,24 +318,30 @@ export const OPTIONAL_COLUMN_NAMES = Object.freeze(
  */
 
 /**
- * @param {string} value
- * @returns {boolean}
+ * Checks whether a string is an integer.
+ *
+ * @param {string} value Value to test.
+ * @returns {boolean} `true` when `value` is an integer.
  */
 function isInteger(value) {
   return /^-?\d+$/.test(value);
 }
 
 /**
- * @param {string} value
- * @returns {boolean}
+ * Checks whether a string is a finite number.
+ *
+ * @param {string} value Value to test.
+ * @returns {boolean} `true` when `value` is a number.
  */
 function isNumber(value) {
   return value.trim().length > 0 && Number.isFinite(Number(value));
 }
 
 /**
- * @param {string} value
- * @returns {boolean}
+ * Checks whether a string is a `YYYY-MM-DD` date.
+ *
+ * @param {string} value Value to test.
+ * @returns {boolean} `true` when `value` is a valid date.
  */
 function isDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -339,8 +351,10 @@ function isDate(value) {
 }
 
 /**
- * @param {string} value
- * @returns {boolean}
+ * Checks whether a string is an absolute http(s) URL.
+ *
+ * @param {string} value Value to test.
+ * @returns {boolean} `true` when `value` is a URL.
  */
 function isUrl(value) {
   try {
@@ -352,8 +366,10 @@ function isUrl(value) {
 }
 
 /**
- * @param {string} value
- * @returns {boolean}
+ * Checks whether a string is a `;`-separated list of integers.
+ *
+ * @param {string} value Value to test.
+ * @returns {boolean} `true` when `value` is a list of ids.
  */
 function isIdList(value) {
   return value
@@ -365,8 +381,8 @@ function isIdList(value) {
 /**
  * Checks one value against its schema entry.
  *
- * @param {string} value
- * @param {CatalogFieldSchema} field
+ * @param {string} value Value to check.
+ * @param {CatalogFieldSchema} field Schema entry to check against.
  * @returns {string | null} Error message, or `null` when the value is valid.
  */
 function checkValue(value, field) {
@@ -421,11 +437,13 @@ function checkValue(value, field) {
 }
 
 /**
- * @param {CatalogIssue[]} issues
- * @param {'error' | 'warning'} severity
- * @param {string} code
- * @param {string} path
- * @param {string} message
+ * Appends an issue to a list.
+ *
+ * @param {CatalogIssue[]} issues List to append to.
+ * @param {'error' | 'warning'} severity Issue severity.
+ * @param {string} code Machine-readable identifier.
+ * @param {string} path Location of the value.
+ * @param {string} message Human readable explanation.
  * @returns {void}
  */
 function push(issues, severity, code, path, message) {
@@ -481,7 +499,7 @@ export function validateHeaderFields(fields, issues = []) {
  *
  * @param {readonly string[]} columns Columns declared by the document.
  * @param {CatalogIssue[]} [issues] Receives every problem found.
- * @returns {void}
+ * @returns {void} Nothing.
  */
 export function validateColumns(columns, issues = []) {
   const declared = new Set(columns);
@@ -557,9 +575,9 @@ export function validateEntry(entry, index, issues = []) {
  * - **warning** — the document is usable but the server is telling us something
  *   we do not know about (an extra column, an unknown header field).
  *
- * @param {{ header: { key: string; value: string }[]; columns: string[]; entries: Record<string, string>[] }} catalog
- * @param {{ maxIssues?: number }} [options]
- * @returns {CatalogValidationResult}
+ * @param {{ header: { key: string; value: string }[]; columns: string[]; entries: Record<string, string>[] }} catalog Catalog to validate.
+ * @param {{ maxIssues?: number }} [options] Validation options.
+ * @returns {CatalogValidationResult} The validation result.
  * @throws {TypeError} When `catalog` is not a parsed catalog.
  */
 export function validateCatalog(catalog, options = {}) {
@@ -573,17 +591,29 @@ export function validateCatalog(catalog, options = {}) {
 
   const limit = options.maxIssues ?? Number.POSITIVE_INFINITY;
 
-  /** @type {CatalogIssue[]} */
+  /**
+   * Issues collected so far.
+   *
+   * @type {CatalogIssue[]}
+   */
   const issues = [];
 
-  /** @type {Record<string, string>} */
+  /**
+   * Header fields, keyed by name.
+   *
+   * @type {Record<string, string>}
+   */
   const fields = {};
   for (const { key, value } of catalog.header) fields[key] = value;
 
   let checked = validateHeaderFields(fields, issues);
   validateColumns(catalog.columns, issues);
 
-  /** @type {Map<string, number>} */
+  /**
+   * Index of the first entry that used each id.
+   *
+   * @type {Map<string, number>}
+   */
   const seen = new Map();
 
   for (const [index, entry] of catalog.entries.entries()) {
@@ -622,9 +652,9 @@ export function validateCatalog(catalog, options = {}) {
 /**
  * Renders a validation result as the lines the CLI prints.
  *
- * @param {CatalogValidationResult} result
+ * @param {CatalogValidationResult} result Result to render.
  * @param {{ max?: number }} [options] How many issues to render (default: 20).
- * @returns {string[]}
+ * @returns {string[]} One line per issue.
  */
 export function formatIssues(result, options = {}) {
   const max = options.max ?? 20;
@@ -641,11 +671,11 @@ export function formatIssues(result, options = {}) {
  * the on-disk session cache alike) goes through here, so the rest of the CLI can
  * assume the object it receives is well formed.
  *
- * @param {{ header: { key: string; value: string }[]; columns: string[]; entries: Record<string, string>[] }} catalog
+ * @param {{ header: { key: string; value: string }[]; columns: string[]; entries: Record<string, string>[] }} catalog Catalog to validate.
  * @param {{ source?: string; strict?: boolean; maxIssues?: number }} [options]
  *   `source` names the document in the error message, `strict` promotes the
  *   warnings to errors and `maxIssues` caps how many issues are reported.
- * @returns {CatalogValidationResult}
+ * @returns {CatalogValidationResult} The validation result.
  * @throws {Error} When the catalog has an error (or a warning, in strict mode).
  */
 export function assertValidCatalog(catalog, options = {}) {
@@ -668,7 +698,7 @@ export function assertValidCatalog(catalog, options = {}) {
 /**
  * Describes the schema, for `catalog schema --json` and for the docs.
  *
- * @returns {{ header: readonly CatalogFieldSchema[]; columns: readonly CatalogFieldSchema[] }}
+ * @returns {{ header: readonly CatalogFieldSchema[]; columns: readonly CatalogFieldSchema[] }} The schema.
  */
 export function describeSchema() {
   return { header: CATALOG_HEADER_SCHEMA, columns: CATALOG_COLUMN_SCHEMA };

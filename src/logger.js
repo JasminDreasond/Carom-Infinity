@@ -11,7 +11,9 @@ const argv = process.argv.slice(2);
 const quiet = argv.includes('--json');
 
 /**
- * @param {string} name
+ * Reports whether a flag is present on the command line.
+ *
+ * @param {string} name Flag name to look for.
  * @returns {boolean} `true` when the flag is present (with or without a value).
  */
 function hasFlag(name) {
@@ -23,7 +25,7 @@ function hasFlag(name) {
  *
  * Precedence: `--no-color` > `--color` > `NO_COLOR` > `FORCE_COLOR` > TTY.
  *
- * @returns {boolean}
+ * @returns {boolean} `true` when ANSI colors may be written.
  */
 export function resolveColorSupport() {
   if (hasFlag('--no-color')) return false;
@@ -41,9 +43,11 @@ export function resolveColorSupport() {
 export const colorEnabled = resolveColorSupport();
 
 /**
+ * Builds a painter that wraps text in the given ANSI SGR codes.
+ *
  * @param {number} open ANSI SGR code that starts the style.
  * @param {number} close ANSI SGR code that restores the previous style.
- * @returns {(text: string | number) => string}
+ * @returns {(text: string | number) => string} Painter for one style.
  */
 function paint(open, close) {
   return (text) => (colorEnabled ? `\u001b[${open}m${text}\u001b[${close}m` : String(text));
@@ -82,7 +86,9 @@ const FRAME_WIDTH = 64;
 const ANSI_PATTERN = /\u001b\[[0-9;]*m/g;
 
 /**
- * @param {string} value
+ * Measures a string without counting ANSI escape codes.
+ *
+ * @param {string} value Text that may contain ANSI escapes.
  * @returns {number} Length of `value` ignoring ANSI escape codes.
  */
 export function visibleLength(value) {
@@ -90,8 +96,10 @@ export function visibleLength(value) {
 }
 
 /**
- * @param {string} value
- * @param {number} width
+ * Pads a styled string to a visible width.
+ *
+ * @param {string} value Text to pad.
+ * @param {number} width Target visible width.
  * @returns {string} `value` padded to `width` visible characters.
  */
 export function padEnd(value, width) {
@@ -101,9 +109,9 @@ export function padEnd(value, width) {
 /**
  * Truncates a styled string to `width` visible characters, keeping ANSI codes.
  *
- * @param {string} value
- * @param {number} width
- * @returns {string}
+ * @param {string} value Text to truncate.
+ * @param {number} width Maximum visible width.
+ * @returns {string} The truncated text, with an ellipsis when needed.
  */
 function truncate(value, width) {
   if (visibleLength(value) <= width) return value;
@@ -129,8 +137,10 @@ function truncate(value, width) {
 }
 
 /**
- * @param {string} id
- * @returns {ReturnType<typeof TinyDebugger.prototype.toConsole>}
+ * Creates a console wrapper for one component.
+ *
+ * @param {string} id Logger identifier.
+ * @returns {ReturnType<typeof TinyDebugger.prototype.toConsole>} Console wrapper.
  */
 function createLogger(id) {
   const logger = new TinyDebugger({
@@ -159,8 +169,8 @@ export const clogger = createLogger('catalog');
 /**
  * Prints a framed title, e.g. the tool banner.
  *
- * @param {string} title
- * @param {string} [subtitle]
+ * @param {string} title Title to print.
+ * @param {string} [subtitle] Optional subtitle.
  * @returns {void}
  */
 export function logBanner(title, subtitle) {
@@ -178,8 +188,10 @@ export function logBanner(title, subtitle) {
 }
 
 /**
- * @param {string} label
- * @param {string} value
+ * Prints an indented `label   value` line.
+ *
+ * @param {string} label Field label.
+ * @param {string} value Field value.
  * @returns {void}
  */
 export function logField(label, value) {
@@ -187,7 +199,9 @@ export function logField(label, value) {
 }
 
 /**
- * @param {string} [character]
+ * Prints a full-width rule.
+ *
+ * @param {string} [character] Character used for the rule.
  * @returns {void}
  */
 export function logDivider(character = '─') {
@@ -195,7 +209,9 @@ export function logDivider(character = '─') {
 }
 
 /**
- * @param {string} message
+ * Prints a success line.
+ *
+ * @param {string} message Text to print.
  * @returns {void}
  */
 export function logSuccess(message) {
@@ -203,7 +219,9 @@ export function logSuccess(message) {
 }
 
 /**
- * @param {string} message
+ * Prints an informational line.
+ *
+ * @param {string} message Text to print.
  * @returns {void}
  */
 export function logInfo(message) {
@@ -211,7 +229,9 @@ export function logInfo(message) {
 }
 
 /**
- * @param {string} message
+ * Prints a warning line.
+ *
+ * @param {string} message Text to print.
  * @returns {void}
  */
 export function logWarn(message) {
@@ -219,7 +239,9 @@ export function logWarn(message) {
 }
 
 /**
- * @param {string} message
+ * Prints an error line.
+ *
+ * @param {string} message Text to print.
  * @returns {void}
  */
 export function logError(message) {
@@ -229,7 +251,7 @@ export function logError(message) {
 /**
  * Prints a single build step, e.g. `✔ [3/9] sprites → data/sprites.json   412 ms`.
  *
- * @param {{ index: number; total: number; name: string; detail?: string; elapsed?: number }} step
+ * @param {{ index: number; total: number; name: string; detail?: string; elapsed?: number }} step Step to print.
  * @returns {void}
  */
 export function logStep({ index, total, name, detail, elapsed }) {
@@ -267,9 +289,9 @@ export function logSummary(lines) {
  * renderer instead of bending `logStep()` into shape. Columns are padded by
  * visible width, which keeps the alignment correct even when a cell is styled.
  *
- * @param {object} options
+ * @param {object} options Table options.
  * @param {string[]} options.columns Column headers, in display order.
- * @param {Array<Record<string, string | number>>} options.rows
+ * @param {Array<Record<string, string | number>>} options.rows Rows to print.
  * @param {Record<string, 'left' | 'right'>} [options.align]
  *   Per-column alignment. Defaults to `left`.
  * @param {number} [options.indent] Left margin (default: 2).
@@ -312,8 +334,8 @@ export function logCatalogTable({ columns, rows, align = {}, indent = 2 }) {
 /**
  * Prints a `key   value` block, e.g. the cached session header.
  *
- * @param {Record<string, unknown>} fields
- * @param {{ indent?: number }} [options]
+ * @param {Record<string, unknown>} fields Fields to print.
+ * @param {{ indent?: number }} [options] Formatting options.
  * @returns {void}
  */
 export function logCatalogFields(fields, { indent = 2 } = {}) {
@@ -331,7 +353,7 @@ export function logCatalogFields(fields, { indent = 2 } = {}) {
 /**
  * Prints the outcome of a catalog command, e.g. `✔ 12 of 4769 level set(s)`.
  *
- * @param {string} message
+ * @param {string} message Text to print.
  * @returns {void}
  */
 export function logCatalogSuccess(message) {
@@ -341,7 +363,7 @@ export function logCatalogSuccess(message) {
 /**
  * Prints an informational line from the catalog command.
  *
- * @param {string} message
+ * @param {string} message Text to print.
  * @returns {void}
  */
 export function logCatalogInfo(message) {
@@ -351,7 +373,7 @@ export function logCatalogInfo(message) {
 /**
  * Prints a warning from the catalog command.
  *
- * @param {string} message
+ * @param {string} message Text to print.
  * @returns {void}
  */
 export function logCatalogWarn(message) {

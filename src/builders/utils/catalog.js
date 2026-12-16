@@ -34,9 +34,11 @@ export const CATALOG_CLASS = 'CCatalogWebResponse';
 export const CATALOG_EOL = '\r\n';
 
 /**
+ * One `Key=Value` header pair.
+ *
  * @typedef {object} CatalogHeaderField
- * @property {string} key
- * @property {string} value
+ * @property {string} key Header name.
+ * @property {string} value Header value.
  */
 
 /**
@@ -51,6 +53,8 @@ export const CATALOG_EOL = '\r\n';
  */
 
 /**
+ * Parsed catalog document.
+ *
  * @typedef {object} Catalog
  * @property {string} class Name of the response object (`CCatalogWebResponse`).
  * @property {string} eol Line ending used by the source document.
@@ -89,7 +93,7 @@ const CP1252_ENCODER = (() => {
  * Decodes a catalog document into a string without losing a single byte.
  *
  * @param {Uint8Array} buffer Raw bytes as served by the gateway.
- * @returns {string}
+ * @returns {string} The decoded text.
  */
 export function decodeCatalogText(buffer) {
   return CP1252_DECODER.decode(buffer);
@@ -98,8 +102,8 @@ export function decodeCatalogText(buffer) {
 /**
  * Encodes a catalog document back into Windows-1252.
  *
- * @param {string} text
- * @returns {Buffer}
+ * @param {string} text Catalog text to encode.
+ * @returns {Buffer} The Windows-1252 bytes.
  * @throws {Error} When `text` holds a character Windows-1252 cannot represent.
  */
 export function encodeCatalogText(text) {
@@ -124,7 +128,9 @@ export function encodeCatalogText(text) {
 }
 
 /**
- * @param {string} line
+ * Checks whether a line carries no information.
+ *
+ * @param {string} line Line to test.
  * @returns {boolean} `true` when the line carries no information.
  */
 function isBlank(line) {
@@ -134,8 +140,8 @@ function isBlank(line) {
 /**
  * Splits a catalog document into its two halves.
  *
- * @param {string} text
- * @returns {{ headerLines: string[]; bodyLines: string[]; eol: string; trailingEol: boolean }}
+ * @param {string} text Catalog document.
+ * @returns {{ headerLines: string[]; bodyLines: string[]; eol: string; trailingEol: boolean }} The two halves.
  * @throws {TypeError} When `text` is not a string.
  * @throws {Error} When the document has no `{ ... }` header block.
  */
@@ -172,11 +178,15 @@ function splitDocument(text) {
 /**
  * Parses the `Key=Value` block that precedes the CSV body.
  *
- * @param {string[]} lines
- * @returns {CatalogHeaderField[]}
+ * @param {string[]} lines Header lines, without the braces.
+ * @returns {CatalogHeaderField[]} The parsed fields.
  */
 function parseHeader(lines) {
-  /** @type {CatalogHeaderField[]} */
+  /**
+   * Fields parsed so far.
+   *
+   * @type {CatalogHeaderField[]}
+   */
   const header = [];
 
   for (const line of lines) {
@@ -197,7 +207,7 @@ function parseHeader(lines) {
  * Parses a catalog document.
  *
  * @param {string} text Document decoded with {@link decodeCatalogText}.
- * @returns {Catalog}
+ * @returns {Catalog} The parsed catalog.
  * @throws {Error} When the document is not a catalog.
  */
 export function parseCatalog(text) {
@@ -214,10 +224,18 @@ export function parseCatalog(text) {
   const [columnLine = '', ...dataLines] = rows;
   const columns = columnLine.length === 0 ? [] : columnLine.split(',');
 
-  /** @type {CatalogEntry[]} */
+  /**
+   * Parsed rows.
+   *
+   * @type {CatalogEntry[]}
+   */
   const entries = dataLines.map((line) => {
     const fields = line.split(',');
-    /** @type {CatalogEntry} */
+    /**
+     * Row being built.
+     *
+     * @type {CatalogEntry}
+     */
     const entry = {};
 
     for (let index = 0; index < columns.length; index += 1) {
@@ -239,8 +257,8 @@ export function parseCatalog(text) {
 /**
  * Serializes a catalog back into the format the game downloads.
  *
- * @param {Catalog} catalog
- * @returns {string}
+ * @param {Catalog} catalog Catalog to serialise.
+ * @returns {string} The serialised document.
  * @throws {TypeError} When `catalog` is not an object.
  */
 export function serializeCatalog(catalog) {
@@ -272,9 +290,9 @@ export function serializeCatalog(catalog) {
 /**
  * Reads a header value, or `undefined` when the key is absent.
  *
- * @param {Catalog} catalog
- * @param {string} key
- * @returns {string | undefined}
+ * @param {Catalog} catalog Catalog to inspect.
+ * @param {string} key Header name.
+ * @returns {string | undefined} The value, if present.
  */
 export function getHeader(catalog, key) {
   return catalog.header.find((field) => field.key === key)?.value;
@@ -283,9 +301,9 @@ export function getHeader(catalog, key) {
 /**
  * Sets a header value, appending it when the key is new.
  *
- * @param {Catalog} catalog
- * @param {string} key
- * @param {string} value
+ * @param {Catalog} catalog Catalog to update.
+ * @param {string} key Header name.
+ * @param {string} value Header value.
  * @returns {void}
  */
 export function setHeader(catalog, key, value) {
@@ -302,8 +320,8 @@ export function setHeader(catalog, key, value) {
 /**
  * File extension the game uses for a level set, based on its `gameversion`.
  *
- * @param {CatalogEntry} entry
- * @returns {'.RicochetI' | '.RicochetLW'}
+ * @param {CatalogEntry} entry Catalog entry.
+ * @returns {'.RicochetI' | '.RicochetLW'} The file extension.
  */
 export function entryExtension(entry) {
   return entry.gameversion === '2' ? '.RicochetLW' : '.RicochetI';
@@ -312,8 +330,8 @@ export function entryExtension(entry) {
 /**
  * File name of a level set, e.g. `Reflexive B Sides.RicochetI`.
  *
- * @param {CatalogEntry} entry
- * @returns {string}
+ * @param {CatalogEntry} entry Catalog entry.
+ * @returns {string} The file name.
  */
 export function entryFileName(entry) {
   return `${entry.name ?? ''}${entryExtension(entry)}`;
@@ -322,8 +340,8 @@ export function entryFileName(entry) {
 /**
  * Absolute URL of a level set thumbnail, resolved against `Image URL`.
  *
- * @param {Catalog} catalog
- * @param {CatalogEntry} entry
+ * @param {Catalog} catalog Catalog that owns the entry.
+ * @param {CatalogEntry} entry Catalog entry.
  * @returns {string | null} `null` when the entry has no image or the header is missing.
  */
 export function entryImageUrl(catalog, entry) {
@@ -342,9 +360,9 @@ export function entryImageUrl(catalog, entry) {
 /**
  * Finds a level set by `id` or by (case-insensitive) `name`.
  *
- * @param {Catalog} catalog
- * @param {string} query
- * @returns {CatalogEntry | undefined}
+ * @param {Catalog} catalog Catalog to search.
+ * @param {string} query Identifier or name.
+ * @returns {CatalogEntry | undefined} The matching entry, if any.
  */
 export function findEntry(catalog, query) {
   const needle = query.trim().toLowerCase();

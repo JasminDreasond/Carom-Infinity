@@ -7,6 +7,8 @@ import { blogger, logWarn } from '../../logger.js';
 import { fileExists, stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js';
 
 /**
+ * The resolved build configuration shared by every builder.
+ *
  * @typedef {import('../config.js').BuildConfig} BuildConfig
  */
 
@@ -34,8 +36,10 @@ const FFMPEG = process.env.FFMPEG_PATH ?? 'ffmpeg';
 const FFMPEG_ARGS = ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-i'];
 
 /**
- * @param {unknown} error
- * @returns {string}
+ * Extracts a human readable message from an error.
+ *
+ * @param {unknown} error Thrown value.
+ * @returns {string} The message to print.
  */
 function errorMessage(error) {
   if (error !== null && typeof error === 'object') {
@@ -47,7 +51,9 @@ function errorMessage(error) {
 }
 
 /**
- * @param {unknown} error
+ * Checks whether an error means the ffmpeg binary is missing.
+ *
+ * @param {unknown} error Thrown value.
  * @returns {boolean} `true` when the failure is a missing ffmpeg binary.
  */
 function isMissingBinary(error) {
@@ -61,9 +67,9 @@ function isMissingBinary(error) {
 /**
  * Returns `true` when `target` already is a fresh conversion of `source`.
  *
- * @param {string} source
- * @param {string} target
- * @returns {Promise<boolean>}
+ * @param {string} source Absolute path to the source file.
+ * @param {string} target Absolute path to the converted file.
+ * @returns {Promise<boolean>} `true` when `target` is fresh.
  */
 async function isUpToDate(source, target) {
   try {
@@ -79,7 +85,7 @@ async function isUpToDate(source, target) {
  *
  * @param {string} source Absolute path to the `.swf` file.
  * @param {string} target Absolute path of the `.mp4` to write.
- * @returns {Promise<void>}
+ * @returns {Promise<void>} Resolves once the file is written.
  */
 async function transcodeMovie(source, target) {
   await mkdir(dirname(target), { recursive: true });
@@ -115,9 +121,9 @@ async function transcodeMovie(source, target) {
  * Deletes every file below `root` that is not part of `produced`, so a renamed
  * or removed movie does not leave a stale `.mp4` behind.
  *
- * @param {string} root
- * @param {Set<string>} produced
- * @returns {Promise<void>}
+ * @param {string} root Directory that holds the converted movies.
+ * @param {Set<string>} produced Paths that must be kept.
+ * @returns {Promise<void>} Resolves once the stale files are gone.
  */
 async function removeStale(root, produced) {
   for (const fullPath of walkFiles(root)) {
@@ -138,7 +144,7 @@ async function removeStale(root, produced) {
  * Pass `--skip-movies` to skip the (slow) transcode entirely: the `movies/`
  * folder is still created, but it is left empty and the manifest stays empty.
  *
- * @param {BuildConfig} config
+ * @param {BuildConfig} config The resolved build configuration.
  * @returns {Promise<MovieManifest>} Map of logical movie keys to public URLs.
  * @throws {TypeError} When `config` is not a valid build configuration.
  * @throws {Error} When ffmpeg is not installed.
@@ -157,7 +163,11 @@ export async function buildMovies(config) {
   const sourceRoot = join(config.assetsDir, 'Movies');
   const targetRoot = join(config.outDir, 'movies');
 
-  /** @type {MovieManifest} */
+  /**
+   * Logical movie keys mapped to their public URLs.
+   *
+   * @type {MovieManifest}
+   */
   const manifest = {};
 
   if (!(await fileExists(sourceRoot))) {
@@ -172,7 +182,11 @@ export async function buildMovies(config) {
     return manifest;
   }
 
-  /** @type {Set<string>} */
+  /**
+   * Converted files, used to delete stale output.
+   *
+   * @type {Set<string>}
+   */
   const produced = new Set();
   let converted = 0;
   let cached = 0;

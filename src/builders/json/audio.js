@@ -5,6 +5,8 @@ import { blogger } from '../../logger.js';
 import { stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js';
 
 /**
+ * The resolved build configuration shared by every builder.
+ *
  * @typedef {import('../config.js').BuildConfig} BuildConfig
  */
 
@@ -13,7 +15,7 @@ const AUDIO_EXTENSIONS = new Set(['.ogg', '.wav']);
 /**
  * Copies the `Music/` and `Sounds/` folders into the output directory.
  *
- * @param {BuildConfig} config
+ * @param {BuildConfig} config The resolved build configuration.
  * @returns {Promise<AudioManifest>} Map of logical audio keys to public URLs.
  * @throws {TypeError} When `config` is not a valid build configuration.
  */
@@ -28,7 +30,11 @@ export async function copyAudioAndFonts(config) {
     throw new TypeError('copyAudioAndFonts: "config.outDir" must be a non-empty string.');
   }
 
-  /** @type {AudioManifest} */
+  /**
+   * Logical audio keys mapped to their public URLs.
+   *
+   * @type {AudioManifest}
+   */
   const audioManifest = {};
 
   for (const folder of ['Music', 'Sounds']) {

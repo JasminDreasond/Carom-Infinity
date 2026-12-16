@@ -1,5 +1,12 @@
 /**
+ * A value stored in a Reflexive tree.
+ *
  * @typedef {string | ReflexiveNode | ReflexiveNode[]} ReflexiveValue
+ */
+
+/**
+ * A parsed Reflexive object.
+ *
  * @typedef {{ [key: string]: ReflexiveValue }} ReflexiveNode
  */
 
@@ -42,7 +49,9 @@ export function parseReflexiveObjectText(text) {
   let index = 0;
 
   /**
-   * @param {number} from
+   * Skips blank lines and comments.
+   *
+   * @param {number} from Line to start at.
    * @returns {number} Index of the next significant line.
    */
   const skipTrivia = (from) => {
@@ -56,9 +65,11 @@ export function parseReflexiveObjectText(text) {
   };
 
   /**
-   * @param {ReflexiveNode} target
-   * @param {string} key
-   * @param {ReflexiveValue} value
+   * Stores a value, turning repeated keys into arrays.
+   *
+   * @param {ReflexiveNode} target Object that receives the value.
+   * @param {string} key Key to write.
+   * @param {ReflexiveValue} value Value to store.
    * @returns {void}
    */
   const assign = (target, key, value) => {
@@ -76,7 +87,7 @@ export function parseReflexiveObjectText(text) {
    * Consumes a `{ ... }` block that holds an opaque binary payload and returns
    * the raw lines between the braces (indentation included).
    *
-   * @returns {string[]|null}
+   * @returns {string[]|null} Raw lines, or `null` when there is no block.
    */
   const readBinaryBlock = () => {
     // An empty payload (`0 bytes of binary in ASCII esc`) has no block at all.
@@ -100,11 +111,17 @@ export function parseReflexiveObjectText(text) {
   };
 
   /**
-   * @param {string} className
-   * @returns {ReflexiveNode}
+   * Parses one braced block.
+   *
+   * @param {string} className Class name of the block.
+   * @returns {ReflexiveNode} The parsed block.
    */
   const parseBlock = (className) => {
-    /** @type {ReflexiveNode} */
+    /**
+     * The block being built.
+     *
+     * @type {ReflexiveNode}
+     */
     const node = { __class__: className };
 
     while (index < total) {
@@ -153,7 +170,11 @@ export function parseReflexiveObjectText(text) {
     return node;
   };
 
-  /** @type {ReflexiveNode} */
+  /**
+   * Top-level blocks, keyed by class name.
+   *
+   * @type {ReflexiveNode}
+   */
   const roots = {};
 
   while (index < total) {
@@ -175,7 +196,9 @@ export function parseReflexiveObjectText(text) {
 }
 
 /**
- * @param {ReflexiveNode} node
+ * Checks whether a node holds several top-level objects.
+ *
+ * @param {ReflexiveNode} node Parsed tree.
  * @returns {boolean} `true` when `node` is a document with several top-level
  *   objects (a `.Sequence` file, for example, holds a `CSequence` and a
  *   `CSequenceFrameInfoList` side by side).
@@ -206,7 +229,7 @@ export function isReflexiveDocument(node) {
  * are stored.
  *
  * @param {ReflexiveNode} node Parsed tree, usually the root object.
- * @param {{ indent?: string; eol?: string }} [options]
+ * @param {{ indent?: string; eol?: string }} [options] Formatting options.
  * @returns {string} Serialised document, terminated by a newline.
  * @throws {TypeError} When `node` is not a plain object.
  */
@@ -217,13 +240,19 @@ export function stringifyReflexiveObjectText(node, options = {}) {
 
   const indent = options.indent ?? '\t';
   const eol = options.eol ?? '\r\n';
-  /** @type {string[]} */
+  /**
+   * Serialised output lines.
+   *
+   * @type {string[]}
+   */
   const lines = [];
 
   /**
-   * @param {string} key
-   * @param {ReflexiveValue} value
-   * @param {number} depth
+   * Emits one `Key=Value` entry.
+   *
+   * @param {string} key Key to write.
+   * @param {ReflexiveValue} value Value to write.
+   * @param {number} depth Indentation depth.
    * @returns {void}
    */
   const emit = (key, value, depth) => {
@@ -274,8 +303,8 @@ export function stringifyReflexiveObjectText(node, options = {}) {
    * block. Unlike {@link emit} there is no `Key=` prefix, which is what makes
    * a multi-root document (`.Sequence`) round-trip.
    *
-   * @param {string} key
-   * @param {ReflexiveNode} value
+   * @param {string} key Key to write.
+   * @param {ReflexiveNode} value Value to write.
    * @returns {void}
    */
   const emitRoot = (key, value) => {

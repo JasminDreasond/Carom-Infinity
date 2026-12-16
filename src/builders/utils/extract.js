@@ -6,10 +6,14 @@ import { blogger } from '../../logger.js';
 import { listZipEntries, readZipEntry, restoreZipSignature } from '../zip/zip.js';
 
 /**
+ * The resolved build configuration shared by every builder.
+ *
  * @typedef {import('../config.js').BuildConfig} BuildConfig
  */
 
 /**
+ * Summary of an extraction run.
+ *
  * @typedef {object} ExtractResult
  * @property {number} assets Number of files written under `extracted/assets`.
  * @property {number} game Number of files written under `extracted/game`.
@@ -46,6 +50,8 @@ const GAME_ALLOWED_FILES = new Set(['stats.dat']);
 const GAME_ALLOWED_DIRS = new Set(['rounds']);
 
 /**
+ * Checks whether an install entry is copied into `extracted/game`.
+ *
  * @param {string} name Entry name to test.
  * @returns {boolean} `true` when the entry is copied into `extracted/game`.
  */
@@ -57,8 +63,8 @@ function isWantedGameEntry(name) {
 /**
  * Locates the retail `data.dat` archive inside the game installation.
  *
- * @param {string} gameDir
- * @returns {string}
+ * @param {string} gameDir Game installation directory.
+ * @returns {string} Absolute path of the archive.
  * @throws {Error} When no `data.dat` can be found.
  */
 export function findArchive(gameDir) {
@@ -76,8 +82,8 @@ export function findArchive(gameDir) {
 /**
  * Rejects archive members that would escape the destination directory.
  *
- * @param {string} name
- * @returns {string}
+ * @param {string} name Archive entry name.
+ * @returns {string} The normalised POSIX path.
  * @throws {Error} When the entry uses an absolute or traversing path.
  */
 function assertSafeEntry(name) {
@@ -95,7 +101,9 @@ function assertSafeEntry(name) {
 }
 
 /**
- * @param {string} dir
+ * Checks whether a directory exists and is not empty.
+ *
+ * @param {string} dir Directory to inspect.
  * @returns {boolean} `true` when `dir` exists and is not empty.
  */
 function isNonEmptyDir(dir) {
@@ -110,8 +118,8 @@ function isNonEmptyDir(dir) {
  * Unpacks every entry of a ZIP buffer below `targetRoot`.
  *
  * @param {Buffer} buffer Archive bytes, already repaired.
- * @param {string} targetRoot
- * @returns {Promise<{ files: number; bytes: number }>}
+ * @param {string} targetRoot Directory that receives the files.
+ * @returns {Promise<{ files: number; bytes: number }>} Number of files and bytes written.
  */
 async function unpackZipBuffer(buffer, targetRoot) {
   let files = 0;
@@ -135,8 +143,8 @@ async function unpackZipBuffer(buffer, targetRoot) {
 /**
  * Unpacks `data.dat` into `<extracted>/assets`.
  *
- * @param {BuildConfig} config
- * @param {boolean} force
+ * @param {BuildConfig} config The resolved build configuration.
+ * @param {boolean} force When `true`, re-extract even if cached.
  * @returns {Promise<number>} Number of files written (0 when cached).
  */
 async function extractAssets(config, force) {
@@ -167,8 +175,8 @@ async function extractAssets(config, force) {
  * installation. `data.dat` is unpacked into `assets/` and `GLCache` is a
  * regenerable shader cache, so neither is copied.
  *
- * @param {BuildConfig} config
- * @param {boolean} force
+ * @param {BuildConfig} config The resolved build configuration.
+ * @param {boolean} force When `true`, re-copy even if cached.
  * @returns {Promise<number>} Number of files copied (0 when cached).
  */
 async function copyGameFolder(config, force) {
@@ -184,6 +192,8 @@ async function copyGameFolder(config, force) {
   let files = 0;
 
   /**
+   * Recursively copies the allow-listed entries.
+   *
    * @param {string} dir Absolute directory to walk.
    * @param {boolean} isRoot Whether `dir` is the installation root.
    * @returns {Promise<void>}
@@ -232,10 +242,10 @@ async function copyGameFolder(config, force) {
  * `.red` mods are intentionally **not** unpacked here: mod management lives in
  * the standalone `mods` command (`carom-infinity-builder mods`).
  *
- * @param {BuildConfig} config
+ * @param {BuildConfig} config The resolved build configuration.
  * @param {{ force?: boolean; assets?: boolean }} [options] Set `assets: false` to
  *   skip unpacking `data.dat` (the test sandbox only needs `extracted/game`).
- * @returns {Promise<ExtractResult>}
+ * @returns {Promise<ExtractResult>} Number of files written and whether the cache was reused.
  */
 export async function extractGameData(config, options = {}) {
   const force = options.force === true;

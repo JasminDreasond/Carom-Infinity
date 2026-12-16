@@ -7,10 +7,14 @@ import { hashBuffer } from './hash.js';
 import { isScc } from './scc.js';
 
 /**
+ * The resolved build configuration shared by every builder.
+ *
  * @typedef {import('../config.js').BuildConfig} BuildConfig
  */
 
 /**
+ * A file rejected by the allow-list.
+ *
  * @typedef {object} IgnoredFile
  * @property {string} file Path relative to `config.assetsDir`, POSIX style.
  * @property {string} hash Lowercase hex SHA-256 digest of the rejected file.
@@ -34,6 +38,8 @@ const KNOWN_NOISE = [
 ];
 
 /**
+ * Explains why a rejected file is not part of the reference build.
+ *
  * @param {string} file Path relative to `config.assetsDir`, POSIX style.
  * @returns {string} Human readable explanation for a rejected file.
  */
@@ -63,7 +69,9 @@ function isTrustedByStructure(file, data) {
 }
 
 /**
- * @param {number} bytes
+ * Formats a byte count using binary units.
+ *
+ * @param {number} bytes Byte count.
  * @returns {string} `1234` -> `1.2 KB`.
  */
 function formatBytes(bytes) {
@@ -82,6 +90,8 @@ function formatBytes(bytes) {
 }
 
 /**
+ * Result of a dump integrity check.
+ *
  * @typedef {object} DumpVerification
  * @property {number} total Number of source files inspected.
  * @property {number} accepted Files whose hash is part of the allow-list.
@@ -109,14 +119,18 @@ function formatBytes(bytes) {
  * that were never seen in {@link DumpVerification.missing} and lets the caller
  * decide what to do (see {@link assertDumpComplete}).
  *
- * @param {BuildConfig} config
- * @returns {Promise<DumpVerification>}
+ * @param {BuildConfig} config The resolved build configuration.
+ * @returns {Promise<DumpVerification>} The verification report.
  */
 export async function verifyDump(config) {
   const allowed = new Set(gameFileHashes);
   const used = new Set();
   let structural = 0;
-  /** @type {IgnoredFile[]} */
+  /**
+   * Files rejected by the allow-list.
+   *
+   * @type {IgnoredFile[]}
+   */
   const ignored = [];
 
   // Validate the extracted game files, not `dump/assets/`: text formats are
@@ -171,7 +185,7 @@ export async function verifyDump(config) {
  * reference build ships but this installation does not are listed too, so a
  * missing file is as debuggable as an unexpected one.
  *
- * @param {DumpVerification} report
+ * @param {DumpVerification} report The verification report to print.
  * @returns {void}
  */
 export function reportDumpVerification(report) {
@@ -207,7 +221,11 @@ export function reportDumpVerification(report) {
     }
 
     // Group the reasons so a wall of files still reads as a summary.
-    /** @type {Map<string, number>} */
+    /**
+     * Number of files rejected for each reason.
+     *
+     * @type {Map<string, number>}
+     */
     const reasons = new Map();
     for (const entry of report.ignored) {
       reasons.set(entry.reason, (reasons.get(entry.reason) ?? 0) + 1);
@@ -242,8 +260,8 @@ export function reportDumpVerification(report) {
  * ship a subset of those files, so missing hashes are expected and
  * do not fail the build. Only a dump where **nothing** matched is rejected.
  *
- * @param {BuildConfig} config
- * @param {DumpVerification} report
+ * @param {BuildConfig} config The resolved build configuration.
+ * @param {DumpVerification} report The verification report to inspect.
  * @returns {Promise<void>}
  * @throws {Error} When no extracted file matched a known game hash.
  */

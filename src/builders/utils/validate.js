@@ -7,6 +7,8 @@ import { fileExists, stripExtension, toPosixRelative, walkFiles } from './fs-uti
 import { DEFAULT_HASH_ALGORITHM, hashBuffer, hashFile } from './hash.js';
 
 /**
+ * The resolved build configuration shared by every builder.
+ *
  * @typedef {import('../config.js').BuildConfig} BuildConfig
  */
 
@@ -23,7 +25,9 @@ export const HASH_MANIFEST_NAME = 'hash.json';
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /**
- * @param {string} target
+ * Checks whether a file exists and is empty.
+ *
+ * @param {string} target Path to inspect.
  * @returns {Promise<boolean>} `true` when `target` exists and is empty.
  */
 async function isEmptyFile(target) {
@@ -35,7 +39,9 @@ async function isEmptyFile(target) {
 }
 
 /**
- * @param {string} target
+ * Checks whether a file starts with the PNG signature.
+ *
+ * @param {string} target Path to inspect.
  * @returns {Promise<boolean>} `true` when `target` starts with the PNG signature.
  */
 async function isPng(target) {
@@ -55,24 +61,32 @@ async function isPng(target) {
 }
 
 /**
+ * A manifest URL that does not resolve to a file.
+ *
  * @typedef {object} BrokenReference
  * @property {string} url Asset URL as written in the JSON manifest.
  * @property {string} json Manifest (relative to `data/`) that points at it.
  */
 
 /**
+ * Level pack and round counters.
+ *
  * @typedef {object} LevelStats
  * @property {number} packs Number of level pack files in `data/levels`.
  * @property {number} rounds Total number of rounds across every pack.
  */
 
 /**
+ * Number of entries in one manifest folder.
+ *
  * @typedef {object} ItemCount
  * @property {string} file Manifest file name, relative to `data/`.
  * @property {number} count Number of entries stored in the manifest.
  */
 
 /**
+ * Coverage of one mirrored folder.
+ *
  * @typedef {object} CoverageGroup
  * @property {string} label Human readable name of the mirrored folder.
  * @property {string} source Absolute source directory (inside `extracted/assets`).
@@ -83,6 +97,8 @@ async function isPng(target) {
  */
 
 /**
+ * Source-to-output coverage of `extracted/assets`.
+ *
  * @typedef {object} CoverageReport
  * @property {CoverageGroup[]} groups One entry per mirrored folder.
  * @property {number} total Number of source files considered.
@@ -91,6 +107,8 @@ async function isPng(target) {
  */
 
 /**
+ * Digest of one file in `dump/`.
+ *
  * @typedef {object} HashEntry
  * @property {string} file Path relative to `dump/`, always POSIX style.
  * @property {string} hash Lowercase hex digest of the file contents.
@@ -98,6 +116,8 @@ async function isPng(target) {
  */
 
 /**
+ * Digest manifest written to `dump/hash.json`.
+ *
  * @typedef {object} HashManifest
  * @property {string} algorithm Digest used for every entry.
  * @property {number} count Number of hashed files.
@@ -105,11 +125,15 @@ async function isPng(target) {
  */
 
 /**
+ * Options for {@link writeHashManifest}.
+ *
  * @typedef {object} HashManifestOptions
  * @property {boolean} [minify] When `true`, `hash.json` is written without whitespace.
  */
 
 /**
+ * Result of a full validation run.
+ *
  * @typedef {object} ValidationReport
  * @property {number} dataFiles Number of JSON manifests inspected.
  * @property {number} references Number of asset URLs found.
@@ -123,6 +147,8 @@ async function isPng(target) {
  */
 
 /**
+ * How one builder mirrors a source folder into `dump/assets`.
+ *
  * @typedef {object} MirrorRule
  * @property {string} label Human readable name of the mirrored folder.
  * @property {string} source Absolute source directory.
@@ -136,9 +162,9 @@ async function isPng(target) {
 /**
  * Recursively collects every string value contained in `value`.
  *
- * @param {unknown} value
- * @param {string[]} [out]
- * @returns {string[]}
+ * @param {unknown} value Value to walk.
+ * @param {string[]} [out] Accumulator of strings.
+ * @returns {string[]} Every string found in `value`.
  */
 function collectStrings(value, out = []) {
   if (typeof value === 'string') {
@@ -159,7 +185,7 @@ function collectStrings(value, out = []) {
  * `_packs` indexes, which are skipped by their leading underscore).
  *
  * @param {string} levelsDir Absolute path to the `data/levels` folder.
- * @returns {Promise<LevelStats>}
+ * @returns {Promise<LevelStats>} Level pack and round counters.
  */
 async function countLevels(levelsDir) {
   let packs = 0;
@@ -190,7 +216,7 @@ async function countLevels(levelsDir) {
  * of files is the number of entries it registered.
  *
  * @param {string} dataDir Absolute path to the `data` folder.
- * @returns {Promise<ItemCount[]>}
+ * @returns {Promise<ItemCount[]>} One entry per folder.
  */
 async function countItems(dataDir) {
   let entries;
@@ -200,7 +226,11 @@ async function countItems(dataDir) {
     return [];
   }
 
-  /** @type {ItemCount[]} */
+  /**
+   * Number of entries per folder.
+   *
+   * @type {ItemCount[]}
+   */
   const counts = [];
 
   for (const entry of entries) {
@@ -234,17 +264,37 @@ async function countItems(dataDir) {
  * - `'exists'` — the output is a re-encoded video, so only its presence is
  *   checked.
  *
- * @param {BuildConfig} config
- * @returns {MirrorRule[]}
+ * @param {BuildConfig} config The resolved build configuration.
+ * @returns {MirrorRule[]} One rule per mirrored folder.
  */
 function buildMirrorRules(config) {
-  /** @param {string} relative */
+  /**
+   * Keeps the relative path unchanged.
+   *
+   * @param {string} relative Source path.
+   * @returns {string} The same path.
+   */
   const samePath = (relative) => relative;
-  /** @param {string} relative */
+  /**
+   * Replaces the extension with `.png`.
+   *
+   * @param {string} relative Source path.
+   * @returns {string} The PNG path.
+   */
   const toPng = (relative) => `${stripExtension(relative)}.png`;
-  /** @param {string} relative */
+  /**
+   * Flattens the path to its base name.
+   *
+   * @param {string} relative Source path.
+   * @returns {string} The base name.
+   */
   const flat = (relative) => posix.basename(relative);
-  /** @param {string} relative */
+  /**
+   * Replaces the extension with `.mp4`.
+   *
+   * @param {string} relative Source path.
+   * @returns {string} The MP4 path.
+   */
   const toMp4 = (relative) => `${stripExtension(relative)}.mp4`;
 
   return [
@@ -295,10 +345,10 @@ function buildMirrorRules(config) {
 /**
  * Decides whether the output of `rule` for `source` is valid.
  *
- * @param {MirrorRule} rule
+ * @param {MirrorRule} rule Rule that produced the file.
  * @param {string} source Absolute path of the source file.
  * @param {string} output Absolute path of the generated file.
- * @returns {Promise<boolean>}
+ * @returns {Promise<boolean>} `true` when the output is valid.
  */
 async function isValidOutput(rule, source, output) {
   if (rule.verify === 'png') return isPng(output);
@@ -314,11 +364,15 @@ async function isValidOutput(rule, source, output) {
  * existing files, this walks the *source* tree: a source file that no builder
  * ever copied or decoded shows up here even though no manifest references it.
  *
- * @param {BuildConfig} config
- * @returns {Promise<CoverageReport>}
+ * @param {BuildConfig} config The resolved build configuration.
+ * @returns {Promise<CoverageReport>} Coverage of every mirrored folder.
  */
 async function checkCoverage(config) {
-  /** @type {CoverageGroup[]} */
+  /**
+   * Coverage collected so far.
+   *
+   * @type {CoverageGroup[]}
+   */
   const groups = [];
   let total = 0;
   let missing = 0;
@@ -337,9 +391,17 @@ async function checkCoverage(config) {
 
     if (files.length === 0) continue;
 
-    /** @type {string[]} */
+    /**
+     * Source files with no output.
+     *
+     * @type {string[]}
+     */
     const gaps = [];
-    /** @type {string[]} */
+    /**
+     * Source files whose output is invalid.
+     *
+     * @type {string[]}
+     */
     const changed = [];
     let considered = 0;
 
@@ -392,10 +454,10 @@ async function checkCoverage(config) {
  * The manifest is written **inside** `dump/`, so it is packed into the
  * production archive (`r-dump.dat`) together with the files it describes.
  *
- * @param {BuildConfig} config
- * @param {string} [algorithm]
- * @param {HashManifestOptions} [options]
- * @returns {Promise<HashManifest>}
+ * @param {BuildConfig} config The resolved build configuration.
+ * @param {string} [algorithm] Digest algorithm.
+ * @param {HashManifestOptions} [options] Serialisation options.
+ * @returns {Promise<HashManifest>} The manifest that was written.
  */
 export async function writeHashManifest(config, algorithm = DEFAULT_HASH_ALGORITHM, options = {}) {
   const target = join(config.dumpDir, HASH_MANIFEST_NAME);
@@ -404,7 +466,11 @@ export async function writeHashManifest(config, algorithm = DEFAULT_HASH_ALGORIT
   // are decoded into `dump/data/` instead of being copied to `dump/assets/`.
   const files = walkFiles(config.assetsDir);
 
-  /** @type {HashEntry[]} */
+  /**
+   * One entry per hashed file.
+   *
+   * @type {HashEntry[]}
+   */
   const entries = [];
 
   for (const file of files) {
@@ -419,7 +485,11 @@ export async function writeHashManifest(config, algorithm = DEFAULT_HASH_ALGORIT
 
   entries.sort((a, b) => a.file.localeCompare(b.file));
 
-  /** @type {HashManifest} */
+  /**
+   * Manifest to write.
+   *
+   * @type {HashManifest}
+   */
   const manifest = { algorithm, count: entries.length, files: entries };
 
   // A production build ships `hash.json` inside `r-dump.dat`, so it is written
@@ -439,8 +509,8 @@ export async function writeHashManifest(config, algorithm = DEFAULT_HASH_ALGORIT
  *   1. Does every `assets/...` URL point at a file that exists?
  *   2. Is every file in `dump/assets` referenced by at least one manifest?
  *
- * @param {BuildConfig} config
- * @returns {Promise<ValidationReport>}
+ * @param {BuildConfig} config The resolved build configuration.
+ * @returns {Promise<ValidationReport>} The validation report.
  * @throws {TypeError} When `config` is not a valid build configuration.
  */
 export async function validateAssets(config) {
@@ -458,16 +528,28 @@ export async function validateAssets(config) {
     file.toLowerCase().endsWith('.json'),
   );
 
-  /** @type {Map<string, Set<string>>} */
+  /**
+   * Asset path to the manifests that reference it.
+   *
+   * @type {Map<string, Set<string>>}
+   */
   const referenced = new Map();
-  /** @type {BrokenReference[]} */
+  /**
+   * Broken references found so far.
+   *
+   * @type {BrokenReference[]}
+   */
   const missing = [];
   let references = 0;
 
   for (const dataFile of dataFiles) {
     const jsonName = toPosixRelative(config.dataDir, dataFile);
 
-    /** @type {unknown} */
+    /**
+     * Parsed manifest.
+     *
+     * @type {unknown}
+     */
     let parsed;
     try {
       parsed = JSON.parse(await readFile(dataFile, 'utf8'));
@@ -497,7 +579,11 @@ export async function validateAssets(config) {
     }
   }
 
-  /** @type {string[]} */
+  /**
+   * Files in `dump/assets` that no manifest references.
+   *
+   * @type {string[]}
+   */
   const orphans = [];
   for (const fullPath of walkFiles(config.outDir)) {
     const relative = toPosixRelative(config.outDir, fullPath);
@@ -527,8 +613,8 @@ export async function validateAssets(config) {
 /**
  * Runs {@link validateAssets} and prints a human readable report.
  *
- * @param {BuildConfig} config
- * @returns {Promise<ValidationReport>}
+ * @param {BuildConfig} config The resolved build configuration.
+ * @returns {Promise<ValidationReport>} The validation report.
  */
 export async function reportValidation(config) {
   const report = await validateAssets(config);
@@ -588,7 +674,7 @@ export async function reportValidation(config) {
  * folders that are copied verbatim, whether the copied bytes still match the
  * source (compared through their SHA-256 digest).
  *
- * @param {CoverageReport} coverage
+ * @param {CoverageReport} coverage Coverage to report.
  * @returns {void}
  */
 function reportCoverage(coverage) {
@@ -622,7 +708,7 @@ function reportCoverage(coverage) {
  * Prints the outputs that failed their integrity check (hash mismatch for the
  * copied folders, invalid PNG header for the decoded sprites).
  *
- * @param {CoverageReport} coverage
+ * @param {CoverageReport} coverage Coverage to report.
  * @returns {void}
  */
 function reportInvalidOutputs(coverage) {

@@ -33,6 +33,8 @@ export const DEFAULT_TIMEOUT = 30_000;
 const MAX_REDIRECTS = 5;
 
 /**
+ * Options accepted by every request helper.
+ *
  * @typedef {object} ClientOptions
  * @property {string} [sessionId] Value of the `SessionID` header field.
  * @property {string} [userAgent] Override the game user agent (tests).
@@ -40,20 +42,22 @@ const MAX_REDIRECTS = 5;
  */
 
 /**
+ * A fully buffered HTTP response.
+ *
  * @typedef {object} HttpResponse
- * @property {number} status
+ * @property {number} status HTTP status code.
  * @property {string} url Final URL, after the redirects.
- * @property {Buffer} body
+ * @property {Buffer} body Response body.
  */
 
 /**
  * Issues a single request with a fixed IP family.
  *
- * @param {URL} target
- * @param {import('node:http').RequestOptions} options
- * @param {Buffer | undefined} payload
- * @param {number} timeout
- * @returns {Promise<{ status: number; headers: import('node:http').IncomingHttpHeaders; body: Buffer }>}
+ * @param {URL} target URL to request.
+ * @param {import('node:http').RequestOptions} options Request options.
+ * @param {Buffer | undefined} payload Request body, if any.
+ * @param {number} timeout Timeout in milliseconds.
+ * @returns {Promise<{ status: number; headers: import('node:http').IncomingHttpHeaders; body: Buffer }>} The response.
  */
 function once(target, options, payload, timeout) {
   return new Promise((resolve, reject) => {
@@ -86,9 +90,9 @@ function once(target, options, payload, timeout) {
  * request is retried over IPv4 only, which is what makes the gateway work on
  * hosts that publish an unreachable AAAA record.
  *
- * @param {string} url
- * @param {{ method?: string; headers?: Record<string, string>; body?: Buffer | string; timeout?: number; redirects?: number }} [options]
- * @returns {Promise<HttpResponse>}
+ * @param {string} url URL to request.
+ * @param {{ method?: string; headers?: Record<string, string>; body?: Buffer | string; timeout?: number; redirects?: number }} [options] Request options.
+ * @returns {Promise<HttpResponse>} The response.
  * @throws {Error} When the request fails or the server answers with a non-2xx status.
  */
 async function send(url, options = {}) {
@@ -144,7 +148,7 @@ async function send(url, options = {}) {
  * and is what the CLI uses, because it is cacheable and idempotent.
  *
  * @param {string} url `Catalog URL`.
- * @param {ClientOptions} [options]
+ * @param {ClientOptions} [options] Request options.
  * @returns {Promise<Buffer>} The raw Windows-1252 document.
  */
 export async function fetchCatalog(url, options = {}) {
@@ -164,7 +168,7 @@ export async function fetchCatalog(url, options = {}) {
  *
  * @param {string} downloadUrl Value of the `Download URL` header field.
  * @param {string} fileName e.g. `Reflexive B Sides.RicochetI`.
- * @returns {string}
+ * @returns {string} The absolute download URL.
  */
 export function resolveDownloadUrl(downloadUrl, fileName) {
   return `${downloadUrl}${encodeURIComponent(fileName)}`;
@@ -175,7 +179,7 @@ export function resolveDownloadUrl(downloadUrl, fileName) {
  *
  * @param {string} downloadUrl Value of the `Download URL` header field.
  * @param {string} fileName e.g. `Reflexive B Sides.RicochetI`.
- * @param {ClientOptions} [options]
+ * @param {ClientOptions} [options] Request options.
  * @returns {Promise<{ url: string; data: Buffer }>} Final URL (after redirects) and bytes.
  */
 export async function downloadLevelSet(downloadUrl, fileName, options = {}) {
@@ -191,8 +195,8 @@ export async function downloadLevelSet(downloadUrl, fileName, options = {}) {
 /**
  * Parses the `CWebResponse` document returned by `Submit URL`.
  *
- * @param {string} text
- * @returns {{ success: boolean; error: string; raw: string }}
+ * @param {string} text Raw response body.
+ * @returns {{ success: boolean; error: string; raw: string }} The parsed response.
  */
 export function parseWebResponse(text) {
   const success = /^\s*Success=(\d+)\s*$/m.exec(text);
@@ -209,9 +213,9 @@ export function parseWebResponse(text) {
  * Uploads a level set through the `Submit URL` form.
  *
  * @param {string} submitUrl Value of the `Submit URL` header field.
- * @param {{ fileName: string; data: Buffer; sessionId?: string }} file
- * @param {ClientOptions} [options]
- * @returns {Promise<{ success: boolean; error: string; raw: string }>}
+ * @param {{ fileName: string; data: Buffer; sessionId?: string }} file File to upload.
+ * @param {ClientOptions} [options] Request options.
+ * @returns {Promise<{ success: boolean; error: string; raw: string }>} The parsed response.
  */
 export async function submitLevelSet(submitUrl, file, options = {}) {
   const boundary = `----CaromInfinity${Date.now().toString(16)}`;
@@ -237,9 +241,11 @@ export async function submitLevelSet(submitUrl, file, options = {}) {
 }
 
 /**
+ * One rating row.
+ *
  * @typedef {object} RatingRow
- * @property {string} playerName
- * @property {string} levelSetName
+ * @property {string} playerName Player name.
+ * @property {string} levelSetName Level set being rated.
  * @property {number} [overall] 2-15, or `0` for "not rated".
  * @property {number} [fun] 2-15, or `0` for "not rated".
  * @property {number} [graphics] 2-15, or `0` for "not rated".
@@ -254,8 +260,8 @@ export async function submitLevelSet(submitUrl, file, options = {}) {
  * upload when a row has more than seven fields, so the fields are validated
  * here first.
  *
- * @param {RatingRow[]} rows
- * @returns {string}
+ * @param {RatingRow[]} rows Rows to serialise.
+ * @returns {string} The CSV document.
  * @throws {Error} When a row cannot be represented in the format.
  */
 export function buildRatingsCsv(rows) {
@@ -301,9 +307,9 @@ export function buildRatingsCsv(rows) {
  * Uploads player ratings through the `Rate URL` form.
  *
  * @param {string} rateUrl Value of the `Rate URL` header field.
- * @param {RatingRow[]} rows
- * @param {ClientOptions} [options]
- * @returns {Promise<{ status: number; body: string }>}
+ * @param {RatingRow[]} rows Rows to upload.
+ * @param {ClientOptions} [options] Request options.
+ * @returns {Promise<{ status: number; body: string }>} The parsed response.
  */
 export async function syncRatings(rateUrl, rows, options = {}) {
   const body = new URLSearchParams({

@@ -6,6 +6,8 @@ import { stripExtension, walkFiles } from '../utils/fs-utils.js';
 import { buildDocuments } from './documents.js';
 
 /**
+ * The resolved build configuration shared by every builder.
+ *
  * @typedef {import('../config.js').BuildConfig} BuildConfig
  */
 
@@ -33,8 +35,8 @@ export const FONT_DOCUMENT_TYPE = {
  * `data/audio/`) means every font-related file lives in a single, predictable
  * folder.
  *
- * @param {BuildConfig} config
- * @returns {Promise<FontManifest>}
+ * @param {BuildConfig} config The resolved build configuration.
+ * @returns {Promise<FontManifest>} Map of font keys to their document or public URL.
  * @throws {TypeError} When `config` is not a valid build configuration.
  */
 export async function buildFonts(config) {
@@ -49,7 +51,11 @@ export async function buildFonts(config) {
   }
 
   // 1. The `CFont` definitions, keyed by their path under `Resources/`.
-  /** @type {FontManifest} */
+  /**
+   * Font documents merged with the copied TTF URLs.
+   *
+   * @type {FontManifest}
+   */
   const manifest = { ...(await buildDocuments(config, FONT_DOCUMENT_TYPE)) };
 
   // 2. The TTF files themselves, exposed as `assets/fonts/<name>.ttf`.

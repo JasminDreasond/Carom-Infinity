@@ -28,7 +28,7 @@ import { checkTypes, walkJson } from '../utils/typecheck.js';
  * game file the document came from. The longest match wins, which is what makes
  * `.achievement.txt` beat a bare `.txt`.
  *
- * @type {Readonly<Record<string, string>>}
+ * @type {Readonly<Record<string, string>>} Suffix to interface name.
  */
 export const MOD_TYPES = Object.freeze({
   '.sequence': 'ReflexiveObject',
@@ -61,7 +61,7 @@ const SUFFIXES = Object.keys(MOD_TYPES).sort((a, b) => b.length - a.length);
  * file is not a Reflexive document (a copied binary, for example).
  *
  * @param {string} name Path of the file, relative to the extraction root.
- * @returns {string | undefined}
+ * @returns {string | undefined} Interface name, or `undefined` when not a document.
  */
 export function modTypeOf(name) {
   if (!name.toLowerCase().endsWith('.json')) return undefined;
@@ -82,7 +82,11 @@ export function modTypeOf(name) {
  * @returns {Map<string, string[]>} TypeScript type -> absolute paths.
  */
 export function groupByType(root) {
-  /** @type {Map<string, string[]>} */
+  /**
+   * TypeScript type -> absolute paths of its documents.
+   *
+   * @type {Map<string, string[]>}
+   */
   const groups = new Map();
 
   for (const file of walkJson(root)) {
@@ -113,7 +117,7 @@ export function groupByType(root) {
  * @param {{ outDir?: string; typesDir: string; cwd: string }} options
  *   Forwarded to {@link checkTypes}. The generated modules always go to the
  *   temporary tree this function creates, never to `options.outDir`.
- * @returns {import('../utils/typecheck.js').TypeCheckResult}
+ * @returns {import('../utils/typecheck.js').TypeCheckResult} Outcome of `tsc`.
  */
 export function validateModDirectory(root, options) {
   const workDir = mkdtempSync(join(tmpdir(), 'carom-mod-types-'));
@@ -137,7 +141,7 @@ export function validateModDirectory(root, options) {
  * @param {{ outDir?: string; typesDir: string; cwd: string }} options
  *   `outDir` receives the generated modules (a temp folder when omitted),
  *   `typesDir` is the `src/types` folder and `cwd` is where `tsc` runs.
- * @returns {import('../utils/typecheck.js').TypeCheckResult}
+ * @returns {import('../utils/typecheck.js').TypeCheckResult} Outcome of `tsc`.
  */
 export function checkModTypes(root, options) {
   const groups = [...groupByType(root)].map(([type, files]) => ({

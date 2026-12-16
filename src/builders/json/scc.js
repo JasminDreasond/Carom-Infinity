@@ -6,6 +6,8 @@ import { toPosixRelative, walkFiles } from '../utils/fs-utils.js';
 import { isScc, parseScc } from '../utils/scc.js';
 
 /**
+ * The resolved build configuration shared by every builder.
+ *
  * @typedef {import('../config.js').BuildConfig} BuildConfig
  */
 
@@ -17,8 +19,8 @@ import { isScc, parseScc } from '../utils/scc.js';
  * original folder layout and file list, so they are exposed as JSON instead of
  * being copied verbatim into `dump/assets`.
  *
- * @param {BuildConfig} config
- * @returns {Promise<Record<string, SccManifestEntry>>}
+ * @param {BuildConfig} config The resolved build configuration.
+ * @returns {Promise<Record<string, SccManifestEntry>>} Decoded indexes keyed by relative path.
  * @throws {TypeError} When `config` is not a valid build configuration.
  */
 export async function buildScc(config) {
@@ -29,7 +31,11 @@ export async function buildScc(config) {
     throw new TypeError('buildScc: "config.assetsDir" must be a non-empty string.');
   }
 
-  /** @type {Record<string, SccManifestEntry>} */
+  /**
+   * Decoded indexes keyed by relative path.
+   *
+   * @type {Record<string, SccManifestEntry>}
+   */
   const manifest = {};
 
   let count = 0;

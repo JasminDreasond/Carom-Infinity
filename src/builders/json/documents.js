@@ -7,10 +7,14 @@ import { toPosixRelative, walkFiles } from '../utils/fs-utils.js';
 import { parseReflexiveObjectText } from '../utils/reflexive.js';
 
 /**
+ * The resolved build configuration shared by every builder.
+ *
  * @typedef {import('../config.js').BuildConfig} BuildConfig
  */
 
 /**
+ * One Reflexive text format handled by the catch-all builder.
+ *
  * @typedef {object} DocumentType
  * @property {string} name Builder name (also the `--only` value).
  * @property {string} dir Folder (under `data/`) that receives one JSON file per entry.
@@ -160,8 +164,10 @@ function reportSplashScreens(keys) {
 }
 
 /**
- * @param {string} name
- * @returns {DocumentType | undefined}
+ * Finds the document type registered under a name or alias.
+ *
+ * @param {string} name Builder name or alias.
+ * @returns {DocumentType | undefined} The matching type, if any.
  */
 export function findDocumentType(name) {
   const wanted = name.toLowerCase();
@@ -172,9 +178,9 @@ export function findDocumentType(name) {
  * Parses every document matching `type` and returns a lookup table keyed by the
  * path relative to `Resources/`, using the original casing from disk.
  *
- * @param {BuildConfig} config
- * @param {DocumentType} type
- * @returns {Promise<Record<string, ReflexiveDocument>>}
+ * @param {BuildConfig} config The resolved build configuration.
+ * @param {DocumentType} type Document type to scan for.
+ * @returns {Promise<Record<string, ReflexiveDocument>>} Documents keyed by relative path.
  * @throws {TypeError} When `config` is not a valid build configuration.
  */
 export async function buildDocuments(config, type) {
@@ -194,7 +200,11 @@ export async function buildDocuments(config, type) {
     prefix: root === 'Resources' ? '' : `${root}/`,
   }));
 
-  /** @type {Record<string, ReflexiveDocument>} */
+  /**
+   * Documents keyed by their path relative to `Resources/`.
+   *
+   * @type {Record<string, ReflexiveDocument>}
+   */
   const documents = {};
   let count = 0;
 
@@ -215,7 +225,11 @@ export async function buildDocuments(config, type) {
       const rootClass = typeof data.__class__ === 'string' ? data.__class__ : '';
       if (type.rootClass !== undefined && rootClass !== type.rootClass) continue;
 
-      /** @type {ReflexiveDocument} */
+      /**
+       * Document wrapper stored in the manifest.
+       *
+       * @type {ReflexiveDocument}
+       */
       const entry = { key, class: rootClass, path: relative, data };
 
       documents[key] = entry;
@@ -235,7 +249,7 @@ export async function buildDocuments(config, type) {
 /**
  * Builds one builder function per entry of {@link DOCUMENT_TYPES}.
  *
- * @returns {Array<{ name: string, aliases: string[], dir: string, run: (config: BuildConfig) => Promise<Record<string, ReflexiveDocument>> }>}
+ * @returns {Array<{ name: string, aliases: string[], dir: string, run: (config: BuildConfig) => Promise<Record<string, ReflexiveDocument>> }>} One builder per document type.
  */
 export function createDocumentBuilders() {
   return DOCUMENT_TYPES.map((type) => ({

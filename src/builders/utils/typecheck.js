@@ -108,6 +108,8 @@ export const EXPECTED_TYPES = Object.freeze([
 ]);
 
 /**
+ * Interfaces exercised by the build.
+ *
  * @typedef {object} TypeCoverage
  * @property {string[]} covered Interfaces that were exercised at least once.
  * @property {string[]} missing Interfaces that were never exercised.
@@ -121,7 +123,7 @@ export const EXPECTED_TYPES = Object.freeze([
  * stopped being produced) shows up here instead of going unnoticed.
  *
  * @param {readonly string[]} types Interfaces that were exercised.
- * @returns {TypeCoverage}
+ * @returns {TypeCoverage} The covered and missing interfaces.
  */
 export function typeCoverage(types) {
   const seen = new Set(types);
@@ -133,6 +135,8 @@ export function typeCoverage(types) {
 }
 
 /**
+ * Files that share one interface.
+ *
  * @typedef {object} TypeGroup
  * @property {string} label Module name, also used in the report.
  * @property {string} type TypeScript type of every file in the group.
@@ -140,6 +144,8 @@ export function typeCoverage(types) {
  */
 
 /**
+ * Summary of a checked group.
+ *
  * @typedef {object} TypeGroupResult
  * @property {string} label Module name.
  * @property {string} type TypeScript type of the group.
@@ -147,6 +153,8 @@ export function typeCoverage(types) {
  */
 
 /**
+ * Result of a full type check.
+ *
  * @typedef {object} TypeCheckResult
  * @property {number} files Total number of JSON files checked.
  * @property {TypeGroupResult[]} groups One entry per module, sorted by label.
@@ -154,9 +162,11 @@ export function typeCoverage(types) {
  */
 
 /**
- * @param {string} dir
- * @param {string[]} [out]
- * @returns {string[]}
+ * Recursively lists every JSON file below a directory.
+ *
+ * @param {string} dir Directory to walk.
+ * @param {string[]} [out] Accumulator of absolute paths.
+ * @returns {string[]} Absolute paths of the JSON files.
  */
 export function walkJson(dir, out = []) {
   let entries;
@@ -183,7 +193,7 @@ export function walkJson(dir, out = []) {
  * level packs next to the `_packs` and `_quests` indexes.
  *
  * @param {string} dataDir Absolute path to the `data` folder.
- * @returns {TypeGroup[]}
+ * @returns {TypeGroup[]} One group per interface, sorted by label.
  */
 export function groupDumpByType(dataDir) {
   let folders;
@@ -193,7 +203,11 @@ export function groupDumpByType(dataDir) {
     return [];
   }
 
-  /** @type {TypeGroup[]} */
+  /**
+   * Groups collected so far.
+   *
+   * @type {TypeGroup[]}
+   */
   const groups = [];
 
   for (const entry of folders) {
@@ -210,7 +224,11 @@ export function groupDumpByType(dataDir) {
       continue;
     }
 
-    /** @type {Map<string, string[]>} */
+    /**
+     * Files grouped by the interface they resolve to.
+     *
+     * @type {Map<string, string[]>}
+     */
     const byType = new Map();
 
     for (const file of files) {
@@ -234,7 +252,7 @@ export function groupDumpByType(dataDir) {
  * Writes one `.ts` module per group.
  *
  * @param {string} outDir Directory that receives the generated modules.
- * @param {TypeGroup[]} groups
+ * @param {TypeGroup[]} groups Groups to write.
  * @returns {void}
  */
 function writeModules(outDir, groups) {
@@ -287,7 +305,7 @@ function writeModules(outDir, groups) {
  * `tsc`, so the binary that ships with the `typescript` dependency is used.
  *
  * @param {string} cwd Project root, used to resolve `node_modules`.
- * @returns {{ command: string; args: string[] }}
+ * @returns {{ command: string; args: string[] }} The command and its arguments.
  */
 function resolveTsc(cwd) {
   try {
@@ -313,11 +331,11 @@ function resolveTsc(cwd) {
  * must never live inside `dump/`: the production build zips that folder into
  * `r-dump.dat` and hashes every file it contains.
  *
- * @param {TypeGroup[]} groups
+ * @param {TypeGroup[]} groups Groups to check.
  * @param {{ outDir?: string; typesDir: string; cwd: string }} options
  *   `outDir` receives the generated modules, `typesDir` is the `src/types`
  *   folder and `cwd` is where `tsc` runs.
- * @returns {TypeCheckResult}
+ * @returns {TypeCheckResult} The result of the check.
  */
 export function checkTypes(groups, options) {
   const outDir = options.outDir ?? mkdtempSync(join(tmpdir(), 'carom-typecheck-'));
@@ -363,7 +381,11 @@ export function checkTypes(groups, options) {
       'utf8',
     );
 
-    /** @type {string[]} */
+    /**
+     * Diagnostics reported by `tsc`.
+     *
+     * @type {string[]}
+     */
     let errors = [];
 
     try {

@@ -38,6 +38,8 @@ const HEADER_SIZE = 32;
 const ENTRY_SIZE = 16;
 
 /**
+ * One file recorded in an `.scc` index.
+ *
  * @typedef {object} SccEntry
  * @property {number} id Numeric identifier assigned by the build tool.
  * @property {number} hash1 First 32-bit hash of the original file.
@@ -47,6 +49,8 @@ const ENTRY_SIZE = 16;
  */
 
 /**
+ * A decoded `vssver2.scc` file.
+ *
  * @typedef {object} SccFile
  * @property {number} version Format version (always `1` in the retail data).
  * @property {string} signature File signature, as a `0x`-prefixed hex string.
@@ -56,7 +60,9 @@ const ENTRY_SIZE = 16;
  */
 
 /**
- * @param {Buffer} buffer
+ * Checks whether a buffer starts with a valid `.scc` header.
+ *
+ * @param {Buffer} buffer Raw file contents.
  * @returns {boolean} `true` when `buffer` starts with a valid `.scc` header.
  */
 export function isScc(buffer) {
@@ -67,7 +73,7 @@ export function isScc(buffer) {
  * Decodes a `vssver2.scc` buffer.
  *
  * @param {Buffer} buffer Raw file contents.
- * @returns {SccFile}
+ * @returns {SccFile} The decoded index.
  * @throws {Error} When the buffer is not a valid `.scc` file.
  */
 export function parseScc(buffer) {
@@ -88,7 +94,11 @@ export function parseScc(buffer) {
 
   // The string table is a flat run of NUL-terminated latin1 strings: the root
   // path followed by one file name per entry.
-  /** @type {string[]} */
+  /**
+   * NUL-terminated strings, root first.
+   *
+   * @type {string[]}
+   */
   const strings = [];
   let offset = stringsStart;
 
@@ -99,7 +109,11 @@ export function parseScc(buffer) {
     offset = end + 1;
   }
 
-  /** @type {SccEntry[]} */
+  /**
+   * Decoded entries, in file order.
+   *
+   * @type {SccEntry[]}
+   */
   const entries = [];
 
   for (let index = 0; index < count; index += 1) {

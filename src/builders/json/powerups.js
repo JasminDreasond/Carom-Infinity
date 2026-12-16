@@ -7,6 +7,8 @@ import { stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js
 import { parseReflexiveObjectText } from '../utils/reflexive.js';
 
 /**
+ * The resolved build configuration shared by every builder.
+ *
  * @typedef {import('../config.js').BuildConfig} BuildConfig
  */
 
@@ -16,8 +18,8 @@ import { parseReflexiveObjectText } from '../utils/reflexive.js';
  * The tree mirrors the source file: keys keep their original name and order and
  * only numeric values are converted (see {@link coerceTree}).
  *
- * @param {BuildConfig} config
- * @returns {Promise<Record<string, PowerUp>>}
+ * @param {BuildConfig} config The resolved build configuration.
+ * @returns {Promise<Record<string, PowerUp>>} Parsed trees keyed by their path under `Resources/`.
  * @throws {TypeError} When `config` is not a valid build configuration.
  */
 export async function buildPowerUps(config) {
@@ -30,7 +32,11 @@ export async function buildPowerUps(config) {
 
   const powerUpRoot = join(config.assetsDir, 'Resources', 'Power Ups');
 
-  /** @type {Record<string, PowerUp>} */
+  /**
+   * Parsed trees keyed by their path under `Resources/`.
+   *
+   * @type {Record<string, PowerUp>}
+   */
   const powerUps = {};
 
   for (const fullPath of walkFiles(powerUpRoot)) {
@@ -39,7 +45,12 @@ export async function buildPowerUps(config) {
     const key = stripExtension(toPosixRelative(powerUpRoot, fullPath));
     const text = await readFile(fullPath, 'latin1');
 
-    powerUps[key] = /** @type {PowerUp} */ (coerceTree(parseReflexiveObjectText(text)));
+    /**
+     * Parsed PowerUp tree.
+     *
+     * @type {PowerUp}
+     */
+    powerUps[key] = coerceTree(parseReflexiveObjectText(text));
   }
 
   blogger.log(`Parsed ${Object.keys(powerUps).length} .PowerUp definitions.`);

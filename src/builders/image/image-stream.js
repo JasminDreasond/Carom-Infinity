@@ -2,6 +2,8 @@ import { inflateSync } from 'node:zlib';
 import sharp from 'sharp';
 
 /**
+ * A decoded RGBA8 image.
+ *
  * @typedef {object} DecodedImage
  * @property {Buffer} data Raw RGBA8 pixels (4 bytes per pixel).
  * @property {number} width Image width in pixels.
@@ -33,8 +35,10 @@ export async function decodeImageStream(remainder) {
 }
 
 /**
- * @param {Buffer} buffer
- * @returns {Promise<DecodedImage>}
+ * Decodes a mode 0 (JPEG + zlib alpha) image stream.
+ *
+ * @param {Buffer} buffer Byte slice starting at the mode byte.
+ * @returns {Promise<DecodedImage>} Decoded RGBA8 image.
  */
 async function decodeMode0(buffer) {
   const jpegOffset = buffer.readUInt32LE(1);
@@ -76,8 +80,10 @@ async function decodeMode0(buffer) {
 }
 
 /**
- * @param {Buffer} buffer
- * @returns {Promise<DecodedImage>}
+ * Decodes a mode 1 (planar delta) image stream.
+ *
+ * @param {Buffer} buffer Byte slice starting at the mode byte.
+ * @returns {Promise<DecodedImage>} Decoded RGBA8 image.
  */
 async function decodeMode1(buffer) {
   const compressedSize = buffer.readUInt32LE(2);

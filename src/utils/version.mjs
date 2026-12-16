@@ -21,7 +21,7 @@ function readVersion() {
 /** 
  * Version of this package, mirroring `package.json`.
  *
- * @type {string}
+ * @type {string} The semantic version read from `package.json`.
  */
 export const VERSION = readVersion();
 

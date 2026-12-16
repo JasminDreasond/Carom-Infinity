@@ -13,15 +13,25 @@ export function walkFiles(rootDir) {
     throw new TypeError('walkFiles: "rootDir" must be a non-empty string.');
   }
 
-  /** @type {string[]} */
+  /**
+   * Files collected so far, in visit order.
+   *
+   * @type {string[]}
+   */
   const results = [];
 
   /**
-   * @param {string} dir
+   * Walks a directory depth-first.
+   *
+   * @param {string} dir Directory to visit.
    * @returns {void}
    */
   const visit = (dir) => {
-    /** @type {import('node:fs').Dirent[]} */
+    /**
+     * Entries of the current directory.
+     *
+     * @type {import('node:fs').Dirent[]}
+     */
     let entries;
     try {
       entries = readdirSync(dir, { withFileTypes: true });
@@ -47,8 +57,10 @@ export function walkFiles(rootDir) {
 }
 
 /**
- * @param {string} target
- * @returns {Promise<boolean>}
+ * Checks whether a path exists.
+ *
+ * @param {string} target Path to test.
+ * @returns {Promise<boolean>} `true` when the path can be accessed.
  */
 export async function fileExists(target) {
   try {
@@ -73,8 +85,8 @@ export function toPosixRelative(from, to) {
 /**
  * Removes the extension from a POSIX-style path.
  *
- * @param {string} value
- * @returns {string}
+ * @param {string} value POSIX-style path.
+ * @returns {string} The path without its extension.
  */
 export function stripExtension(value) {
   const ext = posix.extname(value);

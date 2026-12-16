@@ -39,6 +39,8 @@ export const CACHED_FIELDS = Object.freeze([
 ]);
 
 /**
+ * One cached catalog download.
+ *
  * @typedef {object} CatalogSession
  * @property {string} catalogUrl URL the session was fetched from.
  * @property {string} fetchedAt ISO timestamp of the download.
@@ -50,12 +52,16 @@ export const CACHED_FIELDS = Object.freeze([
  */
 
 /**
+ * On-disk cache of catalog sessions.
+ *
  * @typedef {object} SessionStore
  * @property {string} file Absolute path of the cache file.
  * @property {Record<string, CatalogSession>} sessions Cached sessions, keyed by catalog URL.
  */
 
 /**
+ * Returns the absolute path of the cache file.
+ *
  * @param {string} root Project root.
  * @returns {string} Absolute path of the cache file.
  */
@@ -67,7 +73,7 @@ export function sessionFile(root) {
  * Reads the cache, tolerating a missing or corrupted file.
  *
  * @param {string} root Project root.
- * @returns {Promise<SessionStore>}
+ * @returns {Promise<SessionStore>} The parsed store, or an empty one.
  */
 export async function readSessionStore(root) {
   const file = sessionFile(root);
@@ -86,9 +92,11 @@ export async function readSessionStore(root) {
 }
 
 /**
+ * Reads a cached session, or `null` when it was never fetched.
+ *
  * @param {string} root Project root.
  * @param {string} catalogUrl Catalog the session belongs to.
- * @returns {Promise<CatalogSession | null>}
+ * @returns {Promise<CatalogSession | null>} The cached session, if any.
  */
 export async function readSession(root, catalogUrl) {
   const store = await readSessionStore(root);
@@ -104,8 +112,8 @@ export async function readSession(root, catalogUrl) {
  *
  * @param {string} root Project root.
  * @param {string} catalogUrl Catalog the session belongs to.
- * @param {{ strict?: boolean }} [options]
- * @returns {Promise<CatalogSession>}
+ * @param {{ strict?: boolean }} [options] Validation options.
+ * @returns {Promise<CatalogSession>} The cached session.
  * @throws {Error} When the catalog was never fetched or is not valid.
  */
 export async function requireSession(root, catalogUrl, options = {}) {
@@ -128,12 +136,16 @@ export async function requireSession(root, catalogUrl, options = {}) {
 /**
  * Builds a session out of a parsed catalog.
  *
- * @param {import('../utils/catalog.js').Catalog} catalog
- * @param {{ catalogUrl: string; document: string; etag?: string; lastModified?: string }} meta
- * @returns {CatalogSession}
+ * @param {import('../utils/catalog.js').Catalog} catalog Parsed catalog.
+ * @param {{ catalogUrl: string; document: string; etag?: string; lastModified?: string }} meta Session metadata.
+ * @returns {CatalogSession} The new session.
  */
 export function createSession(catalog, { catalogUrl, document, etag, lastModified }) {
-  /** @type {Record<string, string>} */
+  /**
+   * Cached header fields, keyed by their original name.
+   *
+   * @type {Record<string, string>}
+   */
   const fields = {};
 
   for (const key of CACHED_FIELDS) {
@@ -159,7 +171,7 @@ export function createSession(catalog, { catalogUrl, document, etag, lastModifie
  * never poison the cache.
  *
  * @param {string} root Project root.
- * @param {CatalogSession} session
+ * @param {CatalogSession} session Session to persist.
  * @returns {Promise<string>} Path of the cache file.
  * @throws {Error} When the session does not hold a valid catalog.
  */
@@ -178,8 +190,8 @@ export async function writeSession(root, session) {
 /**
  * Rebuilds the parsed catalog of a cached session.
  *
- * @param {CatalogSession} session
- * @returns {import('../utils/catalog.js').Catalog}
+ * @param {CatalogSession} session Cached session.
+ * @returns {import('../utils/catalog.js').Catalog} Parsed catalog.
  */
 export function sessionCatalog(session) {
   return parseCatalog(session.document);
@@ -189,8 +201,8 @@ export function sessionCatalog(session) {
  * Re-serializes the cached document, so callers never mutate the cache by
  * accident.
  *
- * @param {import('../utils/catalog.js').Catalog} catalog
- * @returns {string}
+ * @param {import('../utils/catalog.js').Catalog} catalog Catalog to serialise.
+ * @returns {string} The serialised catalog document.
  */
 export function sessionDocument(catalog) {
   return serializeCatalog(catalog);

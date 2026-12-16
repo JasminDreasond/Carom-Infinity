@@ -43,9 +43,11 @@ import { reportValidation } from './utils/validate.js';
 import { assertDumpComplete, reportDumpVerification, verifyDump } from './utils/dump-guard.js';
 
 /**
+ * One entry of the build pipeline.
+ *
  * @typedef {object} Builder
- * @property {string} name
- * @property {string[]} aliases
+ * @property {string} name Builder name.
+ * @property {string[]} aliases Alternate builder names.
  * @property {string} dir Folder (under `data/`) that receives one JSON file per entry.
  * @property {(config: import('./config.js').BuildConfig) => Promise<unknown>} run
  * @property {import('./utils/tree.js').ManifestExtension | string} [extension]
@@ -53,7 +55,11 @@ import { assertDumpComplete, reportDumpVerification, verifyDump } from './utils/
  *   (`Alien.Background.json`). Omit it for indexes that mirror no single file.
  */
 
-/** @type {Builder[]} */
+/**
+ * Builders that run, in order, during a build.
+ *
+ * @type {Builder[]}
+ */
 const BUILDERS = [
   {
     name: 'sprites',
@@ -115,8 +121,10 @@ const BUILDERS = [
 ];
 
 /**
- * @param {string | undefined} only
- * @returns {Builder[]}
+ * Resolves the `--only` flag into the builders to run.
+ *
+ * @param {string | undefined} only Comma-separated builder names.
+ * @returns {Builder[]} The selected builders.
  * @throws {Error} When an unknown builder name is requested.
  */
 function selectBuilders(only) {
@@ -131,9 +139,17 @@ function selectBuilders(only) {
     throw new Error('--only requires at least one builder name.');
   }
 
-  /** @type {Builder[]} */
+  /**
+   * Builders selected so far.
+   *
+   * @type {Builder[]}
+   */
   const selected = [];
-  /** @type {string[]} */
+  /**
+   * Names that did not match any builder.
+   *
+   * @type {string[]}
+   */
   const unknown = [];
 
   for (const name of requested) {
@@ -156,8 +172,10 @@ function selectBuilders(only) {
 }
 
 /**
- * @param {import('./cli.js').CliOptions} cli
- * @returns {Promise<void>}
+ * Runs the full build pipeline.
+ *
+ * @param {import('./cli.js').CliOptions} cli The parsed command line.
+ * @returns {Promise<void>} Resolves once the build is complete.
  */
 async function runBuild(cli) {
   const config = resolveConfig(cli);
@@ -247,7 +265,7 @@ async function runBuild(cli) {
  * The check is the same one `mods check` runs, so a document is validated the
  * same way whether it came from the installation or from a community archive.
  *
- * @param {import('./config.js').BuildConfig} config
+ * @param {import('./config.js').BuildConfig} config The resolved build configuration.
  * @returns {void}
  * @throws {Error} When a document does not match its interface.
  */
@@ -322,8 +340,8 @@ function reportTypeCoverage(types) {
  * Packs the whole `dump/` folder into a single ZIP archive and removes the
  * scratch folders, so a production run leaves only the archive behind.
  *
- * @param {import('./config.js').BuildConfig} config
- * @returns {Promise<void>}
+ * @param {import('./config.js').BuildConfig} config The resolved build configuration.
+ * @returns {Promise<void>} Resolves once the archive is written.
  */
 async function finalizeProduction(config) {
   const { files, bytes } = await zipDirectory(config.dumpDir, config.archiveFile, {

@@ -37,8 +37,20 @@ import {
 import { assertValidCatalog, describeSchema, formatIssues, validateCatalog } from '../schema.js';
 
 /**
+ * The parsed command line.
+ *
  * @typedef {import('../../cli.js').CliOptions} CliOptions
+ */
+
+/**
+ * Parsed catalog document.
+ *
  * @typedef {import('../../utils/catalog.js').Catalog} Catalog
+ */
+
+/**
+ * One catalog row.
+ *
  * @typedef {import('../../utils/catalog.js').CatalogEntry} CatalogEntry
  */
 
@@ -48,8 +60,8 @@ const LIST_COLUMNS = ['id', 'name', 'author', 'rounds', 'rating', 'downloads'];
 /**
  * Prints a JSON payload, which is the only thing `--json` writes to stdout.
  *
- * @param {unknown} payload
- * @returns<void>
+ * @param {unknown} payload Value to serialise.
+ * @returns {void}
  */
 function printJson(payload) {
   process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
@@ -58,8 +70,8 @@ function printJson(payload) {
 /**
  * Resolves the catalog URL from the CLI, the environment or the config file.
  *
- * @param {CliOptions} cli
- * @returns {string}
+ * @param {CliOptions} cli The parsed command line.
+ * @returns {string} The catalog URL.
  * @throws {Error} When no catalog URL is configured.
  */
 function requireCatalogUrl(cli) {
@@ -81,9 +93,9 @@ function requireCatalogUrl(cli) {
  * This is the **only** function that touches the network. Every other command
  * goes through {@link loadCachedCatalog}.
  *
- * @param {CliOptions} cli
- * @param {string} catalogUrl
- * @returns {Promise<{ catalog: Catalog; text: string }>}
+ * @param {CliOptions} cli The parsed command line.
+ * @param {string} catalogUrl Catalog URL.
+ * @returns {Promise<{ catalog: Catalog; text: string }>} The catalog and its raw text.
  */
 async function downloadCatalog(cli, catalogUrl) {
   if (!cli.json) logCatalogInfo(`Downloading ${style.gray(catalogUrl)}`);
@@ -114,9 +126,9 @@ async function downloadCatalog(cli, catalogUrl) {
 /**
  * Reads the catalog from the cache, downloading it first when `--force` is set.
  *
- * @param {CliOptions} cli
- * @param {string} catalogUrl
- * @returns {Promise<{ catalog: Catalog; text: string }>}
+ * @param {CliOptions} cli The parsed command line.
+ * @param {string} catalogUrl Catalog URL.
+ * @returns {Promise<{ catalog: Catalog; text: string }>} The catalog and its raw text.
  */
 async function loadCachedCatalog(cli, catalogUrl) {
   if (cli.force) return downloadCatalog(cli, catalogUrl);
@@ -133,8 +145,8 @@ async function loadCachedCatalog(cli, catalogUrl) {
 /**
  * Reads a catalog from a local file instead of the cache.
  *
- * @param {string} file
- * @returns {Promise<{ catalog: Catalog; text: string }>}
+ * @param {string} file Path to the catalog file.
+ * @returns {Promise<{ catalog: Catalog; text: string }>} The catalog and its raw text.
  */
 async function loadCatalogFile(file) {
   const buffer = await readFile(file);
@@ -143,9 +155,11 @@ async function loadCatalogFile(file) {
 }
 
 /**
- * @param {Catalog} catalog
- * @param {CatalogEntry} entry
- * @returns {Record<string, string>}
+ * Builds the summary of one catalog entry.
+ *
+ * @param {Catalog} catalog Catalog that owns the entry.
+ * @param {CatalogEntry} entry Entry to summarise.
+ * @returns {Record<string, string>} The summary row.
  */
 function summarize(catalog, entry) {
   return {
@@ -166,8 +180,8 @@ function summarize(catalog, entry) {
  * `catalog fetch` — downloads the catalog, caches the session and writes the
  * document (raw and/or JSON) to disk.
  *
- * @param {CliOptions} cli
- * @returns {Promise<void>}
+ * @param {CliOptions} cli The parsed command line.
+ * @returns {Promise<void>} Resolves once the command finishes.
  */
 async function fetchCommand(cli) {
   const catalogUrl = requireCatalogUrl(cli);
@@ -198,8 +212,8 @@ async function fetchCommand(cli) {
 /**
  * `catalog session` — prints the cached header fields.
  *
- * @param {CliOptions} cli
- * @returns {Promise<void>}
+ * @param {CliOptions} cli The parsed command line.
+ * @returns {Promise<void>} Resolves once the command finishes.
  */
 async function sessionCommand(cli) {
   const catalogUrl = requireCatalogUrl(cli);
@@ -220,8 +234,8 @@ async function sessionCommand(cli) {
 /**
  * `catalog list` — lists the level sets of the catalog.
  *
- * @param {CliOptions} cli
- * @returns {Promise<void>}
+ * @param {CliOptions} cli The parsed command line.
+ * @returns {Promise<void>} Resolves once the command finishes.
  */
 async function listCommand(cli) {
   const { catalog } = await loadCachedCatalog(cli, requireCatalogUrl(cli));
@@ -264,8 +278,8 @@ async function listCommand(cli) {
 /**
  * `catalog show <query>` — prints one level set.
  *
- * @param {CliOptions} cli
- * @returns {Promise<void>}
+ * @param {CliOptions} cli The parsed command line.
+ * @returns {Promise<void>} Resolves once the command finishes.
  */
 async function showCommand(cli) {
   const query = cli.positionals[0];
@@ -293,8 +307,8 @@ async function showCommand(cli) {
 /**
  * `catalog download <query...>` — downloads level sets through `Download URL`.
  *
- * @param {CliOptions} cli
- * @returns {Promise<void>}
+ * @param {CliOptions} cli The parsed command line.
+ * @returns {Promise<void>} Resolves once the command finishes.
  */
 async function downloadCommand(cli) {
   const { catalog } = await loadCachedCatalog(cli, requireCatalogUrl(cli));
@@ -312,7 +326,11 @@ async function downloadCommand(cli) {
   const outDir = resolve(cli.root ?? process.cwd(), cli.out ?? '.');
   await mkdir(outDir, { recursive: true });
 
-  /** @type {Array<{ id: string; name: string; file: string; bytes: number }>} */
+  /**
+   * Files downloaded so far.
+   *
+   * @type {Array<{ id: string; name: string; file: string; bytes: number }>}
+   */
   const results = [];
 
   for (const query of queries) {
@@ -344,8 +362,8 @@ async function downloadCommand(cli) {
 /**
  * `catalog image <query>` — prints the absolute URL of a thumbnail.
  *
- * @param {CliOptions} cli
- * @returns {Promise<void>}
+ * @param {CliOptions} cli The parsed command line.
+ * @returns {Promise<void>} Resolves once the command finishes.
  */
 async function imageCommand(cli) {
   const query = cli.positionals[0];
@@ -378,8 +396,8 @@ async function imageCommand(cli) {
 /**
  * `catalog submit <file>` — uploads a level set through the `Submit URL` form.
  *
- * @param {CliOptions} cli
- * @returns {Promise<void>}
+ * @param {CliOptions} cli The parsed command line.
+ * @returns {Promise<void>} Resolves once the command finishes.
  */
 async function submitCommand(cli) {
   const source = cli.positionals[0];
@@ -425,8 +443,8 @@ async function submitCommand(cli) {
 /**
  * `catalog rate` — uploads player ratings through the `Rate URL` form.
  *
- * @param {CliOptions} cli
- * @returns {Promise<void>}
+ * @param {CliOptions} cli The parsed command line.
+ * @returns {Promise<void>} Resolves once the command finishes.
  */
 async function rateCommand(cli) {
   const source = cli.positionals[0];
@@ -466,8 +484,8 @@ async function rateCommand(cli) {
 /**
  * `catalog encode` / `catalog decode` — converts between the wire format and JSON.
  *
- * @param {CliOptions} cli
- * @returns {Promise<void>}
+ * @param {CliOptions} cli The parsed command line.
+ * @returns {Promise<void>} Resolves once the command finishes.
  */
 async function convertCommand(cli) {
   const source = cli.positionals[0];
@@ -523,16 +541,24 @@ async function convertCommand(cli) {
  * other command consumes. With a path it validates that file instead, so a
  * captured document can be inspected before it is ever cached.
  *
- * @param {CliOptions} cli
+ * @param {CliOptions} cli The parsed command line.
  * @returns {Promise<void>}
  * @throws {Error} When the catalog is not valid.
  */
 async function validateCommand(cli) {
   const source = cli.positionals[0];
 
-  /** @type {Catalog} */
+  /**
+   * Catalog to validate.
+   *
+   * @type {Catalog}
+   */
   let catalog;
-  /** @type {string} */
+  /**
+   * Label used in the report.
+   *
+   * @type {string}
+   */
   let label;
 
   if (source === undefined) {
@@ -576,7 +602,7 @@ async function validateCommand(cli) {
 /**
  * `catalog schema` - prints the schema the validator enforces.
  *
- * @param {CliOptions} cli
+ * @param {CliOptions} cli The parsed command line.
  * @returns {void}
  */
 function schemaCommand(cli) {
@@ -604,7 +630,7 @@ function schemaCommand(cli) {
 /**
  * Entry point of the `catalog` sub-command.
  *
- * @param {CliOptions} cli
+ * @param {CliOptions} cli The parsed command line.
  * @returns {Promise<void>}
  * @throws {Error} When the sub-command is unknown.
  */

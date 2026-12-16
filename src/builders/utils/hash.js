@@ -20,6 +20,8 @@ import { readFile } from 'node:fs/promises';
 export const DEFAULT_HASH_ALGORITHM = 'sha256';
 
 /**
+ * Result of a digest comparison.
+ *
  * @typedef {object} HashComparison
  * @property {boolean} equal Whether both inputs produced the same digest.
  * @property {string} algorithm Algorithm used to hash both inputs.
@@ -31,8 +33,8 @@ export const DEFAULT_HASH_ALGORITHM = 'sha256';
  * Translates a `node:crypto` style name into the one Web Crypto expects
  * (`sha256` -> `SHA-256`).
  *
- * @param {string} algorithm
- * @returns {string}
+ * @param {string} algorithm Hash name, `node:crypto` style.
+ * @returns {string} The Web Crypto algorithm name.
  * @throws {TypeError} When `algorithm` is not a non-empty string.
  */
 function toWebCryptoName(algorithm) {
@@ -49,6 +51,8 @@ function toWebCryptoName(algorithm) {
 }
 
 /**
+ * Returns the Web Crypto implementation.
+ *
  * @returns {SubtleCrypto} The Web Crypto implementation.
  * @throws {Error} When the runtime does not expose `crypto.subtle`.
  */
@@ -65,7 +69,9 @@ function getSubtle() {
 }
 
 /**
- * @param {ArrayBuffer} buffer
+ * Encodes an ArrayBuffer as a lowercase hex string.
+ *
+ * @param {ArrayBuffer} buffer Bytes to encode.
  * @returns {string} Lowercase hex digest.
  */
 function toHex(buffer) {
@@ -76,9 +82,9 @@ function toHex(buffer) {
  * Normalises the accepted binary inputs into a `Uint8Array` backed by a plain
  * `ArrayBuffer` (what `crypto.subtle.digest()` expects).
  *
- * @param {unknown} value
- * @param {string} name
- * @returns {Uint8Array<ArrayBuffer>}
+ * @param {unknown} value Value to normalise.
+ * @param {string} name Parameter name used in the error message.
+ * @returns {Uint8Array<ArrayBuffer>} The bytes to hash.
  * @throws {TypeError} When `value` is not binary data.
  */
 function toBytes(value, name) {
@@ -138,10 +144,10 @@ export async function hashFile(file, algorithm = DEFAULT_HASH_ALGORITHM) {
 /**
  * Compares two buffers by digest.
  *
- * @param {Uint8Array | ArrayBuffer} a
- * @param {Uint8Array | ArrayBuffer} b
- * @param {string} [algorithm]
- * @returns {Promise<HashComparison>}
+ * @param {Uint8Array | ArrayBuffer} a First buffer.
+ * @param {Uint8Array | ArrayBuffer} b Second buffer.
+ * @param {string} [algorithm] Digest algorithm.
+ * @returns {Promise<HashComparison>} The comparison result.
  */
 export async function compareBuffers(a, b, algorithm = DEFAULT_HASH_ALGORITHM) {
   const [source, target] = await Promise.all([hashBuffer(a, algorithm), hashBuffer(b, algorithm)]);
@@ -152,10 +158,10 @@ export async function compareBuffers(a, b, algorithm = DEFAULT_HASH_ALGORITHM) {
 /**
  * Compares two strings by digest.
  *
- * @param {string} a
- * @param {string} b
- * @param {string} [algorithm]
- * @returns {Promise<HashComparison>}
+ * @param {string} a First string.
+ * @param {string} b Second string.
+ * @param {string} [algorithm] Digest algorithm.
+ * @returns {Promise<HashComparison>} The comparison result.
  */
 export async function compareText(a, b, algorithm = DEFAULT_HASH_ALGORITHM) {
   const [source, target] = await Promise.all([hashText(a, algorithm), hashText(b, algorithm)]);
@@ -166,10 +172,10 @@ export async function compareText(a, b, algorithm = DEFAULT_HASH_ALGORITHM) {
 /**
  * Compares two files by digest. Both files are hashed concurrently.
  *
- * @param {string} a
- * @param {string} b
- * @param {string} [algorithm]
- * @returns {Promise<HashComparison>}
+ * @param {string} a First file.
+ * @param {string} b Second file.
+ * @param {string} [algorithm] Digest algorithm.
+ * @returns {Promise<HashComparison>} The comparison result.
  */
 export async function compareFiles(a, b, algorithm = DEFAULT_HASH_ALGORITHM) {
   const [source, target] = await Promise.all([hashFile(a, algorithm), hashFile(b, algorithm)]);
@@ -178,9 +184,11 @@ export async function compareFiles(a, b, algorithm = DEFAULT_HASH_ALGORITHM) {
 }
 
 /**
- * @param {Uint8Array | ArrayBuffer} a
- * @param {Uint8Array | ArrayBuffer} b
- * @param {string} [algorithm]
+ * Compares two buffers by digest.
+ *
+ * @param {Uint8Array | ArrayBuffer} a First buffer.
+ * @param {Uint8Array | ArrayBuffer} b Second buffer.
+ * @param {string} [algorithm] Digest algorithm.
  * @returns {Promise<boolean>} `true` when both buffers hash to the same digest.
  */
 export async function buffersMatch(a, b, algorithm = DEFAULT_HASH_ALGORITHM) {
@@ -188,9 +196,11 @@ export async function buffersMatch(a, b, algorithm = DEFAULT_HASH_ALGORITHM) {
 }
 
 /**
- * @param {string} a
- * @param {string} b
- * @param {string} [algorithm]
+ * Compares two strings by digest.
+ *
+ * @param {string} a First string.
+ * @param {string} b Second string.
+ * @param {string} [algorithm] Digest algorithm.
  * @returns {Promise<boolean>} `true` when both strings hash to the same digest.
  */
 export async function textsMatch(a, b, algorithm = DEFAULT_HASH_ALGORITHM) {
@@ -198,9 +208,11 @@ export async function textsMatch(a, b, algorithm = DEFAULT_HASH_ALGORITHM) {
 }
 
 /**
- * @param {string} a
- * @param {string} b
- * @param {string} [algorithm]
+ * Compares two files by digest.
+ *
+ * @param {string} a First file.
+ * @param {string} b Second file.
+ * @param {string} [algorithm] Digest algorithm.
  * @returns {Promise<boolean>} `true` when both files hash to the same digest.
  */
 export async function filesMatch(a, b, algorithm = DEFAULT_HASH_ALGORITHM) {
@@ -211,8 +223,8 @@ export async function filesMatch(a, b, algorithm = DEFAULT_HASH_ALGORITHM) {
  * Shortens a hex digest for console output.
  *
  * @param {string} digest Hex digest.
- * @param {number} [length]
- * @returns {string}
+ * @param {number} [length] Maximum length (minimum 4).
+ * @returns {string} The shortened digest.
  */
 export function shortHash(digest, length = 12) {
   return digest.slice(0, Math.max(4, length));

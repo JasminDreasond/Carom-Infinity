@@ -19,7 +19,9 @@ import { parseReflexiveObjectText, stringifyReflexiveObjectText } from './reflex
  */
 
 /**
- * @param {Buffer} buffer
+ * Checks whether a buffer looks like a `Stats.dat` container.
+ *
+ * @param {Buffer} buffer Raw file contents.
  * @returns {boolean} `true` when `buffer` looks like a `Stats.dat` container.
  */
 export function isStats(buffer) {
@@ -30,7 +32,7 @@ export function isStats(buffer) {
  * Decodes a `Stats.dat` buffer into its container metadata and text.
  *
  * @param {Buffer} buffer Raw file contents.
- * @returns {StatsFile}
+ * @returns {StatsFile} The container version and decoded text.
  * @throws {TypeError} When `buffer` is not a Buffer.
  * @throws {Error} When the container is malformed or the stream is corrupt.
  */
@@ -42,8 +44,8 @@ export function decodeStats(buffer) {
  * Encodes Reflexive object text into a `Stats.dat` buffer.
  *
  * @param {string} text Reflexive object text (as produced by the stringifier).
- * @param {{ version?: number }} [options]
- * @returns {Buffer}
+ * @param {{ version?: number }} [options] Container options (version override).
+ * @returns {Buffer} The encoded `Stats.dat` buffer.
  * @throws {TypeError} When `text` is not a string.
  */
 export function encodeStats(text, options = {}) {
@@ -61,17 +63,15 @@ export function encodeStats(text, options = {}) {
 export function statsToJson(buffer, options = {}) {
   const { text } = decodeStats(buffer);
   const tree = parseReflexiveObjectText(text);
-  return /** @type {Record<string, unknown>} */ (
-    options.coerce === false ? tree : coerceTree(tree)
-  );
+  return options.coerce === false ? tree : coerceTree(tree);
 }
 
 /**
  * Converts a JSON tree back into a `Stats.dat` buffer.
  *
  * @param {Record<string, unknown>} json Coerced Reflexive tree.
- * @param {{ version?: number }} [options]
- * @returns {Buffer}
+ * @param {{ version?: number }} [options] Container options (version override).
+ * @returns {Buffer} The encoded `Stats.dat` buffer.
  * @throws {TypeError} When `json` is not a plain object.
  */
 export function jsonToStats(json, options = {}) {
@@ -79,9 +79,13 @@ export function jsonToStats(json, options = {}) {
     throw new TypeError('jsonToStats: expected a JSON object.');
   }
 
-  const text = stringifyReflexiveObjectText(
-    /** @type {import('./reflexive.js').ReflexiveNode} */ (json),
-  );
+  /**
+   * The tree, typed as a Reflexive node.
+   *
+   * @type {import('./reflexive.js').ReflexiveNode}
+   */
+  const node = /** @type {any} */ (json);
+  const text = stringifyReflexiveObjectText(node);
 
   return encodeStats(text, options);
 }

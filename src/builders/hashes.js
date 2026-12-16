@@ -13,7 +13,7 @@
  * The list is generated from a known-good installation and must not be edited by
  * hand.
  *
- * @type {readonly string[]}
+ * @type {readonly string[]} SHA-256 digests of every file a valid installation may contain.
  */
 export const gameFileHashes = [
   '000c7716c6fba35656a273e2dff19ae52edced2a64746142382d50a134495105',

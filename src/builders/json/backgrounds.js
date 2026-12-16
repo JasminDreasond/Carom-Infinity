@@ -7,6 +7,8 @@ import { stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js
 import { parseReflexiveObjectText } from '../utils/reflexive.js';
 
 /**
+ * The resolved build configuration shared by every builder.
+ *
  * @typedef {import('../config.js').BuildConfig} BuildConfig
  */
 
@@ -16,8 +18,8 @@ import { parseReflexiveObjectText } from '../utils/reflexive.js';
  * The tree mirrors the source file: keys keep their original name and order and
  * only numeric values are converted (see {@link coerceTree}).
  *
- * @param {BuildConfig} config
- * @returns {Promise<Record<string, Background>>}
+ * @param {BuildConfig} config The resolved build configuration.
+ * @returns {Promise<Record<string, Background>>} Parsed trees keyed by their path under `Resources/`.
  * @throws {TypeError} When `config` is not a valid build configuration.
  */
 export async function buildBackgrounds(config) {
@@ -31,7 +33,11 @@ export async function buildBackgrounds(config) {
   const resourcesRoot = join(config.assetsDir, 'Resources');
   const envRoot = join(resourcesRoot, 'Environments');
 
-  /** @type {Record<string, Background>} */
+  /**
+   * Parsed trees keyed by their path under `Resources/`.
+   *
+   * @type {Record<string, Background>}
+   */
   const backgrounds = {};
 
   for (const fullPath of walkFiles(envRoot)) {
@@ -40,7 +46,12 @@ export async function buildBackgrounds(config) {
     const key = stripExtension(toPosixRelative(resourcesRoot, fullPath));
     const text = await readFile(fullPath, 'latin1');
 
-    backgrounds[key] = /** @type {Background} */ (coerceTree(parseReflexiveObjectText(text)));
+    /**
+     * Parsed Background tree.
+     *
+     * @type {Background}
+     */
+    backgrounds[key] = coerceTree(parseReflexiveObjectText(text));
   }
 
   blogger.log(`Parsed ${Object.keys(backgrounds).length} .Background definitions.`);

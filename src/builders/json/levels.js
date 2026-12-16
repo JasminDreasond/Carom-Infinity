@@ -6,6 +6,8 @@ import { fileExists, stripExtension, toPosixRelative, walkFiles } from '../utils
 import { ricochetToJson } from '../utils/ricochet.js';
 
 /**
+ * The resolved build configuration shared by every builder.
+ *
  * @typedef {import('../config.js').BuildConfig} BuildConfig
  */
 
@@ -25,8 +27,10 @@ const QUEST_FILES = [
 const LEVEL_EXTENSIONS = ['.ricocheti', '.ricochet', '.ricochetlw'];
 
 /**
- * @param {string} value
- * @returns {string}
+ * Turns a display name into a URL-safe slug.
+ *
+ * @param {string} value Display name.
+ * @returns {string} The slug.
  */
 function slugify(value) {
   return value
@@ -41,8 +45,8 @@ function slugify(value) {
  * A `.RicochetI` file wraps them in a `Round List`; a bare `.Ricochet` file is
  * a single `CBrickLayout` round.
  *
- * @param {any} object
- * @returns {any[]}
+ * @param {any} object Parsed level document.
+ * @returns {any[]} The rounds it declares.
  */
 export function extractRounds(object) {
   if (object === null || typeof object !== 'object') return [];
@@ -61,11 +65,15 @@ export function extractRounds(object) {
  * Those are the only levels that belong to the campaign, so they are the only
  * ones written to `data/levels/`.
  *
- * @param {Record<string, Quest>} quests
- * @returns {string[]}
+ * @param {Record<string, Quest>} quests Parsed quest files, keyed by name.
+ * @returns {string[]} The `Round Set` paths, in file order.
  */
 function collectRoundSets(quests) {
-  /** @type {Set<string>} */
+  /**
+   * Official level paths, in file order.
+   *
+   * @type {Set<string>}
+   */
   const roundSets = new Set();
 
   for (const quest of Object.values(quests)) {
@@ -82,8 +90,10 @@ function collectRoundSets(quests) {
 }
 
 /**
- * @param {BuildConfig} config
- * @returns {Promise<QuestAndLevelsResult>}
+ * Builds the official levels plus the quest and pack indexes.
+ *
+ * @param {BuildConfig} config The resolved build configuration.
+ * @returns {Promise<QuestAndLevelsResult>} Official levels plus the quest indexes.
  * @throws {TypeError} When `config` is not a valid build configuration.
  */
 export async function buildQuestsAndLevels(config) {
@@ -100,7 +110,11 @@ export async function buildQuestsAndLevels(config) {
   const roundsRoot = join(config.assetsDir, 'Resources', 'Rounds');
 
   // ----- Quests -------------------------------------------------------------
-  /** @type {Record<string, Quest>} */
+  /**
+   * Parsed quest files, keyed by name.
+   *
+   * @type {Record<string, Quest>}
+   */
   const quests = {};
 
   for (const questFile of QUEST_FILES) {
@@ -118,7 +132,11 @@ export async function buildQuestsAndLevels(config) {
   // left out of the dump.
   const roundSets = collectRoundSets(quests);
 
-  /** @type {Map<string, string>} */
+  /**
+   * Level path to source file, for every level on disk.
+   *
+   * @type {Map<string, string>}
+   */
   const levelFiles = new Map();
   for (const fullPath of walkFiles(roundsRoot)) {
     const lower = fullPath.toLowerCase();
@@ -127,9 +145,17 @@ export async function buildQuestsAndLevels(config) {
     levelFiles.set(stripExtension(relative), fullPath);
   }
 
-  /** @type {LevelPackSummary[]} */
+  /**
+   * Summaries of the official level packs.
+   *
+   * @type {LevelPackSummary[]}
+   */
   const packs = [];
-  /** @type {Record<string, LevelPack>} */
+  /**
+   * Official level packs, keyed by their `Round Set`.
+   *
+   * @type {Record<string, LevelPack>}
+   */
   const levels = {};
 
   for (const roundSet of roundSets) {

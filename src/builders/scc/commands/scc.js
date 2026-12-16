@@ -6,11 +6,15 @@ import { walkFiles } from '../../utils/fs-utils.js';
 import { isScc, parseScc } from '../../utils/scc.js';
 
 /**
+ * The parsed command line.
+ *
  * @typedef {import('../../cli.js').CliOptions} CliOptions
  */
 
 /**
- * @param {string} target
+ * Checks whether a path points at a directory.
+ *
+ * @param {string} target Path to inspect.
  * @returns {Promise<boolean>} `true` when `target` is a directory.
  */
 async function isDirectory(target) {
@@ -22,7 +26,7 @@ async function isDirectory(target) {
  * Expands the CLI path into the list of `.scc` files it points at.
  *
  * @param {string} target Absolute file or directory path.
- * @returns {Promise<string[]>}
+ * @returns {Promise<string[]>} The `.scc` files the target expands to.
  */
 async function collectFiles(target) {
   if (!(await isDirectory(target))) return [target];
@@ -33,8 +37,8 @@ async function collectFiles(target) {
 /**
  * Decodes one or more `vssver2.scc` files and prints (or writes) the result.
  *
- * @param {CliOptions} cli
- * @returns {Promise<void>}
+ * @param {CliOptions} cli The parsed command line.
+ * @returns {Promise<void>} Resolves once the report is printed or written.
  * @throws {Error} When the path is missing or no `.scc` file can be decoded.
  */
 export async function runScc(cli) {
@@ -54,7 +58,11 @@ export async function runScc(cli) {
     );
   }
 
-  /** @type {Record<string, unknown>} */
+  /**
+   * Decoded files, keyed by name or path.
+   *
+   * @type {Record<string, unknown>}
+   */
   const output = {};
 
   for (const file of files) {

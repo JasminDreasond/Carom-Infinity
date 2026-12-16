@@ -9,11 +9,15 @@ import { extractMod, findMods, packMod, readMod } from '../mods.js';
 import { checkModTypes, validateModDirectory } from '../typecheck.js';
 
 /**
+ * The parsed command line.
+ *
  * @typedef {import('../../cli.js').CliOptions} CliOptions
  */
 
 /**
- * @param {number} bytes
+ * Formats a byte count.
+ *
+ * @param {number} bytes Byte count.
  * @returns {string} Human readable size.
  */
 function formatBytes(bytes) {
@@ -23,7 +27,9 @@ function formatBytes(bytes) {
 }
 
 /**
- * @param {string} value
+ * Removes the extension from a path.
+ *
+ * @param {string} value File name.
  * @returns {string} `value` without its extension.
  */
 function stripExtension(value) {
@@ -40,7 +46,7 @@ function stripExtension(value) {
  * corrupted document from reaching the game.
  *
  * @param {string} dir Folder that holds the editable mod.
- * @param {CliOptions} cli
+ * @param {CliOptions} cli The parsed command line.
  * @param {string} label Name used in the error message.
  * @returns {void}
  * @throws {Error} When a document does not match its interface.
@@ -62,7 +68,9 @@ function validateOrThrow(dir, cli, label) {
 }
 
 /**
- * @param {CliOptions} cli
+ * Dispatches a `mods` sub-command.
+ *
+ * @param {CliOptions} cli The parsed command line.
  * @returns {Promise<void>}
  */
 export async function runMods(cli) {
@@ -78,9 +86,9 @@ export async function runMods(cli) {
  * Falls back to the configured game folder so `mods list` works with no
  * arguments once `ricochet.config.json` points at an installation.
  *
- * @param {CliOptions} cli
- * @param {string} root
- * @returns {string}
+ * @param {CliOptions} cli The parsed command line.
+ * @param {string} root Project root.
+ * @returns {string} Directory to scan.
  */
 function resolveListDir(cli, root) {
   const positional = cli.positionals[0];
@@ -90,7 +98,9 @@ function resolveListDir(cli, root) {
 }
 
 /**
- * @param {CliOptions} cli
+ * Lists the `.red` files in a folder.
+ *
+ * @param {CliOptions} cli The parsed command line.
  * @returns {Promise<void>}
  * @throws {Error} When the target directory cannot be read.
  */
@@ -103,7 +113,11 @@ async function listMods(cli) {
     return;
   }
 
-  /** @type {Array<{ file: string; name: string; entries: number; bytes: number; error?: string }>} */
+  /**
+   * Rows to print.
+   *
+   * @type {Array<{ file: string; name: string; entries: number; bytes: number; error?: string }>}
+   */
   const rows = [];
 
   for (const file of files) {
@@ -151,7 +165,9 @@ async function listMods(cli) {
 }
 
 /**
- * @param {CliOptions} cli
+ * Extracts a `.red` archive.
+ *
+ * @param {CliOptions} cli The parsed command line.
  * @returns {Promise<void>}
  * @throws {Error} When the archive path is missing or the target exists.
  */
@@ -181,7 +197,9 @@ async function extractModCommand(cli) {
 }
 
 /**
- * @param {CliOptions} cli
+ * Packs a folder into a `.red` archive.
+ *
+ * @param {CliOptions} cli The parsed command line.
  * @returns {Promise<void>}
  * @throws {Error} When the source directory is missing or the target exists.
  */
@@ -223,12 +241,16 @@ async function packModCommand(cli) {
  * folder. Everything is de-duplicated and sorted, which keeps the output stable
  * no matter how many times a file is reachable.
  *
- * @param {string} root
- * @param {string[]} positionals
+ * @param {string} root Project root.
+ * @param {string[]} positionals Files or directories to expand.
  * @returns {string[]} Absolute paths, sorted.
  */
 function resolveModArchives(root, positionals) {
-  /** @type {Set<string>} */
+  /**
+   * Absolute paths collected so far.
+   *
+   * @type {Set<string>}
+   */
   const archives = new Set();
 
   for (const positional of positionals) {
@@ -253,7 +275,7 @@ function resolveModArchives(root, positionals) {
  * `mods extract --editable` pipeline, so what is checked is exactly what the
  * game would load.
  *
- * @param {CliOptions} cli
+ * @param {CliOptions} cli The parsed command line.
  * @returns {Promise<void>}
  * @throws {Error} When no archive is given or one of them cannot be read.
  */
@@ -271,9 +293,17 @@ async function checkModsCommand(cli) {
 
   const workDir = await mkdtemp(join(tmpdir(), 'carom-mod-check-'));
 
-  /** @type {string[]} */
+  /**
+   * One message per type error.
+   *
+   * @type {string[]}
+   */
   const failures = [];
-  /** @type {Map<string, number>} */
+  /**
+   * Number of documents per interface.
+   *
+   * @type {Map<string, number>}
+   */
   const counts = new Map();
   let checked = 0;
   let files = 0;

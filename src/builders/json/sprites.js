@@ -8,12 +8,16 @@ import { ricochetToJson } from '../utils/ricochet.js';
 import { decodeImageStream } from '../image/image-stream.js';
 
 /**
+ * The resolved build configuration shared by every builder.
+ *
  * @typedef {import('../config.js').BuildConfig} BuildConfig
  */
 
 /**
- * @param {BuildConfig} config
- * @returns {Promise<Record<string, SpriteEntry>>}
+ * Decodes every `.Frame` and `.Sequence` sprite into PNG files.
+ *
+ * @param {BuildConfig} config The resolved build configuration.
+ * @returns {Promise<Record<string, SpriteEntry>>} Sprites keyed by their logical path.
  * @throws {TypeError} When `config` is not a valid build configuration.
  */
 export async function buildSprites(config) {
@@ -31,7 +35,11 @@ export async function buildSprites(config) {
   const spritesOut = join(config.outDir, 'sprites');
   await mkdir(spritesOut, { recursive: true });
 
-  /** @type {Record<string, SpriteEntry>} */
+  /**
+   * Sprites keyed by their logical path.
+   *
+   * @type {Record<string, SpriteEntry>}
+   */
   const manifest = {};
   let count = 0;
 
@@ -47,10 +55,18 @@ export async function buildSprites(config) {
 
     const buffer = await readFile(fullPath);
 
-    /** @type {Partial<SpriteEntry>} */
+    /**
+     * Metadata and hotspot of the current sprite.
+     *
+     * @type {Partial<SpriteEntry>}
+     */
     const entry = {};
 
-    /** @type {Buffer} */
+    /**
+     * Image stream that follows the metadata.
+     *
+     * @type {Buffer}
+     */
     let remainder;
 
     if (extension === '.sequence') {
@@ -58,9 +74,15 @@ export async function buildSprites(config) {
       // stream, so the native codec decodes the metadata verbatim (keeping the
       // original keys, order and values) and the image starts right after it.
       const compressedSize = buffer.readUInt32LE(1);
-      entry.metadata = /** @type {Record<string, ReflexiveObject>} */ (
+      /**
+       * Parsed `.Sequence` metadata.
+       *
+       * @type {Record<string, ReflexiveObject>}
+       */
+      const metadata = /** @type {Record<string, ReflexiveObject>} */ (
         ricochetToJson(buffer, fullPath)
       );
+      entry.metadata = metadata;
       remainder = buffer.subarray(9 + compressedSize);
     } else {
       // A `.Frame` has no text metadata: an 8-byte hotspot precedes the image.
@@ -72,7 +94,11 @@ export async function buildSprites(config) {
     const pngPath = join(spritesOut, pngRelative);
     const pngUrl = `assets/sprites/${pngRelative}`;
 
-    /** @type {{ width: number, height: number } | null} */
+    /**
+     * Dimensions of the decoded PNG, when it could be produced.
+     *
+     * @type {{ width: number, height: number } | null}
+     */
     let size = null;
 
     if (await fileExists(pngPath)) {

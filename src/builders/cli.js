@@ -114,13 +114,21 @@ export const LEGAL_NOTICE = `Carom Infinity does not include, host or distribute
 asset. You must own an original copy of the game. All output is generated
 locally from your own installation — do not redistribute it.`;
 
-/** @satisfies {import('node:util').ParseArgsOptionsConfig} */
+/**
+ * Options accepted by every sub-command.
+ *
+ * @satisfies {import('node:util').ParseArgsOptionsConfig}
+ */
 const SHARED_OPTIONS = {
   root: { type: 'string' },
   help: { type: 'boolean', short: 'h', default: false },
 };
 
-/** @satisfies {import('node:util').ParseArgsOptionsConfig} */
+/**
+ * Options accepted by the build command.
+ *
+ * @satisfies {import('node:util').ParseArgsOptionsConfig}
+ */
 const BUILD_OPTIONS = {
   ...SHARED_OPTIONS,
   game: { type: 'string' },
@@ -143,7 +151,11 @@ const BUILD_OPTIONS = {
   list: { type: 'boolean', default: false },
 };
 
-/** @satisfies {import('node:util').ParseArgsOptionsConfig} */
+/**
+ * Options accepted by the mods command.
+ *
+ * @satisfies {import('node:util').ParseArgsOptionsConfig}
+ */
 const MODS_OPTIONS = {
   ...SHARED_OPTIONS,
   out: { type: 'string', short: 'o' },
@@ -155,7 +167,11 @@ const MODS_OPTIONS = {
   json: { type: 'boolean', default: false },
 };
 
-/** @satisfies {import('node:util').ParseArgsOptionsConfig} */
+/**
+ * Options accepted by the scc command.
+ *
+ * @satisfies {import('node:util').ParseArgsOptionsConfig}
+ */
 const SCC_OPTIONS = {
   ...SHARED_OPTIONS,
   out: { type: 'string', short: 'o' },
@@ -164,7 +180,11 @@ const SCC_OPTIONS = {
   json: { type: 'boolean', default: false },
 };
 
-/** @satisfies {import('node:util').ParseArgsOptionsConfig} */
+/**
+ * Options accepted by the stats command.
+ *
+ * @satisfies {import('node:util').ParseArgsOptionsConfig}
+ */
 const STATS_OPTIONS = {
   ...SHARED_OPTIONS,
   out: { type: 'string', short: 'o' },
@@ -172,7 +192,11 @@ const STATS_OPTIONS = {
   'no-color': { type: 'boolean' },
 };
 
-/** @satisfies {import('node:util').ParseArgsOptionsConfig} */
+/**
+ * Options accepted by the ricochet command.
+ *
+ * @satisfies {import('node:util').ParseArgsOptionsConfig}
+ */
 const RICOCHET_OPTIONS = {
   ...SHARED_OPTIONS,
   out: { type: 'string', short: 'o' },
@@ -198,7 +222,11 @@ const CATALOG_ACTIONS = [
   'encode',
 ];
 
-/** @satisfies {import('node:util').ParseArgsOptionsConfig} */
+/**
+ * Options accepted by the catalog command.
+ *
+ * @satisfies {import('node:util').ParseArgsOptionsConfig}
+ */
 const CATALOG_OPTIONS = {
   ...SHARED_OPTIONS,
   url: { type: 'string' },
@@ -214,6 +242,8 @@ const CATALOG_OPTIONS = {
 };
 
 /**
+ * The parsed command line.
+ *
  * @typedef {object} CliOptions
  * @property {'build' | 'mods' | 'scc' | 'stats' | 'ricochet' | 'catalog'} command
  * @property {string} [action] Mods/stats/catalog sub-command.
@@ -252,8 +282,8 @@ const CATALOG_OPTIONS = {
  * Returns `undefined` when no flag was given so the config layer can fall back
  * to the environment, the config file and finally the production default.
  *
- * @param {{ mode?: string; development?: boolean; production?: boolean }} values
- * @returns {string | undefined}
+ * @param {{ mode?: string; development?: boolean; production?: boolean }} values Raw flags.
+ * @returns {string | undefined} The resolved mode, if any.
  */
 function resolveMode(values) {
   if (values.development === true) return 'development';
@@ -262,8 +292,10 @@ function resolveMode(values) {
 }
 
 /**
- * @param {string[]} argv
- * @returns {CliOptions}
+ * Parses the command line into a {@link CliOptions}.
+ *
+ * @param {string[]} argv Raw arguments, without `node` and the script name.
+ * @returns {CliOptions} The parsed options.
  * @throws {Error} When the command line is invalid.
  */
 export function parseCli(argv) {
@@ -316,8 +348,10 @@ export function parseCli(argv) {
 }
 
 /**
- * @param {string[]} argv
- * @returns {CliOptions}
+ * Parses the `mods` sub-command.
+ *
+ * @param {string[]} argv Arguments after `mods`.
+ * @returns {CliOptions} The parsed options.
  * @throws {Error} When the mods sub-command is missing or invalid.
  */
 function parseMods(argv) {
@@ -365,8 +399,10 @@ function parseMods(argv) {
 }
 
 /**
- * @param {string[]} argv
- * @returns {CliOptions}
+ * Parses the `scc` command.
+ *
+ * @param {string[]} argv Arguments after `scc`.
+ * @returns {CliOptions} The parsed options.
  * @throws {Error} When the scc command is missing its path argument.
  */
 function parseSccCommand(argv) {
@@ -408,8 +444,10 @@ function parseSccCommand(argv) {
 }
 
 /**
- * @param {string[]} argv
- * @returns {CliOptions}
+ * Parses the `stats` sub-command.
+ *
+ * @param {string[]} argv Arguments after `stats`.
+ * @returns {CliOptions} The parsed options.
  * @throws {Error} When the stats sub-command is missing or invalid.
  */
 function parseStatsCommand(argv) {
@@ -461,8 +499,10 @@ function parseStatsCommand(argv) {
 }
 
 /**
- * @param {string[]} argv
- * @returns {CliOptions}
+ * Parses the `ricochet` sub-command.
+ *
+ * @param {string[]} argv Arguments after `ricochet`.
+ * @returns {CliOptions} The parsed options.
  * @throws {Error} When the ricochet sub-command is missing or invalid.
  */
 function parseRicochetCommand(argv) {
@@ -515,8 +555,10 @@ function parseRicochetCommand(argv) {
 }
 
 /**
- * @param {string[]} argv
- * @returns {CliOptions}
+ * Parses the `catalog` sub-command.
+ *
+ * @param {string[]} argv Arguments after `catalog`.
+ * @returns {CliOptions} The parsed options.
  * @throws {Error} When the catalog sub-command is missing or invalid.
  */
 function parseCatalogCommand(argv) {

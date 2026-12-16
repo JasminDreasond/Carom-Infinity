@@ -15,14 +15,16 @@ const EOCD_PATCHED = Buffer.from([0x52, 0x45, 0x05, 0x06]);
 const EOCD_REAL = Buffer.from([0x50, 0x4b, 0x05, 0x06]);
 
 /**
+ * One file entry from the central directory.
+ *
  * @typedef {object} ZipEntry
  * @property {string} name Forward-slash separated path inside the archive.
  * @property {number} method 0 (stored) or 8 (deflate).
- * @property {number} compressedSize
- * @property {number} uncompressedSize
- * @property {number} crc32
- * @property {number} localHeaderOffset
- * @property {number} flags
+ * @property {number} compressedSize Compressed size in bytes.
+ * @property {number} uncompressedSize Uncompressed size in bytes.
+ * @property {number} crc32 CRC-32 of the uncompressed data.
+ * @property {number} localHeaderOffset Byte offset of the local header.
+ * @property {number} flags General-purpose bit flags.
  */
 
 /**
@@ -46,7 +48,9 @@ export function restoreZipSignature(buffer) {
 }
 
 /**
- * @param {Buffer} buffer
+ * Finds the End Of Central Directory record.
+ *
+ * @param {Buffer} buffer Archive bytes.
  * @returns {number} Byte offset of the End Of Central Directory record.
  * @throws {RangeError} When the record is missing.
  */
@@ -62,7 +66,7 @@ function findEndOfCentralDirectory(buffer) {
  * Lists every file entry of a ZIP archive, in central-directory order.
  *
  * @param {Buffer} buffer Archive bytes.
- * @returns {ZipEntry[]}
+ * @returns {ZipEntry[]} One entry per file, in central-directory order.
  * @throws {RangeError} When the archive is truncated or malformed.
  */
 export function listZipEntries(buffer) {
@@ -71,7 +75,11 @@ export function listZipEntries(buffer) {
   const entryCount = buffer.readUInt16LE(eocd + 10);
   const directoryOffset = buffer.readUInt32LE(eocd + 16);
 
-  /** @type {ZipEntry[]} */
+  /**
+   * Entries decoded so far.
+   *
+   * @type {ZipEntry[]}
+   */
   const entries = [];
   let cursor = directoryOffset;
 

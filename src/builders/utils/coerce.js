@@ -22,8 +22,10 @@ const LEADING_ZERO = /^[+-]?0\d/;
 const INTEGER = /^[+-]?\d+$/;
 
 /**
- * @param {string} value
- * @returns {boolean}
+ * Reports whether a string is a plain decimal number.
+ *
+ * @param {string} value Raw scalar value.
+ * @returns {boolean} `true` when the value can be coerced safely.
  */
 function isNumeric(value) {
   return NUMBER.test(value) && !LEADING_ZERO.test(value);
@@ -36,7 +38,7 @@ function isNumeric(value) {
  * integers that do not fit in a double. Converting them would silently corrupt
  * the value, so they are kept as strings.
  *
- * @param {string} value
+ * @param {string} value Raw scalar value.
  * @returns {number | undefined} The number, or `undefined` when it is unsafe.
  */
 function toNumber(value) {
@@ -48,8 +50,8 @@ function toNumber(value) {
 /**
  * Coerces a single scalar, leaving anything that is not a number untouched.
  *
- * @param {string} value
- * @returns {number | number[] | string}
+ * @param {string} value Raw scalar value.
+ * @returns {number | number[] | string} The coerced value, or the input.
  */
 export function coerceScalar(value) {
   const trimmed = value.trim();
@@ -69,8 +71,8 @@ export function coerceScalar(value) {
 /**
  * Recursively coerces every scalar of a parsed Reflexive tree.
  *
- * @param {unknown} value
- * @returns {any}
+ * @param {unknown} value Parsed value to coerce.
+ * @returns {any} The same tree with its scalars coerced.
  */
 export function coerceTree(value) {
   if (Array.isArray(value)) return value.map((item) => coerceTree(item));
@@ -80,7 +82,11 @@ export function coerceTree(value) {
     // back byte-for-byte.
     if (Array.isArray(/** @type {any} */ (value).__binary__)) return value;
 
-    /** @type {Record<string, unknown>} */
+    /**
+     * Copy of the object with every value coerced.
+     *
+     * @type {Record<string, unknown>}
+     */
     const result = {};
     for (const [key, item] of Object.entries(value)) {
       result[key] = coerceTree(item);

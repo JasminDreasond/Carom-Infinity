@@ -22,11 +22,11 @@ import { deflateSync, inflateSync } from 'node:zlib';
  * round-trip — {@link decodeReflexiveContainer} only understands the first
  * record and would drop the rest.
  *
- * @typedef {object} ReflexiveContainer
+ * @typedef {object} ReflexiveContainer Decoded first container of a buffer.
  * @property {number} version Container version (the retail game writes `1`).
  * @property {string} text Decoded Reflexive object text (latin1).
  *
- * @typedef {object} ReflexiveSegment
+ * @typedef {object} ReflexiveSegment One container record inside a buffer.
  * @property {number} version Container version (the retail game writes `1`).
  * @property {Buffer} body Compressed payload (the zlib stream, header excluded).
  * @property {number} size Uncompressed size, as recorded in the header.
@@ -41,7 +41,9 @@ export const CONTAINER_HEADER_SIZE = 9;
 export const CONTAINER_VERSION = 1;
 
 /**
- * @param {Buffer} buffer
+ * Detects whether a buffer starts with a compressed container.
+ *
+ * @param {Buffer} buffer Raw file contents.
  * @returns {boolean} `true` when `buffer` looks like a compressed container.
  */
 export function isReflexiveContainer(buffer) {
@@ -67,7 +69,7 @@ export function isReflexiveContainer(buffer) {
  * @param {Buffer} buffer Raw file contents.
  * @param {number} [offset] Byte the container starts at.
  * @param {string} [label] Name used in error messages.
- * @returns {ReflexiveSegment}
+ * @returns {ReflexiveSegment} The container record and the bytes that follow it.
  * @throws {TypeError} When `buffer` is not a Buffer.
  * @throws {Error} When there is no complete container at `offset`.
  */
@@ -135,7 +137,7 @@ export function inflateReflexiveSegment(segment, label = 'file') {
  *
  * @param {Buffer} buffer Raw file contents.
  * @param {string} [label] Name used in error messages.
- * @returns {ReflexiveContainer}
+ * @returns {ReflexiveContainer} The version and decoded text of the first container.
  * @throws {TypeError} When `buffer` is not a Buffer.
  * @throws {Error} When the container is malformed or the stream is corrupt.
  */
@@ -156,8 +158,8 @@ export function decodeReflexiveContainer(buffer, label = 'file') {
  * Encodes Reflexive object text into a compressed container.
  *
  * @param {string} text Reflexive object text (as produced by the stringifier).
- * @param {{ version?: number }} [options]
- * @returns {Buffer}
+ * @param {{ version?: number }} [options] Container options (version override).
+ * @returns {Buffer} The encoded container, header included.
  * @throws {TypeError} When `text` is not a string.
  */
 export function encodeReflexiveContainer(text, options = {}) {

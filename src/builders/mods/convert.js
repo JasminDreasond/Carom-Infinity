@@ -54,7 +54,9 @@ export const TAIL_KEY = '__tail__';
 export const COMPRESSED_EXTENSIONS = Object.freeze(['.sequence']);
 
 /**
- * @param {Buffer} buffer
+ * Checks whether a buffer looks like plain-text Reflexive document.
+ *
+ * @param {Buffer} buffer Raw entry contents.
  * @returns {boolean} `true` when `buffer` is a plain-text Reflexive document.
  */
 function looksLikeReflexiveText(buffer) {
@@ -91,8 +93,8 @@ function looksLikeReflexiveText(buffer) {
  * frame data that the game appends to the same file, so it is returned as-is
  * instead of being parsed.
  *
- * @param {Buffer} buffer
- * @returns {{ text: string; version: number; tail: Buffer } | null}
+ * @param {Buffer} buffer Raw entry contents.
+ * @returns {{ text: string; version: number; tail: Buffer } | null} The decoded parts, if any.
  */
 function decodeContainer(buffer) {
   try {
@@ -113,7 +115,7 @@ function decodeContainer(buffer) {
  * text; the rest is returned untouched in `tail` so {@link toEditable} can
  * preserve it.
  *
- * @param {Buffer} buffer
+ * @param {Buffer} buffer Raw entry contents.
  * @returns {{
  *   text: string;
  *   compressed: boolean;
@@ -145,7 +147,9 @@ export function decodeReflexiveBuffer(buffer) {
 }
 
 /**
- * @param {Buffer} buffer
+ * Checks whether a buffer holds a Reflexive document.
+ *
+ * @param {Buffer} buffer Raw entry contents.
  * @returns {boolean} `true` when `buffer` is a Reflexive document.
  */
 export function isReflexiveBuffer(buffer) {
@@ -153,6 +157,8 @@ export function isReflexiveBuffer(buffer) {
 }
 
 /**
+ * Checks whether an entry is stored as a compressed container.
+ *
  * @param {string} name Entry name inside the archive (forward slashes).
  * @returns {boolean} `true` when the entry is stored as a compressed container.
  */
@@ -161,6 +167,8 @@ export function isCompressedName(name) {
 }
 
 /**
+ * Checks whether a path is an editable JSON document.
+ *
  * @param {string} name Path of a file written by `extract --editable`.
  * @returns {boolean} `true` when `name` holds a JSON-encoded Reflexive document.
  */
@@ -169,7 +177,9 @@ export function isEditableName(name) {
 }
 
 /**
- * @param {string} text
+ * Returns the whitespace that terminates a document.
+ *
+ * @param {string} text Document text.
  * @returns {string} The run of whitespace that terminates `text`.
  */
 function trailingWhitespace(text) {
@@ -232,7 +242,11 @@ function renderEditable(buffer, path) {
 
   const name = path.slice(0, -EDITABLE_EXTENSION.length);
 
-  /** @type {unknown} */
+  /**
+   * Parsed JSON payload.
+   *
+   * @type {unknown}
+   */
   let tree;
   try {
     tree = JSON.parse(buffer.toString('utf8'));
@@ -245,6 +259,11 @@ function renderEditable(buffer, path) {
     throw new Error(`${path} must hold a JSON object.`);
   }
 
+  /**
+   * Document without the reserved tail key.
+   *
+   * @type {Record<string, unknown>}
+   */
   const { [TAIL_KEY]: encoded, ...document } = /** @type {Record<string, unknown>} */ (tree);
 
   if (encoded !== undefined && typeof encoded !== 'string') {

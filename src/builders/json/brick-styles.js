@@ -7,6 +7,8 @@ import { stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js
 import { parseReflexiveObjectText } from '../utils/reflexive.js';
 
 /**
+ * The resolved build configuration shared by every builder.
+ *
  * @typedef {import('../config.js').BuildConfig} BuildConfig
  */
 
@@ -16,8 +18,8 @@ import { parseReflexiveObjectText } from '../utils/reflexive.js';
  * The tree mirrors the source file: keys keep their original name and order and
  * only numeric values are converted (see {@link coerceTree}).
  *
- * @param {BuildConfig} config
- * @returns {Promise<Record<string, BrickStyle>>}
+ * @param {BuildConfig} config The resolved build configuration.
+ * @returns {Promise<Record<string, BrickStyle>>} Parsed trees keyed by their path under `Resources/`.
  * @throws {TypeError} When `config` is not a valid build configuration.
  */
 export async function buildBrickStyles(config) {
@@ -30,7 +32,11 @@ export async function buildBrickStyles(config) {
 
   const stylesRoot = join(config.assetsDir, 'Resources', 'Brick Style Sheets');
 
-  /** @type {Record<string, BrickStyle>} */
+  /**
+   * Parsed trees keyed by their path under `Resources/`.
+   *
+   * @type {Record<string, BrickStyle>}
+   */
   const styles = {};
 
   for (const fullPath of walkFiles(stylesRoot)) {
@@ -39,7 +45,12 @@ export async function buildBrickStyles(config) {
     const key = stripExtension(toPosixRelative(stylesRoot, fullPath));
     const text = await readFile(fullPath, 'latin1');
 
-    styles[key] = /** @type {BrickStyle} */ (coerceTree(parseReflexiveObjectText(text)));
+    /**
+     * Parsed BrickStyle tree.
+     *
+     * @type {BrickStyle}
+     */
+    styles[key] = coerceTree(parseReflexiveObjectText(text));
   }
 
   blogger.log(`Parsed ${Object.keys(styles).length} .BrickStyleSheet definitions.`);

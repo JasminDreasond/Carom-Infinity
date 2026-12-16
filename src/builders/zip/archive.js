@@ -5,6 +5,8 @@ import { toPosixRelative, walkFiles } from '../utils/fs-utils.js';
 import { createZip } from './zip-writer.js';
 
 /**
+ * Summary of a completed {@link zipDirectory} run.
+ *
  * @typedef {object} ZipDirectoryResult
  * @property {number} files Number of files stored in the archive.
  * @property {number} bytes Size of the resulting archive, in bytes.
@@ -19,13 +21,17 @@ import { createZip } from './zip-writer.js';
  *
  * @param {string} sourceDir Directory whose contents are packed.
  * @param {string} targetFile Archive path to write.
- * @param {{ compression?: 'stored' | 'deflate' }} [options]
- * @returns {Promise<ZipDirectoryResult>}
+ * @param {{ compression?: 'stored' | 'deflate' }} [options] Compression settings.
+ * @returns {Promise<ZipDirectoryResult>} Number of files and archive size.
  */
 export async function zipDirectory(sourceDir, targetFile, options = {}) {
   const files = walkFiles(sourceDir);
 
-  /** @type {{ name: string; data: Buffer }[]} */
+  /**
+   * In-memory archive entries, in insertion order.
+   *
+   * @type {{ name: string; data: Buffer }[]}
+   */
   const inputs = [];
   for (const file of files) {
     inputs.push({

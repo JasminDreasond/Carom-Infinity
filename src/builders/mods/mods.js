@@ -17,6 +17,8 @@ import { fromEditable, isEditableName, toEditable } from './convert.js';
 export const MOD_EXTENSION = '.red';
 
 /**
+ * One file inside a `.red` archive.
+ *
  * @typedef {object} ModEntry
  * @property {string} name Path inside the archive, always forward slashes.
  * @property {number} size Uncompressed size in bytes.
@@ -25,15 +27,19 @@ export const MOD_EXTENSION = '.red';
  */
 
 /**
+ * Central directory of a `.red` archive.
+ *
  * @typedef {object} ModArchive
  * @property {string} file Absolute path of the `.red` file.
  * @property {string} name Base name without the extension.
- * @property {ModEntry[]} entries
+ * @property {ModEntry[]} entries Files in the archive.
  * @property {number} bytes Total uncompressed size.
  */
 
 /**
- * @param {string} file
+ * Checks whether a file starts with a ZIP local header.
+ *
+ * @param {string} file Absolute path to test.
  * @returns {boolean} `true` when the file starts with a ZIP local header.
  */
 export function isZipFile(file) {
@@ -50,7 +56,7 @@ export function isZipFile(file) {
 /**
  * Lists every `.red` file inside a directory.
  *
- * @param {string} dir
+ * @param {string} dir Directory to scan.
  * @returns {string[]} Absolute paths, sorted for deterministic output.
  */
 export function findMods(dir) {
@@ -70,7 +76,7 @@ export function findMods(dir) {
 /**
  * Reads a `.red` archive and repairs its End Of Central Directory signature.
  *
- * @param {string} file
+ * @param {string} file Absolute path to the archive.
  * @returns {Promise<Buffer>} The archive bytes, ready to be parsed.
  * @throws {Error} When the file is missing or is not a ZIP archive.
  */
@@ -96,8 +102,8 @@ async function readArchive(file) {
 /**
  * Reads the central directory of a `.red` archive.
  *
- * @param {string} file
- * @returns {Promise<ModArchive>}
+ * @param {string} file Absolute path to the `.red` file.
+ * @returns {Promise<ModArchive>} The parsed central directory.
  * @throws {Error} When the file is not a readable ZIP archive.
  */
 export async function readMod(file) {
@@ -119,6 +125,8 @@ export async function readMod(file) {
 }
 
 /**
+ * Options accepted by {@link extractMod}.
+ *
  * @typedef {object} ExtractOptions
  * @property {boolean} [editable] Write every Reflexive document as JSON (see
  *   {@link toEditable}) so {@link packMod} can rebuild the archive.
@@ -127,9 +135,9 @@ export async function readMod(file) {
 /**
  * Extracts a `.red` archive into `targetDir`.
  *
- * @param {string} file
- * @param {string} targetDir
- * @param {ExtractOptions} [options]
+ * @param {string} file Absolute path to the `.red` file.
+ * @param {string} targetDir Directory that receives the files.
+ * @param {ExtractOptions} [options] Extraction options.
  * @returns {Promise<number>} Number of files written.
  * @throws {Error} When the archive is not a readable ZIP file.
  */
@@ -159,12 +167,16 @@ export async function extractMod(file, targetDir, options = {}) {
 /**
  * Recursively lists every file below `dir`, as POSIX-style relative paths.
  *
- * @param {string} dir
- * @param {string} [prefix]
- * @returns {string[]}
+ * @param {string} dir Directory to walk.
+ * @param {string} [prefix] Prefix prepended to each path.
+ * @returns {string[]} POSIX-style relative paths.
  */
 function walkRelative(dir, prefix = '') {
-  /** @type {string[]} */
+  /**
+   * Relative paths collected so far.
+   *
+   * @type {string[]}
+   */
   const results = [];
 
   for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
@@ -191,8 +203,8 @@ function walkRelative(dir, prefix = '') {
  *
  * @param {string} sourceDir Directory whose contents become the archive root.
  * @param {string} targetFile Output `.red` path.
- * @param {{ compression?: 'stored' | 'deflate'; mtime?: Date }} [options]
- * @returns {Promise<{ files: number; bytes: number }>}
+ * @param {{ compression?: 'stored' | 'deflate'; mtime?: Date }} [options] Archive options.
+ * @returns {Promise<{ files: number; bytes: number }>} Number of files and bytes written.
  * @throws {Error} When `sourceDir` is not a directory or a `.json` file is invalid.
  */
 export async function packMod(sourceDir, targetFile, options = {}) {
@@ -202,7 +214,11 @@ export async function packMod(sourceDir, targetFile, options = {}) {
     throw new Error(`Not a directory: ${sourceDir}`);
   }
 
-  /** @type {import('../zip/zip-writer.js').ZipInput[]} */
+  /**
+   * Archive entries collected from the directory.
+   *
+   * @type {import('../zip/zip-writer.js').ZipInput[]}
+   */
   const inputs = [];
 
   for (const name of walkRelative(sourceDir)) {

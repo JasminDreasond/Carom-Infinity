@@ -25,12 +25,16 @@ const VERSION_DEFLATE = 20;
 export const DOS_EPOCH = new Date(Date.UTC(1980, 0, 1, 0, 0, 0));
 
 /**
+ * One file to store in the archive.
+ *
  * @typedef {object} ZipInput
  * @property {string} name Forward-slash separated path inside the archive.
  * @property {Buffer} data Uncompressed file contents.
  */
 
 /**
+ * Options accepted by {@link createZip}.
+ *
  * @typedef {object} ZipWriteOptions
  * @property {'stored' | 'deflate'} [compression] Defaults to `stored`.
  * @property {Date} [mtime] Timestamp stamped on every entry.
@@ -39,8 +43,8 @@ export const DOS_EPOCH = new Date(Date.UTC(1980, 0, 1, 0, 0, 0));
 /**
  * Converts a `Date` into the DOS date/time pair used by the ZIP format.
  *
- * @param {Date} date
- * @returns {{ time: number; date: number }}
+ * @param {Date} date Timestamp to convert.
+ * @returns {{ time: number; date: number }} DOS time and date fields.
  */
 function toDosDateTime(date) {
   const year = Math.max(1980, date.getUTCFullYear());
@@ -55,7 +59,7 @@ function toDosDateTime(date) {
  * Builds a ZIP archive in memory.
  *
  * @param {ZipInput[]} inputs Entries to write, in order.
- * @param {ZipWriteOptions} [options]
+ * @param {ZipWriteOptions} [options] Compression and timestamp overrides.
  * @returns {Buffer} The archive bytes.
  * @throws {TypeError} When an entry name is empty or absolute.
  * @throws {RangeError} When two entries share the same name.
@@ -65,12 +69,24 @@ export function createZip(inputs, options = {}) {
   const version = method === 8 ? VERSION_DEFLATE : VERSION_STORED;
   const { time, date } = toDosDateTime(options.mtime ?? DOS_EPOCH);
 
-  /** @type {Buffer[]} */
+  /**
+   * Local file headers and payloads, in order.
+   *
+   * @type {Buffer[]}
+   */
   const localParts = [];
-  /** @type {Buffer[]} */
+  /**
+   * Central directory records, in order.
+   *
+   * @type {Buffer[]}
+   */
   const centralParts = [];
 
-  /** @type {Set<string>} */
+  /**
+   * Entry names already written, to reject duplicates.
+   *
+   * @type {Set<string>}
+   */
   const seen = new Set();
   let offset = 0;
 

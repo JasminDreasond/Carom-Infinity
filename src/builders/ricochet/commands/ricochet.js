@@ -5,11 +5,15 @@ import { blogger, style, symbols } from '../../../logger.js';
 import { jsonToRicochet, ricochetToJson } from '../../utils/ricochet.js';
 
 /**
+ * The parsed command line.
+ *
  * @typedef {import('../../cli.js').CliOptions} CliOptions
  */
 
 /**
- * @param {string} target
+ * Checks whether a path points at a directory.
+ *
+ * @param {string} target Path to inspect.
  * @returns {Promise<boolean>} `true` when `target` is a directory.
  */
 async function isDirectory(target) {
@@ -20,9 +24,9 @@ async function isDirectory(target) {
 /**
  * Swaps the extension of `file` for `extension` (which must include the dot).
  *
- * @param {string} file
- * @param {string} extension
- * @returns {string}
+ * @param {string} file File name to rewrite.
+ * @param {string} extension New extension, including the dot.
+ * @returns {string} The file name with the new extension.
  */
 function withExtension(file, extension) {
   const current = extname(file);
@@ -37,8 +41,8 @@ function withExtension(file, extension) {
  * The command is intentionally standalone: it is not part of the build pipeline
  * and never runs unless the `ricochet` sub-command is invoked explicitly.
  *
- * @param {CliOptions} cli
- * @returns {Promise<void>}
+ * @param {CliOptions} cli The parsed command line.
+ * @returns {Promise<void>} Resolves once the file is written.
  * @throws {Error} When the input path is missing or the file is invalid.
  */
 export async function runRicochet(cli) {
@@ -66,7 +70,7 @@ export async function runRicochet(cli) {
 /**
  * `ricochet decode <file>` — writes the JSON representation of a level file.
  *
- * @param {CliOptions} cli
+ * @param {CliOptions} cli The parsed command line.
  * @param {string} input Absolute path to the source file.
  * @param {string} root Project root, used to resolve `--out`.
  * @returns {Promise<void>}
@@ -90,7 +94,7 @@ async function decodeCommand(cli, input, root) {
 /**
  * `ricochet encode <file.json>` — rebuilds a binary level file from JSON.
  *
- * @param {CliOptions} cli
+ * @param {CliOptions} cli The parsed command line.
  * @param {string} input Absolute path to the `.json` file.
  * @param {string} root Project root, used to resolve `--out`.
  * @returns {Promise<void>}

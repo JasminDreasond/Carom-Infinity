@@ -7,10 +7,14 @@ const CONFIG_FILE_NAME = 'ricochet.config.json';
 const DEFAULT_ARCHIVE_NAME = 'r-dump.dat';
 
 /**
+ * Mode the build runs in.
+ *
  * @typedef {'production' | 'development'} BuildMode
  */
 
 /**
+ * Fully resolved build configuration.
+ *
  * @typedef {object} BuildConfig
  * @property {string} root Absolute project root.
  * @property {BuildMode} mode Whether the build runs in production or development.
@@ -30,8 +34,10 @@ const DEFAULT_ARCHIVE_NAME = 'r-dump.dat';
  */
 
 /**
- * @param {string} root
- * @returns {Record<string, unknown>}
+ * Reads `ricochet.config.json` from the project root.
+ *
+ * @param {string} root Project root that contains the config file.
+ * @returns {Record<string, unknown>} Parsed config, or an empty object.
  * @throws {TypeError} When the config file exists but is not a JSON object.
  */
 function loadConfigFile(root) {
@@ -51,8 +57,8 @@ function loadConfigFile(root) {
 /**
  * Returns the first non-empty string, or `undefined`.
  *
- * @param {...unknown} values
- * @returns {string | undefined}
+ * @param {...unknown} values Candidate values, in priority order.
+ * @returns {string | undefined} First non-empty string, if any.
  */
 function firstString(...values) {
   for (const value of values) {
@@ -64,8 +70,8 @@ function firstString(...values) {
 /**
  * Returns the first boolean, or `undefined`.
  *
- * @param {...unknown} values
- * @returns {boolean | undefined}
+ * @param {...unknown} values Candidate values, in priority order.
+ * @returns {boolean | undefined} First boolean, if any.
  */
 function firstBoolean(...values) {
   for (const value of values) {
@@ -78,8 +84,8 @@ function firstBoolean(...values) {
  * Parses a boolean environment variable. Anything but an explicit false-ish
  * value is treated as `true`; an empty value means "not set".
  *
- * @param {string | undefined} value
- * @returns {boolean | undefined}
+ * @param {string | undefined} value Raw environment value.
+ * @returns {boolean | undefined} Parsed flag, or `undefined` when unset.
  */
 function parseBooleanEnv(value) {
   if (value === undefined) return undefined;
@@ -93,8 +99,8 @@ function parseBooleanEnv(value) {
 /**
  * Normalises a raw mode string into a known build mode.
  *
- * @param {unknown} value
- * @returns {BuildMode | undefined}
+ * @param {unknown} value Raw mode value.
+ * @returns {BuildMode | undefined} Known mode, or `undefined` when unrecognised.
  */
 function parseMode(value) {
   if (typeof value !== 'string') return undefined;
@@ -109,8 +115,8 @@ function parseMode(value) {
 /**
  * Resolves the project root, honouring `--root` and `RI_ROOT`.
  *
- * @param {{ root?: string }} cli
- * @returns {string}
+ * @param {{ root?: string }} cli Parsed CLI options.
+ * @returns {string} Absolute project root.
  */
 export function resolveRoot(cli) {
   return resolve(cli.root ?? process.env.RI_ROOT ?? process.cwd());
@@ -146,8 +152,10 @@ export function resolveCatalogUrl(root, override) {
 }
 
 /**
- * @param {import('./cli.js').CliOptions} cli
- * @returns {BuildConfig}
+ * Resolves the whole build configuration.
+ *
+ * @param {import('./cli.js').CliOptions} cli Parsed command line options.
+ * @returns {BuildConfig} Configuration used by the whole build.
  */
 export function resolveConfig(cli) {
   const root = resolveRoot(cli);
@@ -219,7 +227,9 @@ export function resolveConfig(cli) {
 }
 
 /**
- * @param {BuildConfig} config
+ * Fails when the configuration cannot be used.
+ *
+ * @param {BuildConfig} config Resolved build configuration.
  * @returns {void}
  * @throws {Error} When the game directory is missing or not a directory.
  */

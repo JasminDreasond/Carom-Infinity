@@ -38,8 +38,8 @@ const MAX_SEGMENT_LENGTH = 120;
 /**
  * Turns a single path segment into a safe file name.
  *
- * @param {string} segment
- * @returns {string}
+ * @param {string} segment Raw path segment.
+ * @returns {string} A safe file-name segment.
  */
 export function sanitizeSegment(segment) {
   let result = segment.replace(INVALID_SEGMENT, '_').trim();
@@ -63,9 +63,9 @@ export function sanitizeSegment(segment) {
  * the game file it was built from: `Environments/Alien/Alien` becomes
  * `Environments/Alien/Alien.Background.json`.
  *
- * @param {string} key
+ * @param {string} key Manifest key to convert.
  * @param {Set<string>} used Paths already handed out, used to break collisions.
- * @param {ManifestExtension | string | undefined} extension
+ * @param {ManifestExtension | string | undefined} extension Extension to keep, if any.
  * @param {unknown} value Entry stored under `key`.
  * @param {Record<string, unknown>} entries Every entry of the manifest.
  * @returns {string} POSIX-style path, relative to the tree root.
@@ -94,12 +94,16 @@ function toRelativePath(key, used, extension, value, entries) {
 }
 
 /**
+ * Summary of a completed {@link writeManifestTree} run.
+ *
  * @typedef {object} ManifestTreeIndex
  * @property {number} count Number of entries written.
  * @property {Record<string, string>} files Original key to relative file path.
  */
 
 /**
+ * Options accepted by {@link writeManifestTree}.
+ *
  * @typedef {object} ManifestWriteOptions
  * @property {boolean} [minify] When `true`, JSON is written without whitespace.
  * @property {ManifestExtension | string} [extension] Original extension to keep
@@ -109,9 +113,9 @@ function toRelativePath(key, used, extension, value, entries) {
 /**
  * Serialises `value` as JSON, optionally minified.
  *
- * @param {unknown} value
- * @param {boolean} minify
- * @returns {string}
+ * @param {unknown} value Value to serialise.
+ * @param {boolean} minify When `true`, omit indentation.
+ * @returns {string} Serialised JSON.
  */
 function serialize(value, minify) {
   return minify ? JSON.stringify(value) : `${JSON.stringify(value, null, 2)}\n`;
@@ -124,8 +128,8 @@ function serialize(value, minify) {
  *
  * @param {string} rootDir Absolute path of the tree root (e.g. `data/backgrounds`).
  * @param {Record<string, unknown>} entries Manifest keyed by location path.
- * @param {ManifestWriteOptions} [options]
- * @returns {Promise<ManifestTreeIndex>}
+ * @param {ManifestWriteOptions} [options] Serialisation options.
+ * @returns {Promise<ManifestTreeIndex>} Number of files and their paths.
  */
 export async function writeManifestTree(rootDir, entries, options = {}) {
   if (entries === null || typeof entries !== 'object' || Array.isArray(entries)) {
@@ -138,7 +142,11 @@ export async function writeManifestTree(rootDir, entries, options = {}) {
   await mkdir(rootDir, { recursive: true });
 
   const used = new Set();
-  /** @type {Record<string, string>} */
+  /**
+   * Original key to relative file path.
+   *
+   * @type {Record<string, string>}
+   */
   const files = {};
 
   for (const key of Object.keys(entries).sort()) {
@@ -165,11 +173,15 @@ export async function writeManifestTree(rootDir, entries, options = {}) {
  * @param {string} dataDir Absolute path to the `data` folder.
  * @param {string} name Builder folder name (e.g. `backgrounds`).
  * @param {Record<string, string>} files Map of manifest key to relative file path.
- * @param {ManifestWriteOptions} [options]
- * @returns {Promise<void>}
+ * @param {ManifestWriteOptions} [options] Serialisation options.
+ * @returns {Promise<void>} Resolves once the index is written.
  */
 export async function writeManifestIndex(dataDir, name, files, options = {}) {
-  /** @type {Record<string, string>} */
+  /**
+   * Sorted manifest key to relative file path.
+   *
+   * @type {Record<string, string>}
+   */
   const index = {};
   for (const key of Object.keys(files).sort()) {
     index[key] = files[key];

@@ -25,7 +25,9 @@ import { parseReflexiveObjectText, stringifyReflexiveObjectText } from './reflex
  */
 
 /**
- * @param {Buffer} buffer
+ * Checks whether a buffer is a compressed container.
+ *
+ * @param {Buffer} buffer Raw file contents.
  * @returns {boolean} `true` when `buffer` is a compressed container.
  */
 export function isCompressedRicochet(buffer) {
@@ -37,7 +39,7 @@ export function isCompressedRicochet(buffer) {
  *
  * @param {Buffer} buffer Raw file contents.
  * @param {string} [label] Name used in error messages.
- * @returns {RicochetFile}
+ * @returns {RicochetFile} The decoded text and whether it was compressed.
  * @throws {TypeError} When `buffer` is not a Buffer.
  */
 export function decodeRicochet(buffer, label = 'file') {
@@ -57,8 +59,8 @@ export function decodeRicochet(buffer, label = 'file') {
  * Encodes Reflexive object text into a `.RicochetI` / `.Ricochet` / `.RicochetLW` buffer.
  *
  * @param {string} text Reflexive object text.
- * @param {{ compress?: boolean; version?: number }} [options]
- * @returns {Buffer}
+ * @param {{ compress?: boolean; version?: number }} [options] Encoding options.
+ * @returns {Buffer} The encoded level file.
  * @throws {TypeError} When `text` is not a string.
  */
 export function encodeRicochet(text, options = {}) {
@@ -83,17 +85,15 @@ export function encodeRicochet(text, options = {}) {
 export function ricochetToJson(buffer, label, options = {}) {
   const { text } = decodeRicochet(buffer, label);
   const tree = parseReflexiveObjectText(text);
-  return /** @type {Record<string, unknown>} */ (
-    options.coerce === false ? tree : coerceTree(tree)
-  );
+  return options.coerce === false ? tree : coerceTree(tree);
 }
 
 /**
  * Converts a JSON tree back into a `.RicochetI` / `.Ricochet` / `.RicochetLW` buffer.
  *
  * @param {Record<string, unknown>} json Coerced Reflexive tree.
- * @param {{ compress?: boolean; version?: number }} [options]
- * @returns {Buffer}
+ * @param {{ compress?: boolean; version?: number }} [options] Encoding options.
+ * @returns {Buffer} The encoded level file.
  * @throws {TypeError} When `json` is not a plain object.
  */
 export function jsonToRicochet(json, options = {}) {
@@ -101,9 +101,13 @@ export function jsonToRicochet(json, options = {}) {
     throw new TypeError('jsonToRicochet: expected a JSON object.');
   }
 
-  const text = stringifyReflexiveObjectText(
-    /** @type {import('./reflexive.js').ReflexiveNode} */ (json),
-  );
+  /**
+   * The tree, typed as a Reflexive node.
+   *
+   * @type {import('./reflexive.js').ReflexiveNode}
+   */
+  const node = /** @type {any} */ (json);
+  const text = stringifyReflexiveObjectText(node);
 
   return encodeRicochet(text, options);
 }
