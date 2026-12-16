@@ -148,6 +148,15 @@ export const alogger = createLogger('app');
 export const mlogger = createLogger('mod');
 
 /**
+ * Dedicated logger for the `catalog` command.
+ *
+ * Keeping it separate means `[catalog]` lines can be told apart from the build
+ * pipeline at a glance, and it gives the command a single place to grow its own
+ * formatting helpers (see {@link logCatalogTable}).
+ */
+export const clogger = createLogger('catalog');
+
+/**
  * Prints a framed title, e.g. the tool banner.
  *
  * @param {string} title
@@ -249,4 +258,102 @@ export function logSummary(lines) {
     blogger.log(`${style.green('│')} ${padEnd(fitted, inner - 2)} ${style.green('│')}`);
   }
   blogger.log(style.green(`╰${'─'.repeat(inner)}╯`));
+}
+
+/**
+ * Prints a table of catalog rows, sizing every column to its widest cell.
+ *
+ * The catalog is the only command that prints tabular data, so it owns its own
+ * renderer instead of bending `logStep()` into shape. Columns are padded by
+ * visible width, which keeps the alignment correct even when a cell is styled.
+ *
+ * @param {object} options
+ * @param {string[]} options.columns Column headers, in display order.
+ * @param {Array<Record<string, string | number>>} options.rows
+ * @param {Record<string, 'left' | 'right'>} [options.align]
+ *   Per-column alignment. Defaults to `left`.
+ * @param {number} [options.indent] Left margin (default: 2).
+ * @returns {void}
+ */
+export function logCatalogTable({ columns, rows, align = {}, indent = 2 }) {
+  if (rows.length === 0) return;
+
+  const cells = rows.map((row) =>
+    Object.fromEntries(columns.map((column) => [column, String(row[column] ?? '')])),
+  );
+
+  const widths = Object.fromEntries(
+    columns.map((column) => [
+      column,
+      Math.max(column.length, ...cells.map((row) => row[column].length)),
+    ]),
+  );
+
+  const margin = ' '.repeat(indent);
+  const header = columns
+    .map((column) => column.toUpperCase().padEnd(widths[column]))
+    .join('  ');
+
+  clogger.log(`${margin}${style.bold(header)}`);
+  clogger.log(`${margin}${style.gray('─'.repeat(header.length))}`);
+
+  for (const row of cells) {
+    const line = columns
+      .map((column) => {
+        const value = row[column];
+        return align[column] === 'right' ? value.padStart(widths[column]) : value.padEnd(widths[column]);
+      })
+      .join('  ');
+
+    clogger.log(`${margin}${line}`);
+  }
+}
+
+/**
+ * Prints a `key   value` block, e.g. the cached session header.
+ *
+ * @param {Record<string, unknown>} fields
+ * @param {{ indent?: number }} [options]
+ * @returns {void}
+ */
+export function logCatalogFields(fields, { indent = 2 } = {}) {
+  const entries = Object.entries(fields);
+  if (entries.length === 0) return;
+
+  const width = Math.max(...entries.map(([key]) => key.length));
+  const margin = ' '.repeat(indent);
+
+  for (const [key, value] of entries) {
+    clogger.log(`${margin}${style.cyan(key.padEnd(width))}  ${value}`);
+  }
+}
+
+/**
+ * Prints the outcome of a catalog command, e.g. `✔ 12 of 4769 level set(s)`.
+ *
+ * @param {string} message
+ * @returns {void}
+ */
+export function logCatalogSuccess(message) {
+  clogger.log(`${style.green(symbols.success)} ${message}`);
+}
+
+/**
+ * Prints an informational line from the catalog command.
+ *
+ * @param {string} message
+ * @returns {void}
+ */
+export function logCatalogInfo(message) {
+  clogger.log(`${style.blue(symbols.info)} ${message}`);
+}
+
+/**
+ * Prints a warning from the catalog command.
+ *
+ * @param {string} message
+ * @returns {void}
+ */
+export function logCatalogWarn(message) {
+  clogger.warn(`${style.yellow(symbols.warning)} ${message}`);
 }

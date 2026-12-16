@@ -1,7 +1,13 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, resolve } from 'node:path';
 
-import { blogger, style, symbols } from '../../../logger.js';
+import {
+  logCatalogFields,
+  logCatalogInfo,
+  logCatalogSuccess,
+  logCatalogTable,
+  style,
+} from '../../../logger.js';
 import { resolveCatalogUrl, resolveRoot } from '../../config.js';
 import {
   decodeCatalogText,
@@ -37,22 +43,6 @@ import {
 
 /** Columns printed by `catalog list` when the terminal is narrow. */
 const LIST_COLUMNS = ['id', 'name', 'author', 'rounds', 'rating', 'downloads'];
-
-/**
- * @param {string} message
- * @returns {void}
- */
-function info(message) {
-  blogger.log(`${style.blue(symbols.info)} ${message}`);
-}
-
-/**
- * @param {string} message
- * @returns {void}
- */
-function success(message) {
-  blogger.log(`${style.green(symbols.success)} ${message}`);
-}
 
 /**
  * Prints a JSON payload, which is the only thing `--json` writes to stdout.
@@ -103,7 +93,7 @@ async function downloadCatalog(cli, catalogUrl) {
   const file = await writeSession(cli.root ?? process.cwd(), session);
 
   if (!cli.json) {
-    info(
+    logCatalogInfo(
       `Cached session ${style.gray(session.fields.SessionID ?? '?')} ` +
         `(${catalog.entries.length} level set(s)) in ${style.gray(file)}`,
     );
@@ -160,15 +150,6 @@ function summarize(catalog, entry) {
 }
 
 /**
- * @param {string} value
- * @param {number} width
- * @returns {string}
- */
-function pad(value, width) {
-  return value.length > width ? `${value.slice(0, width - 1)}…` : value.padEnd(width);
-}
-
-/**
  * `catalog fetch` — downloads the catalog, caches the session and writes the
  * document (raw and/or JSON) to disk.
  *
@@ -183,7 +164,7 @@ async function fetchCommand(cli) {
     const destination = resolve(cli.root ?? process.cwd(), cli.out);
     await mkdir(dirname(destination), { recursive: true });
     await writeFile(destination, encodeCatalogText(text));
-    if (!cli.json) success(`Wrote ${style.gray(destination)}`);
+    if (!cli.json) logCatalogSuccess(`Wrote ${style.gray(destination)}`);
   }
 
   if (cli.json) {
@@ -198,7 +179,7 @@ async function fetchCommand(cli) {
     return;
   }
 
-  success(`${style.bold(String(catalog.entries.length))} level set(s) in the catalog.`);
+  logCatalogSuccess(`${style.bold(String(catalog.entries.length))} level set(s) in the catalog.`);
 }
 
 /**
@@ -220,11 +201,7 @@ async function sessionCommand(cli) {
     return;
   }
 
-  const width = Math.max(...Object.keys(session.fields).map((key) => key.length));
-
-  for (const [key, value] of Object.entries(session.fields)) {
-    blogger.log(`  ${style.cyan(pad(key, width))}  ${value}`);
-  }
+  logCatalogFields(session.fields);
 }
 
 /**
@@ -253,16 +230,20 @@ async function listCommand(cli) {
     return;
   }
 
-  for (const entry of limited) {
-    const rating = (entry.rating ?? '0').padStart(7);
-    const downloads = (entry.downloads ?? '0').padStart(7);
-    blogger.log(
-      `  ${style.gray((entry.id ?? '').padStart(6))}  ${style.bold(pad(entry.name ?? '', 42))} ` +
-        `${pad(entry.author ?? '', 22)} ${style.gray(rating)} ${style.gray(downloads)}`,
-    );
-  }
+  logCatalogTable({
+    columns: LIST_COLUMNS,
+    rows: limited.map((entry) => ({
+      id: entry.id ?? '',
+      name: entry.name ?? '',
+      author: entry.author ?? '',
+      rounds: entry.rounds ?? '',
+      rating: entry.rating ?? '',
+      downloads: entry.downloads ?? '',
+    })),
+    align: { id: 'right', rounds: 'right', rating: 'right', downloads: 'right' },
+  });
 
-  success(`${style.bold(String(limited.length))} of ${catalog.entries.length} level set(s).`);
+  logCatalogSuccess(`${style.bold(String(limited.length))} of ${catalog.entries.length} level set(s).`);
 }
 
 /**
@@ -290,14 +271,8 @@ async function showCommand(cli) {
     return;
   }
 
-  const width = Math.max(...Object.keys(entry).map((key) => key.length));
-
-  for (const [key, value] of Object.entries(entry)) {
-    blogger.log(`  ${style.cyan(pad(key, width))}  ${value}`);
-  }
-
   const image = entryImageUrl(catalog, entry);
-  if (image !== null) blogger.log(`  ${style.cyan(pad('image', width))}  ${image}`);
+  logCatalogFields(image === null ? entry : { ...entry, image });
 }
 
 /**
@@ -344,7 +319,7 @@ async function downloadCommand(cli) {
       bytes: data.length,
     });
 
-    if (!cli.json) success(`${style.bold(entry.name ?? fileName)} ${style.gray(destination)}`);
+    if (!cli.json) logCatalogSuccess(`${style.bold(entry.name ?? fileName)} ${style.gray(destination)}`);
   }
 
   if (cli.json) printJson(results);
@@ -428,7 +403,7 @@ async function submitCommand(cli) {
     throw new Error(result.error.length > 0 ? result.error : 'The server rejected the upload.');
   }
 
-  success(`Uploaded ${style.bold(fileName)}.`);
+  logCatalogSuccess(`Uploaded ${style.bold(fileName)}.`);
 }
 
 /**
@@ -469,7 +444,7 @@ async function rateCommand(cli) {
     return;
   }
 
-  success(`Uploaded ${style.bold(String(rows.length))} rating(s).`);
+  logCatalogSuccess(`Uploaded ${style.bold(String(rows.length))} rating(s).`);
 }
 
 /**
@@ -506,7 +481,7 @@ async function convertCommand(cli) {
     const destination = resolve(cli.root ?? process.cwd(), cli.out);
     await mkdir(dirname(destination), { recursive: true });
     await writeFile(destination, serialized, 'utf8');
-    success(`Wrote ${style.gray(destination)}`);
+    logCatalogSuccess(`Wrote ${style.gray(destination)}`);
     return;
   }
 
@@ -522,7 +497,7 @@ async function convertCommand(cli) {
   const destination = resolve(cli.root ?? process.cwd(), cli.out ?? `${path}.txt`);
   await mkdir(dirname(destination), { recursive: true });
   await writeFile(destination, encodeCatalogText(text));
-  success(`Wrote ${style.gray(destination)}`);
+  logCatalogSuccess(`Wrote ${style.gray(destination)}`);
 }
 
 /**
