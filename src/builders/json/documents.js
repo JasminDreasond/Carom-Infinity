@@ -2,9 +2,8 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { blogger, logInfo } from '../../logger.js';
-import { coerceTree } from '../utils/coerce.js';
 import { toPosixRelative, walkFiles } from '../utils/fs-utils.js';
-import { parseReflexiveObjectText } from '../utils/reflexive.js';
+import { decodeDocument } from '../utils/document.js';
 
 /**
  * The resolved build configuration shared by every builder.
@@ -218,7 +217,9 @@ export async function buildDocuments(config, type) {
       const key = relative.slice(0, relative.length - suffix.length);
 
       const text = await readFile(fullPath, 'latin1');
-      const data = /** @type {ReflexiveObject} */ (coerceTree(parseReflexiveObjectText(text)));
+      const data = /** @type {ReflexiveObject} */ (
+        decodeDocument('reflexive', text, { label: fullPath })
+      );
 
       if (data === null || typeof data !== 'object' || Object.keys(data).length === 0) continue;
 

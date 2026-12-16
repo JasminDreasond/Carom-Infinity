@@ -2,9 +2,8 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { blogger } from '../../logger.js';
-import { coerceTree } from '../utils/coerce.js';
 import { fileExists } from '../utils/fs-utils.js';
-import { parseReflexiveObjectText } from '../utils/reflexive.js';
+import { decodeDocument } from '../utils/document.js';
 
 /**
  * The resolved build configuration shared by every builder.
@@ -59,7 +58,7 @@ export async function buildShips(config) {
      *
      * @type {Ship}
      */
-    ships[key] = coerceTree(parseReflexiveObjectText(text));
+    ships[key] = decodeDocument('reflexive', text, { label: fileName });
   }
 
   blogger.log(`Parsed ${Object.keys(ships).length} selectable player ships.`);

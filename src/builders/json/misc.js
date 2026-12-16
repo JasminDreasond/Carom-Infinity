@@ -2,9 +2,8 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { blogger } from '../../logger.js';
-import { coerceTree } from '../utils/coerce.js';
 import { fileExists } from '../utils/fs-utils.js';
-import { parseReflexiveObjectText } from '../utils/reflexive.js';
+import { decodeDocument } from '../utils/document.js';
 
 /**
  * The resolved build configuration shared by every builder.
@@ -72,7 +71,7 @@ export async function buildMisc(config) {
   const affiliatePath = join(config.assetsDir, 'Affiliate.txt');
   if (await fileExists(affiliatePath)) {
     const text = await readFile(affiliatePath, 'latin1');
-    manifest.affiliate = coerceTree(parseReflexiveObjectText(text));
+    manifest.affiliate = decodeDocument('reflexive', text, { label: 'Affiliate.txt' });
   }
 
   const count = Object.keys(manifest).length;

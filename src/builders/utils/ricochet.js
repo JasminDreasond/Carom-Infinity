@@ -1,10 +1,10 @@
-import { coerceTree } from './coerce.js';
 import {
   decodeReflexiveContainer,
   encodeReflexiveContainer,
   isReflexiveContainer,
 } from './reflexive-container.js';
-import { parseReflexiveObjectText, stringifyReflexiveObjectText } from './reflexive.js';
+import { decodeDocument, encodeDocument } from './document.js';
+import { levelKindOf } from './schema.js';
 
 /**
  * Codec for the `*.RicochetI` / `*.Ricochet` / `*.RicochetLW` level files.
@@ -19,10 +19,30 @@ import { parseReflexiveObjectText, stringifyReflexiveObjectText } from './reflex
  * retail game ships, but can emit plain text when `{ compress: false }` is
  * passed (handy for diffing or hand-editing).
  *
+ * Both directions are validated against `src/types/` through
+ * {@link decodeDocument} / {@link encodeDocument}: a level that does not match
+ * its schema never reaches a builder, and an invalid one is never written back.
+ *
  * @typedef {object} RicochetFile
  * @property {string} text Decoded Reflexive object text.
  * @property {boolean} compressed Whether the source was a compressed container.
  */
+
+/**
+ * Picks the schema a level tree must satisfy.
+ *
+ * A `.RicochetI` / `.RicochetLW` file is a `CRoundSetUserMade` pack, a bare
+ * `.Ricochet` file is a single `CBrickLayout` round, and a `.Quest.txt` is a
+ * `CQuest`. The root class is the only thing that tells them apart, so it is
+ * also what picks the validator.
+ *
+ * @param {Record<string, any>} json Parsed tree.
+ * @returns {'levelPack' | 'levelRound' | 'quest'} The kind of `json`.
+ */
+function kindOf(json) {
+  const kind = levelKindOf(json);
+  return kind === 'levelRound' || kind === 'quest' ? kind : 'levelPack';
+}
 
 /**
  * Checks whether a buffer is a compressed container.
@@ -59,7 +79,7 @@ export function decodeRicochet(buffer, label = 'file') {
  * Encodes Reflexive object text into a `.RicochetI` / `.Ricochet` / `.RicochetLW` buffer.
  *
  * @param {string} text Reflexive object text.
- * @param {{ compress?: boolean; version?: number }} [options] Encoding options.
+ * @param {{ compress?: boolean, version?: number }} [options] Encoding options.
  * @returns {Buffer} The encoded level file.
  * @throws {TypeError} When `text` is not a string.
  */
@@ -73,41 +93,41 @@ export function encodeRicochet(text, options = {}) {
 }
 
 /**
- * Converts a `.RicochetI` / `.Ricochet` / `.RicochetLW` buffer into the JSON tree used across
- * the project.
+ * Converts a `.RicochetI` / `.Ricochet` / `.RicochetLW` buffer into the JSON
+ * tree used across the project.
+ *
+ * The document is validated against `LevelPack` / `BrickLayout` (see
+ * `src/types/level.d.ts`) before it is returned.
  *
  * @param {Buffer} buffer Raw file contents.
  * @param {string} [label] Name used in error messages.
  * @param {{ coerce?: boolean }} [options] Set `coerce: false` to keep every leaf
  *   as the original string (lossless round-trip, used by the `ricochet` CLI).
- * @returns {Record<string, unknown>} Parsed Reflexive tree.
+ * @returns {Record<string, any>} Parsed Reflexive tree.
+ * @throws {import('./schema.js').SchemaError} When the file is not a valid level.
  */
-export function ricochetToJson(buffer, label, options = {}) {
+export function ricochetToJson(buffer, label = 'level', options = {}) {
   const { text } = decodeRicochet(buffer, label);
-  const tree = parseReflexiveObjectText(text);
-  return options.coerce === false ? tree : coerceTree(tree);
+
+  return decodeDocument(kindOf, text, { coerce: options.coerce, label });
 }
 
 /**
  * Converts a JSON tree back into a `.RicochetI` / `.Ricochet` / `.RicochetLW` buffer.
  *
- * @param {Record<string, unknown>} json Coerced Reflexive tree.
- * @param {{ compress?: boolean; version?: number }} [options] Encoding options.
+ * The document is validated against its schema before anything is written, so an
+ * invalid level is never encoded.
+ *
+ * @param {Record<string, any>} json Coerced Reflexive tree.
+ * @param {{ compress?: boolean, version?: number }} [options] Encoding options.
  * @returns {Buffer} The encoded level file.
  * @throws {TypeError} When `json` is not a plain object.
+ * @throws {import('./schema.js').SchemaError} When `json` is not a valid level.
  */
 export function jsonToRicochet(json, options = {}) {
   if (json === null || typeof json !== 'object' || Array.isArray(json)) {
     throw new TypeError('jsonToRicochet: expected a JSON object.');
   }
 
-  /**
-   * The tree, typed as a Reflexive node.
-   *
-   * @type {import('./reflexive.js').ReflexiveNode}
-   */
-  const node = /** @type {any} */ (json);
-  const text = stringifyReflexiveObjectText(node);
-
-  return encodeRicochet(text, options);
+  return encodeRicochet(encodeDocument(kindOf, json, { label: 'level' }), options);
 }

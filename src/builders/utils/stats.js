@@ -1,4 +1,3 @@
-import { coerceTree } from './coerce.js';
 import {
   CONTAINER_HEADER_SIZE,
   CONTAINER_VERSION,
@@ -6,7 +5,7 @@ import {
   encodeReflexiveContainer,
   isReflexiveContainer,
 } from './reflexive-container.js';
-import { parseReflexiveObjectText, stringifyReflexiveObjectText } from './reflexive.js';
+import { decodeDocument, encodeDocument } from './document.js';
 
 /**
  * Codec for the `Stats.dat` player profile.
@@ -14,6 +13,9 @@ import { parseReflexiveObjectText, stringifyReflexiveObjectText } from './reflex
  * The retail file uses the shared Reflexive container (a 9-byte header followed
  * by a zlib stream, see {@link ./reflexive-container.js}) around the same
  * hierarchical `Key=Value` text used by every other Reflexive document.
+ *
+ * Both directions are validated against the `stats` kind of
+ * `src/types/schema.js` through {@link decodeDocument} / {@link encodeDocument}.
  *
  * @typedef {import('./reflexive-container.js').ReflexiveContainer} StatsFile
  */
@@ -55,37 +57,40 @@ export function encodeStats(text, options = {}) {
 /**
  * Converts a `Stats.dat` buffer into the JSON tree used across the project.
  *
+ * The document is validated against the `stats` kind before it is returned.
+ *
  * @param {Buffer} buffer Raw file contents.
  * @param {{ coerce?: boolean }} [options] Set `coerce: false` to keep every leaf
  *   as the original string (lossless round-trip, used by the `stats` CLI).
- * @returns {Record<string, unknown>} Parsed Reflexive tree.
+ * @returns {Record<string, any>} Parsed Reflexive tree.
+ * @throws {import('./schema.js').SchemaError} When the file is not a valid profile.
  */
 export function statsToJson(buffer, options = {}) {
   const { text } = decodeStats(buffer);
-  const tree = parseReflexiveObjectText(text);
-  return options.coerce === false ? tree : coerceTree(tree);
+
+  return decodeDocument('stats', text, { coerce: options.coerce, label: 'Stats.dat' });
 }
 
 /**
  * Converts a JSON tree back into a `Stats.dat` buffer.
  *
- * @param {Record<string, unknown>} json Coerced Reflexive tree.
+ * The document is validated against the `stats` kind before anything is
+ * written, so an invalid profile is never encoded.
+ *
+ * @param {Record<string, any>} json Coerced Reflexive tree.
  * @param {{ version?: number }} [options] Container options (version override).
  * @returns {Buffer} The encoded `Stats.dat` buffer.
  * @throws {TypeError} When `json` is not a plain object.
+ * @throws {import('./schema.js').SchemaError} When `json` is not a valid profile.
  */
 export function jsonToStats(json, options = {}) {
   if (json === null || typeof json !== 'object' || Array.isArray(json)) {
     throw new TypeError('jsonToStats: expected a JSON object.');
   }
 
-  /**
-   * The tree, typed as a Reflexive node.
-   *
-   * @type {import('./reflexive.js').ReflexiveNode}
-   */
-  const node = /** @type {any} */ (json);
-  const text = stringifyReflexiveObjectText(node);
-
-  return encodeStats(text, options);
+  return encodeStats(encodeDocument('stats', json, { label: 'Stats.dat' }), options);
 }
+
+// Re-exported so a caller that only knows about the container does not have to
+// reach for `./reflexive-container.js` directly.
+export { CONTAINER_HEADER_SIZE, CONTAINER_VERSION };

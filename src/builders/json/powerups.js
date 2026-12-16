@@ -1,10 +1,9 @@
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { blogger } from '../../logger.js';
-import { coerceTree } from '../utils/coerce.js';
 import { stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js';
-import { parseReflexiveObjectText } from '../utils/reflexive.js';
+import { decodeDocument } from '../utils/document.js';
 
 /**
  * The resolved build configuration shared by every builder.
@@ -50,7 +49,7 @@ export async function buildPowerUps(config) {
      *
      * @type {PowerUp}
      */
-    powerUps[key] = coerceTree(parseReflexiveObjectText(text));
+    powerUps[key] = decodeDocument('reflexive', text, { label: basename(fullPath) });
   }
 
   blogger.log(`Parsed ${Object.keys(powerUps).length} .PowerUp definitions.`);

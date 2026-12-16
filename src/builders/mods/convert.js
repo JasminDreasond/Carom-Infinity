@@ -5,7 +5,7 @@ import {
   inflateReflexiveSegment,
   readReflexiveContainer,
 } from '../utils/reflexive-container.js';
-import { parseReflexiveObjectText, stringifyReflexiveObjectText } from '../utils/reflexive.js';
+import { encodeDocument, tryDecodeDocument } from '../utils/document.js';
 import { encodeRicochet } from '../utils/ricochet.js';
 
 /**
@@ -139,9 +139,7 @@ export function decodeReflexiveBuffer(buffer) {
   if (!looksLikeReflexiveText(buffer)) return null;
 
   const text = buffer.toString('latin1');
-  const tree = parseReflexiveObjectText(text);
-
-  if (tree === null || typeof tree !== 'object' || Object.keys(tree).length === 0) return null;
+  if (tryDecodeDocument(text) === null) return null;
 
   return { text, compressed: false, version: undefined, tail: Buffer.alloc(0) };
 }
@@ -210,7 +208,8 @@ export function toEditable(buffer, name) {
   const document = decodeReflexiveBuffer(buffer);
   if (document === null) return null;
 
-  const tree = parseReflexiveObjectText(document.text);
+  const tree = tryDecodeDocument(document.text);
+  if (tree === null) return null;
   const payload =
     document.tail.length === 0 ? tree : { ...tree, [TAIL_KEY]: document.tail.toString('base64') };
   const data = Buffer.from(
@@ -272,9 +271,7 @@ function renderEditable(buffer, path) {
 
   return {
     name,
-    text: stringifyReflexiveObjectText(
-      /** @type {import('../utils/reflexive.js').ReflexiveNode} */ (document),
-    ),
+    text: encodeDocument('reflexive', document, { label: path }),
     tail: encoded === undefined ? Buffer.alloc(0) : Buffer.from(encoded, 'base64'),
   };
 }

@@ -15,6 +15,7 @@ import { run as runCatalogSchema } from './catalog-schema.mjs';
 import { run as runCatalog } from './roundtrip-catalog.mjs';
 import { run as runMods } from './roundtrip-mods.mjs';
 import { run as runRicochet } from './roundtrip-ricochet.mjs';
+import { run as runSchema } from './schema.mjs';
 import { run as runStats } from './roundtrip-stats.mjs';
 import { run as runTypes } from './types.mjs';
 
@@ -26,6 +27,7 @@ const CHECKS = [
   runMods,
   runCatalogSchema,
   runCatalog,
+  runSchema,
   runTypes,
 ];
 

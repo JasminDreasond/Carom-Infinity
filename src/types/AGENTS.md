@@ -6,35 +6,35 @@ global and picked up by `tsc --noEmit` and by editors.
 
 ## Files
 
-| File                   | Describes                                                                                         |
-| :--------------------- | :------------------------------------------------------------------------------------------------ |
-| `reflexive.d.ts`       | `ReflexiveObject`, `ReflexiveValue`, `ReflexiveList`, `ReflexiveDocument`, `ReflexiveBinaryBlock` — the base tree. |
-| `level.d.ts`           | `LevelPackFile`, `LevelDocument`, `LevelPackSummary`, `Quest`, `QuestPlanet`, `QuestAndLevelsResult`. |
-| `level-brick.d.ts`     | `BrickLayout` (a round), `LevelBrick` (one brick), `DynamicProperties`, `LotteryList`.            |
-| `level-plugin.d.ts`    | `BrickPlugIn` — the behaviour tree every brick carries in `PlugIns`.                              |
-| `level-script.d.ts`    | `ScriptExpression`, `ScriptPosition`, `ScriptAction` and the strategy unions.                     |
-| `level-decoration.d.ts`| `DecorationSet`, `Decoration`, `DecorationShape`, `DecorationGroup`, `Decal`.                     |
-| `sprite.d.ts`          | `SpriteEntry` (frame/sequence).                                                                   |
-| `background.d.ts`      | `Background`.                                                                                     |
-| `brick-style.d.ts`     | `BrickStyle`.                                                                                     |
-| `powerup.d.ts`         | `PowerUp`.                                                                                        |
-| `ship.d.ts`            | `Ship`.                                                                                           |
-| `misc.d.ts`            | `MiscManifest`, `CreditLine`.                                                                     |
-| `scc.d.ts`             | `SccManifestEntry`, `SccEntry` (the `vssver2.scc` index).                                         |
-| `asset.d.ts`           | `AssetUrl`, `AudioManifest`, `MovieManifest`, `FontManifest`.                                     |
-| `catalog.d.ts`         | `CatalogHeader`, `CatalogEntry`, `CatalogFieldSchema`, `CatalogIssue`, `CatalogValidationResult`.  |
-| `texture.d.ts`         | `Texture` (a `CStandAloneFrame` document).                                                        |
-| `overlay.d.ts`         | `FrameOverlay` (`.foo`).                                                                          |
-| `particle.d.ts`        | `ParticleGenerator` (`.PGen`).                                                                    |
-| `particle-system.d.ts` | `ParticleSystem` (`.ParticleSystem.txt`).                                                         |
-| `window-skin.d.ts`     | `WindowSkin` (`.JWindowSkin`).                                                                    |
-| `audio-group.d.ts`     | `AudioGroup` (`.Audio.txt`).                                                                      |
-| `game-type.d.ts`       | `GameType` (`.GameType.txt`).                                                                     |
-| `tutorial.d.ts`        | `Tutorial` (`.Tutorial.txt`).                                                                     |
-| `ship-control.d.ts`    | `ShipControl` (`.ShipControlMethod.txt`).                                                         |
-| `mascot.d.ts`          | `MascotAnimation` (`.Animation.txt`).                                                             |
-| `module.d.ts`          | `ModuleInfo` (`.modinfo` / `.modDB`).                                                             |
-| `achievement.d.ts`     | `Achievement` (`.Achievement.txt`).                                                               |
+| File                    | Describes                                                                                                          |
+| :---------------------- | :----------------------------------------------------------------------------------------------------------------- |
+| `reflexive.d.ts`        | `ReflexiveObject`, `ReflexiveValue`, `ReflexiveList`, `ReflexiveDocument`, `ReflexiveBinaryBlock` — the base tree. |
+| `level.d.ts`            | `LevelPackFile`, `LevelDocument`, `LevelPackSummary`, `Quest`, `QuestPlanet`, `QuestAndLevelsResult`.              |
+| `level-brick.d.ts`      | `BrickLayout` (a round), `LevelBrick` (one brick), `DynamicProperties`, `LotteryList`.                             |
+| `level-plugin.d.ts`     | `BrickPlugIn` — the behaviour tree every brick carries in `PlugIns`.                                               |
+| `level-script.d.ts`     | `ScriptExpression`, `ScriptPosition`, `ScriptAction` and the strategy unions.                                      |
+| `level-decoration.d.ts` | `DecorationSet`, `Decoration`, `DecorationShape`, `DecorationGroup`, `Decal`.                                      |
+| `sprite.d.ts`           | `SpriteEntry` (frame/sequence).                                                                                    |
+| `background.d.ts`       | `Background`.                                                                                                      |
+| `brick-style.d.ts`      | `BrickStyle`.                                                                                                      |
+| `powerup.d.ts`          | `PowerUp`.                                                                                                         |
+| `ship.d.ts`             | `Ship`.                                                                                                            |
+| `misc.d.ts`             | `MiscManifest`, `CreditLine`.                                                                                      |
+| `scc.d.ts`              | `SccManifestEntry`, `SccEntry` (the `vssver2.scc` index).                                                          |
+| `asset.d.ts`            | `AssetUrl`, `AudioManifest`, `MovieManifest`, `FontManifest`.                                                      |
+| `catalog.d.ts`          | `CatalogHeader`, `CatalogEntry`, `CatalogFieldSchema`, `CatalogIssue`, `CatalogValidationResult`.                  |
+| `texture.d.ts`          | `Texture` (a `CStandAloneFrame` document).                                                                         |
+| `overlay.d.ts`          | `FrameOverlay` (`.foo`).                                                                                           |
+| `particle.d.ts`         | `ParticleGenerator` (`.PGen`).                                                                                     |
+| `particle-system.d.ts`  | `ParticleSystem` (`.ParticleSystem.txt`).                                                                          |
+| `window-skin.d.ts`      | `WindowSkin` (`.JWindowSkin`).                                                                                     |
+| `audio-group.d.ts`      | `AudioGroup` (`.Audio.txt`).                                                                                       |
+| `game-type.d.ts`        | `GameType` (`.GameType.txt`).                                                                                      |
+| `tutorial.d.ts`         | `Tutorial` (`.Tutorial.txt`).                                                                                      |
+| `ship-control.d.ts`     | `ShipControl` (`.ShipControlMethod.txt`).                                                                          |
+| `mascot.d.ts`           | `MascotAnimation` (`.Animation.txt`).                                                                              |
+| `module.d.ts`           | `ModuleInfo` (`.modinfo` / `.modDB`).                                                                              |
+| `achievement.d.ts`      | `Achievement` (`.Achievement.txt`).                                                                                |
 
 ### Document formats
 
@@ -123,7 +123,7 @@ are required.
 
 ## How the types are enforced
 
-Two different checks use these files, and they are not the same thing:
+Three different checks use these files, and they are not the same thing:
 
 1. **`npx tsc --noEmit -p tsconfig.json`** — checks the JSDoc in `src/`.
    `tsconfig.json` only includes `src`, so `test/` is not covered. Errors coming
@@ -134,7 +134,59 @@ Two different checks use these files, and they are not the same thing:
    ([`src/builders/utils/typecheck.js`](../builders/utils/typecheck.js)). A
    folder that is not in `DUMP_TYPES` is silently skipped, so add the mapping
    when you add a builder.
+3. **`src/builders/utils/schema.js`** — checks the data at **runtime**, on every
+   decode and every encode. See below.
 
 When you add or rename an interface, also update `EXPECTED_TYPES` in
 `src/builders/utils/typecheck.js`: it is the list the coverage report uses to
 warn about an interface no builder produced.
+
+## The runtime schema
+
+`tsc` has one blind spot here: `resolveJsonModule` widens every JSON string
+literal to `string`, so `__class__?: 'CBrickNormal' | 'CBrickCoin'` collapses to
+`string` and stops discriminating. A typo in a class name, an `Item Count` that
+disagrees with its list and a three-element `Tint` all type-check.
+
+[`schema.js`](../builders/utils/schema.js) closes that gap. It is the runtime
+mirror of this folder and the only place that knows the vocabulary of the
+format:
+
+```js
+import { assertDocument } from './schema.js';
+
+assertDocument('levelPack', tree, { label: 'Choices.RicochetI' });
+```
+
+It enforces what the types cannot:
+
+| Rule                           | Example that fails                     |
+| :----------------------------- | :------------------------------------- |
+| the class vocabulary           | `__class__: 'CBrickNaoExiste'`         |
+| `Item Count` matches its list  | `{ "Item Count": 5, Brick: [a, b] }`   |
+| fixed-arity numbers are tuples | `"Tint": [1, 2]`                       |
+| every brick has a position     | `{ "__class__": "CBrickNormal" }`      |
+| a pack declares rounds         | `{ "__class__": "CRoundSetUserMade" }` |
+
+Unknown **keys** are allowed (the game ignores them and a newer editor build may
+add more); an unknown **class** is not.
+
+### Nothing bypasses it
+
+[`document.js`](../builders/utils/document.js) is the only module allowed to call
+`parseReflexiveObjectText` / `stringifyReflexiveObjectText`. Everything else goes
+through `decodeDocument(kind, text)` / `encodeDocument(kind, tree)`, which
+validate in both directions, so an invalid document can neither reach a builder
+nor be written back. `test/schema.mjs` fails when a new file reaches for the
+parser directly:
+
+```js
+// test/schema.mjs
+const allowed = new Set(['builders/utils/document.js', 'builders/utils/reflexive.js']);
+```
+
+The kinds are declared in `DOCUMENT_KINDS` (`levelPack`, `levelRound`, `quest`,
+`stats`, `scc`, `reflexive`). `reflexive` is the escape hatch for the catch-all
+builders: their interface is `ReflexiveObject`, so "an object" is all that is
+promised — but it still goes through the same gateway, which is what makes the
+rule enforceable.

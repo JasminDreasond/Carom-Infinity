@@ -24,6 +24,16 @@ CClassName
   `stringifyReflexiveObjectText()` are exact inverses. They preserve key order,
   casing, trailing whitespace and opaque `N bytes of binary in ASCII esc`
   blocks. **Do not trim values** — a trailing space is significant.
+  **Nothing outside [`document.js`](document.js) may call them**: see below.
+- [`schema.js`](schema.js) — the runtime mirror of `src/types/`. `validateDocument()`
+  and `assertDocument()` check the class vocabulary, the `Item Count` of every
+  list, the arity of the fixed-size numeric fields and the fields every brick
+  must carry — everything `tsc` cannot see because `resolveJsonModule` widens
+  JSON string literals to `string`.
+- [`document.js`](document.js) — `decodeDocument()` / `encodeDocument()`, the
+  only gateway to the format. Both validate, so an invalid document can neither
+  reach a builder nor be written back. `test/schema.mjs` fails when a new file
+  reaches for `reflexive.js` directly.
 - [`reflexive-container.js`](reflexive-container.js) — the 9-byte header
   (`u8 version`, `u32 compressed`, `u32 uncompressed`) + zlib stream shared by
   `Stats.dat`, `.RicochetI`, `.Ricochet` and `.RicochetLW`.
@@ -80,6 +90,32 @@ CClassName
   local `typescript` dependency (never `npx`, which can hit the network).
   `EXPECTED_TYPES` lists every interface the build is expected to exercise, so a
   folder that silently stops being produced is reported by `typeCoverage()`.
+
+## The decode/encode gateway
+
+`reflexive.js` is the only module that knows the syntax; `document.js` is the
+only module allowed to call it. A builder asks for a **kind** and gets a tree
+that has been validated against `src/types/`:
+
+```js
+import { decodeDocument } from '../utils/document.js';
+
+const pack = decodeDocument('levelPack', text, { label: 'Choices.RicochetI' });
+```
+
+| Kind         | Source                                   |
+| :----------- | :--------------------------------------- |
+| `levelPack`  | `.RicochetI`, `.RicochetLW`              |
+| `levelRound` | a bare `.Ricochet`                       |
+| `quest`      | `.Quest.txt`                             |
+| `tutorial`   | `.Tutorial.txt`                          |
+| `stats`      | `Stats.dat`                              |
+| `scc`        | `vss2ver2.scc`                           |
+| `reflexive`  | every other document (`ReflexiveObject`) |
+
+A kind may also be a function `(tree) => kind`, which is how
+`ricochetToJson()` picks `levelPack` or `levelRound` from the root class without
+parsing the text twice.
 
 ## The `coerce` contract
 

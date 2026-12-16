@@ -4,7 +4,8 @@ import sharp from 'sharp';
 
 import { blogger } from '../../logger.js';
 import { fileExists, stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js';
-import { ricochetToJson } from '../utils/ricochet.js';
+import { decodeDocument } from '../utils/document.js';
+import { decodeRicochet } from '../utils/ricochet.js';
 import { decodeImageStream } from '../image/image-stream.js';
 
 /**
@@ -80,7 +81,7 @@ export async function buildSprites(config) {
        * @type {Record<string, ReflexiveObject>}
        */
       const metadata = /** @type {Record<string, ReflexiveObject>} */ (
-        ricochetToJson(buffer, fullPath)
+        decodeDocument('reflexive', decodeRicochet(buffer, fullPath).text, { label: fullPath })
       );
       entry.metadata = metadata;
       remainder = buffer.subarray(9 + compressedSize);
