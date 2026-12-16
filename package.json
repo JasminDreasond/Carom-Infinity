@@ -22,7 +22,7 @@
     "@types/lodash": "^4.17.16",
     "@types/node": "^26.1.0",
     "sharp": "^0.35.5",
-    "tiny-essentials": "^1.30.5",
+    "tiny-essentials": "^1.30.15",
     "tslib": "^2.8.1",
     "type-fest": "^5.7.0",
     "typescript": "^7.0.2"
