@@ -191,8 +191,55 @@ export async function buildQuestsAndLevels(config) {
   const totalRounds = packs.reduce((sum, pack) => sum + pack.roundCount, 0);
   blogger.log(`Parsed ${packs.length} official level packs (${totalRounds} total rounds).`);
 
+  await validateLevelLibraries(config, new Set(roundSets));
+
   // `_quests` and `_packs` are indexes, not level packs: the leading
   // underscore keeps them apart from the per-pack files (and out of the item
   // count) while a single folder still holds everything the level browser needs.
   return { ...levels, _quests: quests, _packs: packs };
+}
+
+/**
+ * Validates the level packs the build does not dump.
+ *
+ * `Resources/Brick Layers.Object.txt` is a full `CRoundSetUserMade` with one
+ * round per reusable brick layer; the editor ships it so a level can reference
+ * a layer by name. It never reaches `dump/`, but it is still level data, so it
+ * goes through the same schema as the campaign: a `CExpressionModulo` in a
+ * layer is exactly as broken as one in a round, and it is the only place the
+ * retail data uses one.
+ *
+ * The scan is bounded to the `*.Object.txt` files of `Resources/`, which is
+ * where the game keeps them (14 files in a retail installation).
+ *
+ * @param {BuildConfig} config The resolved build configuration.
+ * @param {Set<string>} official `Round Set` paths already validated.
+ * @returns {Promise<void>} Resolves once every library was validated.
+ */
+async function validateLevelLibraries(config, official) {
+  const resources = join(config.assetsDir, 'Resources');
+  const libraries = walkFiles(resources).filter((file) =>
+    file.toLowerCase().endsWith('.object.txt'),
+  );
+
+  let validated = 0;
+
+  for (const file of libraries) {
+    const buffer = await readFile(file);
+
+    // Only a file that declares a level pack is interesting here; every other
+    // `.Object.txt` is an unrelated options document.
+    const text = buffer.toString('latin1');
+    if (!/^C(RoundSetUserMade|BrickLayout)\b/.test(text)) continue;
+
+    const key = `Resources/${toPosixRelative(resources, file)}`;
+    if (official.has(key)) continue;
+
+    ricochetToJson(buffer, basename(file));
+    validated += 1;
+  }
+
+  if (validated > 0) {
+    blogger.log(`Validated ${validated} level library(ies) outside the campaign.`);
+  }
 }

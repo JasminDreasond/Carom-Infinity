@@ -183,6 +183,7 @@ export const EXPRESSION_CLASSES = Object.freeze([
   'CExpressionIfThen',
   'CExpressionLivesLeft',
   'CExpressionLocalVariable',
+  'CExpressionModulo',
   'CExpressionMultiply',
   'CExpressionNot',
   'CExpressionNumberOfBallsInPlay',

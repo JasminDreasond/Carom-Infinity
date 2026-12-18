@@ -19,7 +19,7 @@
  *
  * @module test/schema
  */
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -35,6 +35,8 @@ import {
   validateDocument,
 } from '../src/builders/utils/schema.js';
 import { decodeDocument, encodeDocument } from '../src/builders/utils/document.js';
+import { coerceTree } from '../src/builders/utils/coerce.js';
+import { parseReflexiveObjectText } from '../src/builders/utils/reflexive.js';
 import { c, glyph, printResult, printSection } from './lib/report.mjs';
 
 /**
@@ -344,6 +346,38 @@ function gatewayAssertions() {
 }
 
 /**
+ * Asserts the vocabulary covers the retail data.
+ *
+ * The classes the game ships are the only ground truth for the vocabulary, and
+ * a class the documentation mentions but no campaign level uses is easy to
+ * miss. `CExpressionModulo` was exactly that: documented, used by
+ * `Resources/Brick Layers.Object.txt`, and rejected by the validator.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function retailAssertions() {
+  return [
+    [
+      'the level library the campaign never references is valid',
+      () => {
+        const file = join('extracted', 'assets', 'Resources', 'Brick Layers.Object.txt');
+
+        // The library ships with the game, so this only runs on an installation.
+        if (!existsSync(file)) return;
+
+        const text = readFileSync(file, 'latin1');
+        const json = coerceTree(parseReflexiveObjectText(text));
+        const issues = validateDocument('levelPack', json);
+
+        if (issues.length > 0) {
+          throw new Error(`${issues.length} issue(s): ${issues[0].path}: ${issues[0].message}`);
+        }
+      },
+    ],
+  ];
+}
+
+/**
  * Asserts that no builder bypasses the gateway.
  *
  * `parseReflexiveObjectText` and `stringifyReflexiveObjectText` are the only
@@ -409,6 +443,7 @@ export async function run() {
     ...vocabularyAssertions(),
     ...validatorAssertions(),
     ...gatewayAssertions(),
+    ...retailAssertions(),
     ...isolationAssertions(),
   ];
 

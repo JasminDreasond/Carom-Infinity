@@ -21,7 +21,7 @@ interface BrickPlugInSequence {
   /** Steps to run. */
   Steps: ReflexiveList<BrickPlugIn, 'Step'>;
   /** What to do once the last step is done. */
-  'When Done'?: string;
+  'When Done'?: ScriptSequenceEnd;
   /** Editor scratch space. */
   'Dynamic Properties'?: DynamicProperties;
 }
@@ -204,7 +204,7 @@ interface BrickPlugInMoveBetweenPoints {
   /** Duration of one leg, in seconds. */
   'Time To Complete One Leg'?: number;
   /** Which point the brick starts at. */
-  'Start Type'?: string;
+  'Start Type'?: ScriptStartType;
   /** Editor scratch space. */
   'Dynamic Properties'?: DynamicProperties;
 }
@@ -217,11 +217,11 @@ interface BrickPlugInMoveAlongPath {
   /** Duration of one loop, in seconds. */
   'Time To Complete One Loop': number;
   /** Speed profile of the movement. */
-  'Path Speed Type'?: string;
+  'Path Speed Type'?: ScriptPathSpeedType;
   /** `1` to stop after the first loop. */
   Stop?: string | number;
   /** How the path loops. */
-  'Loop Type'?: string;
+  'Loop Type'?: ScriptLoopType;
   /** `1` to ease in and out. */
   'Ease InOut'?: number;
   /** Editor scratch space. */
@@ -264,7 +264,7 @@ interface BrickPlugInOrbit {
   /** Duration of one turn. */
   Speed: OrbitSpeed;
   /** Direction of the orbit; the typo is in the file format. */
-  Direcion?: string;
+  Direcion?: ScriptDirection;
   /** `1` to stop after the first turn. */
   Stop?: number;
   /** `1` to ease in and out. */
@@ -289,7 +289,7 @@ interface BrickPlugInCreateBricks {
   /** Template of the spawned bricks, or a reference to one. */
   'Create Brick Details': LevelBrick | string;
   /** Whether the bricks are created in front or behind the layer. */
-  'Z Order'?: string;
+  'Z Order'?: ScriptZOrder;
   /** Facing of the spawned bricks. */
   Direction?: FaceAngle;
   /** Scale of the spawned bricks. */
@@ -460,7 +460,7 @@ interface BrickPlugInPrint {
   /** Offset of the text. */
   Offset?: [number, number];
   /** Horizontal alignment of the text. */
-  Justification?: string;
+  Justification?: ScriptJustification;
   /** `1` to fill the background. */
   'Draw Background'?: number;
   /** `[r, g, b]` of the text. */
@@ -484,7 +484,7 @@ interface BrickPlugInSpawnFloatingText {
 interface BrickPlugInStarFish {
   __class__?: 'CBrickPlugInStarFish';
   /** Kind of starfish. */
-  Type?: string;
+  Type?: ScriptStarfishType;
   /** Offset from the brick. */
   'Position Offset'?: [number, number];
   /** Animation of the starfish. */

@@ -119,74 +119,22 @@ interface ScriptExpressionLeaf {
   'Dynamic Properties'?: DynamicProperties;
 }
 
-/** `A + B`. */
-interface ScriptExpressionAdd {
-  __class__?: 'CExpressionAdd';
-  /** Left operand. */
-  'Operand A': ScriptValue;
-  /** Serialised operator; always empty. */
-  Operator?: string;
-  /** Right operand. */
-  'Operand B': ScriptValue;
-  /** Editor scratch space. */
-  'Dynamic Properties'?: DynamicProperties;
-}
-
-/** `A - B`. */
-interface ScriptExpressionSubtract {
-  __class__?: 'CExpressionSubtract';
-  /** Left operand. */
-  'Operand A': ScriptValue;
-  /** Serialised operator; always empty. */
-  Operator?: string;
-  /** Right operand. */
-  'Operand B': ScriptValue;
-  /** Editor scratch space. */
-  'Dynamic Properties'?: DynamicProperties;
-}
-
-/** `A * B`. */
-interface ScriptExpressionMultiply {
-  __class__?: 'CExpressionMultiply';
-  /** Left operand. */
-  'Operand A': ScriptValue;
-  /** Serialised operator; always empty. */
-  Operator?: string;
-  /** Right operand. */
-  'Operand B': ScriptValue;
-  /** Editor scratch space. */
-  'Dynamic Properties'?: DynamicProperties;
-}
-
-/** `A / B`. */
-interface ScriptExpressionDivide {
-  __class__?: 'CExpressionDivide';
-  /** Left operand. */
-  'Operand A': ScriptValue;
-  /** Serialised operator; always empty. */
-  Operator?: string;
-  /** Right operand. */
-  'Operand B': ScriptValue;
-  /** Editor scratch space. */
-  'Dynamic Properties'?: DynamicProperties;
-}
-
-/** `A and B`. */
-interface ScriptExpressionAnd {
-  __class__?: 'CExpressionAnd';
-  /** Left operand. */
-  'Operand A': ScriptValue;
-  /** Serialised operator; always empty. */
-  Operator?: string;
-  /** Right operand. */
-  'Operand B': ScriptValue;
-  /** Editor scratch space. */
-  'Dynamic Properties'?: DynamicProperties;
-}
-
-/** `A or B`. */
-interface ScriptExpressionOr {
-  __class__?: 'CExpressionOr';
+/**
+ * An infix operator.
+ *
+ * The four arithmetic operators, the two boolean ones and `Modulo` share a
+ * shape: two operands and an `Operator` field the engine never fills in.
+ */
+interface ScriptExpressionBinary {
+  /** Which operator this node is. */
+  __class__?:
+    | 'CExpressionAdd'
+    | 'CExpressionAnd'
+    | 'CExpressionDivide'
+    | 'CExpressionModulo'
+    | 'CExpressionMultiply'
+    | 'CExpressionOr'
+    | 'CExpressionSubtract';
   /** Left operand. */
   'Operand A': ScriptValue;
   /** Serialised operator; always empty. */
@@ -345,17 +293,9 @@ interface ScriptExpressionScriptingText {
 }
 
 /** `A` followed by `B`. */
-interface ScriptExpressionAppendText {
+type ScriptExpressionAppendText = Omit<ScriptExpressionBinary, '__class__'> & {
   __class__?: 'CExpressionAppendText';
-  /** Left operand. */
-  'Operand A': ScriptValue;
-  /** Serialised operator; always empty. */
-  Operator?: string;
-  /** Right operand. */
-  'Operand B': ScriptValue;
-  /** Editor scratch space. */
-  'Dynamic Properties'?: DynamicProperties;
-}
+};
 
 /** The character code of a one-character string. */
 interface ScriptExpressionAsciiValue {
@@ -432,33 +372,28 @@ interface ScriptExpressionNumberOfPlayerShips {
  * still type-checks, it just falls back to the base shape.
  */
 type ScriptExpression =
-  | ScriptExpressionAdd
-  | ScriptExpressionAnd
   | ScriptExpressionAppendText
   | ScriptExpressionAsciiValue
+  | ScriptExpressionBinary
   | ScriptExpressionBrickPosition
   | ScriptExpressionBricksNearPosition
   | ScriptExpressionComparison
   | ScriptExpressionCountTextCharacters
   | ScriptExpressionDisplayableText
   | ScriptExpressionDistanceBetweenPoints
-  | ScriptExpressionDivide
   | ScriptExpressionForeignVariable
   | ScriptExpressionIfThen
   | ScriptExpressionLeaf
   | ScriptExpressionLocalVariable
-  | ScriptExpressionMultiply
   | ScriptExpressionNot
   | ScriptExpressionNumberOfBricksOfStyle
   | ScriptExpressionNumberOfPlayerShips
   | ScriptExpressionNumberOfRequiredBricksLeft
-  | ScriptExpressionOr
   | ScriptExpressionPartOfText
   | ScriptExpressionRandomFloat
   | ScriptExpressionRandomInteger
   | ScriptExpressionScale
-  | ScriptExpressionScriptingText
-  | ScriptExpressionSubtract;
+  | ScriptExpressionScriptingText;
 
 // ---------------------------------------------------------------------------
 // Actions
@@ -672,3 +607,45 @@ interface LocalVariables {
   /** Declared variables. */
   'Variable List'?: ReflexiveList<LocalVariable, 'Variable'>;
 }
+
+// ---------------------------------------------------------------------------
+// Closed vocabularies
+// ---------------------------------------------------------------------------
+//
+// The editor only offers a fixed list of choices for these fields, and the
+// serialiser writes the label verbatim. The values below are the ones the
+// retail data actually contains; `(string & {})` keeps a level written by a
+// newer editor build assignable instead of failing the build over a label
+// nobody has seen yet.
+
+/** How a brick picks its starting point in a two-point move. */
+type ScriptStartType =
+  'Start From Point 1' | 'Stay In Sync With Other Bricks On Same Line' | (string & {});
+
+/** How a brick walks its path. */
+type ScriptLoopType = 'Loop Backwards' | 'Forth And Back' | 'Back And Forth' | (string & {});
+
+/** Whether a brick walks its path at a constant speed. */
+type ScriptPathSpeedType = 'Constant Speed' | 'Variable Speed' | (string & {});
+
+/** Whether a spawned brick lands in front of or behind the current layer. */
+type ScriptZOrder = 'Create In Back' | 'Create In Front' | (string & {});
+
+/** Horizontal alignment of a printed value. */
+type ScriptJustification = 'Justify Center' | 'Justify Left' | 'Justify Right' | (string & {});
+
+/** Direction of an orbit. The typo is in the file format. */
+type ScriptDirection = 'Clockwise' | 'Counterclockwise' | (string & {});
+
+/** What a sequence does once its last step is done. */
+type ScriptSequenceEnd = 'Stop' | 'Repeat Sequence' | (string & {});
+
+/** What a starfish plug-in draws. */
+type ScriptStarfishType =
+  | 'String'
+  | 'No Starfish - Just Play An Effect'
+  | 'Automatic'
+  | 'Float'
+  | 'Actual Starfish'
+  | 'Integer'
+  | (string & {});
