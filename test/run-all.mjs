@@ -10,6 +10,7 @@
  */
 import { printBanner, printSummary } from './lib/report.mjs';
 import { run as runDumpGuard } from './dump-guard.mjs';
+import { run as runDump } from './dump.mjs';
 import { run as runGame } from './game.mjs';
 import { run as runHash } from './hash.mjs';
 import { run as runApi } from './api.mjs';
@@ -31,6 +32,7 @@ const CHECKS = [
   runCatalog,
   runSchema,
   runGame,
+  runDump,
   runApi,
   runTypes,
 ];

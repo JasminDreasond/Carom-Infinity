@@ -51,6 +51,7 @@ test/
   roundtrip-stats.mjs     decode→encode Stats.dat and compare the content.
   roundtrip-mods.mjs      extract --editable → pack every .red and compare entries.
   catalog-schema.mjs      Schema and validator of the level catalog (no game data).
+  dump.mjs                Run every src/data/ reader over every dump/data/ document.
   types.mjs               Type-check every dump/data JSON against src/types/.
   run-all.mjs             Run every check and print a summary.
 ```
@@ -136,6 +137,34 @@ fixture is built in memory, so it runs everywhere:
    or id list, duplicated id, missing column) is reported with the right
    severity. Unknown columns and header fields are warnings, not errors.
 
+### `dump.mjs`
+
+Proves that **every** module in `src/data/` is wired to the real `dump/`. The
+check starts from `dump/hash.json` — the manifest of every game file the
+builder read — and then walks `src/data/`, one module at a time.
+
+Each module owns an entry in `VALIDATED` that starts `false` and is only
+flipped to `true` once its validator finished. A module that throws goes back
+to `false` and `run()` throws, so a regression is never silent and the error
+names the file and the reason:
+
+```
+Error: dump: src/data/Vector.js failed: distance
+```
+
+The check also fails when:
+
+- a `src/data/*.js` has no entry in `VALIDATED` or no validator;
+- a validator exists for a file that no longer exists;
+- `dump/hash.json` is missing (there is no "not built, pass" path).
+
+Every validator consumes the documents the builder wrote: `Achievement` walks
+every `.Achievement.txt`, `BrickStyle` every `.BrickStyleSheet`, `PowerUp`
+every `.PowerUp`, `LevelPack` every `.Ricochet*`, and so on. The pure modules
+(`Catalog`, `Difficulty`, `Editor`, `Events`, `Expression`, `Frame`,
+`FrameSelector`, `Random`, `Strategy`, `Vector`) are exercised against the
+same document graph the dump produces.
+
 ### `types.mjs`
 
 Turns `dump/data/` into a compile-time contract for `src/types/`.
@@ -187,6 +216,7 @@ node test/dump-guard.mjs
 node test/roundtrip-ricochet.mjs
 node test/roundtrip-stats.mjs
 node test/roundtrip-mods.mjs
+node test/dump.mjs
 node test/types.mjs
 ```
 

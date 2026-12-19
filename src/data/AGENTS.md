@@ -91,6 +91,8 @@ reader has to put the behaviour somewhere.
   should return the raw value instead.
 - **`src/data` may import `src/builders/utils/`, never the other way around.**
   The builder writes the dump; this package reads it.
-- **Keep it in step with `src/types/`.** `test/game.mjs` fails when the two
-  disagree, and it runs the model over the retail campaign when the game is
-  installed.
+- **Keep it in step with `src/types/` and `dump/`.** `test/game.mjs` fails
+  when the model and the types disagree; `test/dump.mjs` runs every reader in
+  this folder over every document in `dump/data/`, so a renamed field, a list
+  that changes shape or a new builder folder without a model is caught. Both
+  run over the retail campaign when the game is installed.
