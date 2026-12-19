@@ -18,7 +18,7 @@
  * @module test/lib/api
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { Difficulty } from '../../src/data/Difficulty.js';
 import { load } from '../../src/api/index.js';
@@ -263,6 +263,129 @@ export async function buildApiFixtures() {
 }
 
 /**
+ * Game files that the builder deliberately does not turn into a dump document,
+ * keyed by the path in `dump/hash.json`, with the reason.
+ *
+ * A file that is neither loaded through the API nor listed here fails
+ * {@link checkHashCoverage}, which is what keeps "the API can load every file
+ * the game ships" true as the dump grows.
+ *
+ * @type {Readonly<Record<string, string>>}
+ */
+export const HASH_SKIPPED = Object.freeze({
+  'Resources/!None.PlayerShipStyleSheet.txt': 'the !None sentinel has no ship document',
+  'Resources/Brick Style Sheets/Mayan/File Name vs Display Name.txt':
+    'a readme, not a game document',
+  'Resources/Rounds/Template.Ricochet': 'the editor template, not a playable pack',
+});
+
+/**
+ * Patterns for the game files the builder intentionally skips.
+ *
+ * @type {ReadonlyArray<{ pattern: RegExp; reason: string }>}
+ */
+export const HASH_SKIPPED_PATTERNS = Object.freeze([
+  {
+    pattern: /^Resources\/Rounds\/Main Menu Brick Patterns\/.*\.Ricochet$/,
+    reason: 'menu decorations, not part of a level pack',
+  },
+]);
+
+/**
+ * Proves that the API can load every file in `dump/hash.json`.
+ *
+ * Every file is classified as a **document** (a manifest entry the API parses),
+ * an **asset** (a binary the API serves through `sprite`/`audio`), or a
+ * **skip** (documented in {@link HASH_SKIPPED}). Every document is then loaded
+ * through `Dump#entry`, so the test fails on the first file the API cannot
+ * read.
+ *
+ * @param {Dump} dump Dump to read.
+ * @returns {Promise<{
+ *   total: number,
+ *   documents: Array<{ file: string, name: string, key: string }>,
+ *   assets: string[],
+ *   skipped: string[],
+ *   missing: string[],
+ * }>} The coverage report.
+ */
+export async function checkHashCoverage(dump) {
+  const hash = JSON.parse(read('dump/hash.json'));
+  const files = hash.files.map((entry) => entry.file);
+
+  // Index every dump document by the base name of the file it was built from.
+  const index = new Map();
+
+  for (const name of Object.keys(MANIFESTS)) {
+    const manifest = await dump.index(name);
+
+    for (const [key, file] of Object.entries(manifest)) {
+      if (key.startsWith('_')) continue;
+
+      const clean = file.replace(/\.json$/, '');
+      index.set(basename(clean).toLowerCase(), { name, key });
+    }
+  }
+
+  // The campaigns are not a manifest: they live in `levels/_quests.json`, keyed
+  // by the file name the game uses.
+  for (const key of Object.keys(await dump.quests())) {
+    index.set(basename(key).toLowerCase(), { name: 'quests', key });
+  }
+
+  /** @type {Array<{ file: string, name: string, key: string }>} */
+  const documents = [];
+  /** @type {string[]} */
+  const assets = [];
+  /** @type {string[]} */
+  const skipped = [];
+  /** @type {string[]} */
+  const missing = [];
+
+  for (const file of files) {
+    const base = basename(file).toLowerCase();
+    const entry =
+      index.get(base) ?? index.get(`${base}.txt`) ?? index.get(base.replace(/\.txt$/, ''));
+
+    if (entry !== undefined) {
+      documents.push({ file, ...entry });
+      continue;
+    }
+
+    if (/\.(ogg|wav|ttf|swf)$/i.test(file)) {
+      assets.push(file);
+      continue;
+    }
+
+    if (file in HASH_SKIPPED || HASH_SKIPPED_PATTERNS.some(({ pattern }) => pattern.test(file))) {
+      skipped.push(file);
+      continue;
+    }
+
+    missing.push(file);
+  }
+
+  // Load every document through the public API. A document that fails here is
+  // a file the API cannot read, which is exactly what this check exists for.
+  const quests = await dump.quests();
+
+  for (const { name, key } of documents) {
+    if (name === 'quests') {
+      if (quests[key] === undefined) throw new Error(`the API lost the quest ${key}`);
+      continue;
+    }
+
+    await dump.entry(name, key);
+  }
+
+  // A skip that no longer matches a file is dead documentation.
+  const known = new Set(files);
+  const stale = Object.keys(HASH_SKIPPED).filter((file) => !known.has(file));
+
+  return { total: files.length, documents, assets, skipped, missing, stale };
+}
+
+/**
  * Per-export validators. Each one is called with the fixtures and must exercise
  * every getter and method of the class.
  *
@@ -283,12 +406,24 @@ export const API_VALIDATORS = {
     assert(typeof (await dump.quests()) === 'object', 'quests');
     assert((await dump.stats()).assets > 0, 'stats');
     assert((await dump.hash()).algorithm.length > 0, 'hash');
+    assert((await dump.json('data/levels.json')) !== undefined, 'json');
+    assert((await dump.read('data/levels.json')).length > 0, 'read');
+
+    const style = (await dump.keys('brickStyles'))[0];
+    assert((await dump.entry('brickStyles', style)) !== undefined, 'entry');
+
+    const sprite = (await dump.keys('sprites'))[0];
+    assert((await dump.sprite(sprite)).length > 0, 'sprite');
+
+    const track = (await dump.keys('audio')).find((name) => !name.includes('!None'));
+    assert((await dump.audio(track)).length > 0, 'audio');
   },
 
   async Game(fixtures) {
     const game = fixtures.game;
 
     assert(game instanceof Game, 'not a Game');
+    assert(typeof game.root === 'string', 'root');
     assert((await game.packKeys()).length > 0, 'packKeys');
     assert((await game.allPacks()).size > 0, 'allPacks');
     assert((await game.quests()).size > 0, 'quests');
@@ -318,6 +453,30 @@ export const API_VALIDATORS = {
       'specialtiesOf',
     );
     assert((await game.hud('__missing__')) !== undefined, 'hud');
+
+    // The generic document accessors, and the model factories they back.
+    const [packKey] = await game.packKeys();
+    const [styleKey] = await game.keys('brickStyles');
+    const [shipKey] = (await game.ships()).keys();
+    const [questKey] = (await game.quests()).keys();
+    const pack = await game.pack(packKey);
+
+    assert((await game.keys('brickStyles')).length > 0, 'keys');
+    assert((await game.documents('brickStyles')).size > 0, 'documents');
+    assert((await game.document('brickStyles', styleKey)) !== undefined, 'document');
+    assert((await game.brickStyle(styleKey)).key === styleKey, 'brickStyle');
+    assert((await game.background(pack.rounds[0])).generators !== undefined, 'background');
+    assert((await game.ship(shipKey)) !== undefined, 'ship');
+    assert((await game.quest(questKey)) !== undefined, 'quest');
+    assert((await game.packOf({ roundSet: packKey })) === pack, 'packOf');
+    assert(typeof (await game.catalogFilter()) === 'object', 'catalogFilter');
+    assert((await game.sprite((await game.keys('sprites'))[0])).length > 0, 'sprite');
+    const audioKey = (await game.keys('audio')).find((name) => !name.includes('!None'));
+    assert((await game.audio(audioKey)).length > 0, 'audio');
+    assert((await game.hash()).algorithm.length > 0, 'hash');
+    assert((await game.stats()).assets > 0, 'stats');
+    assert(game.editor(pack.rounds[0]) !== undefined, 'editor');
+    assert(game.play(pack.rounds[0], { seed: 'api' }) instanceof Simulation, 'play');
   },
 
   Party() {

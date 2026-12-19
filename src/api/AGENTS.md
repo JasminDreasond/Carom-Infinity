@@ -159,6 +159,10 @@ give the same run, which is what a replay and a regression test need.
   or listed in `DATA_NOT_CONSUMED` with a reason. A new export in `src/data/`
   fails `test/api.mjs` until it is classified, and a new class here needs a
   validator in `API_VALIDATORS` (and a name in `API_NAMES`).
+- **Every file in `dump/hash.json` loads.** `checkHashCoverage()` walks the
+  hash manifest and requires each file to be a document the API parses, an
+  asset it serves, or a documented skip. A document the API cannot read fails
+  `test/api.mjs`, which is what keeps "the API can load the whole game" true.
 
 ## Changing this folder
 

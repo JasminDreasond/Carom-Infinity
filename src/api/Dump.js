@@ -329,12 +329,19 @@ export class Dump {
 
     if (path === undefined) throw new Error(`"${key}" is not in the audio manifest.`);
 
-    const extension = path.endsWith('.json') ? path.slice(0, -'.json'.length) : path;
-    const dot = extension.lastIndexOf('.');
+    // The builder copies `Music/` and `Sounds/` to `assets/music/` and
+    // `assets/sounds/`, and the manifest keeps the original folder as the
+    // first segment of the key.
+    const [folder] = key.split('/');
+    const relative = path.replace(/\.json$/, '').slice(folder.length + 1);
+    const assets = await this.#assets(folder.toLowerCase());
+    const full = assets.get(relative);
 
-    return this.source.read(
-      await this.#assetPath('audio', key, path, dot === -1 ? '' : extension.slice(dot)),
-    );
+    if (full === undefined) {
+      throw new Error(`"${key}" is not in the ${folder.toLowerCase()} asset folder.`);
+    }
+
+    return this.source.read(full);
   }
 
   /**

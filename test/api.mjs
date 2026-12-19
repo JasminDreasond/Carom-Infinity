@@ -38,6 +38,7 @@ import {
   API_VALIDATORS,
   buildApiFixtures,
   checkDataConnection,
+  checkHashCoverage,
 } from './lib/api.mjs';
 import { existsSync } from 'node:fs';
 import { c, glyph, pad, printField, printResult, printRule, printSection } from './lib/report.mjs';
@@ -1125,7 +1126,23 @@ async function runClassPhase() {
     results.push(result);
   }
 
-  return { results, connection: checkDataConnection() };
+  const connection = checkDataConnection();
+  let coverage;
+
+  try {
+    coverage = fixtures === undefined ? undefined : await checkHashCoverage(fixtures.dump);
+  } catch (error) {
+    coverage = {
+      total: 0,
+      documents: [],
+      assets: [],
+      skipped: [],
+      missing: [],
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+
+  return { results, connection, coverage };
 }
 
 /**
@@ -1164,6 +1181,49 @@ function printClasses(results) {
   );
 
   return failed.length === 0;
+}
+
+/**
+ * Prints the `dump/hash.json` coverage section.
+ *
+ * @param {Awaited<ReturnType<typeof checkHashCoverage>> | undefined} coverage Coverage report.
+ * @returns {boolean} `true` when every file is accounted for.
+ */
+function printCoverage(coverage) {
+  if (coverage === undefined) {
+    console.log('');
+    printField('hash', c.yellow('dump/hash.json not found, skipped'));
+
+    return true;
+  }
+
+  if (coverage.error !== undefined) {
+    console.log('');
+    printField('hash', c.red(coverage.error));
+
+    return false;
+  }
+
+  const total = coverage.documents.length + coverage.assets.length + coverage.skipped.length;
+  const ok =
+    coverage.missing.length === 0 && coverage.stale.length === 0 && total === coverage.total;
+
+  console.log('');
+  printField(
+    'hash',
+    `${coverage.total} files   ${coverage.documents.length} documents   ` +
+      `${coverage.assets.length} assets   ${coverage.skipped.length} skipped`,
+  );
+
+  for (const file of coverage.missing) {
+    console.log(`  ${c.red(glyph.fail)} ${c.red(`${file} is not loaded by the API`)}`);
+  }
+
+  for (const file of coverage.stale) {
+    console.log(`  ${c.red(glyph.fail)} ${c.red(`${file} is skipped but not in dump/hash.json`)}`);
+  }
+
+  return ok;
 }
 
 /**
@@ -1265,11 +1325,13 @@ export async function run() {
   // Phase 2: every export of `src/api/`, and the `src/api` → `src/data`
   // connection. Both run against the real dump, so they are skipped (not
   // failed) when it is not built.
-  const { results, connection } = await runClassPhase();
+  const { results, connection, coverage } = await runClassPhase();
   const classesOk = printClasses(results);
+  const coverageOk = printCoverage(coverage);
   const connectionOk = printConnection(connection);
 
   if (!classesOk) failed += results.filter((result) => !result.ok).length;
+  if (!coverageOk) failed += 1;
   if (!connectionOk) failed += 1;
 
   const elapsed = performance.now() - started;

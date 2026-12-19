@@ -231,13 +231,19 @@ enforced by the golden rule in the root [`AGENTS.md`](../AGENTS.md).
 
 ### `api.mjs`
 
-Two things beyond the loader assertions:
+Three things beyond the loader assertions:
 
 1. **Every export of `src/api/`** is exercised member by member by
    `API_VALIDATORS` / `API_HELPERS` in [`lib/api.mjs`](lib/api.mjs). The
    fixtures are built from the real `dump/`, so the phase is skipped (not
    failed) when the game is not installed.
-2. **`src/api/` is connected to `src/data/`.** `checkDataConnection()` parses
+2. **Every file in `dump/hash.json` is loadable.** `checkHashCoverage()` walks
+   the hash manifest and classifies each file as a **document** (loaded
+   through `Dump#entry`), an **asset** (audio, served through `Dump#audio`),
+   or a **skip** documented in `HASH_SKIPPED` / `HASH_SKIPPED_PATTERNS` with a
+   reason. A document the API cannot parse, or a skip that no longer matches a
+   file, fails the check.
+3. **`src/api/` is connected to `src/data/`.** `checkDataConnection()` parses
    the `../data/` imports of `src/api/` and requires every export of
    `src/data/` to be one of:
 
@@ -251,6 +257,8 @@ Two things beyond the loader assertions:
 
    ```text
    classes  23 checked   23 passed   0 failed
+
+   hash     2455 files   2429 documents   1 assets   25 skipped
 
    data     71 exports   24 direct   13 transitive   34 out of scope
    ```
