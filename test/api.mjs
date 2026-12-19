@@ -39,6 +39,7 @@ import {
   buildApiFixtures,
   checkDataConnection,
   checkHashCoverage,
+  checkLevels,
 } from './lib/api.mjs';
 import { existsSync } from 'node:fs';
 import { Report, reportOptions } from './lib/registry.mjs';
@@ -1134,6 +1135,7 @@ async function runClassPhase(report) {
 
   const connection = checkDataConnection(report);
   let coverage;
+  let levels;
 
   try {
     coverage = fixtures === undefined ? undefined : await checkHashCoverage(fixtures.dump, report);
@@ -1149,7 +1151,19 @@ async function runClassPhase(report) {
     };
   }
 
-  return { results, connection, coverage };
+  try {
+    levels = fixtures === undefined ? undefined : await checkLevels(fixtures.game, report);
+  } catch (error) {
+    levels = {
+      packs: 0,
+      rounds: 0,
+      bricks: 0,
+      error: error instanceof Error ? error.message : String(error),
+    };
+    report.fail('api', 'Game#pack', { detail: levels.error });
+  }
+
+  return { results, connection, coverage, levels };
 }
 
 /**
@@ -1212,10 +1226,15 @@ export async function run() {
   // connection, and every file in `dump/hash.json`. They all run against the
   // real dump, so they are skipped (not failed) when it is not built.
   const report = new Report(reportOptions());
-
-  await runClassPhase(report);
-
+  const { levels } = await runClassPhase(report);
   const ok = report.print();
+
+  if (levels !== undefined) {
+    printField(
+      'levels',
+      `${levels.packs} pack(s)   ${levels.rounds} round(s)   ${levels.bricks} brick(s) simulated`,
+    );
+  }
 
   if (!ok) failed += report.failures.length;
 

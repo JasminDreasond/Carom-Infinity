@@ -20,7 +20,10 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
+import { ricochetToJson } from '../../src/builders/utils/ricochet.js';
+import { BrickLayout } from '../../src/data/BrickLayout.js';
 import { Difficulty } from '../../src/data/Difficulty.js';
+import { LevelPack } from '../../src/data/LevelPack.js';
 import { load } from '../../src/api/index.js';
 import { Dump, MANIFESTS } from '../../src/api/Dump.js';
 import { Game } from '../../src/api/Game.js';
@@ -290,7 +293,6 @@ export const HASH_SKIPPED = Object.freeze({
   'Resources/!None.PlayerShipStyleSheet.txt': 'the !None sentinel has no ship document',
   'Resources/Brick Style Sheets/Mayan/File Name vs Display Name.txt':
     'a readme, not a game document',
-  'Resources/Rounds/Template.Ricochet': 'the editor template, not a playable pack',
 });
 
 /**
@@ -298,12 +300,56 @@ export const HASH_SKIPPED = Object.freeze({
  *
  * @type {ReadonlyArray<{ pattern: RegExp; reason: string }>}
  */
-export const HASH_SKIPPED_PATTERNS = Object.freeze([
-  {
-    pattern: /^Resources\/Rounds\/Main Menu Brick Patterns\/.*\.Ricochet$/,
-    reason: 'menu decorations, not part of a level pack',
-  },
-]);
+export const HASH_SKIPPED_PATTERNS = Object.freeze([]);
+
+/**
+ * Level extensions the builder can read. The files outside the campaign are
+ * not in `dump/` (the level browser only lists the campaign), so the check
+ * parses them straight from `extracted/` with the same codec.
+ *
+ * @type {readonly string[]}
+ */
+const LEVEL_EXTENSIONS = Object.freeze(['.ricochet', '.ricocheti', '.ricochetlw']);
+
+/**
+ * @param {string} file Path to test.
+ * @returns {boolean} `true` when the file is a level.
+ */
+function isLevelFile(file) {
+  const lower = file.toLowerCase();
+
+  return LEVEL_EXTENSIONS.some((extension) => lower.endsWith(extension));
+}
+
+/**
+ * Parses a level file from the extracted game with the same codec the builder
+ * uses, so a level the campaign does not reference is still proven to load.
+ *
+ * @param {string} file Path below `extracted/assets`.
+ * @returns {{ kind: string, rounds: number, bricks: number }} What was read.
+ */
+function loadRawLevel(file) {
+  const path = join('extracted', 'assets', file);
+  const json = ricochetToJson(readFileSync(path), basename(file));
+
+  if (json?.__class__ === 'CBrickLayout') {
+    const round = new BrickLayout(json);
+
+    if (round.bricks.length === 0) throw new Error('the round has no brick');
+
+    return { kind: 'round', rounds: 1, bricks: round.bricks.length };
+  }
+
+  const pack = new LevelPack(json);
+
+  if (pack.length === 0) throw new Error('the pack has no round');
+
+  let bricks = 0;
+
+  for (const { round } of pack) bricks += round.bricks.length;
+
+  return { kind: 'pack', rounds: pack.length, bricks };
+}
 
 /**
  * Proves that the API can load every file in `dump/hash.json`.
@@ -371,6 +417,26 @@ export async function checkHashCoverage(dump, report) {
       continue;
     }
 
+    if (isLevelFile(file)) {
+      // A level the campaign does not reference is not in `dump/`, but it is
+      // still a level: parse it from the extracted game with the same codec.
+      try {
+        const stats = loadRawLevel(file);
+
+        report?.pass('data', basename(file), {
+          path: file,
+          detail: `${stats.kind}, ${stats.rounds} round(s), ${stats.bricks} brick(s)`,
+        });
+      } catch (error) {
+        report?.fail('data', basename(file), {
+          path: file,
+          detail: error instanceof Error ? error.message : String(error),
+        });
+      }
+
+      continue;
+    }
+
     if (file in HASH_SKIPPED || HASH_SKIPPED_PATTERNS.some(({ pattern }) => pattern.test(file))) {
       skipped.push(file);
       continue;
@@ -434,6 +500,110 @@ export async function checkHashCoverage(dump, report) {
     stale,
     failures: [...failures.entries()].map(([file, detail]) => ({ file, detail })),
   };
+}
+
+/**
+ * Loads every level pack, walks every round and every brick, and plays a few
+ * seconds of every round through the headless `Simulation`.
+ *
+ * This is the level half of the three-layer check: `checkHashCoverage` proves
+ * the bytes are readable, this proves the model and the simulation can use
+ * them. It records one entry per pack (under the `api` layer) and one per
+ * round (under `data`), so a broken level names the pack and the round.
+ *
+ * @param {import('../../src/api/Game.js').Game} game Game to read.
+ * @param {import('./registry.mjs').Report} report Report to write to.
+ * @returns {Promise<{ packs: number, rounds: number, bricks: number }>} The counts.
+ */
+export async function checkLevels(game, report) {
+  const keys = await game.packKeys();
+  const quests = await game.quests();
+  let rounds = 0;
+  let bricks = 0;
+
+  for (const key of keys) {
+    try {
+      const pack = await game.pack(key);
+
+      if (pack.length === 0) throw new Error('the pack has no round');
+
+      for (const { round } of pack) {
+        const name = round.name.length > 0 ? round.name : `${key} (unnamed)`;
+
+        if (round.bricks.length === 0) throw new Error(`${name}: the round has no brick`);
+
+        for (const brick of round.bricks) {
+          if (typeof brick.type !== 'string' || brick.type.length === 0) {
+            throw new Error(`${name}: a brick has no type`);
+          }
+
+          void brick.name;
+          void brick.position;
+          void brick.style;
+          void brick.scaleX;
+          void brick.scaleY;
+          void brick.rotation;
+          void brick.tint;
+          void brick.isBreakableByShip;
+          void brick.isSpawnedByBrickLayer;
+          void brick.plugins;
+          bricks += 1;
+        }
+
+        void round.background;
+        void round.scenery;
+        void round.lottery;
+        void round.disallowedPowerUps;
+        void round.automaticPowerUps;
+        void round.allowsLevelBreakers;
+        void round.requiredBricks;
+        void round.size;
+
+        const simulation = game.play(round, { seed: 'levels' });
+
+        simulation.launch();
+
+        for (let step = 0; step < 10; step += 1) simulation.step(1 / 60);
+
+        rounds += 1;
+      }
+
+      report.pass('api', `Game#pack ${key}`, {
+        path: key,
+        detail: `${pack.length} round(s)`,
+      });
+    } catch (error) {
+      report.fail('api', `Game#pack ${key}`, {
+        path: key,
+        detail: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  // Every planet of every campaign has to resolve to a playable pack.
+  for (const [name, quest] of quests) {
+    for (const planet of quest.planets) {
+      const label = `Game#packOf ${planet.name || name}`;
+
+      try {
+        const pack = await game.packOf(planet);
+
+        if (pack.length === 0) throw new Error('the pack has no round');
+
+        report.pass('api', label, {
+          path: planet.roundSet,
+          detail: `${pack.length} round(s)`,
+        });
+      } catch (error) {
+        report.fail('api', label, {
+          path: planet.roundSet,
+          detail: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+  }
+
+  return { packs: keys.length, rounds, bricks };
 }
 
 /**

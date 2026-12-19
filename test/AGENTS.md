@@ -231,19 +231,28 @@ enforced by the golden rule in the root [`AGENTS.md`](../AGENTS.md).
 
 ### `api.mjs`
 
-Three things beyond the loader assertions:
+Four things beyond the loader assertions:
 
 1. **Every export of `src/api/`** is exercised member by member by
    `API_VALIDATORS` / `API_HELPERS` in [`lib/api.mjs`](lib/api.mjs). The
    fixtures are built from the real `dump/`, so the phase is skipped (not
    failed) when the game is not installed.
-2. **Every file in `dump/hash.json` is loadable.** `checkHashCoverage()` walks
+2. **Every level pack is loaded and played.** `checkLevels()` opens every pack
+   with `Game#pack`, walks every round and every brick, and runs a short
+   headless `Simulation` over each round. Every planet of every campaign also
+   has to resolve through `Game#packOf`. A pack that fails to load, a round
+   with no brick, or a simulation that throws fails the run and names the pack
+   (and the round) that broke. The report ends with
+   `levels 14 pack(s) 216 round(s) 34812 brick(s) simulated`.
+3. **Every file in `dump/hash.json` is loadable.** `checkHashCoverage()` walks
    the hash manifest and classifies each file as a **document** (loaded
-   through `Dump#entry`), an **asset** (audio, served through `Dump#audio`),
-   or a **skip** documented in `HASH_SKIPPED` / `HASH_SKIPPED_PATTERNS` with a
-   reason. A document the API cannot parse, or a skip that no longer matches a
-   file, fails the check.
-3. **`src/api/` is connected to `src/data/`.** `checkDataConnection()` parses
+   through `Dump#entry`), a **level** (parsed from `extracted/` with the same
+   codec, for the files the campaign does not reference: main-menu brick
+   patterns, the editor template, …), an **asset** (audio, served through
+   `Dump#audio`), or a **skip** documented in `HASH_SKIPPED` with a reason. A
+   document the API cannot parse, a level that does not parse, or a skip that
+   no longer matches a file, fails the check.
+4. **`src/api/` is connected to `src/data/`.** `checkDataConnection()` parses
    the `../data/` imports of `src/api/` and requires every export of
    `src/data/` to be one of:
 
