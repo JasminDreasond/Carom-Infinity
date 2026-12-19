@@ -1,0 +1,96 @@
+# `src/data/` — the level model
+
+`src/types/` says what a level file looks like. This folder is the same object
+graph **with behaviour**, so a level can be read, walked and edited without a
+copy of the game:
+
+```js
+import { readFileSync } from 'node:fs';
+
+import { LevelPack } from './src/data/index.js';
+import { ricochetToJson } from './src/builders/utils/ricochet.js';
+
+const pack = new LevelPack(ricochetToJson(readFileSync('Choices.RicochetI')));
+
+for (const { round } of pack) {
+  console.log(round.name, round.bricks.length);
+}
+```
+
+## Files
+
+| File             | Responsibility                                                 |
+| :--------------- | :------------------------------------------------------------- |
+| `Vector.js`      | A point on the 800x600 board, and `BOARD`.                     |
+| `Brick.js`       | One object of a round: geometry, style, name, local variables. |
+| `BrickLayout.js` | One round: the brick list, the name index and the play state.  |
+| `LevelPack.js`   | A `CRoundSetUserMade`: the rounds, in play order.              |
+| `BrickPlugIn.js` | The behaviour tree a brick carries in `PlugIns`.               |
+| `Expression.js`  | The `CExpression*` interpreter.                                |
+| `index.js`       | The public API.                                                |
+
+## A view, not a copy
+
+Every class wraps the parsed tree and never clones it, so **mutating a brick
+mutates the level** and `toJSON()` hands the tree straight back to
+`jsonToRicochet()`:
+
+```js
+const wall = layout.find('Wall');
+
+wall.moveTo(new Vector(400, 300));
+wall.scaleX; // 1
+
+layout.toJSON(); // the same object graph, moved
+```
+
+`addBrick()` and `removeBrick()` keep `Item Count` in sync, which is the one
+invariant the file format will not forgive: a one-item list is a bare object
+with no count.
+
+## The difficulty table is the exception
+
+`Difficulty.js` is the one table that has to live in code: the five settings
+are hard-coded in the game and the dump only carries the one the player
+picked. The bonus comes from the strings the game prints over the final score:
+
+```
+10% Medium Difficulty Bonus
+20% Hard Difficulty Bonus
+30% Insane Difficulty Bonus
+```
+
+`Kids` and `Easy` print nothing, which is how we know they pay nothing — and
+they are the two that stop the "in a row" achievements from counting.
+
+## No game data lives here
+
+A module in this folder is a **reader**, never a table. `POWER_UPS`,
+`PROJECTILES` and `ACCESSORIES` used to be literal objects and that was wrong:
+a mod that ships a new `.PowerUp` has to show up without a code change, and a
+translation has to be able to rename one.
+
+```js
+// right: dump is the source
+const catalogue = PowerUpCatalogue.from(await dump.entries('powerUps'));
+
+// wrong: a table that ages in the first update
+const POWER_UPS = { 'Fire Ball': { weight: 3, ... } };
+```
+
+The classes here read a document and answer questions about it — `kind`,
+`weight`, `breaks`, `plugin`, `accessory`, `shot`. The one thing they add is
+the _category_ (`kind`), because the game models that as classes and a
+reader has to put the behaviour somewhere.
+
+## Golden rules
+
+- **No I/O.** The classes take a parsed tree and return one. Reading a file is
+  the caller's job, so the model works the same in a test and in the CLI.
+- **Stay close to the format.** A getter that has to guess is a getter that
+  should return the raw value instead.
+- **`src/data` may import `src/builders/utils/`, never the other way around.**
+  The builder writes the dump; this package reads it.
+- **Keep it in step with `src/types/`.** `test/game.mjs` fails when the two
+  disagree, and it runs the model over the retail campaign when the game is
+  installed.

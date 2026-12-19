@@ -1,0 +1,429 @@
+import { Brick, isBrick } from './Brick.js';
+import { BrickPlugIn } from './BrickPlugIn.js';
+import { Events } from './Events.js';
+import { evaluate, evaluateNumber } from './Expression.js';
+import { Lottery } from './Lottery.js';
+import { Random } from './Random.js';
+import { Scenery } from './Scenery.js';
+import { BOARD, Vector } from './Vector.js';
+
+/**
+ * One playable round — the editor's `CBrickLayout`.
+ *
+ * The class is a **view** over the parsed tree, so editing the level is just
+ * editing the object graph and {@link BrickLayout.toJSON} writes it back
+ * unchanged:
+ *
+ * ```js
+ * const layout = new BrickLayout(raw);
+ *
+ * for (const brick of layout.bricksNamed('Wall')) {
+ *   brick.moveTo(brick.position.add(new Vector(0, 32)));
+ * }
+ *
+ * layout.toJSON(); // same tree, moved
+ * ```
+ *
+ * Mutating the level through the collection helpers
+ * ({@link addBrick}, {@link removeBrick}) keeps `Item Count` in sync, which is
+ * the one thing the file format will not forgive.
+ */
+export class BrickLayout {
+  /**
+   * @param {Record<string, any>} raw Parsed `CBrickLayout` node.
+   * @param {{ seed?: string | number }} [options] `seed` makes the round
+   *   reproducible, which is what a test wants.
+   */
+  constructor(raw, options = {}) {
+    /** Parsed node. Mutate it to change the round. */
+    this.raw = raw;
+    /** Name to brick, rebuilt lazily after a mutation. */
+    this.index = /** @type {Map<string, Brick> | null} */ (null);
+    /** Generator the round draws from. */
+    this.random = new Random(options.seed ?? 'ricochet');
+    /** Messages the bricks send each other. */
+    this.events = new Events();
+    /** Lottery tables the round declares. */
+    this.lottery = Lottery.fromLayout(this);
+  }
+
+  /**
+   * Name the level browser shows.
+   *
+   * @returns {string} The display name.
+   */
+  get name() {
+    return String(this.raw['Display Name'] ?? '');
+  }
+
+  /**
+   * Author the level browser shows.
+   *
+   * @returns {string} The author.
+   */
+  get author() {
+    return String(this.raw.Author ?? '');
+  }
+
+  /**
+   * Every brick of the round, in file order.
+   *
+   * The array is a fresh one, so it is safe to filter or sort; the bricks
+   * themselves are live.
+   *
+   * @returns {Brick[]} The bricks.
+   */
+  get bricks() {
+    return this.list().map((raw) => new Brick(raw, this));
+  }
+
+  /**
+   * Background the round is drawn on.
+   *
+   * @returns {string} Path below `Resources/`, e.g. `Environments/Space/Space`.
+   */
+  get background() {
+    return String(this.raw['Background Type'] ?? '');
+  }
+
+  /**
+   * What is drawn behind the bricks.
+   *
+   * @returns {Scenery} The decoration set.
+   */
+  get scenery() {
+    return Scenery.from(this.raw.DecorationSet);
+  }
+
+  /**
+   * Every power-up the round forbids, in file order.
+   *
+   * @returns {string[]} The names.
+   */
+  get disallowedPowerUps() {
+    const list = this.raw['Disallowed Power-Ups']?.Disallowed;
+    if (list === undefined) return [];
+
+    return (Array.isArray(list) ? list : [list]).map(String);
+  }
+
+  /**
+   * Every power-up the player starts the round with.
+   *
+   * @returns {string[]} The names.
+   */
+  get automaticPowerUps() {
+    const list = this.raw['Automatic Power Ups']?.Automatic;
+    if (list === undefined) return [];
+
+    return (Array.isArray(list) ? list : [list]).map(String);
+  }
+
+  /**
+   * Whether the round lets a power-up break an obstacle brick.
+   *
+   * @returns {boolean} `true` unless the round disables them.
+   */
+  get allowsLevelBreakers() {
+    return Number(this.raw['Disallow All Level Breakers'] ?? 0) === 0;
+  }
+
+  /**
+   * Size of the board the round was authored on.
+   *
+   * It is 800x600 for every round the editor ships, but the decoration set can
+   * be larger, which is how a level draws outside the playfield.
+   *
+   * @returns {Vector} The board size.
+   */
+  get size() {
+    return new Vector(BOARD.width, BOARD.height);
+  }
+
+  // -- Play state ----------------------------------------------------------
+  //
+  // The values below are what an expression reads. They live on the round so a
+  // level can be evaluated head-lessly, before the game runs.
+
+  /** Points scored so far. */
+  score = 0;
+
+  /** Lives left. */
+  lives = 3;
+
+  /** Rings collected in this round. */
+  rings = 0;
+
+  /** Seconds since the round started. */
+  elapsed = 0;
+
+  /** Bricks the brick layer created at runtime. */
+  bricksCreated = 0;
+
+  /** Name the player is using. */
+  playerName = '';
+
+  /** Ships left, including the one in play. */
+  ships = 1;
+
+  /** Balls in play. */
+  balls = 0;
+
+  /** Balls that are moving. */
+  movingBalls = 0;
+
+  /** Times the ball bounced off the ship. */
+  shipBounces = 0;
+
+  /** Position and speed of the ball, for the expressions that read them. */
+  ball = { angle: 0, speed: 0 };
+
+  // -- Lookup --------------------------------------------------------------
+
+  /**
+   * Finds a brick by the name a script would use.
+   *
+   * The index is built on first use and dropped by every mutation, so a script
+   * that renames a brick keeps working.
+   *
+   * @param {string} name Name to look for.
+   * @returns {Brick | undefined} The brick, when it exists.
+   */
+  find(name) {
+    if (this.index === null) {
+      this.index = new Map();
+
+      for (const brick of this.bricks) {
+        if (brick.name.length > 0 && !this.index.has(brick.name)) {
+          this.index.set(brick.name, brick);
+        }
+      }
+    }
+
+    return this.index.get(name);
+  }
+
+  /**
+   * Every brick with a name.
+   *
+   * @param {string} name Name to look for.
+   * @returns {Brick[]} The bricks, in file order.
+   */
+  bricksNamed(name) {
+    return this.bricks.filter((brick) => brick.name === name);
+  }
+
+  /**
+   * Every brick that uses a style sheet.
+   *
+   * @param {string} style Style sheet to match.
+   * @returns {Brick[]} The bricks, in file order.
+   */
+  bricksWithStyle(style) {
+    return this.bricks.filter((brick) => brick.style === style);
+  }
+
+  /**
+   * Every brick of a class.
+   *
+   * @param {string} type Class to match, e.g. `CBrickCoin`.
+   * @returns {Brick[]} The bricks, in file order.
+   */
+  bricksOfType(type) {
+    return this.bricks.filter((brick) => brick.type === type);
+  }
+
+  /**
+   * Every brick inside a box, the way `Bricks Near Position` counts them.
+   *
+   * @param {Vector} centre Centre of the box.
+   * @param {Vector} size Half-extent of the box, in pixels.
+   * @returns {Brick[]} The bricks, in file order.
+   */
+  bricksInBox(centre, size) {
+    return this.bricks.filter((brick) => {
+      const position = brick.position;
+
+      return Math.abs(position.x - centre.x) <= size.x && Math.abs(position.y - centre.y) <= size.y;
+    });
+  }
+
+  /**
+   * Number of bricks that still have to be destroyed to clear the round.
+   *
+   * A brick the player has to break is the one the brick layer places and the
+   * ship can break; a decoration or a position marker never counts.
+   *
+   * @returns {number} The number of required bricks.
+   */
+  get requiredBricks() {
+    return this.bricks.filter((brick) => brick.isSpawnedByBrickLayer).length;
+  }
+
+  // -- Mutation -----------------------------------------------------------
+
+  /**
+   * Adds a brick to the round.
+   *
+   * @param {Record<string, any> | Brick} brick Brick to add.
+   * @returns {Brick} The brick that was added.
+   * @throws {TypeError} When `brick` is not a brick.
+   */
+  addBrick(brick) {
+    const raw = brick instanceof Brick ? brick.raw : brick;
+
+    if (!isBrick(raw)) {
+      throw new TypeError('addBrick: "brick" must be a brick node with a __class__.');
+    }
+
+    const list = this.list();
+    list.push(raw);
+    this.write(list);
+    this.index = null;
+
+    return new Brick(raw, this);
+  }
+
+  /**
+   * Removes a brick from the round.
+   *
+   * @param {Brick} brick Brick to remove.
+   * @returns {boolean} `true` when the brick was part of the round.
+   */
+  removeBrick(brick) {
+    const list = this.list();
+    const next = list.filter((raw) => raw !== brick.raw);
+
+    if (next.length === list.length) return false;
+
+    this.write(next);
+    this.index = null;
+
+    return true;
+  }
+
+  /**
+   * Evaluates an expression against the round.
+   *
+   * @param {unknown} node Expression to evaluate.
+   * @param {import('./Brick.js').Brick} [brick] Brick that owns the expression.
+   * @returns {import('./Expression.js').ExpressionValue} The value.
+   */
+  evaluate(node, brick) {
+    return evaluate(node, {
+      level: this,
+      brick,
+      variables: brick?.variables,
+      resolve: (name) => this.find(name),
+    });
+  }
+
+  /**
+   * Evaluates an expression and coerces it to a number.
+   *
+   * @param {unknown} node Expression to evaluate.
+   * @param {import('./Brick.js').Brick} [brick] Brick that owns the expression.
+   * @returns {number} The value.
+   */
+  evaluateNumber(node, brick) {
+    return evaluateNumber(node, {
+      level: this,
+      brick,
+      variables: brick?.variables,
+      resolve: (name) => this.find(name),
+    });
+  }
+
+  /**
+   * Resolves a `CScriptPosition*` node to a point.
+   *
+   * @param {unknown} node Position node.
+   * @param {import('./Expression.js').ExpressionContext} [context] World the
+   *   node is read from; defaults to the round itself.
+   * @returns {Vector} The point, or the origin when the node is unknown.
+   */
+  positionOf(node, context = { level: this }) {
+    if (node === null || typeof node !== 'object') return new Vector();
+
+    const value = /** @type {Record<string, any>} */ (node);
+
+    switch (value.__class__) {
+      case 'CScriptPositionAbsolutePoint':
+      case 'CScriptPositionPointRelativeToBrickStartingPosition':
+        return Vector.from(value.Position);
+
+      case 'CScriptPositionNamedObject':
+        return this.find(String(value.Position?.Name ?? ''))?.position ?? new Vector();
+
+      case 'CScriptPositionThisBrick':
+        return context.brick?.position ?? new Vector();
+
+      case 'CScriptPositionCalculatedPoint':
+        return new Vector(
+          this.evaluateNumber(value.X, context.brick),
+          this.evaluateNumber(value.Y, context.brick),
+        );
+
+      default:
+        return new Vector();
+    }
+  }
+
+  /**
+   * The behaviour tree of a brick.
+   *
+   * @param {Brick} brick Brick to read.
+   * @returns {BrickPlugIn | undefined} The tree, when the brick has one.
+   */
+  pluginsFor(brick) {
+    const raw = brick.raw.PlugIns;
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+
+    return new BrickPlugIn(/** @type {Record<string, any>} */ (raw), brick);
+  }
+
+  /**
+   * The round as it is written to disk.
+   *
+   * @returns {Record<string, any>} The parsed tree, live.
+   */
+  toJSON() {
+    return this.raw;
+  }
+
+  /**
+   * The bricks array of the parsed tree.
+   *
+   * @returns {Record<string, any>[]} The live array.
+   */
+  list() {
+    const bricks = this.raw.Bricks;
+    if (bricks === null || typeof bricks !== 'object') return [];
+
+    const value = bricks.Brick;
+    if (value === undefined) return [];
+
+    return Array.isArray(value) ? value : [value];
+  }
+
+  /**
+   * Writes the brick array back, keeping `Item Count` honest.
+   *
+   * A one-item list is inlined as a bare object and has no `Item Count`; that
+   * is the only shape the game reads back.
+   *
+   * @param {Record<string, any>[]} bricks Bricks to write.
+   * @returns {void}
+   */
+  write(bricks) {
+    if (bricks.length === 0) {
+      this.raw.Bricks = { __class__: 'Array' };
+      return;
+    }
+
+    this.raw.Bricks =
+      bricks.length === 1
+        ? { __class__: 'Array', Brick: bricks[0] }
+        : { __class__: 'Array', 'Item Count': bricks.length, Brick: bricks };
+  }
+}

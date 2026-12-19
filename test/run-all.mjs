@@ -10,7 +10,9 @@
  */
 import { printBanner, printSummary } from './lib/report.mjs';
 import { run as runDumpGuard } from './dump-guard.mjs';
+import { run as runGame } from './game.mjs';
 import { run as runHash } from './hash.mjs';
+import { run as runApi } from './api.mjs';
 import { run as runCatalogSchema } from './catalog-schema.mjs';
 import { run as runCatalog } from './roundtrip-catalog.mjs';
 import { run as runMods } from './roundtrip-mods.mjs';
@@ -28,6 +30,8 @@ const CHECKS = [
   runCatalogSchema,
   runCatalog,
   runSchema,
+  runGame,
+  runApi,
   runTypes,
 ];
 

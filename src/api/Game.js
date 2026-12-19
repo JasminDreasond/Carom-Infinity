@@ -1,0 +1,754 @@
+import { Dump } from './Dump.js';
+import { Achievement } from '../data/Achievement.js';
+import { Background } from '../data/Background.js';
+import { BrickStyle } from '../data/BrickStyle.js';
+import { Catalog } from '../data/Catalog.js';
+import { GameType } from '../data/Progression.js';
+import { Hud } from '../data/Hud.js';
+import { LevelPack } from '../data/LevelPack.js';
+import { Mascot } from '../data/Mascot.js';
+import { PowerUpCatalogue } from '../data/PowerUp.js';
+import { Quest } from '../data/Quest.js';
+import { Ship } from '../data/Ship.js';
+import { BallCatalogue } from '../data/Ball.js';
+import { Difficulty } from '../data/Difficulty.js';
+import { LevelBuilder } from '../data/Editor.js';
+import { Party } from './Party.js';
+import { Profile } from './Profile.js';
+import { Statistics } from './Statistics.js';
+import { Story } from './Story.js';
+import { Selectables } from './Selectable.js';
+import { countRings } from './Rings.js';
+import { Rings } from './Rings.js';
+import { Settings } from './Settings.js';
+import { TrophyRoom } from './TrophyRoom.js';
+import { Simulation } from './Simulation.js';
+
+/**
+ * Name of a manifest.
+ *
+ * @typedef {import('./Dump.js').ManifestName} ManifestName
+ */
+
+/**
+ * What a level pack the profile never played looks like.
+ *
+ * @returns {{ completed: boolean; rings: number; totalRings: number }} The progress.
+ */
+function emptyProgress() {
+  return { completed: false, rings: 0, totalRings: 0 };
+}
+
+/**
+ * Reads an unlock field, which uses `!None` for "nothing".
+ *
+ * @param {unknown} value Value to read.
+ * @returns {string | undefined} The path, when there is one.
+ */
+function unlockOf(value) {
+  return typeof value === 'string' && value.length > 0 && value !== '!None' ? value : undefined;
+}
+
+/**
+ * A loaded game.
+ *
+ * Wraps a {@link Dump} and hands out the `src/data/` model, so a consumer
+ * never has to know whether it is reading a folder or an archive.
+ *
+ * Every accessor is lazy and cached: asking for a level pack twice parses it
+ * once, and a document nobody asks for is never read.
+ */
+export class Game {
+  /**
+   * @param {Dump} dump Backing store.
+   */
+  constructor(dump) {
+    /** Backing store. */
+    this.dump = dump;
+    /** Parsed level packs, keyed by round set. */
+    this.packs = new Map();
+    /** Parsed campaigns, keyed by file name. */
+    this.questCache = new Map();
+    /** Whether the campaigns were read already. */
+    this.questsLoaded = false;
+    /** Parsed brick styles, keyed by path. */
+    this.styles = new Map();
+    /** Parsed backgrounds, keyed by path. */
+    this.backgroundsCache = new Map();
+    /** Parsed ships, keyed by path. */
+    this.shipCache = new Map();
+    /** Ball catalogue, or `undefined` until it is asked for.
+     *
+     * @type {BallCatalogue | undefined}
+     */
+    this.ballCache = undefined;
+    /** The rank table, empty until it is read.
+     *
+     * @type {Array<{ name: string; experience: number; ship?: string; ball?: string }>}
+     */
+    this.ranks = [];
+    /** The player profile, or `undefined` until it is asked for.
+     *
+     * @type {Profile | undefined}
+     */
+    this.profileCache = undefined;
+    /** Power-ups the dump holds, or `undefined` until it is asked for.
+     *
+     * @type {PowerUpCatalogue | undefined}
+     */
+    this.powerUps = undefined;
+  }
+
+  /**
+   * Opens a dump and reads the level index.
+   *
+   * Only the index is read: a level pack is parsed the first time it is asked
+   * for, because the campaign is 300 MB of JSON.
+   *
+   * @param {string} path Folder (`dump/`) or archive (`r-dump.dat`).
+   * @returns {Promise<Game>} The game.
+   */
+  static async open(path) {
+    return new Game(await Dump.open(path));
+  }
+
+  /**
+   * Where the game was loaded from.
+   *
+   * @returns {string} Absolute path of the folder or archive.
+   */
+  get root() {
+    return this.dump.root;
+  }
+
+  // -- Levels --------------------------------------------------------------
+
+  /**
+   * The campaign, as the level browser shows it.
+   *
+   * @returns {Promise<Array<Record<string, any>>>} One entry per level pack.
+   */
+  async campaign() {
+    return this.dump.packs();
+  }
+
+  /**
+   * The keys of every level pack.
+   *
+   * @returns {Promise<string[]>} The round sets, in file order.
+   */
+  async packKeys() {
+    return this.dump.keys('levels');
+  }
+
+  /**
+   * Reads a level pack.
+   *
+   * @param {string} key Round set, e.g. `Rounds/Planets STANDARD Pack/1 Main 1 Ricochet Station`.
+   * @returns {Promise<LevelPack>} The pack.
+   */
+  async pack(key) {
+    const cached = this.packs.get(key);
+    if (cached !== undefined) return cached;
+
+    const pack = new LevelPack(await this.dump.entry('levels', key));
+    this.packs.set(key, pack);
+
+    return pack;
+  }
+
+  /**
+   * Reads every level pack.
+   *
+   * @returns {Promise<Map<string, LevelPack>>} The packs, keyed by round set.
+   */
+  async allPacks() {
+    const out = new Map();
+
+    for (const key of await this.packKeys()) out.set(key, await this.pack(key));
+
+    return out;
+  }
+
+  // -- Campaign ------------------------------------------------------------
+
+  /**
+   * The campaigns the dump holds.
+   *
+   * @returns {Promise<Map<string, Quest>>} The quests, keyed by file name.
+   */
+  async quests() {
+    if (this.questsLoaded) return this.questCache;
+
+    for (const [name, document] of Object.entries(await this.dump.quests())) {
+      this.questCache.set(name, Quest.from(document, name.replace(/\.Quest(\.txt)?$/i, '')));
+    }
+
+    this.questsLoaded = true;
+
+    return this.questCache;
+  }
+
+  /**
+   * Reads one campaign.
+   *
+   * @param {string} key File name of the quest.
+   * @returns {Promise<Quest>} The quest.
+   */
+  async quest(key) {
+    return (await this.quests()).get(key) ?? Quest.from({}, key);
+  }
+
+  /**
+   * The level pack a planet plays.
+   *
+   * @param {import('../data/Quest.js').Planet} planet Planet to resolve.
+   * @returns {Promise<LevelPack>} The pack.
+   */
+  async packOf(planet) {
+    return this.pack(planet.roundSet);
+  }
+
+  // -- Documents -----------------------------------------------------------
+
+  /**
+   * The brick styles the dump holds.
+   *
+   * @returns {Promise<Map<string, BrickStyle>>} The styles, keyed by path.
+   */
+  async brickStyles() {
+    const entries = await this.dump.entries('brickStyles');
+    const out = new Map();
+
+    for (const [key, raw] of entries) out.set(key, BrickStyle.from(raw, key));
+
+    return out;
+  }
+
+  /**
+   * The backgrounds the dump holds.
+   *
+   * @returns {Promise<Map<string, Background>>} The backgrounds, keyed by path.
+   */
+  async backgrounds() {
+    const entries = await this.dump.entries('backgrounds');
+    const out = new Map();
+
+    for (const [key, raw] of entries) out.set(key, Background.from(raw));
+
+    return out;
+  }
+
+  /**
+   * Resolves the background a round is drawn on.
+   *
+   * A round stores the name of its environment, not the environment, so this
+   * is what turns `BrickLayout#background` into the sprites and the music.
+   *
+   * @param {string | { background: string }} round Round, or the name to resolve.
+   * @returns {Promise<Background>} The background, empty when the dump has none.
+   */
+  async background(round) {
+    const key = typeof round === 'string' ? round : round.background;
+    const cached = this.backgroundsCache.get(key);
+
+    if (cached !== undefined) return cached;
+
+    const background = Background.from(await this.dump.entry('backgrounds', key));
+    this.backgroundsCache.set(key, background);
+
+    return background;
+  }
+
+  /**
+   * Reads one brick style.
+   *
+   * @param {string} key Path of the style, without the extension.
+   * @returns {Promise<BrickStyle>} The style.
+   */
+  async brickStyle(key) {
+    const cached = this.styles.get(key);
+    if (cached !== undefined) return cached;
+
+    const style = BrickStyle.from(await this.dump.entry('brickStyles', key), key);
+    this.styles.set(key, style);
+
+    return style;
+  }
+
+  /**
+   * The power-ups the dump holds.
+   *
+   * The catalogue is what a level drops, so it is read from the dump and not
+   * from a table: a mod that adds a `.PowerUp` shows up here with no code
+   * change.
+   *
+   * @returns {Promise<PowerUpCatalogue>} The catalogue.
+   */
+  async catalogue() {
+    if (this.powerUps === undefined) {
+      this.powerUps = PowerUpCatalogue.from(await this.dump.entries('powerUps'));
+    }
+
+    return this.powerUps;
+  }
+
+  /**
+   * The ships the player can fly.
+   *
+   * @returns {Promise<Map<string, Ship>>} The ships, keyed by path.
+   */
+  async ships() {
+    const entries = await this.dump.entries('ships');
+    const out = new Map();
+
+    for (const [key, raw] of entries) out.set(key, Ship.from(raw));
+
+    return out;
+  }
+
+  /**
+   * Reads one ship.
+   *
+   * @param {string} key Path of the ship, without the extension.
+   * @returns {Promise<Ship>} The ship.
+   */
+  async ship(key) {
+    const cached = this.shipCache.get(key);
+    if (cached !== undefined) return cached;
+
+    const ship = Ship.from(await this.dump.entry('ships', key));
+    this.shipCache.set(key, ship);
+
+    return ship;
+  }
+
+  /**
+   * The power-ups a ship rolls instead of the generic pool.
+   *
+   * A ship names its specialties; the catalogue says what they do. This is the
+   * join, so a caller never has to hold both.
+   *
+   * @param {Ship | string} ship Ship, or the path of one.
+   * @returns {Promise<Array<Record<string, any>>>} The power-ups, in file order.
+   */
+  async specialtiesOf(ship) {
+    const catalogue = await this.catalogue();
+    const sheet = typeof ship === 'string' ? await this.ship(ship) : ship;
+
+    return sheet.specialtyPowerUps(catalogue);
+  }
+
+  /**
+   * The game modes the dump offers.
+   *
+   * @returns {Promise<Map<string, GameType>>} The modes, keyed by path.
+   */
+  async gameTypes() {
+    const entries = await this.dump.entries('gameTypes');
+    const out = new Map();
+
+    for (const [key, raw] of entries) out.set(key, GameType.from(raw?.data ?? raw));
+
+    return out;
+  }
+
+  /**
+   * The achievements the dump defines.
+   *
+   * @returns {Promise<Map<string, Achievement>>} The achievements, keyed by name.
+   */
+  async achievements() {
+    const entries = await this.dump.entries('achievements');
+    const out = new Map();
+
+    for (const [key, raw] of entries) {
+      const achievement = Achievement.from(raw?.data ?? raw, key);
+
+      out.set(achievement.name, achievement);
+    }
+
+    return out;
+  }
+
+  /**
+   * The HUD layouts the dump defines.
+   *
+   * @returns {Promise<Map<string, Hud>>} The layouts, keyed by path.
+   */
+  async huds() {
+    const entries = await this.dump.entries('overlays');
+    const out = new Map();
+
+    for (const [key, raw] of entries) out.set(key, Hud.from(raw?.data ?? raw));
+
+    return out;
+  }
+
+  /**
+   * Reads one HUD layout.
+   *
+   * @param {string} key Path of the layout, without the extension.
+   * @returns {Promise<Hud>} The layout, empty when the dump has none.
+   */
+  async hud(key) {
+    return Hud.from(await this.dump.entry('overlays', key).catch(() => undefined));
+  }
+
+  /**
+   * The mascot animations the dump defines.
+   *
+   * @returns {Promise<Mascot>} The mascot, with every clip the dump has.
+   */
+  async mascot() {
+    const entries = await this.dump.entries('mascotAnimations');
+
+    return Mascot.from([...entries.values()].map((raw) => raw?.data ?? raw));
+  }
+
+  /**
+   * The credits the game rolls.
+   *
+   * @returns {Promise<Array<{ type: 'frame' | 'text'; value: string }>>} The lines.
+   */
+  async credits() {
+    const misc = await this.dump.entry('misc', 'credits').catch(() => undefined);
+    const credits = misc?.credits ?? misc;
+
+    return Array.isArray(credits) ? credits : [];
+  }
+
+  /**
+   * The filter the level browser opens with.
+   *
+   * The catalog itself comes from the network, so the profile only carries
+   * the filter the player left it on.
+   *
+   * @returns {Promise<Record<string, string>>} The filter, empty when the
+   *   profile has none.
+   */
+  async catalogFilter() {
+    return (await this.profile()).catalogFilter;
+  }
+
+  // -- Profile -------------------------------------------------------------
+
+  /**
+   * The player profile.
+   *
+   * An installation that was never played has no `Stats.dat`; the profile is
+   * blank and every accessor still works.
+   *
+   * @returns {Promise<Profile>} The profile.
+   */
+  async profile() {
+    if (this.profileCache !== undefined) return this.profileCache;
+
+    const raw = await this.dump.entry('profile', 'Stats').catch(() => undefined);
+
+    this.profileCache = Profile.from(raw);
+
+    return this.profileCache;
+  }
+
+  /**
+   * Opens a round in the level editor.
+   *
+   * The editor is a document, not a loader: it wraps a round and records what
+   * it changes so the change can be undone.
+   *
+   * @param {import('../data/BrickLayout.js').BrickLayout} round Round to edit.
+   * @returns {import('../data/Editor.js').LevelBuilder} The editor.
+   */
+  editor(round) {
+    return new LevelBuilder(round);
+  }
+
+  /**
+   * The balls the dump holds.
+   *
+   * A ball has no document of its own: it is a sequence under
+   * `Ball/Selectable Player Balls/`, so the sprite manifest is what says which
+   * ones exist.
+   *
+   * @returns {Promise<BallCatalogue>} The catalogue.
+   */
+  async balls() {
+    if (this.ballCache === undefined) {
+      this.ballCache = BallCatalogue.from(await this.dump.keys('sprites'));
+    }
+
+    return this.ballCache;
+  }
+
+  /**
+   * The ships and the balls, with what the profile unlocked.
+   *
+   * @returns {Promise<Selectables>} The two lists.
+   */
+  async selectables() {
+    const [profile, ships, ranks] = await Promise.all([
+      this.profile(),
+      this.ships(),
+      this.progressionRanks(),
+    ]);
+
+    return Selectables.build(ranks, { ship: profile.ship, ball: profile.ball }, ships).unlockAt(
+      profile.experience,
+    );
+  }
+
+  /**
+   * The rank table.
+   *
+   * The builder files it under `ui_options`, because that is the folder the
+   * document lives in and it has no manifest of its own.
+   *
+   * @returns {Promise<Array<{ name: string; experience: number; ship?: string; ball?: string }>>}
+   *   The ranks, lowest experience first.
+   */
+  async progressionRanks() {
+    if (this.ranks.length > 0) return this.ranks;
+
+    const document = await this.dump.entry('uiOptions', 'Ranks/Ranks').catch(() => undefined);
+    const list = document?.data?.Ranks?.Rank;
+    if (list === undefined) return [];
+
+    this.ranks = (Array.isArray(list) ? list : [list]).map((rank) => ({
+      name: String(rank.Name ?? ''),
+      experience: Number(rank['Experience Points'] ?? 0),
+      ship: unlockOf(rank['Ship Style Sheet To Unlock']),
+      ball: unlockOf(rank['Ball To Unlock']),
+    }));
+
+    return this.ranks;
+  }
+
+  // -- Progress ------------------------------------------------------------
+
+  /**
+   * The rings the player collected, everywhere.
+   *
+   * @returns {Promise<Rings>} The ring collection.
+   */
+  async rings() {
+    return Rings.from((await this.profile()).roundSets);
+  }
+
+  /**
+   * How hard the game is.
+   *
+   * The five settings are not in the dump: the game hard-codes them, and the
+   * profile only stores which one the player picked.
+   *
+   * @param {string} [name] Setting to read; the profile's when omitted.
+   * @returns {Promise<Difficulty>} The setting.
+   */
+  async difficulty(name) {
+    if (name !== undefined) return Difficulty.named(name);
+
+    return (await this.profile()).difficulty;
+  }
+
+  /**
+   * What the game counts while it is played.
+   *
+   * @returns {Promise<Statistics>} The counters.
+   */
+  async statistics() {
+    return Statistics.from(
+      (await this.profile()).player['Dynamic Properties']?.['Achievement Work Variables'],
+    );
+  }
+
+  /**
+   * A party of players on one machine.
+   *
+   * @param {{ players?: number; lives?: number; gameType?: string }} [options]
+   *   Party options. `gameType` is the name of a mode, e.g. `Competitive`.
+   * @returns {Promise<Party>} The party.
+   */
+  async party(options = {}) {
+    const types = await this.gameTypes();
+    const wanted = options.gameType;
+    const gameType =
+      wanted === undefined ? undefined : [...types.values()].find((type) => type.name === wanted);
+
+    return new Party({ ...options, gameType });
+  }
+
+  /**
+   * How far the player is through a campaign.
+   *
+   * @param {string} [name] File name of the quest; the first one when omitted.
+   * @returns {Promise<Story>} The campaign, with progress.
+   */
+  async story(name) {
+    const quests = await this.quests();
+    const quest = name === undefined ? [...quests.values()][0] : quests.get(name);
+
+    if (quest === undefined) return Story.from(Quest.from({}), () => emptyProgress());
+
+    const profile = await this.profile();
+
+    return Story.from(quest, (roundSet) => {
+      const entry = profile.roundSet(roundSet);
+
+      if (entry === undefined) return emptyProgress();
+
+      const masks = entry['Which Rings Found Each Round']?.['Which Rings Found'] ?? [];
+      const list = (Array.isArray(masks) ? masks : [masks]).map((mask) => Number(mask) || 0);
+
+      // A full round sets every ring bit, so the widest mask in the pack is
+      // how many rings a round has.
+      const perRound = list.reduce((widest, mask) => Math.max(widest, countRings(mask)), 0);
+      const completed = Number(entry['Number Of Rounds Completed'] ?? 0);
+
+      return {
+        completed: completed > 0 && completed >= list.length,
+        rings: list.reduce((sum, mask) => sum + countRings(mask), 0),
+        totalRings: list.length * perRound,
+      };
+    });
+  }
+
+  /**
+   * The trophy room.
+   *
+   * @returns {Promise<TrophyRoom>} The room.
+   */
+  async trophies() {
+    const profile = await this.profile();
+
+    return TrophyRoom.build(
+      (await this.achievements()).values(),
+      profile.achievements().earned,
+      profile.difficulty,
+    );
+  }
+
+  /**
+   * What the game remembers between sessions.
+   *
+   * @param {string} [path] File to read and write; omitted keeps it in memory.
+   * @returns {Promise<Settings>} The settings.
+   */
+  async settings(path) {
+    return Settings.open(path);
+  }
+
+  /**
+   * Reads one document of a manifest.
+   *
+   * The escape hatch for the twenty manifests the API does not model yet: the
+   * document comes back as the builder wrote it.
+   *
+   * @param {ManifestName} name Manifest to read.
+   * @param {string} key Key the game uses.
+   * @returns {Promise<any>} The parsed document.
+   */
+  async document(name, key) {
+    return this.dump.entry(name, key);
+  }
+
+  /**
+   * The keys of a manifest.
+   *
+   * @param {ManifestName} name Manifest to read.
+   * @returns {Promise<string[]>} The keys, in file order.
+   */
+  async keys(name) {
+    return this.dump.keys(name);
+  }
+
+  /**
+   * Every document of a manifest.
+   *
+   * @param {ManifestName} name Manifest to read.
+   * @returns {Promise<Map<string, any>>} The documents, keyed like the manifest.
+   */
+  async documents(name) {
+    return this.dump.entries(name);
+  }
+
+  // -- Assets --------------------------------------------------------------
+
+  /**
+   * Reads a decoded sprite.
+   *
+   * @param {string} key Key as it appears in the sprite manifest.
+   * @returns {Promise<Buffer>} The PNG.
+   */
+  async sprite(key) {
+    return this.dump.sprite(key);
+  }
+
+  /**
+   * Reads an audio file.
+   *
+   * @param {string} key Key as it appears in the audio manifest.
+   * @returns {Promise<Buffer>} The audio file.
+   */
+  async audio(key) {
+    return this.dump.audio(key);
+  }
+
+  /**
+   * The digest of every file the builder wrote.
+   *
+   * @returns {Promise<{ algorithm: string, count: number }>} The manifest.
+   */
+  async hash() {
+    return this.dump.hash();
+  }
+
+  // -- Simulation ----------------------------------------------------------
+
+  /**
+   * Starts a round.
+   *
+   * @param {import('../data/BrickLayout.js').BrickLayout} round Round to play.
+   * @param {{ seed?: string | number, lives?: number }} [options] Simulation options.
+   * @returns {Simulation} The running round.
+   */
+  play(round, options = {}) {
+    return Simulation.start(round, options);
+  }
+
+  /**
+   * Counts what the game holds.
+   *
+   * @returns {Promise<Record<string, number>>} One count per manifest, plus the assets.
+   */
+  async stats() {
+    return this.dump.stats();
+  }
+
+  /**
+   * Releases the backing store.
+   *
+   * @returns {Promise<void>} Resolves once the game is closed.
+   */
+  async close() {
+    this.packs.clear();
+    this.styles.clear();
+    this.backgroundsCache.clear();
+    this.shipCache.clear();
+    this.ballCache = undefined;
+    this.profileCache = undefined;
+    this.powerUps = undefined;
+    this.questCache.clear();
+    this.questsLoaded = false;
+    await this.dump.close();
+  }
+}
+
+/**
+ * Opens a dump and reads the level index.
+ *
+ * @param {string} path Folder (`dump/`) or archive (`r-dump.dat`).
+ * @returns {Promise<Game>} The game.
+ */
+export async function load(path) {
+  return Game.open(path);
+}

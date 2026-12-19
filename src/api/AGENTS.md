@@ -1,0 +1,155 @@
+# `src/api/` — the game, in memory
+
+`src/data/` models a level; this folder loads one. Point it at the `dump/`
+folder the builder writes or at the `r-dump.dat` archive it packs into, and it
+gives back the same object graph either way.
+
+```js
+import { load } from './src/api/index.js';
+
+const game = await load('r-dump.dat');
+
+const [key] = await game.packKeys();
+const pack = await game.pack(key);
+const round = pack.rounds[0];
+
+const simulation = game.play(round, { seed: 'run-1' });
+simulation.launch();
+
+while (!simulation.isFinished) simulation.step(1 / 60);
+
+console.log(simulation.score);
+```
+
+## The two sources
+
+| `path` points at      | `Source`          | Read strategy                                          |
+| :-------------------- | :---------------- | :----------------------------------------------------- |
+| a folder (`dump/`)    | `DirectorySource` | one `readFile` per file                                |
+| a file (`r-dump.dat`) | `ArchiveSource`   | the whole archive in memory, one `Map` lookup per file |
+
+`openSource(path)` picks one by calling `stat`. Everything above it — `Dump`,
+`Game`, the simulation — only ever sees a `Source`, so a new backing store
+(an HTTP range server, a service worker cache) is one class.
+
+A path is always POSIX and relative to the root of the dump, so
+`data/levels.json` and `assets/sprites/a.png` mean the same thing whatever the
+source is.
+
+## Files
+
+| File            | Responsibility                                                |
+| :-------------- | :------------------------------------------------------------ |
+| `source.js`     | `Source`, `DirectorySource`, `ArchiveSource`, `openSource()`. |
+| `Dump.js`       | `Dump`: the manifests, the assets and the digest.             |
+| `Simulation.js` | `Simulation`: a headless round.                               |
+| `index.js`      | `Game`, `load()`, and the public surface.                     |
+
+## `Dump` — what the builder wrote
+
+`Dump` is the file layout, and nothing else. It reads a manifest index
+(`data/<folder>.json`), which maps the key the game uses to the JSON that
+holds it, and parses an entry the first time it is asked for:
+
+```js
+await dump.index('levels'); // the whole index, cached
+await dump.keys('levels'); // …its keys, without the `_packs` noise
+await dump.entry('levels', key); // one parsed entry, cached
+await dump.sprite('Achievements/Delta Cup'); // the PNG
+```
+
+`dump.load()` reads everything at once, which is what a game wants and a script
+does not.
+
+## `Profile` — the save file
+
+`Stats.dat` is the only save the game has, and the only document that is about
+the player rather than about the game. It is also the one that may be missing:
+an installation that was never played has none, and every accessor works on a
+blank profile.
+
+```js
+const profile = await game.profile();
+
+profile.experience; // 535
+profile.ship; // 'Player Ship/Selectable Player Ships/Purple and Yellow Player Ship'
+profile.roundSets; // Map<roundSet, raw entry>
+```
+
+The rings are the interesting part: the profile does **not** store a count, it
+stores a bitmask per round in `Which Rings Found Each Round`, where bit `n` is
+the ring at position `n`. `62` is five rings, not sixty-two.
+
+## `Selectable` — what the player can pick
+
+A ship and a ball are the only things the player chooses, and neither has a
+document that says which ones exist: the rank table is the only place that
+says "at 105 experience you unlock the Smiley ball".
+
+```js
+const { ships, balls } = await game.selectables();
+
+ships.available; // the ones the player can pick
+ships.selected; // the one the profile has
+ships.starter; // the one they begin with
+```
+
+The **starter** is the trap: `Purple and Yellow Player Ship` is in no rank
+because there is nothing to earn it at. It is added to the list from the
+profile, marked `starter: true`, or the player would have nothing selected on
+a fresh save.
+
+## `Story` — the campaign, with progress
+
+`Unlock After Completing` is **a count, not an index**: the retail campaign
+opens two planets at once more than once, and the first is always open so a
+fresh save has somewhere to go.
+
+```js
+const story = await game.story('Ricochet Infinity.Quest.txt');
+
+story.current; // the first open planet that is not finished
+story.percent; // 0.22
+```
+
+## `Simulation` — the maths
+
+A `Simulation` owns the state a round has while it is being played — the balls,
+the paddle, the bricks still standing — and advances it one step at a time. It
+draws nothing and reads nothing, so it does the same thing in Node, in a
+browser and in a test.
+
+```js
+const game = Simulation.start(layout, { seed: 'run-1', lives: 3 });
+
+game.movePaddle(pointerX);
+game.launch();
+game.step(1 / 60);
+
+game.score;
+game.bricks.length;
+game.on(GAME_EVENTS.BrickDestroyed, (brick) => console.log(brick.name));
+```
+
+The numbers come from the level, not from the renderer:
+
+- a brick is the box its `Brick Position` and `Scale` describe, centred on the
+  position the file stores;
+- the ball is a circle of `PLAYFIELD.ballRadius`;
+- the paddle bounce uses the horizontal position of the hit to pick the angle,
+  which is what makes the game controllable at all;
+- a step is sub-divided so a slow frame cannot tunnel the ball through a brick.
+
+`seed` makes the whole thing reproducible: the same seed and the same inputs
+give the same run, which is what a replay and a regression test need.
+
+## Golden rules
+
+- **Nothing here parses the game's binary formats.** By the time a file reaches
+  this folder it is JSON; `src/builders/` did the decoding.
+- **`src/data/` never imports `src/api/`.** The model does not know where it
+  came from.
+- **A `Source` returns bytes and nothing else.** No caching, no parsing — that
+  is `Dump`'s job, so a new source is small.
+- **The simulation is headless.** If it needs a renderer to run, it belongs in
+  the caller.

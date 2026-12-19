@@ -1,0 +1,2154 @@
+#!/usr/bin/env node
+/**
+ * Exercises the level model in `src/data/`.
+ *
+ * `src/types/` says what a level file looks like; `src/data/` is the same
+ * object graph with behaviour, and this is what keeps the two honest. The
+ * fixture is built in memory so the check runs without an installation; the
+ * round-trip over the real game data is skipped when it is not there.
+ *
+ * @module test/game
+ */
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+import { Achievement, AchievementHistory } from '../src/data/Achievement.js';
+import { AudioNode } from '../src/data/Audio.js';
+import { Background } from '../src/data/Background.js';
+import { Brick, isBrick } from '../src/data/Brick.js';
+import { BrickStyle } from '../src/data/BrickStyle.js';
+import { DEFAULT_LEVEL, Difficulty, LEVELS } from '../src/data/Difficulty.js';
+import { Planet, Quest } from '../src/data/Quest.js';
+import { Catalog, Rating } from '../src/data/Catalog.js';
+import { LevelBuilder, ScrapBook, Selection } from '../src/data/Editor.js';
+import { Frame, Palette, SkinBorder } from '../src/data/Frame.js';
+import { Hud, overlayKind } from '../src/data/Hud.js';
+import { Mascot, Tutorial, TutorialHistory } from '../src/data/Mascot.js';
+import { Events, GAME_EVENTS } from '../src/data/Events.js';
+import { FrameSelector } from '../src/data/FrameSelector.js';
+import { Lottery } from '../src/data/Lottery.js';
+import { MusicMixer, MusicMixerData, MusicPicker } from '../src/data/Music.js';
+import { ParticleGenerator, ParticleSystem } from '../src/data/Particle.js';
+import { GameType, Progression, RoundStats, SuspendedGame } from '../src/data/Progression.js';
+import { PowerUp, PowerUpCatalogue } from '../src/data/PowerUp.js';
+import { Projectile, projectileAngle } from '../src/data/Projectile.js';
+import { Random } from '../src/data/Random.js';
+import { Scenery } from '../src/data/Scenery.js';
+import { Ship, ShipAccessory } from '../src/data/Ship.js';
+import { faceAngle, legDuration, orbitAngle, scaleOf } from '../src/data/Strategy.js';
+import { BrickLayout } from '../src/data/BrickLayout.js';
+import { LevelPack } from '../src/data/LevelPack.js';
+import { BOARD, Vector } from '../src/data/Vector.js';
+import { evaluate, evaluateNumber, formatDuration } from '../src/data/Expression.js';
+import { coerceTree } from '../src/builders/utils/coerce.js';
+import { parseReflexiveObjectText } from '../src/builders/utils/reflexive.js';
+import { ricochetToJson } from '../src/builders/utils/ricochet.js';
+import { c, glyph, printResult, printSection } from './lib/report.mjs';
+
+/** A round with two named bricks and one plug-in tree. */
+function fixture() {
+  return {
+    __class__: 'CBrickLayout',
+    'Display Name': 'Fixture',
+    Author: 'Test',
+    'Background Type': 'Environments/Test Chamber/Test Chamber',
+    Bricks: {
+      __class__: 'Array',
+      'Item Count': 3,
+      Brick: [
+        {
+          __class__: 'CBrickNormal',
+          Name: 'Wall',
+          'Brick Position': [100, 200],
+          'Style Sheet': 'Test/Wall',
+          'Scale X': 1,
+          'Scale Y': 1,
+          Rotate: 0,
+          Tint: [255, 255, 255],
+        },
+        {
+          __class__: 'CBrickPositionMarker',
+          Name: 'Goal',
+          'Brick Position': [400, 300],
+          'Style Sheet': 'Test/Marker',
+          'Scale X': 1,
+          'Scale Y': 1,
+          Rotate: 0,
+          Tint: [255, 255, 255],
+        },
+        {
+          __class__: 'CBrickCoin',
+          Name: 'Coin',
+          'Brick Position': [700, 500],
+          'Style Sheet': 'Test/Coin',
+          'Scale X': 1,
+          'Scale Y': 1,
+          Rotate: 0,
+          Tint: [255, 0, 0],
+          PlugIns: {
+            __class__: 'CBrickPlugInSequence',
+            Steps: {
+              __class__: 'Array',
+              'Item Count': 2,
+              Step: [
+                { __class__: 'CBrickPlugInWaitXSeconds', 'Time To Wait': 2 },
+                { __class__: 'CBrickPlugInDeleteSelf' },
+              ],
+            },
+          },
+        },
+      ],
+    },
+  };
+}
+
+/**
+ * Asserts the geometry helpers.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function vectorAssertions() {
+  return [
+    [
+      'a vector round-trips through the file format',
+      () => {
+        const point = new Vector(12, 34);
+        const [x, y] = point.toJSON();
+
+        if (x !== 12 || y !== 34) throw new Error('toJSON');
+        if (Vector.from([12, 34]).toString() !== '(12, 34)') throw new Error('from');
+      },
+    ],
+    [
+      'an invalid pair falls back to the origin',
+      () => {
+        if (Vector.from(undefined).toString() !== '(0, 0)') throw new Error('undefined');
+        if (Vector.from(['a', 'b']).toString() !== '(0, 0)') throw new Error('strings');
+        if (Vector.from([1, 2, 3]).toString() !== '(1, 2)') throw new Error('extra');
+      },
+    ],
+    [
+      'distance is euclidean',
+      () => {
+        const distance = new Vector(0, 0).distanceTo(new Vector(3, 4));
+        if (distance !== 5) throw new Error(String(distance));
+      },
+    ],
+    [
+      'the board is 800x600',
+      () => {
+        if (BOARD.width !== 800 || BOARD.height !== 600) throw new Error('board');
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts the brick view.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function brickAssertions() {
+  const layout = new BrickLayout(fixture());
+
+  return [
+    [
+      'a brick exposes its geometry',
+      () => {
+        const wall = layout.find('Wall');
+
+        if (wall === undefined) throw new Error('not found');
+        if (wall.position.x !== 100 || wall.position.y !== 200) throw new Error('position');
+        if (wall.style !== 'Test/Wall') throw new Error('style');
+        if (wall.tint.join() !== '255,255,255') throw new Error('tint');
+      },
+    ],
+    [
+      'a brick can be moved without losing its type',
+      () => {
+        const brick = new Brick(fixture().Bricks.Brick[0]);
+        brick.moveTo(new Vector(1, 2));
+
+        if (brick.position.toString() !== '(1, 2)') throw new Error('moveTo');
+        if (brick.type !== 'CBrickNormal') throw new Error('type');
+      },
+    ],
+    [
+      'a brick knows whether the layer places it',
+      () => {
+        const brick = new Brick({ __class__: 'CBrickNormal', 'Spawned by Brick Layer': 0 });
+        if (brick.isSpawnedByBrickLayer) throw new Error('should be skipped');
+
+        const placed = new Brick({ __class__: 'CBrickNormal' });
+        if (!placed.isSpawnedByBrickLayer) throw new Error('should be placed');
+      },
+    ],
+    [
+      'isBrick tells a brick from a plug-in',
+      () => {
+        const coin = { __class__: 'CBrickCoin', 'Brick Position': [0, 0], 'Style Sheet': 'x' };
+
+        if (!isBrick(coin)) throw new Error('coin');
+        if (isBrick({ __class__: 'CBrickPlugInSequence' })) throw new Error('plugin');
+        if (isBrick(null)) throw new Error('null');
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts the round view.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function layoutAssertions() {
+  return [
+    [
+      'a round exposes its bricks and metadata',
+      () => {
+        const layout = new BrickLayout(fixture());
+
+        if (layout.name !== 'Fixture') throw new Error('name');
+        if (layout.background !== 'Environments/Test Chamber/Test Chamber') {
+          throw new Error('background');
+        }
+        if (layout.bricks.length !== 3) throw new Error('bricks');
+      },
+    ],
+    [
+      'a brick can be found by name',
+      () => {
+        const layout = new BrickLayout(fixture());
+        const goal = layout.find('Goal');
+
+        if (goal === undefined) throw new Error('not found');
+        if (goal.position.toString() !== '(400, 300)') throw new Error('position');
+        if (layout.find('Nope') !== undefined) throw new Error('phantom');
+      },
+    ],
+    [
+      'the name index is dropped when a brick is removed',
+      () => {
+        const layout = new BrickLayout(fixture());
+        const wall = layout.find('Wall');
+
+        if (wall === undefined) throw new Error('not found');
+        layout.removeBrick(wall);
+
+        if (layout.find('Wall') !== undefined) throw new Error('stale index');
+        if (layout.bricks.length !== 2) throw new Error('not removed');
+      },
+    ],
+    [
+      'a one-brick round has no Item Count',
+      () => {
+        const layout = new BrickLayout(fixture());
+
+        while (layout.bricks.length > 1) {
+          layout.removeBrick(layout.bricks[layout.bricks.length - 1]);
+        }
+
+        if (layout.raw.Bricks['Item Count'] !== undefined) throw new Error('Item Count written');
+        if (Array.isArray(layout.raw.Bricks.Brick)) throw new Error('array written');
+      },
+    ],
+    [
+      'adding a brick keeps Item Count honest',
+      () => {
+        const layout = new BrickLayout(fixture());
+
+        layout.addBrick({
+          __class__: 'CBrickNormal',
+          'Brick Position': [0, 0],
+          'Style Sheet': 'x',
+        });
+
+        if (layout.raw.Bricks['Item Count'] !== 4) throw new Error('Item Count');
+        if (layout.bricks.length !== 4) throw new Error('length');
+      },
+    ],
+    [
+      'a round can be queried by style and by type',
+      () => {
+        const layout = new BrickLayout(fixture());
+
+        if (layout.bricksWithStyle('Test/Coin').length !== 1) throw new Error('style');
+        if (layout.bricksOfType('CBrickCoin').length !== 1) throw new Error('type');
+        if (layout.bricksNamed('Goal').length !== 1) throw new Error('name');
+      },
+    ],
+    [
+      'bricksInBox finds the bricks near a point',
+      () => {
+        const layout = new BrickLayout(fixture());
+        const near = layout.bricksInBox(new Vector(100, 200), new Vector(10, 10));
+
+        if (near.length !== 1) throw new Error(String(near.length));
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts the plug-in tree.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function pluginAssertions() {
+  return [
+    [
+      'a plug-in tree is walked in file order',
+      () => {
+        const layout = new BrickLayout(fixture());
+        const coin = layout.find('Coin');
+        const steps = [...(coin?.plugins?.walk() ?? [])].map((node) => node.type);
+
+        if (
+          steps.join() !== 'CBrickPlugInSequence,CBrickPlugInWaitXSeconds,CBrickPlugInDeleteSelf'
+        ) {
+          throw new Error(steps.join());
+        }
+      },
+    ],
+    [
+      'a wait node reports its delay',
+      () => {
+        const layout = new BrickLayout(fixture());
+        const wait = [...(layout.find('Coin')?.plugins?.walk() ?? [])].find(
+          (node) => node.type === 'CBrickPlugInWaitXSeconds',
+        );
+
+        if (wait?.waitSeconds !== 2) throw new Error(String(wait?.waitSeconds));
+        if (wait.summary !== 'CBrickPlugInWaitXSeconds (2s)') throw new Error(wait.summary);
+      },
+    ],
+    [
+      'a brick without a tree has no plug-ins',
+      () => {
+        const layout = new BrickLayout(fixture());
+
+        if (layout.find('Wall')?.plugins !== undefined) throw new Error('phantom tree');
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts the expression interpreter.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function expressionAssertions() {
+  const layout = new BrickLayout(fixture());
+  const context = { level: layout, resolve: (name) => layout.find(name) };
+
+  return [
+    [
+      'arithmetic keeps the file semantics',
+      () => {
+        const add = { __class__: 'CExpressionAdd', 'Operand A': 2, 'Operand B': 3 };
+        const divide = { __class__: 'CExpressionDivide', 'Operand A': 1, 'Operand B': 0 };
+
+        if (evaluateNumber(add, context) !== 5) throw new Error('add');
+        if (evaluateNumber(divide, context) !== 0) throw new Error('divide by zero');
+      },
+    ],
+    [
+      'modulo is the operator the documentation describes',
+      () => {
+        const modulo = { __class__: 'CExpressionModulo', 'Operand A': 7, 'Operand B': 3 };
+
+        if (evaluateNumber(modulo, context) !== 1) throw new Error('modulo');
+      },
+    ],
+    [
+      'comparisons return 0 or 1',
+      () => {
+        const less = { __class__: 'CExpressionIfLessThan', 'Operand A': 1, 'Operand B': 2 };
+
+        if (evaluateNumber(less, context) !== 1) throw new Error('less');
+      },
+    ],
+    [
+      'an unknown node evaluates to undefined',
+      () => {
+        if (evaluate({ __class__: 'CNope' }, context) !== undefined) throw new Error('unknown');
+        if (evaluateNumber({ __class__: 'CNope' }, context, 7) !== 7) throw new Error('fallback');
+      },
+    ],
+    [
+      'a ternary picks a branch',
+      () => {
+        const node = {
+          __class__: 'CExpressionIfThen',
+          Condition: { __class__: 'CExpressionIfEqualTo', 'Operand A': 1, 'Operand B': 1 },
+          'If True': 10,
+          'If False': 20,
+        };
+
+        if (evaluateNumber(node, context) !== 10) throw new Error('then');
+      },
+    ],
+    [
+      'a duration is formatted for the scoreboard',
+      () => {
+        if (formatDuration(0) !== '0:00') throw new Error(formatDuration(0));
+        if (formatDuration(65) !== '1:05') throw new Error(formatDuration(65));
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts the random generator is reproducible.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function randomAssertions() {
+  return [
+    [
+      'the same seed produces the same sequence',
+      () => {
+        const a = new Random('level-1');
+        const b = new Random('level-1');
+        const first = [a.next(), a.next(), a.next()];
+        const second = [b.next(), b.next(), b.next()];
+
+        if (first.join() !== second.join()) throw new Error('diverged');
+        if (new Set(first).size === 1) throw new Error('not random');
+      },
+    ],
+    [
+      'different seeds diverge',
+      () => {
+        if (new Random('a').next() === new Random('b').next()) throw new Error('collision');
+      },
+    ],
+    [
+      'next stays in [0, 1)',
+      () => {
+        const random = new Random('x');
+
+        for (let index = 0; index < 1000; index += 1) {
+          const value = random.next();
+          if (value < 0 || value >= 1) throw new Error(String(value));
+        }
+      },
+    ],
+    [
+      'integer respects both bounds',
+      () => {
+        const random = new Random('dice');
+        const seen = new Set();
+
+        for (let index = 0; index < 600; index += 1) seen.add(random.integer(1, 6));
+
+        if (seen.size !== 6) throw new Error([...seen].sort().join());
+      },
+    ],
+    [
+      'weighted follows the weight',
+      () => {
+        const random = new Random('weighted');
+        const counts = new Map([
+          ['a', 0],
+          ['b', 0],
+        ]);
+
+        for (let index = 0; index < 4000; index += 1) {
+          const pick = random.weighted(['a', 'b'], (item) => (item === 'a' ? 3 : 1));
+          counts.set(pick, counts.get(pick) + 1);
+        }
+
+        const ratio = counts.get('a') / counts.get('b');
+        if (ratio < 2.5 || ratio > 3.5) throw new Error(`ratio ${ratio.toFixed(2)}`);
+      },
+    ],
+    [
+      'a zero weight is never drawn',
+      () => {
+        const random = new Random('zero');
+
+        for (let index = 0; index < 100; index += 1) {
+          if (random.weighted(['a', 'b'], (item) => (item === 'a' ? 0 : 1)) !== 'b') {
+            throw new Error('drew a zero weight');
+          }
+        }
+      },
+    ],
+    [
+      'shuffle keeps every element',
+      () => {
+        const random = new Random('shuffle');
+        const shuffled = random.shuffle([1, 2, 3, 4, 5]);
+
+        if (shuffled.slice().sort().join() !== '1,2,3,4,5') throw new Error(shuffled.join());
+      },
+    ],
+  ];
+}
+
+/**
+ * Builds the power-ups the dump would hand over.
+ *
+ * The catalogue is read from the game, so the fixture only has to look like
+ * the documents the builder writes — not like the retail data.
+ *
+ * @returns {PowerUpCatalogue} The catalogue.
+ */
+function catalogue() {
+  return PowerUpCatalogue.from(
+    new Map([
+      [
+        'Spark Ball.PowerUp',
+        {
+          __class__: 'CPowerUpAddPlugInToBall',
+          Name: 'Spark Ball',
+          'Occurrence Frequency Weighting': 3,
+          'Is A Level Breaker': 1,
+          'Collection Score': 200,
+          'Plug-In to add to balls': { __class__: 'CBallPlugInSpark' },
+        },
+      ],
+      [
+        'Magnet.PowerUp',
+        {
+          __class__: 'CPowerUpBallCatcher',
+          Name: 'Magnet',
+          'Occurrence Frequency Weighting': 14,
+          'Is A Level Breaker': 0,
+        },
+      ],
+      [
+        'Blaster.PowerUp',
+        {
+          __class: 'CPowerUpAddAccessoryToShip',
+          Name: 'Blaster',
+          'Occurrence Frequency Weighting': 10,
+          'Ship Accessory': {
+            __class__: 'CAccessoryGunLaser',
+            'Min Time Between Shots': 0.2,
+            'Maximum Number Of Guns': 10,
+            'Shot Sound': 'Test Shot',
+            'Shot Type': { __class__: 'CShotGunLaser', 'Shot Speed': 500, 'Shots Hit Ball': 0 },
+          },
+        },
+      ],
+      [
+        'Plain Ball.PowerUp',
+        {
+          __class__: 'CPowerUpNormalBall',
+          Name: 'Plain Ball',
+          'Occurrence Frequency Weighting': 14,
+        },
+      ],
+      [
+        '!None.PowerUp',
+        {
+          __class__: 'CPowerUpBase',
+          Name: '!Use Test Defaults',
+          'Occurrence Frequency Weighting': 0,
+        },
+      ],
+    ]),
+  );
+}
+
+/**
+ * Asserts the power-up reader and its draw.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function powerUpAssertions() {
+  const all = catalogue();
+
+  return [
+    [
+      'a power-up is read from its document',
+      () => {
+        const spark = all.get('Spark Ball');
+
+        if (spark === undefined) throw new Error('not found');
+        if (spark.kind !== 'ball') throw new Error(spark.kind);
+        if (spark.weight !== 3) throw new Error(String(spark.weight));
+        if (!spark.breaks) throw new Error('breaks');
+        if (spark.score !== 200) throw new Error('score');
+        if (spark.plugin?.__class__ !== 'CBallPlugInSpark') throw new Error('plugin');
+      },
+    ],
+    [
+      'the kind is derived from the class',
+      () => {
+        if (all.get('Magnet')?.kind !== 'paddle') throw new Error('paddle');
+        if (all.get('Blaster')?.kind !== 'ship') throw new Error('ship');
+        if (all.get('Plain Ball')?.kind !== 'reset') throw new Error('reset');
+        if (all.get('!Use Test Defaults')?.kind !== 'none') throw new Error('none');
+      },
+    ],
+    [
+      'a weapon exposes the shot it fires',
+      () => {
+        const gun = all.get('Blaster');
+        const shot = gun?.accessory;
+
+        if (shot === undefined) throw new Error('no accessory');
+        if (shot.__class__ !== 'CAccessoryGunLaser') throw new Error('accessory');
+        if (gun?.shot?.__class__ !== 'CShotGunLaser') throw new Error('shot');
+      },
+    ],
+    [
+      'the sentinel is never a candidate',
+      () => {
+        if (all.candidates().some((candidate) => candidate.kind === 'none')) {
+          throw new Error('kept the sentinel');
+        }
+      },
+    ],
+    [
+      'disallowing a level breaker removes it from the pool',
+      () => {
+        const allowed = all.candidates({ allowLevelBreakers: false });
+
+        if (allowed.some((candidate) => candidate.breaks)) throw new Error('kept a level breaker');
+        if (allowed.length === 0) throw new Error('removed everything');
+      },
+    ],
+    [
+      'the round-wide disallowed list wins',
+      () => {
+        const allowed = all.candidates({ disallowed: ['Magnet'] });
+
+        if (allowed.some((candidate) => candidate.name === 'Magnet')) {
+          throw new Error('kept Magnet');
+        }
+      },
+    ],
+    [
+      'a draw returns a candidate',
+      () => {
+        const random = new Random('draw');
+        const allowed = new Set(all.candidates().map((candidate) => candidate.name));
+
+        for (let index = 0; index < 200; index += 1) {
+          if (!allowed.has(all.draw(random).name)) throw new Error('drew a stranger');
+        }
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts the lottery tables.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function lotteryAssertions() {
+  const raw = {
+    __class__: 'CBrickLayout',
+    DynamicProperties: {
+      'Lottery Lists': {
+        __class__: 'CLotteryLists',
+        'Lottery Lists List': {
+          __class__: 'Array',
+          'Lottery Lists': [
+            {
+              __class__: 'CLotteryList',
+              'Group Name': 'LotteryTest',
+              'Powerup Indexes List': {
+                __class__: 'Array',
+                Powerup: ['Spark Ball', 'Bounce Ball'],
+              },
+            },
+          ],
+        },
+      },
+    },
+  };
+
+  return [
+    [
+      'a round reads its lottery tables',
+      () => {
+        const lottery = Lottery.fromLayout(new BrickLayout(raw));
+
+        if (!lottery.has('LotteryTest')) throw new Error('missing group');
+        if (lottery.pool('LotteryTest').join() !== 'Spark Ball,Bounce Ball') {
+          throw new Error('pool');
+        }
+      },
+    ],
+    [
+      'a draw comes from the pool',
+      () => {
+        const lottery = Lottery.fromLayout(new BrickLayout(raw));
+        const random = new Random('lottery');
+
+        for (let index = 0; index < 50; index += 1) {
+          const prize = lottery.draw('LotteryTest', random);
+          if (!['Spark Ball', 'Bounce Ball'].includes(prize)) throw new Error(prize);
+        }
+      },
+    ],
+    [
+      'an unknown group falls back to the catalogue',
+      () => {
+        const lottery = new Lottery(new Map(), catalogue());
+        const prize = lottery.draw('Nope', new Random('fallback'));
+
+        if (catalogue().get(prize) === undefined) throw new Error(String(prize));
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts the ship and its accessories.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function shipAssertions() {
+  return [
+    [
+      'a ship reads its sheet',
+      () => {
+        const ship = Ship.from({
+          'Ship Sequence': 'Player Ship/Test Rig',
+          'Ship Has Larger Engines': 1,
+          'Ship Specialty Power-Ups': { 'Ship Specialty Power-Up': ['Blaster', 'Freeze'] },
+          'Ship Specialty Description': 'Test Bumper',
+        });
+
+        if (ship.sequence !== 'Player Ship/Test Rig') throw new Error('sequence');
+        if (!ship.hasLargerEngines) throw new Error('engines');
+        if (ship.specialties.join() !== 'Blaster,Freeze') throw new Error('specialties');
+        if (ship.description !== 'Test Bumper') throw new Error('description');
+      },
+    ],
+    [
+      'mounting stacks and unmounting pops',
+      () => {
+        const ship = new Ship();
+        const gun = { __class__: 'CAccessoryGunBasicDual' };
+        const big = { __class__: 'CAccessoryBigGun' };
+
+        ship.mount(gun);
+        ship.mount(big);
+
+        if (ship.weapon?.type !== 'CAccessoryBigGun') throw new Error('mount');
+        if (ship.dismount()?.type !== 'CAccessoryBigGun') throw new Error('dismount');
+        if (ship.weapon?.type !== 'CAccessoryGunBasicDual') throw new Error('stack');
+      },
+    ],
+    [
+      'a power-up can be mounted directly',
+      () => {
+        const ship = new Ship();
+        const gun = catalogue().get('Blaster');
+
+        if (ship.mount(gun)?.type !== 'CAccessoryGunLaser') throw new Error('mount');
+      },
+    ],
+    [
+      'an unknown accessory is ignored',
+      () => {
+        const ship = new Ship();
+
+        if (ship.mount(undefined) !== undefined) throw new Error('mounted a stranger');
+        if (ship.weapon !== undefined) throw new Error('weapon');
+      },
+    ],
+    [
+      'the accessory exposes what it fires',
+      () => {
+        const accessory = ShipAccessory.from({
+          __class__: 'CAccessoryGunLaser',
+          'Min Time Between Shots': 0.2,
+          'Maximum Number Of Guns': 10,
+          'Shot Type': { __class__: 'CShotGunLaser', 'Shot Speed': 500 },
+        });
+
+        if (accessory?.cooldown !== 0.2) throw new Error('cooldown');
+        if (accessory?.max !== 10) throw new Error('max');
+        if (accessory?.shot?.type !== 'CShotGunLaser') throw new Error('shot');
+        if (accessory?.shot?.speed !== 500) throw new Error('speed');
+      },
+    ],
+    [
+      'a projectile reads its node',
+      () => {
+        const shot = Projectile.from({ __class__: 'CShotBasic', 'Shot Speed': 400 });
+
+        if (shot?.type !== 'CShotBasic') throw new Error('type');
+        if (shot?.speed !== 400) throw new Error('speed');
+        if (Projectile.from(undefined) !== undefined) throw new Error('undefined');
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts the frame selectors and the movement strategies.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function animationAssertions() {
+  return [
+    [
+      'a still frame never moves',
+      () => {
+        const selector = FrameSelector.from({ __class__: 'CStillFrameSelector', Frame: 4 });
+
+        if (selector.frameAt(0) !== 4) throw new Error('frame 0');
+        if (selector.frameAt(99) !== 4) throw new Error('frame 99');
+      },
+    ],
+    [
+      'a loop wraps around',
+      () => {
+        const selector = FrameSelector.from({
+          __class__: 'CLoopFrameSelector',
+          Image: 'x',
+          Speed: 2,
+          'Start Frame': 0,
+        });
+
+        if (selector.frameAt(0, { frames: 4 }) !== 0) throw new Error('0');
+        if (selector.frameAt(0.5, { frames: 4 }) !== 1) throw new Error('1');
+        if (selector.frameAt(2, { frames: 4 }) !== 0) throw new Error('wrap');
+      },
+    ],
+    [
+      'a ping-pong bounces off the last frame',
+      () => {
+        const selector = FrameSelector.from({
+          __class__: 'CPingPongFrameSelector',
+          Image: 'x',
+          Speed: 1,
+        });
+
+        const frames = [0, 0.5, 1, 1.5, 2].map((time) => selector.frameAt(time, { frames: 4 }));
+
+        if (frames.join() !== '0,0,1,1,2') throw new Error(frames.join());
+      },
+    ],
+    [
+      'an orbit turns at the speed it was given',
+      () => {
+        const perRotation = { __class__: 'CSecondsPerRotationOrbitSpeed', Speed: 2 };
+
+        if (orbitAngle(perRotation, 1) !== 180) throw new Error(String(orbitAngle(perRotation, 1)));
+        if (orbitAngle(undefined, 1) !== 0) throw new Error('unknown');
+      },
+    ],
+    [
+      'a leg lasts as long as the strategy says',
+      () => {
+        if (
+          legDuration({ __class__: 'CPixelsPerSecondMoveBetweenPointsSpeed', speed: 10 }, 100) !==
+          10
+        ) {
+          throw new Error('pixels');
+        }
+
+        if (legDuration({ __class: 'CSecondsPerLegMoveBetweenPointsSpeed', Speed: 3 }, 100) !== 3) {
+          throw new Error('seconds');
+        }
+
+        if (legDuration(undefined, 100) !== 0) throw new Error('unknown');
+      },
+    ],
+    [
+      'a scale strategy reads its node',
+      () => {
+        if (scaleOf({ __class__: 'CScaleTypeProportionate', by: 2 }) !== 2) throw new Error('by');
+        if (scaleOf(undefined, { current: 3 }) !== 3) throw new Error('current');
+      },
+    ],
+    [
+      'a face angle points at the target',
+      () => {
+        const right = faceAngle(
+          { __class__: 'CFaceAngleTowardsPosition', Position: [100, 0] },
+          { origin: { x: 0, y: 0 } },
+        );
+
+        if (Math.round(right) !== 90) throw new Error(String(right));
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts the scenery and the event bus.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function sceneryAssertions() {
+  return [
+    [
+      'a group is flattened into draw order',
+      () => {
+        const scenery = Scenery.from({
+          __class__: 'CDecorationSet',
+          Size: [1000, 800],
+          Decorations: {
+            __class__: 'Array',
+            Decoration: [
+              { __class__: 'CDecorationShape' },
+              {
+                __class__: 'CDecorationGroup',
+                'Decoration Group': {
+                  __class__: 'Array',
+                  'Grouped Decoration': [{ __class__: 'CDecal' }, { __class__: 'CDecal' }],
+                },
+              },
+            ],
+          },
+        });
+
+        if (scenery.shapes.length !== 1) throw new Error('shapes');
+        if (scenery.decals.length !== 2) throw new Error('decals');
+        if (scenery.size.toString() !== '(1000, 800)') throw new Error('size');
+        if (scenery.isEmpty) throw new Error('empty');
+      },
+    ],
+    [
+      'an empty set is empty',
+      () => {
+        if (!Scenery.from(undefined).isEmpty) throw new Error('undefined');
+        if (!Scenery.from('').isEmpty) throw new Error('string');
+      },
+    ],
+    [
+      'a listener receives the event it asked for',
+      () => {
+        const events = new Events();
+        const seen = [];
+
+        events.on('hit', (value) => seen.push(value));
+        events.emit('hit', 1);
+        events.emit('miss', 2);
+        events.emit('hit', 3);
+
+        if (seen.join() !== '1,3') throw new Error(seen.join());
+      },
+    ],
+    [
+      'a listener can be removed',
+      () => {
+        const events = new Events();
+        let count = 0;
+        const off = events.on('x', () => (count += 1));
+
+        events.emit('x');
+        off();
+        events.emit('x');
+
+        if (count !== 1) throw new Error(String(count));
+      },
+    ],
+    [
+      'once fires a single time',
+      () => {
+        const events = new Events();
+        let count = 0;
+
+        events.once('x', () => (count += 1));
+        events.emit('x');
+        events.emit('x');
+
+        if (count !== 1) throw new Error(String(count));
+      },
+    ],
+    [
+      'the history can be replayed',
+      () => {
+        const events = new Events();
+
+        events.emit(GAME_EVENTS.RoundStarted);
+        events.emit(GAME_EVENTS.BrickDestroyed, { name: 'Wall' });
+
+        const history = events.drain();
+        if (history.length !== 2) throw new Error(String(history.length));
+
+        const replay = new Events();
+        let destroyed = 0;
+
+        replay.on(GAME_EVENTS.BrickDestroyed, () => (destroyed += 1));
+        replay.replay(history);
+
+        if (destroyed !== 1) throw new Error(String(destroyed));
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts the particle generators.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function particleAssertions() {
+  const pgen = {
+    __class__: 'CParticleGeneratorInfo',
+    Particles: 4,
+    Velocity: 85,
+    'Cone Angle': Math.PI / 2,
+    'Fraction Of Life Spent Fading Out': 0.5,
+    'Particle Types': {
+      __class__: 'Array',
+      'Array Item': [
+        { __class__: 'CParticleType', 'Particle Type': 'Effects/Sparks/One', Weight: 10 },
+        { __class__: 'CParticleType', 'Particle Type': '!None', Weight: 10 },
+      ],
+    },
+  };
+
+  return [
+    [
+      'a generator reads its file',
+      () => {
+        const generator = ParticleGenerator.from(pgen, 'sparks');
+
+        if (generator.count !== 4) throw new Error('count');
+        if (generator.velocity !== 85) throw new Error('velocity');
+        if (generator.fade !== 0.5) throw new Error('fade');
+        if (generator.types.length !== 1) throw new Error('types');
+      },
+    ],
+    [
+      'the !None padding is dropped',
+      () => {
+        const generator = ParticleGenerator.from(pgen);
+
+        if (generator.types.some((type) => type.image === '!None')) throw new Error('kept !None');
+      },
+    ],
+    [
+      'a burst spawns one particle per count',
+      () => {
+        const particles = ParticleGenerator.from(pgen).spawn(new Random('spark'));
+
+        if (particles.length !== 4) throw new Error(String(particles.length));
+        if (particles[0].image !== 'Effects/Sparks/One') throw new Error('image');
+      },
+    ],
+    [
+      'a generator without a sprite is empty',
+      () => {
+        if (!ParticleGenerator.from({ Particles: 4 }).isEmpty) throw new Error('no types');
+        if (
+          !ParticleGenerator.from({ Particles: 0, 'Particle Types': pgen['Particle Types'] })
+            .isEmpty
+        ) {
+          throw new Error('no count');
+        }
+      },
+    ],
+    [
+      'the system looks a generator up by name',
+      () => {
+        const system = new ParticleSystem([ParticleGenerator.from(pgen, 'sparks')]);
+
+        if (system.size !== 1) throw new Error('size');
+        if (system.spawn('sparks', new Random('x')).length !== 4) throw new Error('spawn');
+        if (system.spawn('nope', new Random('x')).length !== 0) throw new Error('unknown');
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts the music picker and its cross-fade.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function musicAssertions() {
+  return [
+    [
+      'a picker reads its node',
+      () => {
+        const choose = MusicPicker.from({
+          __class__: 'CMusicPickerChooseMusic',
+          'Music To Play': 'Test/Theme.ogg',
+        });
+
+        if (choose.mode !== 'choose') throw new Error('mode');
+        if (choose.resolve() !== 'Test/Theme.ogg') throw new Error('track');
+        if (MusicPicker.from({ __class__: 'CMusicPickerNoMusic' }).mode !== 'none') {
+          throw new Error('none');
+        }
+      },
+    ],
+    [
+      'silence wins over the fallback',
+      () => {
+        const silent = MusicPicker.from({ __class__: 'CMusicPickerNoMusic' });
+
+        if (silent.resolve('x.ogg') !== undefined) throw new Error('silent');
+        if (silent.isSilent !== true) throw new Error('isSilent');
+      },
+    ],
+    [
+      'the default picker uses the fallback',
+      () => {
+        const picker = MusicPicker.from({ __class__: 'CMusicPickerDefault' });
+
+        if (picker.resolve('quest.ogg') !== 'quest.ogg') throw new Error('fallback');
+      },
+    ],
+    [
+      'a cross-fade moves the two volumes',
+      () => {
+        const mixer = new MusicMixer({ duration: 2 });
+
+        mixer.play('a.ogg');
+        mixer.update(2);
+        mixer.play('b.ogg');
+
+        if (mixer.outgoingVolume !== 1) throw new Error('start');
+
+        mixer.update(1);
+        if (Math.abs(mixer.outgoingVolume - 0.5) > 1e-9) throw new Error('middle out');
+        if (Math.abs(mixer.incomingVolume - 0.5) > 1e-9) throw new Error('middle in');
+
+        mixer.update(1);
+        if (mixer.current !== 'b.ogg') throw new Error('end');
+        if (mixer.isCrossfading) throw new Error('still fading');
+      },
+    ],
+    [
+      'a mixer never repeats the track it is playing',
+      () => {
+        const data = new MusicMixerData(['a', 'b', 'c']);
+        const random = new Random('mix');
+
+        for (let index = 0; index < 50; index += 1) {
+          const track = data.next(random);
+          const next = data.next(random);
+          if (track === next) throw new Error('repeated');
+        }
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts the rank table and the round counters.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function progressionAssertions() {
+  const ranks = {
+    __class__: 'CRanks',
+    Ranks: {
+      __class__: 'Array',
+      Rank: [
+        { Name: 'Trainee', 'Experience Points': 0, 'Ship Style Sheet To Unlock': '!None' },
+        {
+          Name: 'Cadet',
+          'Experience Points': 6,
+          'Ship Style Sheet To Unlock': 'Player Ship/Test Craft',
+          'Ball To Unlock': '!None',
+        },
+        { Name: 'Ace', 'Experience Points': 20, 'Ball To Unlock': 'Ball/Test Ball' },
+      ],
+    },
+  };
+
+  const stats = { Players: { Player: { 'Experience Points': 10 } } };
+
+  return [
+    [
+      'the rank table is read and sorted',
+      () => {
+        const progress = Progression.from(stats, ranks);
+
+        if (progress.ranks.length !== 3) throw new Error('length');
+        if (progress.ranks[0].name !== 'Trainee') throw new Error('order');
+        if (progress.experience !== 10) throw new Error('experience');
+      },
+    ],
+    [
+      'the current rank is the highest one reached',
+      () => {
+        const progress = Progression.from(stats, ranks);
+
+        if (progress.rankFor()?.name !== 'Cadet') throw new Error(progress.rankFor()?.name);
+        if (progress.rankFor(0)?.name !== 'Trainee') throw new Error('zero');
+        if (progress.rankFor(999)?.name !== 'Ace') throw new Error('max');
+      },
+    ],
+    [
+      'the next rank reports the distance',
+      () => {
+        const progress = Progression.from(stats, ranks);
+        const next = progress.nextRank();
+
+        if (next?.rank.name !== 'Ace') throw new Error('rank');
+        if (next.remaining !== 10) throw new Error(String(next.remaining));
+        if (progress.nextRank(999) !== undefined) throw new Error('past the end');
+      },
+    ],
+    [
+      '!None is not an unlock',
+      () => {
+        const progress = Progression.from(stats, ranks);
+        const unlocks = progress.unlocked(999);
+
+        if (unlocks.ships.join() !== 'Player Ship/Test Craft')
+          throw new Error(unlocks.ships.join());
+        if (unlocks.balls.join() !== 'Ball/Test Ball') throw new Error(unlocks.balls.join());
+      },
+    ],
+    [
+      'progress towards the next rank is a fraction',
+      () => {
+        const progress = Progression.from(stats, ranks);
+
+        if (Math.abs(progress.progress - 2 / 7) > 1e-9) throw new Error(String(progress.progress));
+      },
+    ],
+    [
+      'the round counters serialise the way CWinStats stores them',
+      () => {
+        const round = new RoundStats();
+
+        round.bricksDestroyed = 12;
+        round.ringsFound = 3;
+        round.totalRings = 5;
+        round.ballsRemaining = 1;
+
+        const json = round.toJSON();
+
+        if (json.BricksDestroyed !== '12') throw new Error('bricks');
+        if (json.RingPercent !== '60') throw new Error(json.RingPercent);
+        if (!round.isCleared) throw new Error('cleared');
+        if (Math.abs(round.ringPercent - 0.6) > 1e-9) throw new Error('percent');
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts the audio graph.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function audioAssertions() {
+  return [
+    [
+      'a sound resolves to itself',
+      () => {
+        const clip = AudioNode.from({ __class__: 'CAudioSound', Sound: 'a.wav' }).resolve(
+          new Random('a'),
+        );
+
+        if (clip?.sound !== 'a.wav') throw new Error('sound');
+        if (clip.volume !== 1 || clip.frequency !== 1) throw new Error('neutral');
+      },
+    ],
+    [
+      '!None is silence',
+      () => {
+        const node = AudioNode.from({ __class__: 'CAudioSound', Sound: '!None.wav' });
+
+        if (node.resolve(new Random('a')) !== undefined) throw new Error('not silent');
+      },
+    ],
+    [
+      'volume and frequency compose',
+      () => {
+        const node = AudioNode.from({
+          __class__: 'CAudioAdjustVolume',
+          Volume: 0.5,
+          Audio: { __class__: 'CAudioSound', Sound: 'a.wav' },
+        });
+
+        const clip = node.resolve(new Random('a'));
+
+        if (clip.volume !== 0.5) throw new Error(String(clip.volume));
+        if (clip.frequency !== 1) throw new Error('frequency');
+      },
+    ],
+    [
+      'a set picks one of its children',
+      () => {
+        const node = AudioNode.from({
+          __class__: 'CAudioRandomFromSet',
+          Audio: [
+            { __class__: 'CAudioSound', Sound: 'a.wav' },
+            { __class__: 'CAudioSound', Sound: 'b.wav' },
+          ],
+        });
+
+        const random = new Random('set');
+        const seen = new Set();
+
+        for (let index = 0; index < 40; index += 1) seen.add(node.resolve(random).sound);
+
+        if (seen.size !== 2) throw new Error([...seen].join());
+      },
+    ],
+    [
+      'an unknown node is silent',
+      () => {
+        if (AudioNode.from({ __class__: 'CNope' }).resolve(new Random('a')) !== undefined) {
+          throw new Error('not silent');
+        }
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts the background reader.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function backgroundAssertions() {
+  const raw = {
+    __class__: 'CBackgroundDefinition',
+    'Draw Shadows': 1,
+    'Shadow Offset': [10, 20],
+    'Show Scoreboard': 0,
+    'Background Image': 'Environments/Test Chamber/Backdrop',
+    'Sprite Generators': {
+      __class__: 'Array',
+      'Array Item': [
+        {
+          Type: { CRandomDebrisAI: { Sequence: 'Debris', 'Min Speed': 100, 'Max Speed': 200 } },
+          Count: 2,
+          Layer: 'Background Sprites',
+        },
+      ],
+    },
+  };
+
+  return [
+    [
+      'a background reads its flags',
+      () => {
+        const background = Background.from(raw);
+
+        if (!background.drawsShadows) throw new Error('shadows');
+        if (background.showsScoreboard) throw new Error('scoreboard');
+        if (background.shadowOffset.x !== 10) throw new Error('offset');
+      },
+    ],
+    [
+      'a layer resolves to its image',
+      () => {
+        const background = Background.from(raw);
+
+        if (background.layer('Background') !== 'Environments/Test Chamber/Backdrop') {
+          throw new Error(String(background.layer('Background')));
+        }
+        if (background.layer('Midground') !== undefined) throw new Error('midground');
+      },
+    ],
+    [
+      'a spawn returns one entry per sprite',
+      () => {
+        const sprites = Background.from(raw).spawn(new Random('bg'));
+
+        if (sprites.length !== 2) throw new Error(String(sprites.length));
+        if (sprites[0].sequence !== 'Debris') throw new Error('sequence');
+        if (sprites[0].speed < 100 || sprites[0].speed > 200) throw new Error('speed');
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts the HUD reader.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function hudAssertions() {
+  return [
+    [
+      'a layout is flattened into its overlays',
+      () => {
+        const hud = Hud.from({
+          Overlays: [
+            { __class__: 'CFrameOverlayTextOverlay', Name: 'Score', Text: '0' },
+            { __class__: 'CFrameOverlayFrameOverlay', Name: 'Frame' },
+          ],
+        });
+
+        if (hud.overlays.length !== 2) throw new Error(String(hud.overlays.length));
+        if (hud.overlaysOf('text').length !== 1) throw new Error('text');
+        if (hud.find('Frame')?.kind !== 'frame') throw new Error('find');
+        if (hud.isEmpty) throw new Error('empty');
+      },
+    ],
+    [
+      'an empty layout has no overlay',
+      () => {
+        if (!Hud.from(undefined).isEmpty) throw new Error('undefined');
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts the mascot and the tutorial pages.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function mascotAssertions() {
+  return [
+    [
+      'a clip is played by name',
+      () => {
+        const mascot = Mascot.from([
+          { __class__: 'CMascotAnimationSimple', Name: 'Happy' },
+          { __class__: 'CMascotAnimationIdle', Name: 'Idle' },
+        ]);
+
+        if (mascot.size !== 2) throw new Error(String(mascot.size));
+        if (mascot.play('Happy')?.name !== 'Happy') throw new Error('play');
+        if (mascot.get('Idle')?.loops !== true) throw new Error('idle loops');
+        if (mascot.play('Nope') !== undefined) throw new Error('unknown');
+      },
+    ],
+    [
+      'a tutorial page reads its fields',
+      () => {
+        const tutorial = Tutorial.from({
+          __class__: 'CTutorial',
+          'Title Text': 'A Test Page',
+          Text: 'Move the ball.',
+          Art: 'Bricks/Test/Art',
+        });
+
+        if (tutorial.title !== 'A Test Page') throw new Error('title');
+        if (tutorial.art !== 'Bricks/Test/Art') throw new Error('art');
+      },
+    ],
+    [
+      'a page is shown once',
+      () => {
+        const history = new TutorialHistory();
+
+        if (!history.mark('a')) throw new Error('first');
+        if (history.mark('a')) throw new Error('second');
+        if (!history.has('a')) throw new Error('has');
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts the achievements.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function achievementAssertions() {
+  const raw = {
+    __class__: 'CAchievement',
+    'Display Name': 'Test Achievement',
+    Description: 'A fixture, not a real achievement.',
+    'Is Clickable When Earned': 0,
+    'Earned Image': 'Achievements/Test Achievement',
+    'Un-Earned Image': 'Achievements/Large Locked',
+    '360 Achievement ID': 11,
+  };
+
+  return [
+    [
+      'an achievement reads its file',
+      () => {
+        const achievement = Achievement.from(raw, 'Test Achievement');
+
+        if (achievement.name !== 'Test Achievement') throw new Error('name');
+        if (achievement.platformId !== 11) throw new Error('id');
+        if (achievement.isClickable) throw new Error('clickable');
+        if (!achievement.lockedImage.endsWith('Large Locked')) throw new Error('image');
+      },
+    ],
+    [
+      'the history tracks what was earned',
+      () => {
+        const history = new AchievementHistory();
+        const achievement = Achievement.from(raw, 'Test Achievement');
+
+        if (achievement.isEarned(history.earned)) throw new Error('earned early');
+        if (!history.earn(achievement)) throw new Error('earn');
+        if (history.earn(achievement)) throw new Error('earned twice');
+        if (!achievement.isEarned(history.earned)) throw new Error('not earned');
+        if (history.count([achievement]) !== 1) throw new Error('count');
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts the catalog and the game types.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function catalogAssertions() {
+  const catalog = Catalog.from({
+    header: { Success: '1' },
+    entries: [
+      { name: 'Alpha Pack', author: 'Ada', rounds: 20, rating: 4, downloads: 100 },
+      { name: 'Beta Pack', author: 'Bob', rounds: 10, rating: 5, downloads: 300 },
+    ],
+  });
+
+  return [
+    [
+      'the catalog is searched by name, author and description',
+      () => {
+        if (catalog.size !== 2) throw new Error('size');
+        if (catalog.search('alpha').length !== 1) throw new Error('name');
+        if (catalog.search('bob').length !== 1) throw new Error('author');
+        if (catalog.search('').length !== 2) throw new Error('all');
+      },
+    ],
+    [
+      'the catalog sorts both ways',
+      () => {
+        if (catalog.sort('downloads', 'desc')[0].name !== 'Beta Pack') throw new Error('desc');
+        if (catalog.sort('rounds')[0].name !== 'Beta Pack') throw new Error('asc');
+      },
+    ],
+    [
+      'a rating is clamped to five stars',
+      () => {
+        if (new Rating('a', 9).stars !== 5) throw new Error('clamp');
+        if (new Rating('a', -1).stars !== 0) throw new Error('negative');
+        if (new Rating('a', 3).toCSV() !== 'a,3') throw new Error('csv');
+      },
+    ],
+    [
+      'a game type and a suspended game read their nodes',
+      () => {
+        if (GameType.from({ 'Display Name': 'Arcade' }).name !== 'Arcade') throw new Error('type');
+        if (GameType.from({ 'Is Tutorial': 1 }).isTutorial !== true) throw new Error('tutorial');
+
+        const game = SuspendedGame.from({ 'Round Set Name': 'Pack', 'Starting Round Number': 7 });
+
+        if (game.round !== 7) throw new Error('round');
+        if (!game.exists) throw new Error('exists');
+        if (SuspendedGame.from(undefined).exists) throw new Error('empty');
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts the image pipeline.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function frameAssertions() {
+  return [
+    [
+      'a proxy shares the source and records the chain',
+      () => {
+        const frame = Frame.solid(64, 32, 'brick.png');
+        const moved = frame.offset(10, 20).rotate(45).opacity(0.5);
+
+        if (moved.width !== 64) throw new Error('width');
+        if (moved.source !== 'brick.png') throw new Error('source');
+        if (moved.depth !== 3) throw new Error(String(moved.depth));
+        if (moved.root !== frame) throw new Error('root');
+        if (!moved.isProxy || frame.isProxy) throw new Error('isProxy');
+      },
+    ],
+    [
+      'only the last scale changes the size',
+      () => {
+        const frame = Frame.solid(10, 10).scale(2).scale(3);
+        const size = frame.size;
+
+        if (size.width !== 60 || size.height !== 60) throw new Error(JSON.stringify(size));
+      },
+    ],
+    [
+      'the chain resolves to something a renderer can read',
+      () => {
+        const resolved = Frame.solid(8, 8, 'a.png').offset(1, 2).rotate(90).resolve();
+
+        if (resolved.chain.join() !== 'offset,rotate') throw new Error(resolved.chain.join());
+        if (resolved.source !== 'a.png') throw new Error('source');
+      },
+    ],
+    [
+      'a palette reads its colours',
+      () => {
+        const palette = Palette.from({
+          Colors: [
+            [1, 2, 3],
+            [4, 5, 6],
+          ],
+        });
+
+        if (palette.size !== 2) throw new Error(String(palette.size));
+        if (palette.at(1).join() !== '4,5,6') throw new Error('at');
+        if (Palette.from(undefined).size !== 0) throw new Error('empty');
+      },
+    ],
+    [
+      'a nine-patch has nine slices',
+      () => {
+        const border = SkinBorder.from({ Size: 8, Source: 'skin.png' });
+        const slices = border.slices(100, 50);
+
+        if (slices.length !== 9) throw new Error(String(slices.length));
+        if (slices[8].x !== 92) throw new Error(String(slices[8].x));
+        if (SkinBorder.from(undefined).slices(10, 10).length !== 0) throw new Error('empty');
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts the editor document.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function editorAssertions() {
+  /**
+   * Builds a round with three bricks.
+   *
+   * @returns {import('../src/data/BrickLayout.js').BrickLayout} The round.
+   */
+  const round = () =>
+    new BrickLayout({
+      __class__: 'CBrickLayout',
+      Bricks: {
+        __class__: 'Array',
+        'Item Count': 3,
+        Brick: [
+          { __class__: 'CBrickNormal', Name: 'Wall', 'Brick Position': [0, 0], 'Style Sheet': 'a' },
+          {
+            __class__: 'CBrickNormal',
+            Name: 'Wall',
+            'Brick Position': [10, 0],
+            'Style Sheet': 'a',
+          },
+          { __class__: 'CBrickCoin', Name: 'Coin', 'Brick Position': [20, 0], 'Style Sheet': 'b' },
+        ],
+      },
+    });
+
+  return [
+    [
+      'a selection measures its bounds',
+      () => {
+        const layout = round();
+        const selection = new Selection(layout.bricks);
+
+        if (selection.size !== 3) throw new Error('size');
+        if (selection.bounds.width !== 20) throw new Error(String(selection.bounds.width));
+        if (selection.center.x !== 10) throw new Error(String(selection.center.x));
+        if (new Selection().isEmpty !== true) throw new Error('empty');
+      },
+    ],
+    [
+      'a move can be undone and redone',
+      () => {
+        const editor = new LevelBuilder(round());
+
+        editor.selectByName('Wall');
+        if (editor.moveBy(new Vector(0, 32)) !== 2) throw new Error('moved');
+
+        if (editor.round.bricks[0].position.y !== 32) throw new Error('not moved');
+        if (editor.undo() !== 'Move') throw new Error('undo');
+        if (editor.round.bricks[0].position.y !== 0) throw new Error('not undone');
+
+        editor.redo();
+        if (editor.round.bricks[0].position.y !== 32) throw new Error('not redone');
+      },
+    ],
+    [
+      'deleting a selection can be undone',
+      () => {
+        const editor = new LevelBuilder(round());
+
+        editor.selectByStyle('a');
+        if (editor.deleteSelection() !== 2) throw new Error('deleted');
+        if (editor.round.bricks.length !== 1) throw new Error('not deleted');
+
+        editor.undo();
+        if (editor.round.bricks.length !== 3) throw new Error('not restored');
+      },
+    ],
+    [
+      'renaming the selection can be undone',
+      () => {
+        const editor = new LevelBuilder(round());
+
+        editor.selectByStyle('a');
+        editor.rename('Brick');
+
+        if (editor.round.bricks[0].name !== 'Brick') throw new Error('not renamed');
+
+        editor.undo();
+        if (editor.round.bricks[0].name !== 'Wall') throw new Error('not restored');
+      },
+    ],
+    [
+      'the undo stack is bounded',
+      () => {
+        const editor = new LevelBuilder(round());
+
+        editor.limit = 2;
+        editor.selectByName('Wall');
+
+        for (let index = 0; index < 5; index += 1) editor.moveBy(new Vector(1, 0));
+
+        if (editor.undoDepth !== 2) throw new Error(String(editor.undoDepth));
+      },
+    ],
+    [
+      'the scrapbook keeps a group',
+      () => {
+        const layout = round();
+        const book = new ScrapBook();
+
+        if (book.save('walls', layout.bricks) !== 3) throw new Error('save');
+        if (book.load('walls').length !== 3) throw new Error('load');
+        if (book.names.join() !== 'walls') throw new Error('names');
+        if (book.load('nope').length !== 0) throw new Error('missing');
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts the brick style reader.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function brickStyleAssertions() {
+  const raw = {
+    __class__: 'CBrickStyleSheetCoin',
+    Name: 'Test Coin',
+    Description: 'Worth points.',
+    Score: 250,
+    'Hit Tutorial': 'Brick Style Sheets/Test/First Coin',
+    'Collision Poly': [-10, -9, 9, -9, 9, 8, -10, 8],
+  };
+
+  return [
+    [
+      'a style reads its document',
+      () => {
+        const style = BrickStyle.from(raw, 'Test/Coin');
+
+        if (style.type !== 'CBrickStyleSheetCoin') throw new Error('type');
+        if (style.name !== 'Test Coin') throw new Error('name');
+        if (style.score !== 250) throw new Error('score');
+        if (style.isNone) throw new Error('isNone');
+        if (style.tutorial === '') throw new Error('tutorial');
+      },
+    ],
+    [
+      'the collision polygon is paired up',
+      () => {
+        const points = BrickStyle.from(raw).collision;
+
+        if (points.length !== 4) throw new Error(String(points.length));
+        if (points[0].join() !== '-10,-9') throw new Error(points[0].join());
+      },
+    ],
+    [
+      'the empty style says so',
+      () => {
+        if (!BrickStyle.from({ Name: '!None' }, '!None').isNone) throw new Error('isNone');
+        if (!BrickStyle.from(undefined).isNone) throw new Error('undefined');
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts the difficulty table.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function difficultyAssertions() {
+  return [
+    [
+      'the table has the five settings, easiest first',
+      () => {
+        if (LEVELS.length !== 5) throw new Error(String(LEVELS.length));
+        if (LEVELS[0].name !== 'Kids') throw new Error(LEVELS[0].name);
+        if (LEVELS[4].name !== 'Insane') throw new Error(LEVELS[4].name);
+      },
+    ],
+    [
+      'only the top three pay a bonus',
+      () => {
+        const bonus = LEVELS.map((level) => level.bonus);
+
+        if (bonus.join() !== '0,0,0.1,0.2,0.3') throw new Error(bonus.join());
+      },
+    ],
+    [
+      'a setting is read by id and by name',
+      () => {
+        if (Difficulty.from(3).name !== 'Hard') throw new Error('id');
+        if (Difficulty.named('insane').name !== 'Insane') throw new Error('name');
+        if (Difficulty.from(2).name !== 'Medium') throw new Error('medium');
+      },
+    ],
+    [
+      'an unknown setting falls back instead of throwing',
+      () => {
+        if (Difficulty.from(99).name !== DEFAULT_LEVEL.name) throw new Error('id');
+        if (Difficulty.from(undefined).name !== DEFAULT_LEVEL.name) throw new Error('undefined');
+        if (Difficulty.named('nope').name !== DEFAULT_LEVEL.name) throw new Error('name');
+      },
+    ],
+    [
+      'kids and easy break the streak',
+      () => {
+        if (!Difficulty.named('Kids').breaksStreak) throw new Error('Kids');
+        if (!Difficulty.named('Easy').breaksStreak) throw new Error('Easy');
+        if (Difficulty.named('Medium').breaksStreak) throw new Error('Medium');
+        if (Difficulty.named('Insane').breaksStreak) throw new Error('Insane');
+      },
+    ],
+    [
+      'the bonus is applied to the score',
+      () => {
+        if (Difficulty.named('Insane').apply(1000) !== 1300) throw new Error('insane');
+        if (Difficulty.named('Kids').apply(1000) !== 1000) throw new Error('kids');
+        if (Difficulty.named('Medium').apply(1000) !== 1100) throw new Error('medium');
+      },
+    ],
+    [
+      'only Insane is Insane',
+      () => {
+        if (!Difficulty.named('Insane').isInsane) throw new Error('insane');
+        if (Difficulty.named('Hard').isInsane) throw new Error('hard');
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts the campaign reader.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function questAssertions() {
+  const raw = {
+    __class__: 'CQuest',
+    'Display Name': 'Test Campaign',
+    Description: 'The campaign.',
+    'Quest Image': 'Interface/Test/Quest',
+    Planets: {
+      __class__: 'Array',
+      'Item Count': 2,
+      Planet: [
+        {
+          __class__: 'CPlanetInfo',
+          'Display Name': 'Test Station',
+          'Round Set': 'Rounds/Test 1',
+          'Unlock After Completing': 0,
+          'Small Planet Image': 'Interface/Test Planet Small',
+          Environments: {
+            __class__: 'Array',
+            Environment: ['Environments/Test Chamber/Test Chamber'],
+          },
+          Difficulty: 2,
+        },
+        {
+          __class__: 'CPlanetInfo',
+          'Display Name': 'Test Planet',
+          'Round Set': 'Rounds/Test 2',
+          'Unlock After Completing': 1,
+          Difficulty: 3,
+        },
+      ],
+    },
+  };
+
+  return [
+    [
+      'a quest reads its planets',
+      () => {
+        const quest = Quest.from(raw, 'Test Campaign');
+
+        if (quest.name !== 'Test Campaign') throw new Error('name');
+        if (quest.length !== 2) throw new Error(String(quest.length));
+        if (quest.planets[1].name !== 'Test Planet') throw new Error('order');
+      },
+    ],
+    [
+      'a planet knows its round set',
+      () => {
+        const planet = Quest.from(raw).planets[0];
+
+        if (planet.roundSet !== 'Rounds/Test 1') throw new Error(planet.roundSet);
+        if (planet.difficulty !== 2) throw new Error('difficulty');
+        if (planet.unlockAfter !== 0) throw new Error('unlock');
+        if (planet.environments.join() !== 'Environments/Test Chamber/Test Chamber') {
+          throw new Error('env');
+        }
+        if (!planet.image('small').endsWith('Test Planet Small')) throw new Error('image');
+        if (planet.image('large') !== '') throw new Error('missing image');
+      },
+    ],
+    [
+      'a planet is found by round set',
+      () => {
+        const quest = Quest.from(raw);
+
+        if (quest.planetFor('Rounds/Test 2')?.name !== 'Test Planet') throw new Error('found');
+        if (quest.planetFor('Nope') !== undefined) throw new Error('phantom');
+      },
+    ],
+    [
+      'an empty quest has no planet',
+      () => {
+        if (Quest.from(undefined).length !== 0) throw new Error('undefined');
+        if (new Planet().name !== '') throw new Error('planet');
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts that nothing in the model carries a table of game data.
+ *
+ * A `POWER_UPS`-shaped object is the bug this guards against: the dump is the
+ * source of truth, so the class of a node decides what it is.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function noDataAssertions() {
+  return [
+    [
+      'a brick is recognised by its shape, not by a class list',
+      () => {
+        const brick = { __class__: 'CBrickDoFuturo', 'Brick Position': [0, 0], 'Style Sheet': 'x' };
+
+        if (!isBrick(brick)) throw new Error('a class the table never heard of is a brick');
+        if (isBrick({ __class: 'CBrickNormal' })) throw new Error('a brick needs a position');
+      },
+    ],
+    [
+      'the overlay kind comes from the class name',
+      () => {
+        const cases = [
+          ['CFrameOverlayTextOverlay', 'text'],
+          ['CFrameOverlayFrameOverlay', 'frame'],
+          ['CWidgetFrameOverlayOverlay', 'widget'],
+          ['CFrameOverlayJButtonOverlay', 'jbutton'],
+        ];
+
+        for (const [name, expected] of cases) {
+          if (overlayKind(name) !== expected) throw new Error(`${name} -> ${overlayKind(name)}`);
+        }
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts the model against the real game data, when it is available.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function retailAssertions() {
+  const file =
+    'extracted/assets/Resources/Rounds/Planets STANDARD Pack/1 Main 1 Ricochet Station.RicochetI';
+
+  return [
+    [
+      'the retail campaign loads and survives a round-trip',
+      () => {
+        if (!existsSync(file)) return;
+
+        const json = ricochetToJson(readFileSync(file), 'test');
+        const pack = new LevelPack(json);
+
+        if (pack.length === 0) throw new Error('no rounds');
+        if (pack.rounds[0].bricks.length === 0) throw new Error('no bricks');
+
+        // A brick read from the file must survive a write untouched.
+        const before = JSON.stringify(pack.toJSON());
+
+        if (JSON.stringify(json) !== before) throw new Error('round-trip changed the tree');
+      },
+    ],
+    [
+      'the retail particle generators load',
+      () => {
+        const file =
+          'extracted/assets/Resources/Effects/Particle Generators/poisonShipParticle.PGen';
+        if (!existsSync(file)) return;
+
+        const generator = ParticleGenerator.from(
+          coerceTree(parseReflexiveObjectText(readFileSync(file, 'latin1'))),
+          'poisonShipParticle',
+        );
+
+        if (generator.count !== 6) throw new Error(String(generator.count));
+        if (generator.types.length === 0) throw new Error('no types');
+        if (generator.spawn(new Random('p')).length !== 6) throw new Error('spawn');
+      },
+    ],
+    [
+      'the retail rank table loads',
+      () => {
+        const file = 'extracted/assets/Resources/Ranks/Ranks.Object.txt';
+        if (!existsSync(file)) return;
+
+        const progress = Progression.from(
+          undefined,
+          coerceTree(parseReflexiveObjectText(readFileSync(file, 'latin1'))),
+        );
+
+        if (progress.ranks.length !== 50) throw new Error(String(progress.ranks.length));
+        if (progress.rankFor(0)?.name !== 'Trainee') throw new Error('first');
+
+        const unlocks = progress.unlocked(1e9);
+        if (unlocks.ships.length === 0) throw new Error('no ship unlocked');
+        if (unlocks.balls.length === 0) throw new Error('no ball unlocked');
+      },
+    ],
+    [
+      'a round resolves its background through the dump',
+      () => {
+        if (!existsSync('dump/data/backgrounds.json')) return;
+
+        const name = 'Environments/Space/Space';
+        const raw = JSON.parse(
+          readFileSync(`dump/data/backgrounds/${name}.Background.json`, 'utf8'),
+        );
+        const background = Background.from(raw);
+
+        if (background.generators.length === 0) throw new Error('no generator');
+        if (background.spawn(new Random('bg')).length === 0) throw new Error('no sprite');
+      },
+    ],
+    [
+      'the retail power-ups are read from the dump',
+      () => {
+        const dir = 'dump/data/powerups';
+        if (!existsSync(dir)) return;
+
+        const catalogue = PowerUpCatalogue.from(
+          readdirSync(dir)
+            .filter((name) => name.endsWith('.json'))
+            .map((name) => [name, JSON.parse(readFileSync(`${dir}/${name}`, 'utf8'))]),
+        );
+
+        if (catalogue.size < 20) throw new Error(String(catalogue.size));
+
+        for (const powerUp of catalogue.all) {
+          if (powerUp.kind === 'none') continue;
+          if (powerUp.weight < 0) throw new Error(`${powerUp.name} has a negative weight`);
+
+          // Every power-up with accessory needs say what it fires.
+          if (powerUp.kind === 'ship' && powerUp.shot === undefined) {
+            throw new Error(`${powerUp.name} mounts a weapon that fires nothing`);
+          }
+        }
+      },
+    ],
+    [
+      'every round names a music picker',
+      () => {
+        if (!existsSync(file)) return;
+
+        for (const { round } of new LevelPack(ricochetToJson(readFileSync(file), 'test'))) {
+          const picker = MusicPicker.from(round.raw['Music To Play']);
+          if (!['default', 'choose', 'none'].includes(picker.mode)) {
+            throw new Error(`${round.name}: ${picker.mode}`);
+          }
+        }
+      },
+    ],
+    [
+      'every round of the campaign can be walked',
+      () => {
+        if (!existsSync(file)) return;
+
+        const pack = new LevelPack(ricochetToJson(readFileSync(file), 'test'));
+        let bricks = 0;
+
+        for (const { round } of pack) {
+          bricks += round.bricks.length;
+          void round.requiredBricks;
+        }
+
+        if (bricks === 0) throw new Error('no bricks');
+      },
+    ],
+  ];
+}
+
+/**
+ * Runs the check.
+ *
+ * @returns {Promise<{ title: string, passed: number, failed: number, elapsed: number }>}
+ *   The result of the run.
+ */
+export async function run() {
+  const started = performance.now();
+  printSection('game', 'the level model in src/data');
+
+  const assertions = [
+    ...vectorAssertions(),
+    ...brickAssertions(),
+    ...layoutAssertions(),
+    ...pluginAssertions(),
+    ...expressionAssertions(),
+    ...randomAssertions(),
+    ...powerUpAssertions(),
+    ...lotteryAssertions(),
+    ...shipAssertions(),
+    ...animationAssertions(),
+    ...sceneryAssertions(),
+    ...particleAssertions(),
+    ...musicAssertions(),
+    ...progressionAssertions(),
+    ...audioAssertions(),
+    ...backgroundAssertions(),
+    ...hudAssertions(),
+    ...mascotAssertions(),
+    ...achievementAssertions(),
+    ...catalogAssertions(),
+    ...frameAssertions(),
+    ...brickStyleAssertions(),
+    ...questAssertions(),
+    ...difficultyAssertions(),
+    ...noDataAssertions(),
+    ...editorAssertions(),
+    ...retailAssertions(),
+  ];
+
+  let passed = 0;
+  let failed = 0;
+
+  for (const [label, assertion] of assertions) {
+    try {
+      assertion();
+      passed += 1;
+    } catch (error) {
+      failed += 1;
+      console.log(`  ${c.red(glyph.fail)} ${c.red(`${label}: ${error.message}`)}`);
+    }
+  }
+
+  const elapsed = performance.now() - started;
+  printResult({ passed, failed, elapsed });
+
+  return { title: 'game', passed, failed, elapsed };
+}
+
+// Allow running this file directly (`node test/game.mjs`).
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const result = await run();
+  process.exit(result.failed > 0 ? 1 : 0);
+}

@@ -34,6 +34,7 @@ import { copyAudioAndFonts } from './json/audio.js';
 import { buildFonts } from './json/fonts.js';
 import { buildMovies } from './json/movies.js';
 import { buildMisc } from './json/misc.js';
+import { buildProfile } from './json/profile.js';
 import { buildScc } from './json/scc.js';
 import { createDocumentBuilders } from './json/documents.js';
 import { writeManifestIndex, writeManifestTree } from './utils/tree.js';
@@ -116,6 +117,13 @@ const BUILDERS = [
   },
   { name: 'movies', aliases: ['videos'], dir: 'movies', run: buildMovies, extension: '.swf' },
   { name: 'misc', aliases: ['credits'], dir: 'misc', run: buildMisc, extension: '.txt' },
+  {
+    name: 'profile',
+    aliases: ['stats', 'save'],
+    dir: 'profile',
+    run: buildProfile,
+    extension: '.dat',
+  },
   { name: 'scc', aliases: ['source-control'], dir: 'scc', run: buildScc, extension: '.scc' },
   ...createDocumentBuilders(),
 ];

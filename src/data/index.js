@@ -1,0 +1,92 @@
+/**
+ * A working model of a Ricochet Infinity level.
+ *
+ * `src/types/` describes the files; this package is the same object graph with
+ * behaviour, so a level can be read, walked and edited without a copy of the
+ * game:
+ *
+ * ```js
+ * import { readFileSync } from 'node:fs';
+ * import { ricochetToJson } from '../builders/utils/ricochet.js';
+ * import { LevelPack } from './data/index.js';
+ *
+ * const pack = new LevelPack(ricochetToJson(readFileSync('Choices.RicochetI')));
+ *
+ * for (const { round } of pack) {
+ *   console.log(round.name, round.bricks.length);
+ * }
+ * ```
+ *
+ * Every class is a **view** over the parsed tree: mutating a brick mutates the
+ * level, and `toJSON()` hands the tree back to `jsonToRicochet()` unchanged.
+ *
+ * ## What is in here
+ *
+ * | Module            | Answers                                              |
+ * | :---------------- | :--------------------------------------------------- |
+ * | `LevelPack`       | What is in a level set?                              |
+ * | `BrickLayout`     | What is in a round, and what is happening in it?     |
+ * | `Brick`           | What is this object, where is it, what does it do?   |
+ * | `BrickPlugIn`     | What is the behaviour tree of a brick?               |
+ * | `Expression`      | What does this expression evaluate to?               |
+ * | `PowerUp`         | Which power-up does a brick drop?                    |
+ * | `Lottery`         | Which pool does a lottery brick draw from?           |
+ * | `Ship`            | What is the player flying, and what is mounted?      |
+ * | `Projectile`      | What does a gun fire?                                |
+ * | `FrameSelector`   | Which frame does an animation show?                  |
+ * | `Strategy`        | How fast does it orbit, move, scale or turn?         |
+ * | `Scenery`         | What is drawn behind the bricks?                     |
+ * | `Particle`        | What the effects look like.                          |
+ * | `Music`           | What plays while the round runs.                     |
+ * | `Progression`     | What the player earned, and what it unlocked.        |
+ * | `Audio`           | What does it sound like?                             |
+ * | `Background`      | What drifts behind the bricks?                       |
+ * | `Hud`             | What does the overlay draw?                          |
+ * | `Mascot`          | What does the mascot say, and which tutorial page?   |
+ * | `Achievement`     | Which badge did the player earn?                     |
+ * | `Catalog`         | Which level sets does the server list?               |
+ * | `Frame`           | How is an image drawn?                               |
+ * | `Editor`          | What does the level editor let a designer do?        |
+ * | `Events`          | What happened during the round?                      |
+ * | `Random`          | Reproducible randomness, so a run can be replayed.   |
+ *
+ * @module game
+ */
+
+export { Achievement, AchievementHistory } from './Achievement.js';
+export { AudioNode } from './Audio.js';
+export { Background, LAYERS } from './Background.js';
+export { Ball, BALL_PREFIX, BallCatalogue } from './Ball.js';
+export { Brick, isBrick } from './Brick.js';
+export { BrickStyle } from './BrickStyle.js';
+export { BrickLayout } from './BrickLayout.js';
+export { BrickPlugIn } from './BrickPlugIn.js';
+export { Catalog, Rating } from './Catalog.js';
+export { LevelBuilder, ScrapBook, Selection } from './Editor.js';
+export { Events, GAME_EVENTS } from './Events.js';
+export {
+  evaluate,
+  evaluateBoolean,
+  evaluateNumber,
+  formatDuration,
+  isExpression,
+  resolveTarget,
+  targetPosition,
+} from './Expression.js';
+export { FILTER, Frame, Palette, SkinBorder, TRANSFORM } from './Frame.js';
+export { FrameSelector } from './FrameSelector.js';
+export { Hud, Overlay, overlayKind } from './Hud.js';
+export { LevelPack } from './LevelPack.js';
+export { Lottery } from './Lottery.js';
+export { Mascot, MascotClip, Tutorial, TutorialHistory } from './Mascot.js';
+export { MusicMixer, MusicMixerData, MusicPicker } from './Music.js';
+export { ParticleGenerator, ParticleSystem } from './Particle.js';
+export { PowerUp, PowerUpCatalogue } from './PowerUp.js';
+export { Projectile, projectileAngle } from './Projectile.js';
+export { GameType, Progression, RoundStats, SuspendedGame } from './Progression.js';
+export { Planet, Quest } from './Quest.js';
+export { Random } from './Random.js';
+export { Scenery } from './Scenery.js';
+export { Ship, ShipAccessory } from './Ship.js';
+export { faceAngle, legDuration, orbitAngle, scaleOf } from './Strategy.js';
+export { BOARD, BOARD_SIZE, Vector } from './Vector.js';
