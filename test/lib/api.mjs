@@ -211,13 +211,16 @@ export const DATA_NOT_CONSUMED = Object.freeze({
 });
 
 /**
- * Functional checks for the `src/data/` exports the API does not consume.
+ * Functional checks for the `src/data/` exports.
  *
- * The connection map only proves that `src/api/` does not import a name; it
- * says nothing about the name working. Each entry here exercises the export
- * with a small, deterministic input, so a broken `Frame` or a `scaleOf` that
- * starts returning `NaN` fails the same run that would have caught an API
- * regression.
+ * The connection map only proves that `src/api/` imports a name; it says
+ * nothing about the name working. Each entry here exercises the export with a
+ * small, deterministic input, so a broken `Frame` or a `scaleOf` that starts
+ * returning `NaN` fails the same run that would have caught an API regression.
+ *
+ * Every export of `src/data/` should have an entry, not only the ones the API
+ * does not consume: a direct import is exercised through the API, but the
+ * checks here are what prove the value it returns is the one the game wants.
  *
  * @type {Readonly<Record<string, () => void>>}
  */
@@ -232,6 +235,31 @@ export const DATA_CHECKS = Object.freeze({
 
   BALL_PREFIX() {
     assert(BALL_PREFIX === 'Ball/Selectable Player Balls/', BALL_PREFIX);
+  },
+
+  Ball() {
+    const ball = Ball.from(`${BALL_PREFIX}Test`);
+
+    assert(ball?.name === 'Test', 'Ball.from');
+    assert(ball?.path === `${BALL_PREFIX}Test`, 'Ball#path');
+  },
+
+  BallCatalogue() {
+    const catalogue = new BallCatalogue([new Ball('A')]);
+
+    assert(catalogue.size === 1, 'BallCatalogue#size');
+    assert(catalogue.get('A')?.name === 'A', 'BallCatalogue#get');
+  },
+
+  Background() {
+    const background = Background.from({ 'Show Scoreboard': 0 });
+
+    assert(background.showsScoreboard === false, 'Background#showsScoreboard');
+    assert(Array.isArray(background.generators), 'Background#generators');
+  },
+
+  BOARD() {
+    assert(BOARD.width === 800 && BOARD.height === 600, 'BOARD');
   },
 
   BOARD_SIZE() {
@@ -267,6 +295,29 @@ export const DATA_CHECKS = Object.freeze({
     assert(LEVELS.length === 5, String(LEVELS.length));
   },
 
+  LevelBuilder() {
+    const builder = new LevelBuilder(
+      new BrickLayout({ __class__: 'CBrickLayout', Bricks: { __class__: 'Array' } }),
+    );
+
+    assert(builder.undoDepth === 0, 'LevelBuilder#undoDepth');
+    assert(builder.canUndo === false, 'LevelBuilder#canUndo');
+  },
+
+  Mascot() {
+    const mascot = Mascot.from([{ __class__: 'CMascotAnimationIdle', Name: 'Idle' }]);
+
+    assert(mascot.size === 1, 'Mascot#size');
+    assert(mascot.get('Idle')?.name === 'Idle', 'Mascot#get');
+  },
+
+  MascotClip() {
+    const clip = new MascotClip({ __class__: 'CMascotAnimationIdle', Name: 'Idle' });
+
+    assert(clip.name === 'Idle', 'MascotClip#name');
+    assert(clip.loops === true, 'MascotClip#loops');
+  },
+
   MusicMixer() {
     const mixer = new MusicMixer({ duration: 1 });
 
@@ -275,8 +326,48 @@ export const DATA_CHECKS = Object.freeze({
     assert(mixer.current === 'a.ogg', String(mixer.current));
   },
 
+  MusicMixerData() {
+    const data = new MusicMixerData(['a.ogg']);
+
+    assert(data.next(new Random('x')) === 'a.ogg', 'MusicMixerData#next');
+  },
+
+  MusicPicker() {
+    assert(
+      MusicPicker.from({ __class__: 'CMusicPickerNoMusic' }).isSilent === true,
+      'MusicPicker#isSilent',
+    );
+    assert(
+      MusicPicker.from({
+        __class__: 'CMusicPickerChooseMusic',
+        'Music To Play': 'x.ogg',
+      }).resolve() === 'x.ogg',
+      'MusicPicker#resolve',
+    );
+  },
+
+  Overlay() {
+    const overlay = new Overlay({ __class__: 'CFrameOverlayTextOverlay', Name: 'Score' });
+
+    assert(overlay.kind === 'text', 'Overlay#kind');
+    assert(overlay.name === 'Score', 'Overlay#name');
+  },
+
+  Hud() {
+    const hud = Hud.from({ Overlays: [{ __class__: 'CFrameOverlayTextOverlay' }] });
+
+    assert(hud.overlays.length === 1, 'Hud#overlays');
+  },
+
   Palette() {
     assert(Palette.from({ Colors: [[1, 2, 3]] }).size === 1, 'size');
+  },
+
+  Projectile() {
+    const shot = Projectile.from({ __class__: 'CShotBasic', 'Shot Speed': 400 });
+
+    assert(shot?.type === 'CShotBasic', 'Projectile#type');
+    assert(shot?.speed === 400, 'Projectile#speed');
   },
 
   ParticleGenerator() {
@@ -451,20 +542,22 @@ export function checkDataConnection(report) {
 
   if (report !== undefined) {
     for (const name of [...known].sort()) {
+      // Every export with a check is exercised, whether the API consumes it or
+      // not: a direct import proves the API reaches it, not that it works.
+      const error = runDataCheck(name);
+
+      if (error !== undefined) {
+        report.fail('data', name, { detail: error });
+        continue;
+      }
+
       if (undocumented.includes(name)) {
         report.fail('data', name, { detail: 'not consumed by src/api' });
         continue;
       }
 
       if (ignored.includes(name)) {
-        const error = runDataCheck(name);
-
-        if (error !== undefined) {
-          report.fail('data', name, { detail: error });
-        } else {
-          report.pass('data', name, { detail: 'checked in isolation' });
-        }
-
+        report.pass('data', name, { detail: 'checked in isolation' });
         continue;
       }
 
