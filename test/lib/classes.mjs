@@ -21,6 +21,7 @@ import { Background, LAYERS } from '../../src/data/Background.js';
 import { Ball, BallCatalogue, BALL_PREFIX } from '../../src/data/Ball.js';
 import { Brick, isBrick } from '../../src/data/Brick.js';
 import { BrickLayout } from '../../src/data/BrickLayout.js';
+import { BrickPlugIn } from '../../src/data/BrickPlugIn.js';
 import { BrickStyle } from '../../src/data/BrickStyle.js';
 import { Catalog, Rating } from '../../src/data/Catalog.js';
 import { DEFAULT_LEVEL, Difficulty, LEVELS } from '../../src/data/Difficulty.js';
@@ -38,6 +39,7 @@ import {
 import { FILTER, Frame, Palette, SkinBorder, TRANSFORM } from '../../src/data/Frame.js';
 import { FrameSelector } from '../../src/data/FrameSelector.js';
 import { Hud, Overlay, overlayKind } from '../../src/data/Hud.js';
+import { LevelPack } from '../../src/data/LevelPack.js';
 import { Lottery } from '../../src/data/Lottery.js';
 import { Mascot, MascotClip, Tutorial, TutorialHistory } from '../../src/data/Mascot.js';
 import { MusicMixer, MusicMixerData, MusicPicker } from '../../src/data/Music.js';
@@ -357,11 +359,14 @@ export const CLASS_VALIDATORS = {
   },
 
   BrickPlugIn(fixtures) {
-    const tree = fixtures.brick.plugins;
+    const brick = fixtures.bricks.find((candidate) => candidate.plugins !== undefined);
 
-    if (tree === undefined) return;
+    assert(brick !== undefined, 'the game has no brick with a plug-in');
+    assert(brick.plugins instanceof BrickPlugIn, 'Brick#plugins is not a BrickPlugIn');
 
-    assert(typeof tree.type === 'string', 'type');
+    const tree = new BrickPlugIn(brick.raw.PlugIns, brick);
+
+    assert(typeof tree.type === 'string' && tree.type.length > 0, 'type');
     assert(Array.isArray(tree.children), 'children');
     assert(typeof tree.walk === 'function', 'walk');
     assert(typeof tree.waitSeconds === 'number', 'waitSeconds');
@@ -372,6 +377,14 @@ export const CLASS_VALIDATORS = {
     assert(typeof tree.evaluate('Time To Wait') === 'number', 'evaluate');
     void tree.value;
     assert(typeof tree.toString() === 'string', 'toString');
+
+    const nodes = [...tree.walk()];
+
+    assert(nodes.length > 0 && nodes[0] === tree, 'walk does not start at the root');
+    assert(
+      nodes.every((node) => node instanceof BrickPlugIn),
+      'walk yielded something that is not a BrickPlugIn',
+    );
   },
 
   BrickStyle(fixtures) {
@@ -568,6 +581,7 @@ export const CLASS_VALIDATORS = {
   LevelPack(fixtures) {
     const pack = fixtures.allPacks[0];
 
+    assert(pack instanceof LevelPack, 'the fixture is not a LevelPack');
     assert(typeof pack.name === 'string', 'name');
     assert(typeof pack.author === 'string', 'author');
     assert(typeof pack.description === 'string', 'description');
