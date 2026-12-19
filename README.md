@@ -6,6 +6,12 @@ plus JSON manifests. By default a production run packs everything into a single
 standard ZIP archive (`r-dump.dat`); a development run keeps the `dump/` folder
 on disk for inspection.
 
+## 💖 Developer Motivation
+
+This was one of my favorite childhood games, and I spent a lot of time playing it. It was in this game that I discovered one of the first level editors, which was the spark that inspired me in the future to appreciate this type of tool and learn programming during my teenage years.
+
+This is my first, and likely my last, game preservation project I will dedicate myself to as a preservation effort, ensuring the game remains functional across multiple platforms using modern code.
+
 > **This repository contains no game assets.** You must own an original copy of
 > Ricochet Infinity. See [NOTICE.md](NOTICE.md).
 
