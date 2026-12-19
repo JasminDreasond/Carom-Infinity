@@ -46,6 +46,12 @@ test/
   lib/report.mjs          Console reporter built on top of src/logger.js.
   lib/sandbox.mjs         Builds/removes the temp/sandbox tree.
   hash.mjs                Exercises the shared hash layer (no game data).
+  cli.mjs                 parseCli() and the config resolver (no game data).
+  scc.mjs                 vssver2.scc parser and command (no game data).
+  image-stream.mjs        CFrame image decoder, modes 0 and 1 (no game data).
+  zip.mjs                 ZIP writer/reader, manifest tree, fs-utils (no game data).
+  build.mjs               CLI dispatch, asset validator, mod type checker (no game data).
+  catalog-client.mjs      Level-server client and session cache (local HTTP server).
   dump-guard.mjs          Exercises the dump allow-list (no game data).
   roundtrip-ricochet.mjs  decode→encode every level file and compare bytes.
   roundtrip-stats.mjs     decode→encode Stats.dat and compare the content.
@@ -65,6 +71,45 @@ known SHA-256 vectors, buffer/string/file comparison and the `shortHash()`
 helper. It needs no game data, so it runs everywhere (including CI) and is the
 first check in `run-all.mjs`. The module is built only on the Web Crypto API
 (`crypto.subtle`), so every helper is `async` and must be awaited.
+
+### `cli.mjs`
+
+Exercises `parseCli()` for every command (`build`, `mods`, `scc`, `stats`,
+`ricochet`, `catalog`), the aliases and flags, the error paths, `USAGE` and
+`LEGAL_NOTICE`, and the `resolveConfig()` precedence (`CLI > env > file >
+default`) plus `assertConfig()`. It needs no game data.
+
+### `scc.mjs`
+
+Builds synthetic `vssver2.scc` buffers and checks `isScc()`/`parseScc()`
+(header, GUID, entries, truncated table, empty index) and the `scc` command
+(single file, directory, missing path, bad magic).
+
+### `image-stream.mjs`
+
+Builds mode 0 (JPEG + delta alpha) and mode 1 (planar delta) streams in memory
+and checks the decoded pixels and the error paths of `decodeImageStream()`.
+
+### `zip.mjs`
+
+Round-trips `createZip`/`listZipEntries`/`readZipEntry` (stored and deflate),
+`restoreZipSignature`, `zipDirectory`, the manifest tree writer
+(`sanitizeSegment`, `writeManifestTree`, `writeManifestIndex`) and the
+filesystem helpers in `fs-utils.js`.
+
+### `build.mjs`
+
+Runs the CLI as a subprocess (`--help`, `--list`), checks `version.mjs`, the
+`mods check` suffix mapping (`modTypeOf`, `groupByType`), `extractGameData`
+over a synthetic `data.dat`, and `validateAssets()` over a synthetic `dump/`
+(broken reference, orphan, `hash.json`).
+
+### `catalog-client.mjs`
+
+Starts a throw-away HTTP server and exercises `fetchCatalog`,
+`downloadLevelSet` (redirect), `submitLevelSet`, `syncRatings`, the pure
+helpers and the on-disk session cache (`readSession`, `requireSession`,
+`writeSession`, corrupt cache).
 
 ### `dump-guard.mjs`
 
@@ -365,6 +410,12 @@ npm test                    # runs every check with a summary
 npm test -- --no-pass       # same, but only failures and skips are printed
 # or individually
 node test/hash.mjs
+node test/cli.mjs
+node test/scc.mjs
+node test/image-stream.mjs
+node test/zip.mjs
+node test/build.mjs
+node test/catalog-client.mjs
 node test/dump-guard.mjs
 node test/roundtrip-ricochet.mjs
 node test/roundtrip-stats.mjs

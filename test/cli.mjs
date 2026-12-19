@@ -1,0 +1,384 @@
+#!/usr/bin/env node
+/**
+ * Exercises the command line parser and the configuration resolver.
+ *
+ * `parseCli()` is the only thing between `process.argv` and the whole build, and
+ * `resolveConfig()` is the only place that knows the `CLI > env > file >
+ * default` precedence. Both are pure (they never touch the filesystem except for
+ * the config file), so the check runs everywhere.
+ *
+ * @module test/cli
+ */
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { LEGAL_NOTICE, USAGE, parseCli } from '../src/builders/cli.js';
+import {
+  assertConfig,
+  resolveCatalogUrl,
+  resolveConfig,
+  resolveGameDir,
+  resolveRoot,
+} from '../src/builders/config.js';
+import { c, glyph, printResult, printSection } from './lib/report.mjs';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+
+/**
+ * Runs `fn` and returns the thrown error, or `null`.
+ *
+ * @param {() => unknown} fn Function to run.
+ * @returns {any} The thrown error, or `null`.
+ */
+function caught(fn) {
+  try {
+    fn();
+    return null;
+  } catch (error) {
+    return error;
+  }
+}
+
+/**
+ * Runs `fn` with the given `RI_*` environment variables, restoring the
+ * previous values afterwards.
+ *
+ * @param {Record<string, string | undefined>} env Variables to set.
+ * @param {() => void} fn Body to run.
+ * @returns {void}
+ */
+function withEnv(env, fn) {
+  /** @type {Record<string, string | undefined>} */
+  const previous = {};
+
+  for (const [key, value] of Object.entries(env)) {
+    previous[key] = process.env[key];
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+
+  try {
+    fn();
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
+
+export async function run() {
+  const started = performance.now();
+  printSection('cli', 'command line parser and config resolution');
+
+  /** @type {Array<[string, () => void]>} */
+  const assertions = [];
+  let passed = 0;
+  let failed = 0;
+
+  const test = (name, body) => assertions.push([name, body]);
+
+  /**
+   * @param {string} label
+   * @param {() => void} body
+   */
+  const assertThrows = (label, body) => {
+    const error = caught(body);
+    if (error === null) throw new Error(`${label}: expected a throw`);
+  };
+
+  // ------------------------------------------------------------------ usage
+  test('USAGE documents every command', () => {
+    for (const command of ['mods', 'scc', 'stats', 'ricochet', 'catalog', 'build']) {
+      if (!USAGE.includes(command)) throw new Error(`USAGE is missing "${command}"`);
+    }
+  });
+
+  test('LEGAL_NOTICE mentions the game', () => {
+    if (!LEGAL_NOTICE.includes('Ricochet Infinity')) throw new Error('LEGAL_NOTICE is empty');
+  });
+
+  // ------------------------------------------------------------------ build
+  test('parseCli defaults to build', () => {
+    const cli = parseCli([]);
+    if (cli.command !== 'build') throw new Error(`command = ${cli.command}`);
+    if (cli.help !== false) throw new Error('help should default to false');
+    if (cli.skipMovies !== false) throw new Error('skipMovies should default to false');
+  });
+
+  test('parseCli reads every build flag', () => {
+    const cli = parseCli([
+      '--game',
+      '/games/ri',
+      '--extracted',
+      '/tmp/ex',
+      '--assets',
+      '/tmp/assets',
+      '--dump',
+      '/tmp/dump',
+      '--out',
+      '/tmp/out',
+      '--data',
+      '/tmp/data',
+      '--zip',
+      '/tmp/r.zip',
+      '--only',
+      'sprites,ships',
+      '--mode',
+      'development',
+      '--skip-movies',
+      '--no-clean',
+    ]);
+
+    if (cli.game !== '/games/ri') throw new Error('game');
+    if (cli.extracted !== '/tmp/ex') throw new Error('extracted');
+    if (cli.assets !== '/tmp/assets') throw new Error('assets');
+    if (cli.dump !== '/tmp/dump') throw new Error('dump');
+    if (cli.out !== '/tmp/out') throw new Error('out');
+    if (cli.data !== '/tmp/data') throw new Error('data');
+    if (cli.zip !== '/tmp/r.zip') throw new Error('zip');
+    if (cli.only !== 'sprites,ships') throw new Error('only');
+    if (cli.mode !== 'development') throw new Error('mode');
+    if (cli.skipMovies !== true) throw new Error('skipMovies');
+    if (cli.clean !== false) throw new Error('clean');
+  });
+
+  test('--development wins over --production', () => {
+    const cli = parseCli(['--production', '--development']);
+    if (cli.mode !== 'development') throw new Error(`mode = ${cli.mode}`);
+  });
+
+  test('--no-color disables colour', () => {
+    const cli = parseCli(['--no-color']);
+    if (cli.color !== false) throw new Error('color should be false');
+  });
+
+  test('parseCli rejects an unknown flag', () => {
+    assertThrows('unknown flag', () => parseCli(['--nope']));
+  });
+
+  // ------------------------------------------------------------------- mods
+  test('parseCli parses mods list', () => {
+    const cli = parseCli(['mods', 'list']);
+    if (cli.command !== 'mods' || cli.action !== 'list') throw new Error('not mods list');
+  });
+
+  test('parseCli parses mods extract --editable --force', () => {
+    const cli = parseCli(['mods', 'extract', 'a.red', '--editable', '--force', '-o', 'out']);
+    if (cli.action !== 'extract') throw new Error('action');
+    if (cli.editable !== true) throw new Error('editable');
+    if (cli.force !== true) throw new Error('force');
+    if (cli.out !== 'out') throw new Error('out');
+    if (cli.positionals[0] !== 'a.red') throw new Error('positionals');
+  });
+
+  test('parseCli rejects an unknown mods sub-command', () => {
+    assertThrows('unknown mods', () => parseCli(['mods', 'nope']));
+  });
+
+  test('parseCli rejects mods without a sub-command', () => {
+    assertThrows('missing mods', () => parseCli(['mods']));
+  });
+
+  // -------------------------------------------------------------------- scc
+  test('parseCli parses scc', () => {
+    const cli = parseCli(['scc', 'file.scc', '--json']);
+    if (cli.command !== 'scc') throw new Error('command');
+    if (cli.json !== true) throw new Error('json');
+    if (cli.positionals[0] !== 'file.scc') throw new Error('positionals');
+  });
+
+  test('parseCli rejects scc without a path', () => {
+    assertThrows('scc missing path', () => parseCli(['scc']));
+  });
+
+  // ------------------------------------------------------------------ stats
+  test('parseCli parses stats decode', () => {
+    const cli = parseCli(['stats', 'decode', 'Stats.dat', '-o', 'out.json']);
+    if (cli.command !== 'stats' || cli.action !== 'decode') throw new Error('not stats decode');
+    if (cli.out !== 'out.json') throw new Error('out');
+  });
+
+  test('parseCli rejects an unknown stats sub-command', () => {
+    assertThrows('unknown stats', () => parseCli(['stats', 'nope']));
+  });
+
+  test('parseCli rejects stats without a file', () => {
+    assertThrows('stats missing file', () => parseCli(['stats', 'decode']));
+  });
+
+  // --------------------------------------------------------------- ricochet
+  test('parseCli parses ricochet encode --no-compress', () => {
+    const cli = parseCli(['ricochet', 'encode', 'in.json', '--no-compress']);
+    if (cli.command !== 'ricochet' || cli.action !== 'encode') throw new Error('not ricochet');
+    if (cli.compress !== false) throw new Error('compress should be false');
+  });
+
+  test('parseCli rejects an unknown ricochet sub-command', () => {
+    assertThrows('unknown ricochet', () => parseCli(['ricochet', 'nope']));
+  });
+
+  // ---------------------------------------------------------------- catalog
+  test('parseCli parses catalog list with filters', () => {
+    const cli = parseCli([
+      'catalog',
+      'list',
+      'space',
+      '--url',
+      'https://example.test/catalog',
+      '--limit',
+      '10',
+      '--timeout',
+      '5000',
+      '--strict',
+      '--json',
+    ]);
+
+    if (cli.command !== 'catalog' || cli.action !== 'list') throw new Error('not catalog list');
+    if (cli.catalogUrl !== 'https://example.test/catalog') throw new Error('url');
+    if (cli.limit !== 10) throw new Error(`limit = ${cli.limit}`);
+    if (cli.timeout !== 5000) throw new Error(`timeout = ${cli.timeout}`);
+    if (cli.strict !== true) throw new Error('strict');
+    if (cli.json !== true) throw new Error('json');
+    if (cli.positionals[0] !== 'space') throw new Error('positionals');
+  });
+
+  test('parseCli rejects an unknown catalog sub-command', () => {
+    assertThrows('unknown catalog', () => parseCli(['catalog', 'nope']));
+  });
+
+  // ---------------------------------------------------------------- config
+  const sandbox = mkdtempSync(join(tmpdir(), 'carom-cli-'));
+
+  /** @type {Array<[string, () => void]>} */
+  const configAssertions = [];
+  const configTest = (name, body) => configAssertions.push([name, body]);
+
+  try {
+    writeFileSync(
+      join(sandbox, 'ricochet.config.json'),
+      JSON.stringify({ game: 'from-file', mode: 'development', catalog_url: 'https://file.test' }),
+    );
+
+    configTest('resolveConfig reads the config file', () => {
+      const config = resolveConfig({ root: sandbox });
+      if (!config.gameDir.endsWith('from-file')) throw new Error(config.gameDir);
+      if (config.mode !== 'development') throw new Error(config.mode);
+    });
+
+    configTest('CLI beats the config file', () => {
+      const config = resolveConfig({ root: sandbox, game: 'from-cli' });
+      if (!config.gameDir.endsWith('from-cli')) throw new Error(config.gameDir);
+    });
+
+    configTest('RI_GAME beats the config file', () => {
+      withEnv({ RI_GAME: 'from-env' }, () => {
+        const config = resolveConfig({ root: sandbox });
+        if (!config.gameDir.endsWith('from-env')) throw new Error(config.gameDir);
+      });
+    });
+
+    configTest('CLI beats RI_GAME', () => {
+      withEnv({ RI_GAME: 'from-env' }, () => {
+        const config = resolveConfig({ root: sandbox, game: 'from-cli' });
+        if (!config.gameDir.endsWith('from-cli')) throw new Error(config.gameDir);
+      });
+    });
+
+    configTest('production is the default mode', () => {
+      const config = resolveConfig({ root: join(sandbox, 'nope') });
+      if (config.mode !== 'production') throw new Error(config.mode);
+      if (!config.isProduction) throw new Error('isProduction');
+    });
+
+    configTest('--development disables isProduction', () => {
+      const config = resolveConfig({ root: sandbox, mode: 'development' });
+      if (config.isProduction) throw new Error('isProduction');
+    });
+
+    configTest('RI_MODE is read', () => {
+      withEnv({ RI_MODE: 'development', NODE_ENV: undefined }, () => {
+        const config = resolveConfig({ root: join(sandbox, 'nope') });
+        if (config.mode !== 'development') throw new Error(config.mode);
+      });
+    });
+
+    configTest('explicit --assets skips extraction', () => {
+      const config = resolveConfig({ root: sandbox, assets: 'my-assets' });
+      if (config.shouldExtract) throw new Error('shouldExtract should be false');
+    });
+
+    configTest('resolveCatalogUrl follows the precedence', () => {
+      if (resolveCatalogUrl(sandbox) !== 'https://file.test') throw new Error('file');
+      if (resolveCatalogUrl(sandbox, 'https://cli.test') !== 'https://cli.test') {
+        throw new Error('cli');
+      }
+    });
+
+    configTest('resolveRoot honours --root', () => {
+      if (resolveRoot({ root: sandbox }) !== resolveRoot({ root: sandbox })) {
+        throw new Error('unstable');
+      }
+    });
+
+    configTest('resolveGameDir reads the config file', () => {
+      const game = resolveGameDir(sandbox);
+      if (game === null || !game.endsWith('from-file')) throw new Error(String(game));
+    });
+
+    configTest('assertConfig rejects a missing game folder', () => {
+      const config = resolveConfig({ root: sandbox, game: 'does-not-exist' });
+      let threw = false;
+      try {
+        assertConfig(config);
+      } catch {
+        threw = true;
+      }
+      if (!threw) throw new Error('expected a throw');
+    });
+
+    configTest('assertConfig accepts a real folder', () => {
+      assertConfig(resolveConfig({ root: sandbox, game: '.' }));
+    });
+
+    configTest('assertConfig rejects a missing assets folder', () => {
+      const config = resolveConfig({ root: sandbox, assets: 'missing-assets' });
+      let threw = false;
+      try {
+        assertConfig(config);
+      } catch {
+        threw = true;
+      }
+      if (!threw) throw new Error('expected a throw');
+    });
+
+    assertions.push(...configAssertions);
+
+    for (const [name, body] of assertions) {
+      try {
+        body();
+        passed += 1;
+      } catch (error) {
+        failed += 1;
+        console.log(
+          `  ${c.red(glyph.fail)} ${c.red(`${name}: ${error instanceof Error ? error.message : error}`)}`,
+        );
+      }
+    }
+  } finally {
+    rmSync(sandbox, { recursive: true, force: true });
+  }
+
+  const elapsed = performance.now() - started;
+  printResult({ passed, failed, elapsed });
+
+  return { title: 'cli', passed, failed, elapsed };
+}
+
+// Allow running this file directly (`node test/cli.mjs`).
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const result = await run();
+  process.exit(result.failed > 0 ? 1 : 0);
+}
