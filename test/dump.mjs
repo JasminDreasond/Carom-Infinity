@@ -62,7 +62,7 @@ import { faceAngle, legDuration, orbitAngle, scaleOf } from '../src/data/Strateg
 import { BOARD, Vector, BOARD_SIZE } from '../src/data/Vector.js';
 
 import { parseCatalog } from '../src/builders/utils/catalog.js';
-import { c, glyph, printField, printResult, printSection } from './lib/report.mjs';
+import { c, glyph, pad, printField, printResult, printRule, printSection } from './lib/report.mjs';
 
 const DATA = 'dump/data';
 const HASH = 'dump/hash.json';
@@ -124,12 +124,25 @@ function assert(condition, message) {
 }
 
 /**
- * Reads a JSON file below `dump/`.
+ * Every dump file read so far, so the report can say how much of the dump a
+ * validator actually touched. The key is the POSIX path relative to the
+ * project, which is what the failure report shows.
+ *
+ * @type {Set<string>}
+ */
+const readFiles = new Set();
+
+/**
+ * Reads a JSON file below `dump/` and records it in the report.
  *
  * @param {...string} parts Path parts.
  * @returns {any} The parsed file.
  */
 function readJson(...parts) {
+  const path = parts.join('/');
+
+  readFiles.add(path);
+
   return JSON.parse(readFileSync(join(...parts), 'utf8'));
 }
 
@@ -1078,12 +1091,82 @@ function assertCoverage() {
 }
 
 /**
+ * One line of the per-module report.
+ *
+ * @typedef {object} ModuleResult
+ * @property {string} module Path of the module, e.g. `src/data/Achievement.js`.
+ * @property {boolean} ok Whether the validator finished.
+ * @property {string} [error] Message of the failure, when it did not.
+ * @property {number} elapsed Milliseconds the validator took.
+ * @property {number} files Dump files read by the validator.
+ */
+
+/**
+ * Prints the per-module result line.
+ *
+ * @param {ModuleResult} result Result to print.
+ * @param {number} width Width of the module column.
+ * @returns {void}
+ */
+function printModule(result, width) {
+  const icon = result.ok ? c.green(glyph.pass) : c.red(glyph.fail);
+  const name = result.ok ? c.white(pad(result.module, width)) : c.red(pad(result.module, width));
+  const files =
+    result.files === 0 ? 'cached' : `${result.files} file${result.files === 1 ? '' : 's'}`;
+  const elapsed = `${Math.round(result.elapsed)} ms`;
+
+  console.log(`  ${icon} ${name}  ${c.gray(pad(files, 10))}  ${c.gray(elapsed.padStart(7))}`);
+}
+
+/**
+ * Prints the final report: the per-module lines, the failure details and the
+ * counters. It never throws; {@link run} decides what to do with the result.
+ *
+ * @param {ModuleResult[]} results Results, in execution order.
+ * @param {{ modules: number; dumpFiles: number; readFiles: number; elapsed: number }} stats
+ *   Counters for the summary.
+ * @returns {boolean} `true` when every module passed.
+ */
+function report(results, stats) {
+  const width = Math.max(...results.map((result) => result.module.length));
+  const failed = results.filter((result) => !result.ok);
+  const passed = results.length - failed.length;
+
+  for (const result of results) printModule(result, width);
+
+  if (failed.length > 0) {
+    console.log('');
+    printRule();
+
+    for (const result of failed) {
+      console.log(`  ${c.red(glyph.fail)} ${c.red(result.module)}`);
+      console.log(`      ${c.gray(result.error ?? 'unknown error')}`);
+    }
+  }
+
+  const percent = stats.dumpFiles === 0 ? 0 : (stats.readFiles / stats.dumpFiles) * 100;
+
+  console.log('');
+  printRule();
+  printField('modules', `${stats.modules} checked   ${passed} passed   ${failed.length} failed`);
+  printField('dump', `${stats.dumpFiles} files   ${stats.readFiles} read (${percent.toFixed(1)}%)`);
+
+  if (failed.length > 0) {
+    printField('result', c.red(`${failed.length} of ${stats.modules} modules failed`));
+  } else {
+    printField('result', c.green(`all ${stats.modules} modules validated against the dump`));
+  }
+
+  return failed.length === 0;
+}
+
+/**
  * Runs the check.
  *
  * @returns {Promise<{ title: string, passed: number, failed: number, elapsed: number }>}
  *   The result of the run.
  * @throws {Error} When a module fails its validation, or when a module is not
- *   covered.
+ *   covered. The full report is printed before the error is thrown.
  */
 export async function run() {
   const started = performance.now();
@@ -1092,33 +1175,52 @@ export async function run() {
   const game = loadGame();
   assertCoverage();
 
-  printField('game files', String(game.files.length));
-  printField('modules', String(Object.keys(VALIDATED).length));
+  /** @type {ModuleResult[]} */
+  const results = [];
 
   for (const [module, validate] of Object.entries(VALIDATORS)) {
+    const before = readFiles.size;
+    const moduleStarted = performance.now();
+    const result = { module, ok: false, elapsed: 0, files: 0 };
+
     try {
       validate(game);
       VALIDATED[module] = true;
+      result.ok = true;
     } catch (error) {
       VALIDATED[module] = false;
-      throw new Error(`dump: ${module} failed: ${error.message}`, { cause: error });
+      result.error = error instanceof Error ? error.message : String(error);
     }
 
-    console.log(`  ${c.green(glyph.pass)} ${module}`);
-  }
-
-  const failed = Object.entries(VALIDATED)
-    .filter(([, ok]) => !ok)
-    .map(([module]) => module);
-
-  if (failed.length > 0) {
-    throw new Error(`dump: not every module was validated: ${failed.join(', ')}`);
+    result.elapsed = performance.now() - moduleStarted;
+    result.files = readFiles.size - before;
+    results.push(result);
   }
 
   const elapsed = performance.now() - started;
-  printResult({ passed: Object.keys(VALIDATED).length, failed: 0, elapsed });
+  const ok = report(results, {
+    modules: results.length,
+    dumpFiles: game.files.length,
+    readFiles: readFiles.size,
+    elapsed,
+  });
 
-  return { title: 'dump', passed: Object.keys(VALIDATED).length, failed: 0, elapsed };
+  const passed = results.filter((result) => result.ok).length;
+  const failed = results.length - passed;
+
+  if (!ok) {
+    throw new Error(
+      `dump: ${failed} of ${results.length} module(s) failed: ` +
+        results
+          .filter((result) => !result.ok)
+          .map((result) => result.module)
+          .join(', '),
+    );
+  }
+
+  printResult({ passed, failed: 0, elapsed });
+
+  return { title: 'dump', passed, failed: 0, elapsed };
 }
 
 // Allow running this file directly (`node test/dump.mjs`).
@@ -1127,7 +1229,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const result = await run();
     process.exit(result.failed > 0 ? 1 : 0);
   } catch (error) {
-    console.error(`\n${c.red(error.stack ?? error.message)}`);
+    // The report already names the failing modules; only an unexpected error
+    // (a missing build, a bug in the harness) needs the stack trace.
+    const message = error instanceof Error ? error.message : String(error);
+
+    console.error(`\n${c.red(message.startsWith('dump:') ? message : (error.stack ?? message))}`);
     process.exit(1);
   }
 }

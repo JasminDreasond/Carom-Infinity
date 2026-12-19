@@ -8,7 +8,15 @@
  *
  * @module test/lib/report
  */
-import { blogger, logBanner, logField, logSummary, style, symbols } from '../../src/logger.js';
+import {
+  blogger,
+  logBanner,
+  logField,
+  logSummary,
+  style,
+  symbols,
+  visibleLength,
+} from '../../src/logger.js';
 
 /** Project palette, re-exported under the short name the tests use. */
 export const c = style;
@@ -68,6 +76,26 @@ export function printSection(title, subtitle) {
  */
 export function printField(label, value) {
   logField(label, value);
+}
+
+/**
+ * Prints a horizontal rule aligned with the test output.
+ *
+ * @param {number} [width] Number of box-drawing characters to print.
+ */
+export function printRule(width = 60) {
+  blogger.log(style.gray(`  ${'─'.repeat(width)}`));
+}
+
+/**
+ * Pads a value so a column of rows lines up, ignoring ANSI escape codes.
+ *
+ * @param {string} value Text to pad.
+ * @param {number} width Minimum width.
+ * @returns {string} The padded text.
+ */
+export function pad(value, width) {
+  return value + ' '.repeat(Math.max(0, width - visibleLength(value)));
 }
 
 /**

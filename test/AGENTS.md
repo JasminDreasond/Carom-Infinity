@@ -147,12 +147,24 @@ and the pure modules are driven by the nodes the real levels carry.
 
 Each module owns an entry in `VALIDATED` that starts `false` and is only
 flipped to `true` once its validator finished. A module that throws goes back
-to `false` and `run()` throws, so a regression is never silent and the error
-names the file and the reason:
+to `false`, the report marks it, and `run()` throws at the end, so a
+regression is never silent:
 
+```text
+  ✔ src/data/Ship.js           28 files       2 ms
+  ✖ src/data/Vector.js         cached         0 ms
+      the board is not 800x600
+
+  ────────────────────────────────────────────────────────────
+  modules  30 checked   29 passed   1 failed
+  dump     2455 files   873 read (35.6%)
+  result   1 of 30 modules failed
 ```
-Error: dump: src/data/Vector.js failed: distance
-```
+
+The per-module line shows how many dump files the validator was the first to
+read (`cached` means every document it needed was already parsed by an earlier
+validator) and how long it took. The summary counts the `src/data` modules
+checked, the dump files the build wrote, and how many of them were read.
 
 The check also fails when:
 
