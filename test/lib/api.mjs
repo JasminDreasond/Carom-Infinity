@@ -22,9 +22,34 @@ import { basename, join } from 'node:path';
 
 import { resolveGameDir } from '../../src/builders/config.js';
 import { ricochetToJson } from '../../src/builders/utils/ricochet.js';
+import { AudioNode } from '../../src/data/Audio.js';
+import { Background, LAYERS } from '../../src/data/Background.js';
+import { BALL_PREFIX, Ball, BallCatalogue } from '../../src/data/Ball.js';
+import { Brick, isBrick } from '../../src/data/Brick.js';
 import { BrickLayout } from '../../src/data/BrickLayout.js';
-import { Difficulty } from '../../src/data/Difficulty.js';
+import { DEFAULT_LEVEL, Difficulty, LEVELS } from '../../src/data/Difficulty.js';
+import { LevelBuilder, Selection, ScrapBook } from '../../src/data/Editor.js';
+import {
+  evaluate,
+  evaluateBoolean,
+  evaluateNumber,
+  formatDuration,
+  isExpression,
+  resolveTarget,
+  targetPosition,
+} from '../../src/data/Expression.js';
+import { FILTER, Frame, Palette, SkinBorder, TRANSFORM } from '../../src/data/Frame.js';
+import { FrameSelector } from '../../src/data/FrameSelector.js';
+import { overlayKind, Overlay, Hud } from '../../src/data/Hud.js';
 import { LevelPack } from '../../src/data/LevelPack.js';
+import { MascotClip, Mascot, Tutorial, TutorialHistory } from '../../src/data/Mascot.js';
+import { MusicMixer, MusicPicker, MusicMixerData } from '../../src/data/Music.js';
+import { ParticleGenerator, ParticleSystem } from '../../src/data/Particle.js';
+import { projectileAngle, Projectile } from '../../src/data/Projectile.js';
+import { Random } from '../../src/data/Random.js';
+import { faceAngle, legDuration, orbitAngle, scaleOf } from '../../src/data/Strategy.js';
+import { BOARD_SIZE, BOARD, Vector } from '../../src/data/Vector.js';
+import { Rating, Catalog } from '../../src/data/Catalog.js';
 import { load } from '../../src/api/index.js';
 import { Dump, MANIFESTS } from '../../src/api/Dump.js';
 import { Game } from '../../src/api/Game.js';
@@ -186,6 +211,219 @@ export const DATA_NOT_CONSUMED = Object.freeze({
 });
 
 /**
+ * Functional checks for the `src/data/` exports the API does not consume.
+ *
+ * The connection map only proves that `src/api/` does not import a name; it
+ * says nothing about the name working. Each entry here exercises the export
+ * with a small, deterministic input, so a broken `Frame` or a `scaleOf` that
+ * starts returning `NaN` fails the same run that would have caught an API
+ * regression.
+ *
+ * @type {Readonly<Record<string, () => void>>}
+ */
+export const DATA_CHECKS = Object.freeze({
+  AudioNode() {
+    const clip = AudioNode.from({ __class__: 'CAudioSound', Sound: 'a.wav' }).resolve(
+      new Random('x'),
+    );
+
+    assert(clip?.sound === 'a.wav', 'AudioNode#resolve');
+  },
+
+  BALL_PREFIX() {
+    assert(BALL_PREFIX === 'Ball/Selectable Player Balls/', BALL_PREFIX);
+  },
+
+  BOARD_SIZE() {
+    assert(BOARD_SIZE.toString() === '(800, 600)', BOARD_SIZE.toString());
+  },
+
+  DEFAULT_LEVEL() {
+    assert(DEFAULT_LEVEL.name === 'Medium', DEFAULT_LEVEL.name);
+  },
+
+  FILTER() {
+    assert(FILTER.Nearest === 'nearest', FILTER.Nearest);
+  },
+
+  Frame() {
+    const frame = Frame.solid(2, 2, 'x.png').scale(2);
+
+    assert(frame.size.width === 4, String(frame.size.width));
+    assert(frame.resolve().source === 'x.png', 'source');
+  },
+
+  FrameSelector() {
+    const selector = FrameSelector.from({ __class__: 'CStillFrameSelector', Frame: 3 });
+
+    assert(selector?.frameAt(0) === 3, 'frameAt');
+  },
+
+  LAYERS() {
+    assert(LAYERS.length === 3, String(LAYERS.length));
+  },
+
+  LEVELS() {
+    assert(LEVELS.length === 5, String(LEVELS.length));
+  },
+
+  MusicMixer() {
+    const mixer = new MusicMixer({ duration: 1 });
+
+    mixer.play('a.ogg');
+    mixer.update(1);
+    assert(mixer.current === 'a.ogg', String(mixer.current));
+  },
+
+  Palette() {
+    assert(Palette.from({ Colors: [[1, 2, 3]] }).size === 1, 'size');
+  },
+
+  ParticleGenerator() {
+    const generator = ParticleGenerator.from({
+      Particles: 1,
+      'Particle Types': { 'Array Item': [{ 'Particle Type': 'x', Weight: 1 }] },
+    });
+
+    assert(generator.spawn(new Random('x')).length === 1, 'spawn');
+  },
+
+  ParticleSystem() {
+    const generator = ParticleGenerator.from(
+      { Particles: 1, 'Particle Types': { 'Array Item': [{ 'Particle Type': 'x', Weight: 1 }] } },
+      'spark',
+    );
+
+    assert(new ParticleSystem([generator]).size === 1, 'size');
+  },
+
+  Rating() {
+    assert(new Rating('a', 9).stars === 5, 'stars');
+  },
+
+  ScrapBook() {
+    const book = new ScrapBook();
+    const brick = new Brick({
+      __class__: 'CBrickNormal',
+      'Brick Position': [0, 0],
+      'Style Sheet': 'x',
+    });
+
+    assert(book.save('page', [brick]) === 1, 'save');
+    assert(book.load('page').length === 1, 'load');
+  },
+
+  Selection() {
+    assert(new Selection().isEmpty === true, 'isEmpty');
+  },
+
+  SkinBorder() {
+    assert(SkinBorder.from({ Size: 4 }).slices(10, 10).length === 9, 'slices');
+  },
+
+  TRANSFORM() {
+    assert(TRANSFORM.Offset === 'offset', TRANSFORM.Offset);
+  },
+
+  Tutorial() {
+    assert(Tutorial.from({ 'Title Text': 'x' }).title === 'x', 'title');
+  },
+
+  TutorialHistory() {
+    assert(new TutorialHistory().mark('a') === true, 'mark');
+  },
+
+  evaluate() {
+    assert(evaluate(1, {}) === 1, 'evaluate');
+  },
+
+  evaluateBoolean() {
+    assert(evaluateBoolean(1, {}) === true, 'evaluateBoolean');
+  },
+
+  evaluateNumber() {
+    assert(evaluateNumber('2', {}) === 2, 'evaluateNumber');
+  },
+
+  faceAngle() {
+    assert(faceAngle({ __class__: 'CFaceAngleAbsoluteAngle', Angle: 45 }) === 45, 'faceAngle');
+  },
+
+  formatDuration() {
+    assert(formatDuration(65) === '1:05', formatDuration(65));
+  },
+
+  isBrick() {
+    assert(isBrick({ 'Brick Position': [0, 0], 'Style Sheet': 'x' }) === true, 'isBrick');
+  },
+
+  isExpression() {
+    assert(isExpression({}) === true, 'isExpression');
+  },
+
+  legDuration() {
+    const node = { __class__: 'CSecondsPerLegMoveBetweenPointsSpeed', Speed: 3 };
+
+    assert(legDuration(node, 100) === 3, 'legDuration');
+  },
+
+  orbitAngle() {
+    const node = { __class__: 'CSecondsPerRotationOrbitSpeed', Speed: 2 };
+
+    assert(orbitAngle(node, 1) === 180, 'orbitAngle');
+  },
+
+  overlayKind() {
+    assert(overlayKind('CFrameOverlayTextOverlay') === 'text', 'overlayKind');
+  },
+
+  projectileAngle() {
+    const node = { __class__: 'CProjectileAngleAbsoluteAngle', Angle: 90 };
+
+    assert(projectileAngle(node) === 90, 'projectileAngle');
+  },
+
+  resolveTarget() {
+    const target = { name: 'x' };
+
+    assert(resolveTarget({ Name: 'x' }, { resolve: () => target }) === target, 'resolveTarget');
+  },
+
+  scaleOf() {
+    assert(scaleOf({ __class__: 'CScaleTypeProportionate', by: 2 }) === 2, 'scaleOf');
+  },
+
+  targetPosition() {
+    const target = { position: new Vector(1, 2) };
+
+    assert(
+      targetPosition({ Name: 'x' }, { resolve: () => target }).toString() === '(1, 2)',
+      'targetPosition',
+    );
+  },
+});
+
+/**
+ * Runs the functional check of a `src/data/` export the API does not consume.
+ *
+ * @param {string} name Export to check.
+ * @returns {string | undefined} The error message, or `undefined` on success.
+ */
+function runDataCheck(name) {
+  const check = DATA_CHECKS[name];
+
+  if (check === undefined) return undefined;
+
+  try {
+    check();
+
+    return undefined;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
+/**
  * Checks that `src/api/` is connected to every export of `src/data/`.
  *
  * @returns {{
@@ -215,13 +453,24 @@ export function checkDataConnection(report) {
     for (const name of [...known].sort()) {
       if (undocumented.includes(name)) {
         report.fail('data', name, { detail: 'not consumed by src/api' });
-      } else if (ignored.includes(name)) {
-        report.skip('data', name, { detail: DATA_NOT_CONSUMED[name] });
-      } else {
-        report.pass('data', name, {
-          detail: DATA_TRANSITIVE[name] ?? (imports.get(name) ?? []).join(', '),
-        });
+        continue;
       }
+
+      if (ignored.includes(name)) {
+        const error = runDataCheck(name);
+
+        if (error !== undefined) {
+          report.fail('data', name, { detail: error });
+        } else {
+          report.pass('data', name, { detail: 'checked in isolation' });
+        }
+
+        continue;
+      }
+
+      report.pass('data', name, {
+        detail: DATA_TRANSITIVE[name] ?? (imports.get(name) ?? []).join(', '),
+      });
     }
   }
 

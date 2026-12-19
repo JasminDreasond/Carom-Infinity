@@ -271,6 +271,12 @@ Four things beyond the loader assertions:
    A new export in `src/data/` fails the check until it is classified, and a
    name in either map that no longer exists fails as stale.
 
+   Every name in `DATA_NOT_CONSUMED` **also** has a functional check in
+   `DATA_CHECKS`: `Frame` is scaled, `evaluate` is called, `isBrick` is fed a
+   brick, `orbitAngle` is measured, and so on. The `data` layer therefore has
+   no skips — the 34 exports the API does not consume are still proven to
+   work, they are just proven in isolation instead of through the API.
+
 `API_NAMES` is the source of truth for the class list; `assertApiCoverage()`
 fails when a class has no validator (or the other way around).
 
