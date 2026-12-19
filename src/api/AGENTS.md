@@ -153,3 +153,24 @@ give the same run, which is what a replay and a regression test need.
   is `Dump`'s job, so a new source is small.
 - **The simulation is headless.** If it needs a renderer to run, it belongs in
   the caller.
+- **Every `src/data/` export is accounted for.** `test/lib/api.mjs` reads the
+  `../data/` imports of this folder and requires each export of `src/data/` to
+  be either consumed here, reached through a return value (`DATA_TRANSITIVE`),
+  or listed in `DATA_NOT_CONSUMED` with a reason. A new export in `src/data/`
+  fails `test/api.mjs` until it is classified, and a new class here needs a
+  validator in `API_VALIDATORS` (and a name in `API_NAMES`).
+
+## Changing this folder
+
+`test/api.mjs` and `test/lib/api.mjs` are the contract that keeps `src/api/`
+working. Adding, renaming or removing a class, method or getter here **must**
+be mirrored in `test/lib/api.mjs` in the same change:
+
+| Change in `src/api/`                       | Update                                                                 |
+| :----------------------------------------- | :--------------------------------------------------------------------- |
+| Add/rename/remove a class or helper        | `API_NAMES` and `API_VALIDATORS` in `test/lib/api.mjs`                 |
+| Change what a class reads from `src/data/` | the matching entry in `DATA_TRANSITIVE` / `DATA_NOT_CONSUMED`          |
+| Add a `src/data/` import                   | the connection check classifies it automatically; no map change needed |
+
+The fix for a red connection check is to **use the export or document why
+not**, never to delete the entry.

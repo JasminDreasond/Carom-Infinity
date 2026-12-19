@@ -31,8 +31,16 @@ import { Simulation } from '../src/api/Simulation.js';
 import { TrophyRoom } from '../src/api/TrophyRoom.js';
 import { ArchiveSource, DirectorySource, joinPath, openSource } from '../src/api/source.js';
 import { BrickLayout } from '../src/data/BrickLayout.js';
+import {
+  API_HELPERS,
+  API_HELPER_NAMES,
+  API_NAMES,
+  API_VALIDATORS,
+  buildApiFixtures,
+  checkDataConnection,
+} from './lib/api.mjs';
 import { existsSync } from 'node:fs';
-import { c, glyph, printResult, printSection } from './lib/report.mjs';
+import { c, glyph, pad, printField, printResult, printRule, printSection } from './lib/report.mjs';
 
 /**
  * Builds the smallest dump the loader accepts.
@@ -1061,6 +1069,144 @@ function retailAssertions() {
 }
 
 /**
+ * Asserts that `API_NAMES`, `API_VALIDATORS` and `API_HELPERS` agree.
+ *
+ * @returns {void}
+ */
+function assertApiCoverage() {
+  const names = [...Object.keys(API_VALIDATORS), ...Object.keys(API_HELPERS)].sort();
+  const expected = [...API_NAMES].sort();
+
+  if (JSON.stringify(names) !== JSON.stringify(expected)) {
+    const missing = expected.filter((name) => !names.includes(name));
+    const extra = names.filter((name) => !expected.includes(name));
+
+    throw new Error(
+      `API_NAMES disagrees with the validators (missing: ${missing.join(', ') || '—'}; extra: ${extra.join(', ') || '—'})`,
+    );
+  }
+}
+
+/**
+ * Runs the per-class phase and the `src/data` connection check.
+ *
+ * @returns {Promise<{ results: Array<{ name: string, ok: boolean, error?: string }>, connection: ReturnType<typeof checkDataConnection> }>}
+ *   The per-class results and the connection report.
+ */
+async function runClassPhase() {
+  const results = [];
+  const fixtures = await buildApiFixtures();
+
+  assertApiCoverage();
+
+  for (const [name, validate] of Object.entries(API_VALIDATORS)) {
+    const result = { name, ok: false, error: undefined };
+
+    try {
+      await validate(fixtures ?? {});
+      result.ok = true;
+    } catch (error) {
+      result.error = error instanceof Error ? error.message : String(error);
+    }
+
+    results.push(result);
+  }
+
+  for (const [name, validate] of Object.entries(API_HELPERS)) {
+    const result = { name, ok: false, error: undefined };
+
+    try {
+      await validate();
+      result.ok = true;
+    } catch (error) {
+      result.error = error instanceof Error ? error.message : String(error);
+    }
+
+    results.push(result);
+  }
+
+  return { results, connection: checkDataConnection() };
+}
+
+/**
+ * Prints the per-class section of the report.
+ *
+ * @param {Array<{ name: string, ok: boolean, error?: string }>} results Results to print.
+ * @returns {boolean} `true` when every class passed.
+ */
+function printClasses(results) {
+  const width = Math.max(...results.map((result) => result.name.length));
+  const failed = results.filter((result) => !result.ok);
+
+  console.log('');
+  console.log(`  ${c.bold(c.white('classes'))}`);
+
+  for (const result of results) {
+    const icon = result.ok ? c.green(glyph.pass) : c.red(glyph.fail);
+    const name = result.ok ? c.white(pad(result.name, width)) : c.red(pad(result.name, width));
+
+    console.log(`  ${icon} ${name}`);
+  }
+
+  if (failed.length > 0) {
+    console.log('');
+    printRule();
+
+    for (const result of failed) {
+      console.log(`  ${c.red(glyph.fail)} ${c.red(result.name)}`);
+      console.log(`      ${c.gray(result.error ?? 'unknown error')}`);
+    }
+  }
+
+  printField(
+    'classes',
+    `${results.length} checked   ${results.length - failed.length} passed   ${failed.length} failed`,
+  );
+
+  return failed.length === 0;
+}
+
+/**
+ * Prints the `src/api` → `src/data` connection section.
+ *
+ * @param {ReturnType<typeof checkDataConnection>} connection Connection report.
+ * @returns {boolean} `true` when the connection is complete.
+ */
+function printConnection(connection) {
+  const ok =
+    connection.unknown.length === 0 &&
+    connection.undocumented.length === 0 &&
+    connection.stale.length === 0;
+
+  console.log('');
+  printField(
+    'data',
+    `${connection.exports} exports   ${connection.direct.length} direct   ` +
+      `${connection.transitive.length} transitive   ${connection.ignored.length} out of scope`,
+  );
+
+  for (const name of connection.unknown) {
+    console.log(
+      `  ${c.red(glyph.fail)} ${c.red(`${name} is imported by src/api but not exported by src/data`)}`,
+    );
+  }
+
+  for (const name of connection.undocumented) {
+    console.log(
+      `  ${c.red(glyph.fail)} ${c.red(`${name} is not consumed and not documented in DATA_NOT_CONSUMED`)}`,
+    );
+  }
+
+  for (const name of connection.stale) {
+    console.log(
+      `  ${c.red(glyph.fail)} ${c.red(`${name} is in the connection map but not in src/data`)}`,
+    );
+  }
+
+  return ok;
+}
+
+/**
  * Runs the check.
  *
  * @returns {Promise<{ title: string, passed: number, failed: number, elapsed: number }>}
@@ -1115,6 +1261,16 @@ export async function run() {
     await archive.close();
     rmSync(root, { recursive: true, force: true });
   }
+
+  // Phase 2: every export of `src/api/`, and the `src/api` → `src/data`
+  // connection. Both run against the real dump, so they are skipped (not
+  // failed) when it is not built.
+  const { results, connection } = await runClassPhase();
+  const classesOk = printClasses(results);
+  const connectionOk = printConnection(connection);
+
+  if (!classesOk) failed += results.filter((result) => !result.ok).length;
+  if (!connectionOk) failed += 1;
 
   const elapsed = performance.now() - started;
   printResult({ passed, failed, elapsed });

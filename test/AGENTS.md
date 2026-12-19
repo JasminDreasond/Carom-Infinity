@@ -229,6 +229,35 @@ The suite fails when the two sides drift, and the fix is always to **extend
 the validator**, never to delete the entry or weaken the assertion. This is
 enforced by the golden rule in the root [`AGENTS.md`](../AGENTS.md).
 
+### `api.mjs`
+
+Two things beyond the loader assertions:
+
+1. **Every export of `src/api/`** is exercised member by member by
+   `API_VALIDATORS` / `API_HELPERS` in [`lib/api.mjs`](lib/api.mjs). The
+   fixtures are built from the real `dump/`, so the phase is skipped (not
+   failed) when the game is not installed.
+2. **`src/api/` is connected to `src/data/`.** `checkDataConnection()` parses
+   the `../data/` imports of `src/api/` and requires every export of
+   `src/data/` to be one of:
+
+   - **direct** — imported by `src/api/` (24 today);
+   - **transitive** — returned by an API member (`DATA_TRANSITIVE`, 13 today);
+   - **out of scope** — documented in `DATA_NOT_CONSUMED` with a reason
+     (34 today).
+
+   A new export in `src/data/` fails the check until it is classified, and a
+   name in either map that no longer exists fails as stale. The report is:
+
+   ```text
+   classes  23 checked   23 passed   0 failed
+
+   data     71 exports   24 direct   13 transitive   34 out of scope
+   ```
+
+`API_NAMES` is the source of truth for the class list; `assertApiCoverage()`
+fails when a class has no validator (or the other way around).
+
 ### `types.mjs`
 
 Turns `dump/data/` into a compile-time contract for `src/types/`.

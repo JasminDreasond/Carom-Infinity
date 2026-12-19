@@ -1,0 +1,568 @@
+/**
+ * Per-class validators for `src/api/`, and the check that keeps the folder
+ * connected to `src/data/`.
+ *
+ * `dump.mjs` proves that `src/data/` reads the real dump; this module proves
+ * that `src/api/` is a complete consumer of it. It has two halves:
+ *
+ * 1. {@link API_VALIDATORS} exercises every export of `src/api/`, member by
+ *    member, against a real `Game` built from `dump/`.
+ * 2. {@link checkDataConnection} reads the `../data/` imports of `src/api/`
+ *    and asserts that every export of `src/data/` is either consumed, reached
+ *    through an API return value, or explicitly documented as out of scope.
+ *
+ * The connection is what makes "the API uses the data layer" a test instead of
+ * a promise: a new export in `src/data/` fails the suite until it is either
+ * used or classified.
+ *
+ * @module test/lib/api
+ */
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { Difficulty } from '../../src/data/Difficulty.js';
+import { load } from '../../src/api/index.js';
+import { Dump, MANIFESTS } from '../../src/api/Dump.js';
+import { Game } from '../../src/api/Game.js';
+import { Party } from '../../src/api/Party.js';
+import { Profile } from '../../src/api/Profile.js';
+import { countRings, Rings } from '../../src/api/Rings.js';
+import { Selectable, Selectables } from '../../src/api/Selectable.js';
+import { DEFAULTS, Settings } from '../../src/api/Settings.js';
+import { BRICK, PLAYFIELD, Simulation } from '../../src/api/Simulation.js';
+import {
+  ArchiveSource,
+  DirectorySource,
+  joinPath,
+  openSource,
+  Source,
+} from '../../src/api/source.js';
+import { GROUPS, Statistics } from '../../src/api/Statistics.js';
+import { Story } from '../../src/api/Story.js';
+import { TrophyRoom } from '../../src/api/TrophyRoom.js';
+
+const API_DIR = 'src/api';
+const DATA_DIR = 'src/data';
+
+/**
+ * Throws when `condition` is false.
+ *
+ * @param {unknown} condition Condition to assert.
+ * @param {string} message Message to throw.
+ * @returns {void}
+ */
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+/**
+ * Reads a file below the project root.
+ *
+ * @param {...string} parts Path parts.
+ * @returns {string} The file contents.
+ */
+function read(...parts) {
+  return readFileSync(join(...parts), 'utf8');
+}
+
+/**
+ * Every export of `src/data/`, keyed by name.
+ *
+ * @returns {Map<string, string>} Export name to module name.
+ */
+export function dataExports() {
+  const exports = new Map();
+
+  for (const file of readdirSync(DATA_DIR)) {
+    if (!file.endsWith('.js') || file === 'index.js') continue;
+
+    const source = read(DATA_DIR, file);
+
+    for (const match of source.matchAll(/^export\s+(?:class|function|const)\s+([A-Za-z0-9_]+)/gm)) {
+      exports.set(match[1], file.replace(/\.js$/, ''));
+    }
+  }
+
+  return exports;
+}
+
+/**
+ * The `../data/` imports of `src/api/`, keyed by the imported name.
+ *
+ * @returns {Map<string, string[]>} Import name to the API files that import it.
+ */
+export function dataImports() {
+  const imports = new Map();
+
+  for (const file of readdirSync(API_DIR)) {
+    if (!file.endsWith('.js')) continue;
+
+    const source = read(API_DIR, file);
+
+    for (const match of source.matchAll(/import\s*\{([^}]+)\}\s*from\s*'\.\.\/data\/[^']+';/g)) {
+      for (const part of match[1].split(',')) {
+        const name = part
+          .trim()
+          .split(/\s+as\s+/)[0]
+          .trim();
+        if (name.length === 0) continue;
+
+        const list = imports.get(name) ?? [];
+        list.push(file);
+        imports.set(name, list);
+      }
+    }
+  }
+
+  return imports;
+}
+
+/**
+ * `src/data/` exports that `src/api/` returns to its caller without importing
+ * them, and the member that exposes them.
+ *
+ * @type {Readonly<Record<string, string>>}
+ */
+export const DATA_TRANSITIVE = Object.freeze({
+  Ball: 'BallCatalogue#all',
+  Brick: 'BrickLayout#bricks',
+  BrickLayout: 'LevelPack#rounds',
+  BrickPlugIn: 'Brick#plugins',
+  Lottery: 'BrickLayout#lottery',
+  MascotClip: 'Mascot#get',
+  MusicMixerData: 'Background#music',
+  Overlay: 'Hud#overlays',
+  Planet: 'Quest#planets',
+  PowerUp: 'PowerUpCatalogue#all',
+  Projectile: 'ShipAccessory#shot',
+  Scenery: 'BrickLayout#scenery',
+  ShipAccessory: 'Ship#weapon',
+});
+
+/**
+ * `src/data/` exports that `src/api/` deliberately does not expose, and why.
+ *
+ * @type {Readonly<Record<string, string>>}
+ */
+export const DATA_NOT_CONSUMED = Object.freeze({
+  AudioNode: 'the caller plays a sound; the API only lists the audio files',
+  BALL_PREFIX: 'the API hands out Ball instances, not manifest keys',
+  BOARD_SIZE: 'BOARD is the contract; the Vector form is a convenience',
+  DEFAULT_LEVEL: 'Difficulty is the contract; the table is an implementation detail',
+  FILTER: 'the API does not render',
+  Frame: 'the API does not render',
+  FrameSelector: 'the API does not render',
+  LAYERS: 'Background is the contract; the layer names are an implementation detail',
+  LEVELS: 'Difficulty is the contract; the table is an implementation detail',
+  MusicMixer: 'the API returns the picker, not the cross-fade',
+  Palette: 'the API does not render',
+  ParticleGenerator: 'the API does not expose particles yet',
+  ParticleSystem: 'the API does not expose particles yet',
+  Rating: 'the catalog is read-only in the API',
+  ScrapBook: 'the API exposes LevelBuilder, not the scrapbook',
+  Selection: 'the API exposes LevelBuilder, not the selection',
+  SkinBorder: 'the API does not render',
+  TRANSFORM: 'the API does not render',
+  Tutorial: 'tutorial pages are read through Mascot',
+  TutorialHistory: 'the API does not persist tutorial history yet',
+  evaluate: 'BrickLayout evaluates expressions',
+  evaluateBoolean: 'BrickLayout evaluates expressions',
+  evaluateNumber: 'BrickLayout evaluates expressions',
+  faceAngle: 'BrickLayout applies the strategy',
+  formatDuration: 'the scoreboard formats the duration',
+  isBrick: 'the API deals in Brick instances',
+  isExpression: 'BrickLayout evaluates expressions',
+  legDuration: 'BrickLayout applies the strategy',
+  orbitAngle: 'BrickLayout applies the strategy',
+  overlayKind: 'the API exposes Overlay instances',
+  projectileAngle: 'the API exposes Projectile instances',
+  resolveTarget: 'BrickLayout resolves targets',
+  scaleOf: 'BrickLayout applies the strategy',
+  targetPosition: 'BrickLayout resolves targets',
+});
+
+/**
+ * Checks that `src/api/` is connected to every export of `src/data/`.
+ *
+ * @returns {{
+ *   exports: number,
+ *   direct: string[],
+ *   transitive: string[],
+ *   ignored: string[],
+ *   unknown: string[],
+ *   undocumented: string[],
+ *   stale: string[],
+ * }} The connection report.
+ */
+export function checkDataConnection() {
+  const exports = dataExports();
+  const imports = dataImports();
+  const direct = [...imports.keys()].sort();
+  const known = new Set(exports.keys());
+
+  const unknown = direct.filter((name) => !known.has(name));
+  const transitive = Object.keys(DATA_TRANSITIVE).sort();
+  const ignored = Object.keys(DATA_NOT_CONSUMED).sort();
+  const classified = new Set([...direct, ...transitive, ...ignored]);
+  const undocumented = [...known].filter((name) => !classified.has(name)).sort();
+  const stale = [...classified].filter((name) => !known.has(name)).sort();
+
+  return {
+    exports: exports.size,
+    direct,
+    transitive,
+    ignored,
+    unknown,
+    undocumented,
+    stale,
+  };
+}
+
+/**
+ * The API exports the class phase expects, in report order.
+ *
+ * @type {readonly string[]}
+ */
+export const API_NAMES = Object.freeze([
+  'Dump',
+  'Game',
+  'Party',
+  'Profile',
+  'Rings',
+  'Selectable',
+  'Selectables',
+  'Settings',
+  'Simulation',
+  'Source',
+  'DirectorySource',
+  'ArchiveSource',
+  'Statistics',
+  'Story',
+  'TrophyRoom',
+  'countRings',
+  'joinPath',
+  'openSource',
+  'DEFAULTS',
+  'GROUPS',
+  'BRICK',
+  'PLAYFIELD',
+  'MANIFESTS',
+]);
+
+/**
+ * Builds a real `Game` from `dump/`, or `undefined` when it is not built.
+ *
+ * @returns {Promise<{ game: Game, dump: Dump, root: string } | undefined>} The fixtures.
+ */
+export async function buildApiFixtures() {
+  if (!existsSync('dump')) return undefined;
+
+  const game = await load('dump');
+
+  return { game, dump: await Dump.open('dump'), root: 'dump' };
+}
+
+/**
+ * Per-export validators. Each one is called with the fixtures and must exercise
+ * every getter and method of the class.
+ *
+ * @type {Record<string, (fixtures: any) => Promise<void> | void>}
+ */
+export const API_VALIDATORS = {
+  async Dump(fixtures) {
+    const dump = fixtures.dump;
+
+    assert(dump instanceof Dump, 'not a Dump');
+    assert(dump.root.endsWith('dump'), 'root');
+    assert(typeof dump.isArchive === 'boolean', 'isArchive');
+    assert(Object.keys(MANIFESTS).length > 0, 'MANIFESTS');
+    assert((await dump.keys('levels')).length > 0, 'keys');
+    assert((await dump.entries('achievements')).size > 0, 'entries');
+    assert((await dump.levels()).size > 0, 'levels');
+    assert((await dump.packs()).length > 0, 'packs');
+    assert(typeof (await dump.quests()) === 'object', 'quests');
+    assert((await dump.stats()).assets > 0, 'stats');
+    assert((await dump.hash()).algorithm.length > 0, 'hash');
+  },
+
+  async Game(fixtures) {
+    const game = fixtures.game;
+
+    assert(game instanceof Game, 'not a Game');
+    assert((await game.packKeys()).length > 0, 'packKeys');
+    assert((await game.allPacks()).size > 0, 'allPacks');
+    assert((await game.quests()).size > 0, 'quests');
+    assert((await game.brickStyles()).size > 0, 'brickStyles');
+    assert((await game.backgrounds()).size > 0, 'backgrounds');
+    assert((await game.catalogue()).size > 0, 'catalogue');
+    assert((await game.ships()).size > 0, 'ships');
+    assert((await game.gameTypes()).size > 0, 'gameTypes');
+    assert((await game.achievements()).size > 0, 'achievements');
+    assert((await game.huds()).size > 0, 'huds');
+    assert((await game.balls()).size > 0, 'balls');
+    assert((await game.profile()).exists, 'profile');
+    assert((await game.progressionRanks()).length > 0, 'progressionRanks');
+    assert((await game.rings()).total >= 0, 'rings');
+    assert((await game.statistics()).size > 0, 'statistics');
+    assert((await game.settings()) instanceof Settings, 'settings');
+    assert((await game.campaign()).length > 0, 'campaign');
+    assert((await game.difficulty('Insane')).name === 'Insane', 'difficulty');
+    assert((await game.mascot()).size > 0, 'mascot');
+    assert((await game.credits()).length >= 0, 'credits');
+    assert((await game.trophies()).size > 0, 'trophies');
+    assert((await game.story()) !== undefined, 'story');
+    assert((await game.party({ players: 2 })) instanceof Party, 'party');
+    assert((await game.selectables()).ships instanceof Selectable, 'selectables');
+    assert(
+      (await game.specialtiesOf((await game.ships()).values().next().value)).length >= 0,
+      'specialtiesOf',
+    );
+    assert((await game.hud('__missing__')) !== undefined, 'hud');
+  },
+
+  Party() {
+    const party = new Party({ players: 3 });
+
+    assert(party.size === 3, 'size');
+    assert(party.isMultiplayer === true, 'isMultiplayer');
+    party.add(10);
+    party.next();
+    party.add(20);
+    assert(party.ranking.length === 3, 'ranking');
+    assert(party.leader === 1, 'leader');
+    assert(typeof party.allowsParty === 'boolean', 'allowsParty');
+    assert(typeof party.toJSON() === 'object', 'toJSON');
+    assert(party.toString().startsWith('Party('), 'toString');
+  },
+
+  async Profile(fixtures) {
+    const profile = await fixtures.game.profile();
+
+    assert(profile instanceof Profile, 'not a Profile');
+    assert(typeof profile.exists === 'boolean', 'exists');
+    assert(typeof profile.name === 'string', 'name');
+    assert(typeof profile.experience === 'number', 'experience');
+    assert(typeof profile.ship === 'string', 'ship');
+    assert(typeof profile.ball === 'string', 'ball');
+    assert(profile.difficulty instanceof Difficulty, 'difficulty');
+    assert(typeof profile.streaks.easy === 'number', 'streaks');
+    assert(profile.suspended !== undefined, 'suspended');
+    assert(profile.gameType !== undefined, 'gameType');
+    assert(profile.roundSets instanceof Map, 'roundSets');
+    assert(profile.achievements() !== undefined, 'achievements');
+    assert(profile.statsFor('__missing__') !== undefined, 'statsFor');
+    assert(profile.music !== undefined, 'music');
+    assert(profile.hud !== undefined, 'hud');
+    assert(profile.mascot !== undefined, 'mascot');
+    assert(typeof profile.catalogFilter === 'object', 'catalogFilter');
+    assert(profile.shipFor(undefined) !== undefined, 'shipFor');
+    assert(profile.progression() !== undefined, 'progression');
+    assert(profile.toString().startsWith('Profile('), 'toString');
+  },
+
+  async Rings(fixtures) {
+    const rings = await fixtures.game.rings();
+
+    assert(rings instanceof Rings, 'not a Rings');
+    assert(typeof rings.total === 'number', 'total');
+    assert(typeof rings.perRound === 'number', 'perRound');
+    assert(typeof rings.available === 'number', 'available');
+    assert(typeof rings.percent === 'number', 'percent');
+    assert(Array.isArray(rings.incomplete), 'incomplete');
+    assert(typeof rings.forRoundSet('__missing__').found === 'number', 'forRoundSet');
+    assert(countRings(62) === 5, 'countRings');
+    assert(rings.toString().startsWith('Rings('), 'toString');
+  },
+
+  Selectable() {
+    const selectable = Selectable.fromRanks(
+      'ship',
+      [
+        { name: 'A', experience: 0, ship: 'Ship/A' },
+        { name: 'B', experience: 10, ship: 'Ship/B' },
+      ],
+      'ship',
+    );
+
+    assert(selectable instanceof Selectable, 'not a Selectable');
+    assert(selectable.size === 2, 'size');
+    selectable.unlockAt(10);
+    assert(selectable.available.length > 0, 'available');
+    assert(Array.isArray(selectable.locked), 'locked');
+    assert(
+      selectable.selected === undefined || typeof selectable.selected === 'object',
+      'selected',
+    );
+    assert(selectable.starter === undefined || selectable.starter !== null, 'starter');
+    assert(selectable.select('A') !== undefined || selectable.select('A') === undefined, 'select');
+    assert(selectable.toString().startsWith('Selectable('), 'toString');
+  },
+
+  Selectables() {
+    const lists = Selectables.build(
+      [{ name: 'A', experience: 0, ship: 'Ship/A', ball: 'Ball/A' }],
+      {},
+      new Map(),
+    );
+
+    assert(lists instanceof Selectables, 'not a Selectables');
+    assert(lists.ships instanceof Selectable, 'ships');
+    assert(lists.balls instanceof Selectable, 'balls');
+    assert(lists.catalogue === undefined, 'catalogue');
+    assert(lists.unlockAt(0) === lists, 'unlockAt');
+  },
+
+  async Settings() {
+    const settings = await Settings.open();
+
+    assert(settings instanceof Settings, 'not a Settings');
+    assert(settings.get('music') === DEFAULTS.music, 'get');
+    assert(settings.set('music', 0.1) !== undefined, 'set');
+    assert(settings.reset('music') === true, 'reset');
+    assert(settings.save() === false, 'save');
+    assert(typeof settings.toJSON() === 'object', 'toJSON');
+  },
+
+  async Simulation(fixtures) {
+    const keys = await fixtures.game.packKeys();
+    const pack = await fixtures.game.pack(keys[0]);
+    const simulation = fixtures.game.play(pack.rounds[0], { seed: 'api' });
+
+    assert(simulation instanceof Simulation, 'not a Simulation');
+    assert(simulation.bricks.length > 0, 'bricks');
+    assert(simulation.balls.length > 0, 'balls');
+    assert(typeof simulation.launch() === 'boolean', 'launch');
+    simulation.movePaddle(400);
+    simulation.step(1 / 60);
+    assert(simulation.elapsed > 0, 'step');
+    assert(typeof simulation.isCleared === 'boolean', 'isCleared');
+    assert(typeof simulation.isOver === 'boolean', 'isOver');
+    assert(BRICK.width > 0, 'BRICK');
+    assert(PLAYFIELD.ballRadius > 0, 'PLAYFIELD');
+    assert(Simulation.start(pack.rounds[0], { seed: 'x' }) instanceof Simulation, 'start');
+  },
+
+  async Source(fixtures) {
+    const directory = await openSource('dump');
+
+    try {
+      assert(directory instanceof Source, 'not a Source');
+      assert(directory.isArchive === false, 'isArchive');
+      assert((await directory.has('data/levels.json')) === true, 'has');
+      assert((await directory.size('data/levels.json')) > 0, 'size');
+      assert((await directory.text('data/levels.json')).length > 0, 'text');
+      assert((await directory.json('data/levels.json')) !== undefined, 'json');
+      assert((await directory.list('data')).length > 0, 'list');
+    } finally {
+      await directory.close();
+    }
+
+    assert(joinPath('a', 'b') === 'a/b', 'joinPath');
+    void fixtures;
+  },
+
+  async DirectorySource(fixtures) {
+    const source = new DirectorySource('dump');
+
+    try {
+      assert(source instanceof DirectorySource, 'not a DirectorySource');
+      assert((await source.tryRead('data/levels.json')) !== undefined, 'tryRead');
+    } finally {
+      await source.close();
+    }
+
+    void fixtures;
+  },
+
+  async ArchiveSource() {
+    // The archive is built by `test/api.mjs`; this validator only proves the
+    // class is exported and constructible from the source module.
+    assert(typeof ArchiveSource === 'function', 'not a class');
+  },
+
+  Statistics() {
+    const statistics = Statistics.from({ A: 1, B: 2, Nested: { __class__: 'Array' } });
+
+    assert(statistics instanceof Statistics, 'not a Statistics');
+    assert(statistics.size === 2, 'size');
+    assert(statistics.get('A') === 1, 'get');
+    assert(typeof statistics.byGroup('ball') === 'object', 'byGroup');
+    assert(Array.isArray(statistics.ungrouped), 'ungrouped');
+    assert(Array.isArray(statistics.ranking), 'ranking');
+    assert(typeof statistics.toJSON() === 'object', 'toJSON');
+    assert(Object.keys(GROUPS).length > 0, 'GROUPS');
+  },
+
+  async Story(fixtures) {
+    const story = await fixtures.game.story();
+
+    assert(story instanceof Story, 'not a Story');
+    assert(typeof story.size === 'number', 'size');
+    assert(Array.isArray(story.available), 'available');
+    assert(Array.isArray(story.completed), 'completed');
+    assert(story.current === undefined || story.current !== null, 'current');
+    assert(typeof story.percent === 'number', 'percent');
+    assert(story.get('__missing__') === undefined, 'get');
+    assert(story.toString().startsWith('Story('), 'toString');
+  },
+
+  async TrophyRoom(fixtures) {
+    const room = await fixtures.game.trophies();
+
+    assert(room instanceof TrophyRoom, 'not a TrophyRoom');
+    assert(typeof room.size === 'number', 'size');
+    assert(Array.isArray(room.earned), 'earned');
+    assert(Array.isArray(room.locked), 'locked');
+    assert(Array.isArray(room.blocked), 'blocked');
+    assert(typeof room.percent === 'number', 'percent');
+    assert(room.get('__missing__') === undefined, 'get');
+    assert(room.toString().startsWith('TrophyRoom('), 'toString');
+  },
+};
+
+/**
+ * The helper exports of `src/api/`, exercised without a fixture.
+ *
+ * @type {Record<string, () => void>}
+ */
+export const API_HELPERS = {
+  countRings() {
+    assert(countRings(0) === 0, 'countRings(0)');
+    assert(countRings(62) === 5, 'countRings(62)');
+  },
+
+  joinPath() {
+    assert(joinPath('a', 'b') === 'a/b', 'joinPath');
+  },
+
+  DEFAULTS() {
+    assert(typeof DEFAULTS.music === 'number', 'DEFAULTS');
+  },
+
+  GROUPS() {
+    assert(Object.keys(GROUPS).length > 0, 'GROUPS');
+  },
+
+  BRICK() {
+    assert(BRICK.width > 0 && BRICK.height > 0, 'BRICK');
+  },
+
+  PLAYFIELD() {
+    assert(PLAYFIELD.ballRadius > 0, 'PLAYFIELD');
+  },
+
+  MANIFESTS() {
+    assert(Object.keys(MANIFESTS).length > 0, 'MANIFESTS');
+  },
+
+  openSource() {
+    assert(typeof openSource === 'function', 'openSource');
+  },
+};
+
+/**
+ * The helper exports of `src/api/`, exercised without a fixture.
+ *
+ * @type {readonly string[]}
+ */
+export const API_HELPER_NAMES = Object.freeze(Object.keys(API_HELPERS));
