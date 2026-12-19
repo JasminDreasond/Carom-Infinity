@@ -33,7 +33,6 @@ import { ArchiveSource, DirectorySource, joinPath, openSource } from '../src/api
 import { BrickLayout } from '../src/data/BrickLayout.js';
 import {
   API_HELPERS,
-  API_HELPER_NAMES,
   API_NAMES,
   API_VALIDATORS,
   buildApiFixtures,
@@ -44,7 +43,7 @@ import {
 } from './lib/api.mjs';
 import { existsSync } from 'node:fs';
 import { Report, reportOptions } from './lib/registry.mjs';
-import { c, glyph, pad, printField, printResult, printRule, printSection } from './lib/report.mjs';
+import { c, glyph, printField, printResult, printSection } from './lib/report.mjs';
 
 /**
  * Builds the smallest dump the loader accepts.
