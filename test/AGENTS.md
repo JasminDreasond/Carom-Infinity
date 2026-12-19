@@ -218,12 +218,12 @@ way around), so the two can never drift.
 `src/data/` honest. Any change to a module, class, method, getter or export
 under `src/data/` **must** be mirrored here in the same change:
 
-| Change in `src/data/` | Update |
-| :--- | :--- |
+| Change in `src/data/`                               | Update                                       |
+| :-------------------------------------------------- | :------------------------------------------- |
 | Add/rename/remove a class, method, getter or export | `CLASS_VALIDATORS` in `test/lib/classes.mjs` |
-| Add/rename/remove a class | `CLASS_NAMES` in `test/lib/classes.mjs` |
-| Change what a module reads from `dump/` | the matching validator in `test/dump.mjs` |
-| Add a class | both `CLASS_NAMES` and `CLASS_VALIDATORS` |
+| Add/rename/remove a class                           | `CLASS_NAMES` in `test/lib/classes.mjs`      |
+| Change what a module reads from `dump/`             | the matching validator in `test/dump.mjs`    |
+| Add a class                                         | both `CLASS_NAMES` and `CLASS_VALIDATORS`    |
 
 The suite fails when the two sides drift, and the fix is always to **extend
 the validator**, never to delete the entry or weaken the assertion. This is
