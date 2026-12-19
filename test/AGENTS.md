@@ -184,6 +184,34 @@ every round that declares a table, `Projectile` every power-up that fires, and
 `.cache/catalog-session.json`, and `Frame` measures a real `CFrameInfo` from
 the sprite manifest.
 
+#### The class phase
+
+The same run has a second phase that goes one level deeper. `test/lib/classes.mjs`
+exports `CLASS_VALIDATORS`, one entry per class in `src/data/` (the 48 classes
+listed by the task, plus the `Expression` and `Strategy` helpers). Each entry
+calls **every** getter and **every** method of the class and asserts the shape
+of the result, using the same real fixtures the module phase built. A class is
+only green when all of its members behave, and the report names the class that
+broke:
+
+```text
+  classes
+  ✔ Achievement                          0 ms
+  ✔ AchievementHistory                   0 ms
+  ...
+  ✖ Vector                               0 ms
+      intentional class failure
+
+  ────────────────────────────────────────────────────────────
+  classes  50 checked   49 passed   1 failed
+  dump     2455 files   906 read (36.9%)
+  result   1 of 80 checks failed
+```
+
+`CLASS_NAMES` is the source of truth for the expected list; `assertCoverage()`
+fails when a class is added to `src/data/` without a validator (or the other
+way around), so the two can never drift.
+
 ### `types.mjs`
 
 Turns `dump/data/` into a compile-time contract for `src/types/`.

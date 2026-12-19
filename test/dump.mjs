@@ -62,6 +62,13 @@ import { faceAngle, legDuration, orbitAngle, scaleOf } from '../src/data/Strateg
 import { BOARD, Vector, BOARD_SIZE } from '../src/data/Vector.js';
 
 import { parseCatalog } from '../src/builders/utils/catalog.js';
+import {
+  CLASS_NAMES,
+  CLASS_VALIDATORS,
+  buildFixtures,
+  validateExpressionHelpers,
+  validateStrategyHelpers,
+} from './lib/classes.mjs';
 import { c, glyph, pad, printField, printResult, printRule, printSection } from './lib/report.mjs';
 
 const DATA = 'dump/data';
@@ -1088,13 +1095,20 @@ function assertCoverage() {
     JSON.stringify(validators) === JSON.stringify(modules),
     `VALIDATORS and src/data disagree: ${modules.filter((name) => !validators.includes(name)).join(', ')}`,
   );
+
+  const classes = Object.keys(CLASS_VALIDATORS).sort();
+
+  assert(
+    JSON.stringify([...CLASS_NAMES].sort()) === JSON.stringify(classes),
+    `CLASS_NAMES and CLASS_VALIDATORS disagree: ${CLASS_NAMES.filter((name) => !classes.includes(name)).join(', ')}`,
+  );
 }
 
 /**
- * One line of the per-module report.
+ * One line of the report: a module or a class.
  *
- * @typedef {object} ModuleResult
- * @property {string} module Path of the module, e.g. `src/data/Achievement.js`.
+ * @typedef {object} CheckResult
+ * @property {string} name Path of the module or name of the class.
  * @property {boolean} ok Whether the validator finished.
  * @property {string} [error] Message of the failure, when it did not.
  * @property {number} elapsed Milliseconds the validator took.
@@ -1102,62 +1116,91 @@ function assertCoverage() {
  */
 
 /**
- * Prints the per-module result line.
+ * Prints the per-check result line.
  *
- * @param {ModuleResult} result Result to print.
- * @param {number} width Width of the module column.
+ * @param {CheckResult} result Result to print.
+ * @param {number} width Width of the name column.
+ * @param {boolean} showFiles Whether to print the dump-file column.
  * @returns {void}
  */
-function printModule(result, width) {
+function printCheck(result, width, showFiles) {
   const icon = result.ok ? c.green(glyph.pass) : c.red(glyph.fail);
-  const name = result.ok ? c.white(pad(result.module, width)) : c.red(pad(result.module, width));
-  const files =
-    result.files === 0 ? 'cached' : `${result.files} file${result.files === 1 ? '' : 's'}`;
+  const name = result.ok ? c.white(pad(result.name, width)) : c.red(pad(result.name, width));
+  const files = showFiles
+    ? result.files === 0
+      ? 'cached'
+      : `${result.files} file${result.files === 1 ? '' : 's'}`
+    : '';
   const elapsed = `${Math.round(result.elapsed)} ms`;
 
   console.log(`  ${icon} ${name}  ${c.gray(pad(files, 10))}  ${c.gray(elapsed.padStart(7))}`);
 }
 
 /**
- * Prints the final report: the per-module lines, the failure details and the
- * counters. It never throws; {@link run} decides what to do with the result.
+ * Prints one section of the report: the per-check lines and the failures.
  *
- * @param {ModuleResult[]} results Results, in execution order.
- * @param {{ modules: number; dumpFiles: number; readFiles: number; elapsed: number }} stats
- *   Counters for the summary.
- * @returns {boolean} `true` when every module passed.
+ * @param {string} title Section title.
+ * @param {CheckResult[]} results Results, in execution order.
+ * @param {boolean} showFiles Whether the section reads dump files.
+ * @returns {boolean} `true` when every check passed.
  */
-function report(results, stats) {
-  const width = Math.max(...results.map((result) => result.module.length));
+function printSectionResults(title, results, showFiles) {
+  const width = Math.max(...results.map((result) => result.name.length));
   const failed = results.filter((result) => !result.ok);
   const passed = results.length - failed.length;
 
-  for (const result of results) printModule(result, width);
+  console.log('');
+  console.log(`  ${c.bold(c.white(title))}`);
+
+  for (const result of results) printCheck(result, width, showFiles);
 
   if (failed.length > 0) {
     console.log('');
     printRule();
 
     for (const result of failed) {
-      console.log(`  ${c.red(glyph.fail)} ${c.red(result.module)}`);
+      console.log(`  ${c.red(glyph.fail)} ${c.red(result.name)}`);
       console.log(`      ${c.gray(result.error ?? 'unknown error')}`);
     }
   }
 
-  const percent = stats.dumpFiles === 0 ? 0 : (stats.readFiles / stats.dumpFiles) * 100;
-
-  console.log('');
-  printRule();
-  printField('modules', `${stats.modules} checked   ${passed} passed   ${failed.length} failed`);
-  printField('dump', `${stats.dumpFiles} files   ${stats.readFiles} read (${percent.toFixed(1)}%)`);
-
-  if (failed.length > 0) {
-    printField('result', c.red(`${failed.length} of ${stats.modules} modules failed`));
-  } else {
-    printField('result', c.green(`all ${stats.modules} modules validated against the dump`));
-  }
+  printField(
+    `${title.toLowerCase()}`,
+    `${results.length} checked   ${passed} passed   ${failed.length} failed`,
+  );
 
   return failed.length === 0;
+}
+
+/**
+ * Runs a list of validators and returns one result per entry.
+ *
+ * @param {Array<[string, (fixtures: any) => void]>} entries Validators to run.
+ * @param {any} fixtures Fixtures handed to each validator.
+ * @returns {CheckResult[]} The results, in execution order.
+ */
+function runChecks(entries, fixtures) {
+  /** @type {CheckResult[]} */
+  const results = [];
+
+  for (const [name, validate] of entries) {
+    const before = readFiles.size;
+    const started = performance.now();
+    const result = { name, ok: false, elapsed: 0, files: 0 };
+
+    try {
+      validate(fixtures);
+      result.ok = true;
+    } catch (error) {
+      result.error = error instanceof Error ? error.message : String(error);
+    }
+
+    result.elapsed = performance.now() - started;
+    result.files = readFiles.size - before;
+    results.push(result);
+  }
+
+  return results;
 }
 
 /**
@@ -1165,8 +1208,8 @@ function report(results, stats) {
  *
  * @returns {Promise<{ title: string, passed: number, failed: number, elapsed: number }>}
  *   The result of the run.
- * @throws {Error} When a module fails its validation, or when a module is not
- *   covered. The full report is printed before the error is thrown.
+ * @throws {Error} When a module or a class fails its validation. The full
+ *   report is printed before the error is thrown.
  */
 export async function run() {
   const started = performance.now();
@@ -1175,52 +1218,64 @@ export async function run() {
   const game = loadGame();
   assertCoverage();
 
-  /** @type {ModuleResult[]} */
-  const results = [];
+  // Phase 1: every module reads the documents the builder wrote.
+  const moduleResults = runChecks(
+    Object.entries(VALIDATORS).map(([name, validate]) => [name, validate]),
+    game,
+  );
 
-  for (const [module, validate] of Object.entries(VALIDATORS)) {
-    const before = readFiles.size;
-    const moduleStarted = performance.now();
-    const result = { module, ok: false, elapsed: 0, files: 0 };
+  for (const result of moduleResults) VALIDATED[result.name] = result.ok;
 
-    try {
-      validate(game);
-      VALIDATED[module] = true;
-      result.ok = true;
-    } catch (error) {
-      VALIDATED[module] = false;
-      result.error = error instanceof Error ? error.message : String(error);
-    }
+  // Phase 2: every class behaves, member by member.
+  const fixtures = buildFixtures({ packs, graph, manifest, entry, firstRound });
+  const classResults = runChecks(
+    Object.entries(CLASS_VALIDATORS).map(([name, validate]) => [name, validate]),
+    fixtures,
+  );
 
-    result.elapsed = performance.now() - moduleStarted;
-    result.files = readFiles.size - before;
-    results.push(result);
-  }
+  // The expression and strategy helpers are not classes, but they are part of
+  // the public surface of the modules the task lists.
+  classResults.push(
+    ...runChecks(
+      [
+        ['Expression (helpers)', () => validateExpressionHelpers()],
+        ['Strategy (helpers)', () => validateStrategyHelpers()],
+      ],
+      fixtures,
+    ),
+  );
 
   const elapsed = performance.now() - started;
-  const ok = report(results, {
-    modules: results.length,
-    dumpFiles: game.files.length,
-    readFiles: readFiles.size,
-    elapsed,
-  });
+  printSectionResults('modules', moduleResults, true);
+  printSectionResults('classes', classResults, false);
+  const percent = game.files.length === 0 ? 0 : (readFiles.size / game.files.length) * 100;
 
-  const passed = results.filter((result) => result.ok).length;
-  const failed = results.length - passed;
+  console.log('');
+  printRule();
+  printField(
+    'dump',
+    `${game.files.length} files   ${readFiles.size} read (${percent.toFixed(1)}%)`,
+  );
 
-  if (!ok) {
+  const failed = [...moduleResults, ...classResults].filter((result) => !result.ok);
+  const total = moduleResults.length + classResults.length;
+
+  if (failed.length > 0) {
+    printField('result', c.red(`${failed.length} of ${total} checks failed`));
     throw new Error(
-      `dump: ${failed} of ${results.length} module(s) failed: ` +
-        results
-          .filter((result) => !result.ok)
-          .map((result) => result.module)
-          .join(', '),
+      `dump: ${failed.length} of ${total} check(s) failed: ` +
+        failed.map((result) => result.name).join(', '),
     );
   }
 
-  printResult({ passed, failed: 0, elapsed });
+  printField(
+    'result',
+    c.green(`all ${moduleResults.length} modules and ${classResults.length} classes validated`),
+  );
 
-  return { title: 'dump', passed, failed: 0, elapsed };
+  printResult({ passed: total, failed: 0, elapsed });
+
+  return { title: 'dump', passed: total, failed: 0, elapsed };
 }
 
 // Allow running this file directly (`node test/dump.mjs`).

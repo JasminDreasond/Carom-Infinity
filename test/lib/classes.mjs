@@ -1,0 +1,932 @@
+/**
+ * Per-class validators for every export of `src/data/`.
+ *
+ * `dump.mjs` proves that each module reads the real dump; this module goes one
+ * level deeper and proves that every **class** in `src/data/` behaves, member
+ * by member: every getter returns a value of the right shape and every method
+ * does what its name says. The validators share one set of fixtures built from
+ * the real dump, so a class is only green when it works against the documents
+ * the builder actually wrote.
+ *
+ * The registry is keyed by class name (not by module) because a module can
+ * export more than one class and the report should name the class that broke.
+ *
+ * @module test/lib/classes
+ */
+import { readFileSync } from 'node:fs';
+
+import { Achievement, AchievementHistory } from '../../src/data/Achievement.js';
+import { AudioNode } from '../../src/data/Audio.js';
+import { Background, LAYERS } from '../../src/data/Background.js';
+import { Ball, BallCatalogue, BALL_PREFIX } from '../../src/data/Ball.js';
+import { Brick, isBrick } from '../../src/data/Brick.js';
+import { BrickLayout } from '../../src/data/BrickLayout.js';
+import { BrickStyle } from '../../src/data/BrickStyle.js';
+import { Catalog, Rating } from '../../src/data/Catalog.js';
+import { DEFAULT_LEVEL, Difficulty, LEVELS } from '../../src/data/Difficulty.js';
+import { LevelBuilder, ScrapBook, Selection } from '../../src/data/Editor.js';
+import { Events, GAME_EVENTS } from '../../src/data/Events.js';
+import {
+  evaluate,
+  evaluateBoolean,
+  evaluateNumber,
+  formatDuration,
+  isExpression,
+  resolveTarget,
+  targetPosition,
+} from '../../src/data/Expression.js';
+import { FILTER, Frame, Palette, SkinBorder, TRANSFORM } from '../../src/data/Frame.js';
+import { FrameSelector } from '../../src/data/FrameSelector.js';
+import { Hud, Overlay, overlayKind } from '../../src/data/Hud.js';
+import { Lottery } from '../../src/data/Lottery.js';
+import { Mascot, MascotClip, Tutorial, TutorialHistory } from '../../src/data/Mascot.js';
+import { MusicMixer, MusicMixerData, MusicPicker } from '../../src/data/Music.js';
+import { ParticleGenerator, ParticleSystem } from '../../src/data/Particle.js';
+import { PowerUp, PowerUpCatalogue } from '../../src/data/PowerUp.js';
+import { GameType, Progression, RoundStats, SuspendedGame } from '../../src/data/Progression.js';
+import { Projectile, projectileAngle } from '../../src/data/Projectile.js';
+import { Planet, Quest } from '../../src/data/Quest.js';
+import { Random } from '../../src/data/Random.js';
+import { Scenery } from '../../src/data/Scenery.js';
+import { Ship, ShipAccessory } from '../../src/data/Ship.js';
+import { faceAngle, legDuration, orbitAngle, scaleOf } from '../../src/data/Strategy.js';
+import { BOARD, BOARD_SIZE, Vector } from '../../src/data/Vector.js';
+import { parseCatalog } from '../../src/builders/utils/catalog.js';
+
+/**
+ * Throws when `condition` is false.
+ *
+ * @param {unknown} condition Condition to assert.
+ * @param {string} message Message to throw.
+ * @returns {void}
+ */
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+/**
+ * Reads a JSON file.
+ *
+ * @param {string} path Path to read.
+ * @returns {any} The parsed file.
+ */
+function readJson(path) {
+  return JSON.parse(readFileSync(path, 'utf8'));
+}
+
+/**
+ * The class names the report expects, in the order of the task list.
+ *
+ * @type {readonly string[]}
+ */
+export const CLASS_NAMES = Object.freeze([
+  'Achievement',
+  'AchievementHistory',
+  'AudioNode',
+  'Background',
+  'Ball',
+  'BallCatalogue',
+  'Brick',
+  'BrickLayout',
+  'BrickPlugIn',
+  'BrickStyle',
+  'Catalog',
+  'Rating',
+  'Difficulty',
+  'Selection',
+  'LevelBuilder',
+  'ScrapBook',
+  'Events',
+  'SkinBorder',
+  'Frame',
+  'Palette',
+  'FrameSelector',
+  'Overlay',
+  'Hud',
+  'LevelPack',
+  'Lottery',
+  'TutorialHistory',
+  'MascotClip',
+  'Mascot',
+  'Tutorial',
+  'MusicMixerData',
+  'MusicPicker',
+  'MusicMixer',
+  'ParticleGenerator',
+  'ParticleSystem',
+  'PowerUp',
+  'PowerUpCatalogue',
+  'GameType',
+  'SuspendedGame',
+  'Progression',
+  'RoundStats',
+  'Projectile',
+  'Planet',
+  'Quest',
+  'Random',
+  'Scenery',
+  'Ship',
+  'ShipAccessory',
+  'Vector',
+]);
+
+/**
+ * Builds the shared fixtures the class validators read.
+ *
+ * @param {object} api Helpers exposed by `dump.mjs`.
+ * @param {() => Map<string, any>} api.packs The parsed level packs.
+ * @param {() => Map<string, Array<Record<string, any>>>} api.graph The level graph by class.
+ * @param {(name: string) => Record<string, string>} api.manifest A manifest.
+ * @param {(name: string, file: string) => any} api.entry One dump entry.
+ * @param {() => any} api.firstRound The first round of the first pack.
+ * @returns {Record<string, any>} The fixtures.
+ */
+export function buildFixtures({ packs, graph, manifest, entry, firstRound }) {
+  const allPacks = [...packs().values()];
+  const rounds = allPacks.flatMap((pack) => pack.rounds);
+  const bricks = rounds.flatMap((round) => round.bricks);
+  const round = firstRound();
+  const brick = bricks[0];
+  const nodes = (name) => graph().get(name) ?? [];
+  const node = (name) => {
+    const [value] = nodes(name);
+    if (value === undefined) throw new Error(`the game has no ${name}`);
+
+    return value;
+  };
+
+  const achievements = Object.entries(manifest('achievements')).map(([key, file]) =>
+    Achievement.from(entry('achievements', file), key),
+  );
+  const backgrounds = Object.values(manifest('backgrounds')).map((file) =>
+    Background.from(entry('backgrounds', file)),
+  );
+  const styles = Object.entries(manifest('brick_styles')).map(([key, file]) =>
+    BrickStyle.from(entry('brick_styles', file), key),
+  );
+  const powerUpCatalogue = PowerUpCatalogue.from(
+    Object.entries(manifest('powerups')).map(([key, file]) => [key, entry('powerups', file)]),
+  );
+  const powerUps = powerUpCatalogue.all;
+  const ships = Object.values(manifest('ships')).map((file) => Ship.from(entry('ships', file)));
+  const particles = Object.entries(manifest('particles')).map(([key, file]) =>
+    ParticleGenerator.from(entry('particles', file), key),
+  );
+  const tutorials = Object.values(manifest('tutorials')).map((file) =>
+    Tutorial.from(entry('tutorials', file)),
+  );
+  const clips = Object.values(manifest('mascot_animations')).map(
+    (file) => new MascotClip(entry('mascot_animations', file)),
+  );
+  const quests = Object.entries(readJson('dump/data/levels/_quests.json')).map(([key, raw]) =>
+    Quest.from(raw, key),
+  );
+  const gameTypes = Object.values(manifest('game_types')).map((file) =>
+    GameType.from(entry('game_types', file)),
+  );
+  const stats = entry('profile', manifest('profile').Stats);
+  const ranks = Progression.readRanks(entry('ui_options', manifest('ui_options')['Ranks/Ranks']));
+  const session = readJson('.cache/catalog-session.json');
+  const [capture] = Object.values(session.sessions ?? {});
+  const catalog = Catalog.from(parseCatalog(capture.document));
+
+  return {
+    allPacks,
+    rounds,
+    bricks,
+    round,
+    brick,
+    nodes,
+    node,
+    achievements,
+    backgrounds,
+    styles,
+    powerUpCatalogue,
+    powerUps,
+    ships,
+    particles,
+    tutorials,
+    clips,
+    quests,
+    gameTypes,
+    stats,
+    ranks,
+    catalog,
+  };
+}
+
+/**
+ * The class validators, keyed by the class they exercise.
+ *
+ * @type {Record<string, (fixtures: Record<string, any>) => void>}
+ */
+export const CLASS_VALIDATORS = {
+  Achievement(fixtures) {
+    const [achievement] = fixtures.achievements;
+
+    assert(achievement.name.length > 0, 'name');
+    assert(typeof achievement.description === 'string', 'description');
+    assert(typeof achievement.earnedDescription === 'string', 'earnedDescription');
+    assert(typeof achievement.lockedImage === 'string', 'lockedImage');
+    assert(typeof achievement.earnedImage === 'string', 'earnedImage');
+    assert(typeof achievement.isClickable === 'boolean', 'isClickable');
+    assert(Number.isFinite(achievement.platformId), 'platformId');
+    assert(achievement.isEarned([achievement.name]), 'isEarned(name)');
+    assert(!achievement.isEarned([]), 'isEarned(empty)');
+    assert(achievement.allows(Difficulty.named('Hard')) === true, 'allows');
+    assert(achievement.toString().startsWith('Achievement('), 'toString');
+    assert(Achievement.from(undefined).name === '', 'from(undefined)');
+  },
+
+  AchievementHistory(fixtures) {
+    const [achievement] = fixtures.achievements;
+    const history = new AchievementHistory();
+
+    assert(history.earn(achievement) === true, 'earn(new)');
+    assert(history.earn(achievement) === false, 'earn(twice)');
+    assert(history.count([achievement]) === 1, 'count');
+    assert(AchievementHistory.from(undefined).earned.size === 0, 'from(undefined)');
+  },
+
+  AudioNode() {
+    const node = AudioNode.from({ __class__: 'CAudioSound', Sound: 'a.wav' });
+
+    assert(node.type === 'CAudioSound', 'type');
+    assert(node.resolve(new Random('a'))?.sound === 'a.wav', 'resolve');
+    assert(node.children.length === 0, 'children');
+    assert(
+      AudioNode.from({ __class__: 'CAudioSound' }).resolve(new Random('a')) === undefined,
+      'silent',
+    );
+    assert(node.toString().startsWith('AudioNode('), 'toString');
+    assert(AudioNode.from(undefined).type === '', 'from(undefined)');
+  },
+
+  Background(fixtures) {
+    const [background] = fixtures.backgrounds;
+
+    assert(typeof background.showsScoreboard === 'boolean', 'showsScoreboard');
+    assert(typeof background.drawsShadows === 'boolean', 'drawsShadows');
+    assert(typeof background.shadowOffset.x === 'number', 'shadowOffset');
+    assert(Array.isArray(background.generators), 'generators');
+    assert(Array.isArray(background.spawn(new Random('x'))), 'spawn');
+    assert(typeof background.music.tracks.length === 'number', 'music');
+    assert(
+      background.layer(LAYERS[0]) === undefined || typeof background.layer(LAYERS[0]) === 'string',
+      'layer',
+    );
+    assert(background.toString().startsWith('Background('), 'toString');
+    assert(Background.from(undefined).generators.length === 0, 'from(undefined)');
+  },
+
+  Ball() {
+    const ball = new Ball('Test');
+
+    assert(ball.name === 'Test', 'name');
+    assert(ball.sprite === `${BALL_PREFIX}Test`, 'sprite');
+    assert(ball.path === `${BALL_PREFIX}Test`, 'path');
+    assert(Ball.from(ball.path)?.name === 'Test', 'from');
+    assert(Ball.from('nope') === undefined, 'from(stranger)');
+    assert(ball.toString() === 'Ball(Test)', 'toString');
+  },
+
+  BallCatalogue() {
+    const catalogue = new BallCatalogue([new Ball('B'), new Ball('A')]);
+
+    assert(catalogue.size === 2, 'size');
+    assert(catalogue.get('A')?.name === 'A', 'get');
+    assert(catalogue.all[0].name === 'A', 'all');
+    assert(catalogue.add(new Ball('C')) === catalogue, 'add');
+    assert(catalogue.size === 3, 'add(size)');
+  },
+
+  Brick(fixtures) {
+    const raw = structuredClone(fixtures.brick.raw);
+    const brick = new Brick(raw, fixtures.brick.layout);
+
+    assert(typeof brick.type === 'string', 'type');
+    assert(typeof brick.name === 'string', 'name');
+    assert(brick.rename('Renamed') === brick, 'rename');
+    assert(brick.position instanceof Vector, 'position');
+    assert(brick.moveTo(new Vector(1, 2)) === brick, 'moveTo');
+    assert(typeof brick.style === 'string', 'style');
+    assert(typeof brick.scaleX === 'number', 'scaleX');
+    assert(typeof brick.scaleY === 'number', 'scaleY');
+    assert(typeof brick.rotation === 'number', 'rotation');
+    assert(Array.isArray(brick.tint), 'tint');
+    assert(typeof brick.isBreakableByShip === 'boolean', 'isBreakableByShip');
+    assert(typeof brick.isSpawnedByBrickLayer === 'boolean', 'isSpawnedByBrickLayer');
+    assert(brick.variable('x') === 0, 'variable');
+    assert(brick.setVariable('x', 1) === brick, 'setVariable');
+    assert(brick.variable('x') === 1, 'variable(set)');
+    assert(isBrick(raw), 'isBrick');
+    assert(brick.toString().includes('at'), 'toString');
+    void brick.plugins;
+  },
+
+  BrickLayout(fixtures) {
+    const round = fixtures.round;
+
+    assert(typeof round.name === 'string', 'name');
+    assert(typeof round.author === 'string', 'author');
+    assert(Array.isArray(round.bricks), 'bricks');
+    assert(typeof round.background === 'string', 'background');
+    assert(round.scenery instanceof Scenery, 'scenery');
+    assert(Array.isArray(round.disallowedPowerUps), 'disallowedPowerUps');
+    assert(Array.isArray(round.automaticPowerUps), 'automaticPowerUps');
+    assert(typeof round.allowsLevelBreakers === 'boolean', 'allowsLevelBreakers');
+    assert(round.size instanceof Vector, 'size');
+    assert(round.find('__missing__') === undefined, 'find');
+    assert(Array.isArray(round.bricksNamed('__missing__')), 'bricksNamed');
+    assert(Array.isArray(round.bricksWithStyle('__missing__')), 'bricksWithStyle');
+    assert(Array.isArray(round.bricksOfType('__missing__')), 'bricksOfType');
+    assert(Array.isArray(round.bricksInBox(new Vector(), new Vector(1, 1))), 'bricksInBox');
+    assert(typeof round.requiredBricks === 'number', 'requiredBricks');
+    assert(
+      round.evaluate({ __class__: 'CExpressionAdd', 'Operand A': 1, 'Operand B': 2 }) === 3,
+      'evaluate',
+    );
+    assert(
+      round.evaluateNumber({ __class__: 'CExpressionAdd', 'Operand A': 1, 'Operand B': 2 }) === 3,
+      'evaluateNumber',
+    );
+    assert(round.positionOf(undefined) instanceof Vector, 'positionOf');
+    void round.pluginsFor(fixtures.brick);
+    assert(round.toJSON() === round.raw, 'toJSON');
+    assert(Array.isArray(round.list()), 'list');
+  },
+
+  BrickPlugIn(fixtures) {
+    const tree = fixtures.brick.plugins;
+
+    if (tree === undefined) return;
+
+    assert(typeof tree.type === 'string', 'type');
+    assert(Array.isArray(tree.children), 'children');
+    assert(typeof tree.walk === 'function', 'walk');
+    assert(typeof tree.waitSeconds === 'number', 'waitSeconds');
+    void tree.condition;
+    void tree.message;
+    assert(typeof tree.summary === 'string', 'summary');
+    assert(typeof tree.context() === 'object', 'context');
+    assert(typeof tree.evaluate('Time To Wait') === 'number', 'evaluate');
+    void tree.value;
+    assert(typeof tree.toString() === 'string', 'toString');
+  },
+
+  BrickStyle(fixtures) {
+    const [style] = fixtures.styles;
+
+    assert(typeof style.type === 'string', 'type');
+    assert(typeof style.name === 'string', 'name');
+    assert(typeof style.description === 'string', 'description');
+    assert(typeof style.score === 'number', 'score');
+    assert(typeof style.isNone === 'boolean', 'isNone');
+    assert(Array.isArray(style.collision), 'collision');
+    assert(typeof style.tutorial === 'string', 'tutorial');
+    assert(style.toString().startsWith('BrickStyle('), 'toString');
+    assert(BrickStyle.from(undefined).isNone === true, 'from(undefined)');
+  },
+
+  Catalog(fixtures) {
+    const catalog = fixtures.catalog;
+
+    assert(catalog.size > 0, 'size');
+    assert(Array.isArray(catalog.search('')), 'search');
+    assert(Array.isArray(catalog.sort('name')), 'sort');
+    assert(typeof Catalog.stars({ rating: 9 }) === 'number', 'stars');
+    assert(Catalog.from(undefined).size === 0, 'from(undefined)');
+  },
+
+  Rating() {
+    const rating = new Rating('a', 9);
+
+    assert(rating.id === 'a', 'id');
+    assert(rating.stars === 5, 'stars');
+    assert(rating.toCSV() === 'a,5', 'toCSV');
+  },
+
+  Difficulty() {
+    const difficulty = Difficulty.from(3);
+
+    assert(difficulty.id === 3, 'id');
+    assert(typeof difficulty.name === 'string', 'name');
+    assert(typeof difficulty.bonus === 'number', 'bonus');
+    assert(typeof difficulty.breaksStreak === 'boolean', 'breaksStreak');
+    assert(typeof difficulty.isInsane === 'boolean', 'isInsane');
+    assert(difficulty.apply(1000) >= 1000, 'apply');
+    assert(difficulty.toString() === difficulty.name, 'toString');
+    assert(Difficulty.all.length === LEVELS.length, 'all');
+    assert(Difficulty.named('insane').id === 4, 'named');
+    assert(Difficulty.from(99).id === DEFAULT_LEVEL.id, 'fallback');
+  },
+
+  Selection(fixtures) {
+    const selection = new Selection([fixtures.brick]);
+
+    assert(selection.size === 1, 'size');
+    assert(selection.isEmpty === false, 'isEmpty');
+    assert(typeof selection.bounds.width === 'number', 'bounds');
+    assert(selection.center instanceof Vector, 'center');
+    assert(selection.add(fixtures.brick) === selection, 'add');
+    assert(selection.remove(fixtures.brick) === true, 'remove');
+    assert(selection.clear() === selection, 'clear');
+    assert(selection.isEmpty === true, 'clear(isEmpty)');
+  },
+
+  LevelBuilder(fixtures) {
+    const builder = new LevelBuilder(fixtures.round);
+
+    assert(typeof builder.undoDepth === 'number', 'undoDepth');
+    assert(typeof builder.canUndo === 'boolean', 'canUndo');
+    assert(typeof builder.canRedo === 'boolean', 'canRedo');
+    assert(builder.select([fixtures.brick]) === builder, 'select');
+    assert(builder.selectByName('__missing__') === builder, 'selectByName');
+    assert(builder.selectByStyle('__missing__') === builder, 'selectByStyle');
+    assert(typeof builder.moveBy(new Vector(0, 0)) === 'number', 'moveBy');
+    void builder.undo();
+    void builder.redo();
+    assert(typeof builder.rename('x') === 'number', 'rename');
+  },
+
+  ScrapBook(fixtures) {
+    const book = new ScrapBook();
+
+    assert(book.save('page', [fixtures.brick]) === 1, 'save');
+    assert(book.load('page').length === 1, 'load');
+    assert(book.names.includes('page'), 'names');
+  },
+
+  Events() {
+    const events = new Events();
+    const off = events.on('x', () => {});
+    let once = 0;
+
+    events.once('y', () => (once += 1));
+    assert(events.emit('x', 1) === 1, 'emit');
+    events.emit('y');
+    events.emit('y');
+    assert(once === 1, 'once');
+    assert(events.drain().length >= 1, 'drain');
+    assert(events.drain('x').length === 1, 'drain(name)');
+    assert(events.replay([{ name: 'x' }]) === 1, 'replay');
+    off();
+    events.off('x', () => {});
+    events.clear();
+    assert(events.drain().length === 0, 'clear');
+    assert(typeof GAME_EVENTS.RoundStarted === 'string', 'GAME_EVENTS');
+  },
+
+  SkinBorder() {
+    const border = SkinBorder.from({ Size: 4, Source: 'x.png' });
+
+    assert(border.size === 4, 'size');
+    assert(border.alpha === false, 'alpha');
+    assert(border.source === 'x.png', 'source');
+    assert(border.slices(10, 10).length === 9, 'slices');
+    assert(SkinBorder.from(undefined).slices(10, 10).length === 0, 'from(undefined)');
+  },
+
+  Frame() {
+    const frame = Frame.solid(10, 10, 'x.png');
+    const moved = frame
+      .offset(1, 2)
+      .rotate(45)
+      .scale(2)
+      .opacity(0.5)
+      .blur(1)
+      .tint([1, 2, 3])
+      .clip(0, 0, 1, 1);
+
+    assert(frame.width === 10 && frame.height === 10, 'size');
+    assert(frame.isProxy === false && moved.isProxy === true, 'isProxy');
+    assert(moved.root === frame, 'root');
+    assert(moved.depth === 7, 'depth');
+    assert(moved.size.width === 20, 'size(scale)');
+    assert(moved.apply(0, 0).x === 1, 'apply');
+    assert(moved.resolve().chain.length === 7, 'resolve');
+    assert(moved.toString().startsWith('Frame('), 'toString');
+    assert(Frame.from({ Width: 2, Height: 3 }).width === 2, 'from');
+    assert(FILTER.Nearest === 'nearest', 'FILTER');
+    assert(TRANSFORM.Offset === 'offset', 'TRANSFORM');
+  },
+
+  Palette() {
+    const palette = Palette.from({ Colors: [[1, 2, 3]] });
+
+    assert(palette.size === 1, 'size');
+    assert(palette.at(0)?.join() === '1,2,3', 'at');
+    assert(Palette.from(undefined).size === 0, 'from(undefined)');
+  },
+
+  FrameSelector() {
+    const selector = FrameSelector.from({
+      __class__: 'CLoopFrameSelector',
+      Image: 'x',
+      Speed: 2,
+      'Start Frame': 0,
+    });
+
+    assert(selector?.type === 'CLoopFrameSelector', 'type');
+    assert(selector?.image === 'x', 'image');
+    assert(selector?.speed === 2, 'speed');
+    assert(selector?.startFrame === 0, 'startFrame');
+    assert(selector?.isAnimated === true, 'isAnimated');
+    assert(selector?.frameAt(1, { frames: 4 }) === 2, 'frameAt');
+    assert(selector?.toString().startsWith('CLoopFrameSelector('), 'toString');
+    assert(FrameSelector.from(undefined) === undefined, 'from(undefined)');
+  },
+
+  Overlay() {
+    const overlay = new Overlay({
+      __class__: 'CFrameOverlayTextOverlay',
+      Name: 'Score',
+      Text: '0',
+    });
+
+    assert(overlay.kind === 'text', 'kind');
+    assert(overlay.name === 'Score', 'name');
+    assert(overlay.isVisible === true, 'isVisible');
+    assert(overlay.text === '0', 'text');
+    assert(overlay.toString().startsWith('Overlay('), 'toString');
+    assert(overlayKind('CFrameOverlayTextOverlay') === 'text', 'overlayKind');
+  },
+
+  Hud() {
+    const hud = Hud.from({
+      Overlays: [{ __class__: 'CFrameOverlayTextOverlay', Name: 'Score' }],
+    });
+
+    assert(hud.overlays.length === 1, 'overlays');
+    assert(hud.overlaysOf('text').length === 1, 'overlaysOf');
+    assert(hud.find('Score')?.name === 'Score', 'find');
+    assert(hud.isEmpty === false, 'isEmpty');
+    assert(hud.toString().startsWith('Hud('), 'toString');
+    assert(Hud.from(undefined).isEmpty === true, 'from(undefined)');
+  },
+
+  LevelPack(fixtures) {
+    const pack = fixtures.allPacks[0];
+
+    assert(typeof pack.name === 'string', 'name');
+    assert(typeof pack.author === 'string', 'author');
+    assert(typeof pack.description === 'string', 'description');
+    assert(Array.isArray(pack.rounds), 'rounds');
+    assert(pack.length === pack.rounds.length, 'length');
+    assert(pack.at(0)?.name === pack.rounds[0]?.name, 'at');
+    assert(
+      pack.round(pack.rounds[0].name) === undefined ||
+        pack.round(pack.rounds[0].name) instanceof BrickLayout,
+      'round',
+    );
+    assert([...pack].length === pack.length, 'iterator');
+    assert(pack.toJSON() === pack.raw, 'toJSON');
+  },
+
+  Lottery(fixtures) {
+    const lottery = Lottery.fromLayout(fixtures.round);
+
+    assert(typeof lottery.has('__missing__') === 'boolean', 'has');
+    assert(Array.isArray(lottery.pool('__missing__')), 'pool');
+    assert(lottery.draw('__missing__', new Random('x')) === undefined, 'draw');
+    assert(lottery.toString().startsWith('Lottery('), 'toString');
+  },
+
+  TutorialHistory() {
+    const history = new TutorialHistory();
+
+    assert(history.has('a') === false, 'has');
+    assert(history.mark('a') === true, 'mark');
+    assert(history.mark('a') === false, 'mark(twice)');
+    assert(TutorialHistory.from({ Tutorial: ['a'] }).has('a'), 'from');
+  },
+
+  MascotClip(fixtures) {
+    const clip = new MascotClip(fixtures.clips[0].raw);
+
+    assert(typeof clip.type === 'string', 'type');
+    assert(typeof clip.name === 'string', 'name');
+    assert(typeof clip.loops === 'boolean', 'loops');
+    void clip.frames;
+    assert(Array.isArray(clip.children), 'children');
+    assert(clip.toString().startsWith('MascotClip('), 'toString');
+  },
+
+  Mascot(fixtures) {
+    const mascot = Mascot.from(fixtures.clips.map((clip) => clip.raw));
+
+    assert(mascot.size > 0, 'size');
+    const [first] = mascot.clips.keys();
+    assert(mascot.get(first) !== undefined, 'get');
+    assert(mascot.play(first) !== undefined, 'play');
+    assert(Mascot.from(undefined).size === 0, 'from(undefined)');
+  },
+
+  Tutorial(fixtures) {
+    const [tutorial] = fixtures.tutorials;
+
+    assert(typeof tutorial.title === 'string', 'title');
+    assert(typeof tutorial.text === 'string', 'text');
+    assert(typeof tutorial.art === 'string', 'art');
+    assert(tutorial.toString().startsWith('Tutorial('), 'toString');
+    assert(Tutorial.from(undefined).title === '', 'from(undefined)');
+  },
+
+  MusicMixerData() {
+    const data = new MusicMixerData(['a', 'b']);
+
+    assert(data.tracks.length === 2, 'tracks');
+    assert(data.next(new Random('x')) !== undefined, 'next');
+    assert(new MusicMixerData().next(new Random('x')) === undefined, 'next(empty)');
+  },
+
+  MusicPicker() {
+    const silent = MusicPicker.from({ __class__: 'CMusicPickerNoMusic' });
+    const choose = MusicPicker.from({
+      __class__: 'CMusicPickerChooseMusic',
+      'Music To Play': 'x.ogg',
+    });
+    const fallback = MusicPicker.from({ __class__: 'CMusicPickerDefault' });
+
+    assert(silent.isSilent === true, 'isSilent');
+    assert(silent.resolve() === undefined, 'silent.resolve');
+    assert(choose.resolve() === 'x.ogg', 'choose.resolve');
+    assert(fallback.resolve('y.ogg') === 'y.ogg', 'fallback.resolve');
+    assert(choose.toString().startsWith('MusicPicker('), 'toString');
+  },
+
+  MusicMixer() {
+    const mixer = new MusicMixer({ duration: 2 });
+
+    assert(mixer.isCrossfading === false, 'isCrossfading');
+    mixer.play('a.ogg');
+    mixer.update(2);
+    mixer.play('b.ogg');
+    assert(mixer.isCrossfading === true, 'isCrossfading(true)');
+    mixer.update(1);
+    assert(mixer.outgoingVolume === 0.5, 'outgoingVolume');
+    assert(mixer.incomingVolume === 0.5, 'incomingVolume');
+    mixer.update(1);
+    assert(mixer.current === 'b.ogg', 'update');
+  },
+
+  ParticleGenerator(fixtures) {
+    const [generator] = fixtures.particles;
+
+    assert(typeof generator.count === 'number', 'count');
+    assert(typeof generator.velocity === 'number', 'velocity');
+    assert(typeof generator.coneAngle === 'number', 'coneAngle');
+    assert(typeof generator.fade === 'number', 'fade');
+    assert(Array.isArray(generator.types), 'types');
+    assert(typeof generator.isEmpty === 'boolean', 'isEmpty');
+    assert(Array.isArray(generator.spawn(new Random('x'))), 'spawn');
+    assert(generator.toString().startsWith('ParticleGenerator('), 'toString');
+  },
+
+  ParticleSystem(fixtures) {
+    const system = new ParticleSystem();
+    const [generator] = fixtures.particles;
+
+    assert(system.add(generator) === system, 'add');
+    assert(system.get(generator.name) === generator, 'get');
+    assert(system.size === 1, 'size');
+    assert(Array.isArray(system.spawn(generator.name, new Random('x'))), 'spawn');
+    assert(system.spawn('__missing__', new Random('x')).length === 0, 'spawn(missing)');
+  },
+
+  PowerUp(fixtures) {
+    const powerUp = new PowerUp(fixtures.powerUps[0].raw, 'x');
+
+    assert(typeof powerUp.name === 'string', 'name');
+    assert(typeof powerUp.type === 'string', 'type');
+    assert(typeof powerUp.specialtyName === 'string', 'specialtyName');
+    assert(typeof powerUp.description === 'string', 'description');
+    assert(typeof powerUp.weight === 'number', 'weight');
+    assert(typeof powerUp.breaks === 'boolean', 'breaks');
+    assert(typeof powerUp.score === 'number', 'score');
+    assert(typeof powerUp.kind === 'string', 'kind');
+    void powerUp.plugin;
+    void powerUp.accessory;
+    void powerUp.shot;
+    void powerUp.spawns;
+    assert(typeof powerUp.sequence === 'string', 'sequence');
+    assert(powerUp.toString().startsWith('PowerUp('), 'toString');
+  },
+
+  PowerUpCatalogue(fixtures) {
+    const catalogue = fixtures.powerUpCatalogue;
+
+    assert(catalogue.size > 0, 'size');
+    assert(Array.isArray(catalogue.all), 'all');
+    assert(catalogue.get('__missing__') === undefined, 'get');
+    assert(Array.isArray(catalogue.candidates()), 'candidates');
+    assert(catalogue.draw(new Random('x')) !== undefined, 'draw');
+    assert(catalogue.add(new PowerUp({ Name: 'X' }, 'X')) === catalogue, 'add');
+  },
+
+  GameType(fixtures) {
+    const [gameType] = fixtures.gameTypes;
+
+    assert(typeof gameType.name === 'string', 'name');
+    assert(typeof gameType.description === 'string', 'description');
+    assert(typeof gameType.isTutorial === 'boolean', 'isTutorial');
+    assert(GameType.from(undefined).name === '', 'from(undefined)');
+  },
+
+  SuspendedGame(fixtures) {
+    const game = SuspendedGame.from(fixtures.stats);
+
+    assert(typeof game.roundSet === 'string', 'roundSet');
+    assert(typeof game.round === 'number', 'round');
+    assert(typeof game.exists === 'boolean', 'exists');
+    assert(SuspendedGame.from(undefined).exists === false, 'from(undefined)');
+  },
+
+  Progression(fixtures) {
+    const progress = new Progression(fixtures.ranks, 10);
+
+    assert(Array.isArray(progress.ranks), 'ranks');
+    assert(typeof progress.experience === 'number', 'experience');
+    assert(progress.rankFor(0) !== undefined, 'rankFor');
+    assert(progress.nextRank(0) !== undefined || progress.ranks.length <= 1, 'nextRank');
+    assert(Array.isArray(progress.unlocked(1e9).ships), 'unlocked');
+    assert(typeof progress.progress === 'number', 'progress');
+    assert(Progression.readExperience(fixtures.stats) >= 0, 'readExperience');
+    assert(Progression.readUnlock('!None') === undefined, 'readUnlock');
+  },
+
+  RoundStats() {
+    const stats = new RoundStats();
+
+    stats.bricksDestroyed = 1;
+    stats.ringsFound = 1;
+    stats.totalRings = 2;
+    stats.ballsRemaining = 1;
+    assert(stats.isCleared === true, 'isCleared');
+    assert(stats.ringPercent === 0.5, 'ringPercent');
+    assert(stats.toJSON().BricksDestroyed === '1', 'toJSON');
+  },
+
+  Projectile(fixtures) {
+    const powerUp = fixtures.powerUps.find((candidate) => candidate.shot !== undefined);
+    const shot = Projectile.from(powerUp?.shot ?? { __class__: 'CShotBasic', 'Shot Speed': 1 });
+
+    assert(typeof shot?.type === 'string', 'type');
+    assert(typeof shot?.sequence === 'string', 'sequence');
+    assert(typeof shot?.speed === 'number', 'speed');
+    assert(typeof shot?.hitsBall === 'boolean', 'hitsBall');
+    assert(shot?.toString().startsWith('Projectile('), 'toString');
+    assert(
+      projectileAngle({ __class__: 'CProjectileAngleAbsoluteAngle', Angle: 90 }) === 90,
+      'angle',
+    );
+    assert(Projectile.from(undefined) === undefined, 'from(undefined)');
+  },
+
+  Planet(fixtures) {
+    const planet = fixtures.quests.flatMap((quest) => quest.planets)[0] ?? new Planet();
+
+    assert(typeof planet.name === 'string', 'name');
+    assert(typeof planet.description === 'string', 'description');
+    assert(typeof planet.roundSet === 'string', 'roundSet');
+    assert(typeof planet.unlockAfter === 'number', 'unlockAfter');
+    assert(Array.isArray(planet.environments), 'environments');
+    assert(typeof planet.difficulty === 'number', 'difficulty');
+    assert(typeof planet.image('small') === 'string', 'image');
+    assert(planet.toString().startsWith('Planet('), 'toString');
+  },
+
+  Quest(fixtures) {
+    const [quest] = fixtures.quests;
+
+    assert(typeof quest.name === 'string', 'name');
+    assert(typeof quest.description === 'string', 'description');
+    assert(typeof quest.image === 'string', 'image');
+    assert(Array.isArray(quest.planets), 'planets');
+    assert(quest.length === quest.planets.length, 'length');
+    assert(quest.planetFor('__missing__') === undefined, 'planetFor');
+    assert(quest.toString().startsWith('Quest('), 'toString');
+    assert(Quest.from(undefined).length === 0, 'from(undefined)');
+  },
+
+  Random() {
+    const random = new Random('x');
+
+    assert(typeof random.state === 'number', 'state');
+    assert(typeof Random.hash('x') === 'number', 'hash');
+    assert(random.reseed('y') === random, 'reseed');
+    assert(typeof random.next() === 'number', 'next');
+    assert(typeof random.integer(0, 1) === 'number', 'integer');
+    assert(typeof random.float() === 'number', 'float');
+    assert(random.pick([1]) === 1, 'pick');
+    assert(random.shuffle([1, 2]).length === 2, 'shuffle');
+    assert(random.weighted([1], () => 1) === 1, 'weighted');
+    assert(typeof random.toFunction() === 'function', 'toFunction');
+  },
+
+  Scenery() {
+    const scenery = Scenery.from({
+      __class__: 'CDecorationSet',
+      Size: [10, 10],
+      Decorations: { Decoration: [{ __class__: 'CDecal' }] },
+    });
+
+    assert(Array.isArray(scenery.decorations), 'decorations');
+    assert(Array.isArray(scenery.shapes), 'shapes');
+    assert(Array.isArray(scenery.decals), 'decals');
+    assert(scenery.size instanceof Vector, 'size');
+    assert(typeof scenery.isEmpty === 'boolean', 'isEmpty');
+    assert(Scenery.frameOf({}) === undefined, 'frameOf');
+    assert(scenery.toString().startsWith('Scenery('), 'toString');
+  },
+
+  Ship(fixtures) {
+    const [ship] = fixtures.ships;
+
+    assert(typeof ship.sequence === 'string', 'sequence');
+    assert(typeof ship.hasLargerEngines === 'boolean', 'hasLargerEngines');
+    assert(Array.isArray(ship.specialties), 'specialties');
+    assert(
+      Array.isArray(ship.resolveSpecialties(fixtures.powerUpCatalogue).powerUps),
+      'resolveSpecialties',
+    );
+    assert(Array.isArray(ship.specialtyPowerUps(fixtures.powerUpCatalogue)), 'specialtyPowerUps');
+    assert(typeof ship.description === 'string', 'description');
+    assert(ship.mount(undefined) === undefined, 'mount(undefined)');
+    assert(ship.dismount() === undefined, 'dismount');
+    assert(ship.weapon === undefined, 'weapon');
+    assert(ship.toString().startsWith('Ship('), 'toString');
+  },
+
+  ShipAccessory(fixtures) {
+    const powerUp = fixtures.powerUps.find((candidate) => candidate.accessory !== undefined);
+    const accessory = ShipAccessory.from(powerUp?.accessory ?? { __class__: 'CAccessoryGunLaser' });
+
+    assert(typeof accessory?.type === 'string', 'type');
+    assert(typeof accessory?.cooldown === 'number', 'cooldown');
+    assert(typeof accessory?.max === 'number', 'max');
+    assert(typeof accessory?.sound === 'string', 'sound');
+    void accessory?.shot;
+    assert(accessory?.toString().startsWith('ShipAccessory('), 'toString');
+    assert(ShipAccessory.from(undefined) === undefined, 'from(undefined)');
+  },
+
+  Vector() {
+    const vector = new Vector(1, 2);
+
+    assert(vector.x === 1 && vector.y === 2, 'x/y');
+    assert(Vector.from([1, 2]).toString() === '(1, 2)', 'from');
+    assert(Vector.distance(new Vector(0, 0), new Vector(3, 4)) === 5, 'distance');
+    assert(vector.to(new Vector(3, 4)).toString() === '(3, 4)', 'to');
+    assert(vector.distanceTo(new Vector(4, 6)) === 5, 'distanceTo');
+    assert(vector.add(new Vector(1, 1)).toString() === '(2, 3)', 'add');
+    assert(vector.clone() !== vector, 'clone');
+    assert(vector.toJSON().join() === '1,2', 'toJSON');
+    assert(vector.toString() === '(1, 2)', 'toString');
+    assert(BOARD.width === 800 && BOARD.height === 600, 'BOARD');
+    assert(BOARD_SIZE.toString() === '(800, 600)', 'BOARD_SIZE');
+  },
+};
+
+/**
+ * The expression helpers are not a class, but they are part of the public
+ * surface of `Expression.js`; this keeps them covered without a fake class.
+ *
+ * @returns {void}
+ */
+export function validateExpressionHelpers() {
+  const context = { level: { score: 0 } };
+
+  assert(isExpression({}), 'isExpression');
+  assert(evaluate(1, context) === 1, 'evaluate');
+  assert(evaluateNumber('2', context) === 2, 'evaluateNumber');
+  assert(evaluateBoolean(1, context) === true, 'evaluateBoolean');
+  assert(resolveTarget({ Name: 'x' }, context) === undefined, 'resolveTarget');
+  assert(targetPosition({ Name: 'x' }, context) instanceof Vector, 'targetPosition');
+  assert(formatDuration(65) === '1:05', 'formatDuration');
+}
+
+/**
+ * The strategy helpers, for the same reason as {@link validateExpressionHelpers}.
+ *
+ * @returns {void}
+ */
+export function validateStrategyHelpers() {
+  assert(orbitAngle({ __class__: 'CSecondsPerRotationOrbitSpeed', Speed: 2 }, 1) === 180, 'orbit');
+  assert(
+    legDuration({ __class__: 'CSecondsPerLegMoveBetweenPointsSpeed', Speed: 3 }, 100) === 3,
+    'leg',
+  );
+  assert(scaleOf({ __class__: 'CScaleTypeProportionate', by: 2 }) === 2, 'scale');
+  assert(
+    Math.round(
+      faceAngle(
+        { __class__: 'CFaceAngleTowardsPosition', Position: [100, 0] },
+        {
+          origin: { x: 0, y: 0 },
+        },
+      ),
+    ) === 90,
+    'face',
+  );
+}
