@@ -253,18 +253,34 @@ Three things beyond the loader assertions:
      (34 today).
 
    A new export in `src/data/` fails the check until it is classified, and a
-   name in either map that no longer exists fails as stale. The report is:
-
-   ```text
-   classes  23 checked   23 passed   0 failed
-
-   hash     2455 files   2429 documents   1 assets   25 skipped
-
-   data     71 exports   24 direct   13 transitive   34 out of scope
-   ```
+   name in either map that no longer exists fails as stale.
 
 `API_NAMES` is the source of truth for the class list; `assertApiCoverage()`
 fails when a class has no validator (or the other way around).
+
+#### The live report
+
+All three layers write to the same `Report` (`lib/registry.mjs`). Every file
+is printed as it is tested, with the layer it belongs to and the path the game
+registered it under (`dump/hash.json`), and the run ends with a per-layer
+summary plus the list of failures and skips:
+
+```text
+  ✔ [builders] Delta Cup.Achievement.txt <- Resources/Achievements/Delta Cup.Achievement.txt
+  ✔ [data] Achievement
+  ✔ [api] Game
+  ○ [builders] Template.Ricochet <- Resources/Rounds/Template.Ricochet (the editor template, not a playable pack)
+
+  api       23 checked   23 passed   0 failed   0 skipped
+  data      71 checked   37 passed   0 failed   34 skipped
+  builders  2455 checked   2430 passed   0 failed   25 skipped
+  ────────────────────────────────────────────────────────────
+  total     2549 checked   2490 passed   0 failed   59 skipped   1.03 s
+```
+
+Pass `QUIET=1` to hide the per-file lines and keep only the summary and the
+failures. A failure prints the layer, the file, its registered path and the
+error, so a red run is enough to know what broke and where to look.
 
 ### `types.mjs`
 

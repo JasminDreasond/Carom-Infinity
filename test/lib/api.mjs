@@ -194,7 +194,7 @@ export const DATA_NOT_CONSUMED = Object.freeze({
  *   stale: string[],
  * }} The connection report.
  */
-export function checkDataConnection() {
+export function checkDataConnection(report) {
   const exports = dataExports();
   const imports = dataImports();
   const direct = [...imports.keys()].sort();
@@ -206,6 +206,20 @@ export function checkDataConnection() {
   const classified = new Set([...direct, ...transitive, ...ignored]);
   const undocumented = [...known].filter((name) => !classified.has(name)).sort();
   const stale = [...classified].filter((name) => !known.has(name)).sort();
+
+  if (report !== undefined) {
+    for (const name of [...known].sort()) {
+      if (undocumented.includes(name)) {
+        report.fail('data', name, { detail: 'not consumed by src/api' });
+      } else if (ignored.includes(name)) {
+        report.skip('data', name, { detail: DATA_NOT_CONSUMED[name] });
+      } else {
+        report.pass('data', name, {
+          detail: DATA_TRANSITIVE[name] ?? (imports.get(name) ?? []).join(', '),
+        });
+      }
+    }
+  }
 
   return {
     exports: exports.size,
@@ -309,7 +323,7 @@ export const HASH_SKIPPED_PATTERNS = Object.freeze([
  *   missing: string[],
  * }>} The coverage report.
  */
-export async function checkHashCoverage(dump) {
+export async function checkHashCoverage(dump, report) {
   const hash = JSON.parse(read('dump/hash.json'));
   const files = hash.files.map((entry) => entry.file);
 
@@ -368,21 +382,58 @@ export async function checkHashCoverage(dump) {
   // Load every document through the public API. A document that fails here is
   // a file the API cannot read, which is exactly what this check exists for.
   const quests = await dump.quests();
+  const failures = new Map();
 
-  for (const { name, key } of documents) {
-    if (name === 'quests') {
-      if (quests[key] === undefined) throw new Error(`the API lost the quest ${key}`);
-      continue;
+  for (const { file, name, key } of documents) {
+    try {
+      if (name === 'quests') {
+        if (quests[key] === undefined) throw new Error(`the API lost the quest ${key}`);
+      } else {
+        await dump.entry(name, key);
+      }
+
+      report?.pass('builders', basename(file), { path: file, detail: name });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      failures.set(file, detail);
+      report?.fail('builders', basename(file), { path: file, detail });
     }
+  }
 
-    await dump.entry(name, key);
+  for (const file of assets) {
+    report?.pass('builders', basename(file), { path: file, detail: 'asset' });
+  }
+
+  for (const file of skipped) {
+    const reason =
+      HASH_SKIPPED[file] ??
+      HASH_SKIPPED_PATTERNS.find(({ pattern }) => pattern.test(file))?.reason ??
+      'skipped';
+
+    report?.skip('builders', basename(file), { path: file, detail: reason });
+  }
+
+  for (const file of missing) {
+    report?.fail('builders', basename(file), { path: file, detail: 'not loaded by the API' });
   }
 
   // A skip that no longer matches a file is dead documentation.
   const known = new Set(files);
   const stale = Object.keys(HASH_SKIPPED).filter((file) => !known.has(file));
 
-  return { total: files.length, documents, assets, skipped, missing, stale };
+  for (const file of stale) {
+    report?.fail('builders', file, { detail: 'skipped but not in dump/hash.json' });
+  }
+
+  return {
+    total: files.length,
+    documents,
+    assets,
+    skipped,
+    missing,
+    stale,
+    failures: [...failures.entries()].map(([file, detail]) => ({ file, detail })),
+  };
 }
 
 /**

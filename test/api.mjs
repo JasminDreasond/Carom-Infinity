@@ -41,6 +41,7 @@ import {
   checkHashCoverage,
 } from './lib/api.mjs';
 import { existsSync } from 'node:fs';
+import { Report } from './lib/registry.mjs';
 import { c, glyph, pad, printField, printResult, printRule, printSection } from './lib/report.mjs';
 
 /**
@@ -1094,7 +1095,7 @@ function assertApiCoverage() {
  * @returns {Promise<{ results: Array<{ name: string, ok: boolean, error?: string }>, connection: ReturnType<typeof checkDataConnection> }>}
  *   The per-class results and the connection report.
  */
-async function runClassPhase() {
+async function runClassPhase(report) {
   const results = [];
   const fixtures = await buildApiFixtures();
 
@@ -1126,11 +1127,16 @@ async function runClassPhase() {
     results.push(result);
   }
 
-  const connection = checkDataConnection();
+  for (const result of results) {
+    if (result.ok) report.pass('api', result.name);
+    else report.fail('api', result.name, { detail: result.error ?? 'unknown error' });
+  }
+
+  const connection = checkDataConnection(report);
   let coverage;
 
   try {
-    coverage = fixtures === undefined ? undefined : await checkHashCoverage(fixtures.dump);
+    coverage = fixtures === undefined ? undefined : await checkHashCoverage(fixtures.dump, report);
   } catch (error) {
     coverage = {
       total: 0,
@@ -1138,132 +1144,12 @@ async function runClassPhase() {
       assets: [],
       skipped: [],
       missing: [],
+      stale: [],
       error: error instanceof Error ? error.message : String(error),
     };
   }
 
   return { results, connection, coverage };
-}
-
-/**
- * Prints the per-class section of the report.
- *
- * @param {Array<{ name: string, ok: boolean, error?: string }>} results Results to print.
- * @returns {boolean} `true` when every class passed.
- */
-function printClasses(results) {
-  const width = Math.max(...results.map((result) => result.name.length));
-  const failed = results.filter((result) => !result.ok);
-
-  console.log('');
-  console.log(`  ${c.bold(c.white('classes'))}`);
-
-  for (const result of results) {
-    const icon = result.ok ? c.green(glyph.pass) : c.red(glyph.fail);
-    const name = result.ok ? c.white(pad(result.name, width)) : c.red(pad(result.name, width));
-
-    console.log(`  ${icon} ${name}`);
-  }
-
-  if (failed.length > 0) {
-    console.log('');
-    printRule();
-
-    for (const result of failed) {
-      console.log(`  ${c.red(glyph.fail)} ${c.red(result.name)}`);
-      console.log(`      ${c.gray(result.error ?? 'unknown error')}`);
-    }
-  }
-
-  printField(
-    'classes',
-    `${results.length} checked   ${results.length - failed.length} passed   ${failed.length} failed`,
-  );
-
-  return failed.length === 0;
-}
-
-/**
- * Prints the `dump/hash.json` coverage section.
- *
- * @param {Awaited<ReturnType<typeof checkHashCoverage>> | undefined} coverage Coverage report.
- * @returns {boolean} `true` when every file is accounted for.
- */
-function printCoverage(coverage) {
-  if (coverage === undefined) {
-    console.log('');
-    printField('hash', c.yellow('dump/hash.json not found, skipped'));
-
-    return true;
-  }
-
-  if (coverage.error !== undefined) {
-    console.log('');
-    printField('hash', c.red(coverage.error));
-
-    return false;
-  }
-
-  const total = coverage.documents.length + coverage.assets.length + coverage.skipped.length;
-  const ok =
-    coverage.missing.length === 0 && coverage.stale.length === 0 && total === coverage.total;
-
-  console.log('');
-  printField(
-    'hash',
-    `${coverage.total} files   ${coverage.documents.length} documents   ` +
-      `${coverage.assets.length} assets   ${coverage.skipped.length} skipped`,
-  );
-
-  for (const file of coverage.missing) {
-    console.log(`  ${c.red(glyph.fail)} ${c.red(`${file} is not loaded by the API`)}`);
-  }
-
-  for (const file of coverage.stale) {
-    console.log(`  ${c.red(glyph.fail)} ${c.red(`${file} is skipped but not in dump/hash.json`)}`);
-  }
-
-  return ok;
-}
-
-/**
- * Prints the `src/api` → `src/data` connection section.
- *
- * @param {ReturnType<typeof checkDataConnection>} connection Connection report.
- * @returns {boolean} `true` when the connection is complete.
- */
-function printConnection(connection) {
-  const ok =
-    connection.unknown.length === 0 &&
-    connection.undocumented.length === 0 &&
-    connection.stale.length === 0;
-
-  console.log('');
-  printField(
-    'data',
-    `${connection.exports} exports   ${connection.direct.length} direct   ` +
-      `${connection.transitive.length} transitive   ${connection.ignored.length} out of scope`,
-  );
-
-  for (const name of connection.unknown) {
-    console.log(
-      `  ${c.red(glyph.fail)} ${c.red(`${name} is imported by src/api but not exported by src/data`)}`,
-    );
-  }
-
-  for (const name of connection.undocumented) {
-    console.log(
-      `  ${c.red(glyph.fail)} ${c.red(`${name} is not consumed and not documented in DATA_NOT_CONSUMED`)}`,
-    );
-  }
-
-  for (const name of connection.stale) {
-    console.log(
-      `  ${c.red(glyph.fail)} ${c.red(`${name} is in the connection map but not in src/data`)}`,
-    );
-  }
-
-  return ok;
 }
 
 /**
@@ -1322,17 +1208,16 @@ export async function run() {
     rmSync(root, { recursive: true, force: true });
   }
 
-  // Phase 2: every export of `src/api/`, and the `src/api` → `src/data`
-  // connection. Both run against the real dump, so they are skipped (not
-  // failed) when it is not built.
-  const { results, connection, coverage } = await runClassPhase();
-  const classesOk = printClasses(results);
-  const coverageOk = printCoverage(coverage);
-  const connectionOk = printConnection(connection);
+  // Phase 2: every export of `src/api/`, the `src/api` → `src/data`
+  // connection, and every file in `dump/hash.json`. They all run against the
+  // real dump, so they are skipped (not failed) when it is not built.
+  const report = new Report({ live: process.env.QUIET !== '1' });
 
-  if (!classesOk) failed += results.filter((result) => !result.ok).length;
-  if (!coverageOk) failed += 1;
-  if (!connectionOk) failed += 1;
+  await runClassPhase(report);
+
+  const ok = report.print();
+
+  if (!ok) failed += report.failures.length;
 
   const elapsed = performance.now() - started;
   printResult({ passed, failed, elapsed });

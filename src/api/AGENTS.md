@@ -163,6 +163,10 @@ give the same run, which is what a replay and a regression test need.
   hash manifest and requires each file to be a document the API parses, an
   asset it serves, or a documented skip. A document the API cannot read fails
   `test/api.mjs`, which is what keeps "the API can load the whole game" true.
+- **The run is a report, not a pass/fail.** Every file, export and class is
+  printed as it is tested (`[builders]`, `[data]`, `[api]`) with the path the
+  game registered it under, and the final summary lists the failures and the
+  skips. `QUIET=1` keeps only the summary.
 
 ## Changing this folder
 
