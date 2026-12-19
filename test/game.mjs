@@ -634,6 +634,17 @@ function powerUpAssertions() {
         }
       },
     ],
+    [
+      'a power-up can be read on its own',
+      () => {
+        const powerUp = PowerUp.from(all.get('Magnet')?.raw, 'Magnet');
+
+        if (!(powerUp instanceof PowerUp)) throw new Error('not a PowerUp');
+        if (powerUp.name !== 'Magnet') throw new Error(powerUp.name);
+        if (powerUp.kind !== 'paddle') throw new Error(powerUp.kind);
+        if (PowerUp.from(undefined).name !== '') throw new Error('undefined');
+      },
+    ],
   ];
 }
 
@@ -781,6 +792,19 @@ function shipAssertions() {
         if (shot?.type !== 'CShotBasic') throw new Error('type');
         if (shot?.speed !== 400) throw new Error('speed');
         if (Projectile.from(undefined) !== undefined) throw new Error('undefined');
+      },
+    ],
+    [
+      'a projectile angle follows its strategy',
+      () => {
+        const absolute = { __class__: 'CProjectileAngleAbsoluteAngle', Angle: 90 };
+        const towards = { __class__: 'CProjectileAngleTowardsTarget' };
+
+        if (projectileAngle(absolute) !== 90) throw new Error('absolute');
+        if (projectileAngle(towards, { origin: { x: 0, y: 0 }, target: { x: 1, y: 0 } }) !== 90) {
+          throw new Error('towards');
+        }
+        if (projectileAngle(undefined, { angle: 45 }) !== 45) throw new Error('current');
       },
     ],
   ];
