@@ -35,8 +35,10 @@ export class Lottery {
    * @returns {Lottery} The tables, empty when the round declares none.
    */
   static fromLayout(layout) {
-    const lists =
-      layout.raw?.DynamicProperties?.['Lottery Lists']?.['Lottery Lists List']?.['Lottery Lists'];
+    // The round stores its dynamic blocks under `Dynamic Properties`, with a
+    // space; `DynamicProperties` is accepted for the hand-written fixtures.
+    const dynamic = layout.raw?.['Dynamic Properties'] ?? layout.raw?.DynamicProperties;
+    const lists = dynamic?.['Lottery Lists']?.['Lottery Lists List']?.['Lottery Lists'];
 
     if (lists === undefined) return new Lottery();
 

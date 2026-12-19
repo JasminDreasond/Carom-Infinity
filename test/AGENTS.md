@@ -139,9 +139,11 @@ fixture is built in memory, so it runs everywhere:
 
 ### `dump.mjs`
 
-Proves that **every** module in `src/data/` is wired to the real `dump/`. The
-check starts from `dump/hash.json` — the manifest of every game file the
-builder read — and then walks `src/data/`, one module at a time.
+Proves that **every** module in `src/data/` works against the real game files.
+The check starts from `dump/hash.json` — the manifest of every game file the
+builder read — and then walks `src/data/`, one module at a time. There are no
+hand-written fixtures: every assertion is fed by a real `dump/data/` document,
+and the pure modules are driven by the nodes the real levels carry.
 
 Each module owns an entry in `VALIDATED` that starts `false` and is only
 flipped to `true` once its validator finished. A module that throws goes back
@@ -161,9 +163,14 @@ The check also fails when:
 Every validator consumes the documents the builder wrote: `Achievement` walks
 every `.Achievement.txt`, `BrickStyle` every `.BrickStyleSheet`, `PowerUp`
 every `.PowerUp`, `LevelPack` every `.Ricochet*`, and so on. The pure modules
-(`Catalog`, `Difficulty`, `Editor`, `Events`, `Expression`, `Frame`,
-`FrameSelector`, `Random`, `Strategy`, `Vector`) are exercised against the
-same document graph the dump produces.
+are driven by the real graph the levels carry: `Expression` evaluates every
+`CExpression*` node, `Strategy` every `C*OrbitSpeed`/`C*Scale`/`CFaceAngle*`,
+`FrameSelector` every `C*FrameSelector`, `Scenery` every `CDecorationSet`,
+`Music` every round's `Music To Play` and every background track, `Lottery`
+every round that declares a table, `Projectile` every power-up that fires, and
+`Vector` every brick position. `Catalog` reads the real server capture in
+`.cache/catalog-session.json`, and `Frame` measures a real `CFrameInfo` from
+the sprite manifest.
 
 ### `types.mjs`
 

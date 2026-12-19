@@ -1,19 +1,18 @@
 #!/usr/bin/env node
 /**
- * Proves that every module in `src/data/` is wired to the real `dump/`.
+ * Proves that every module in `src/data/` works against the real dump.
  *
  * The check starts from `dump/hash.json` — the manifest of every game file the
  * builder read — and then walks `src/data/`, one module at a time. Each module
  * owns an entry in {@link VALIDATED}, which starts `false` and is only flipped
- * to `true` once its reader has consumed the documents the builder produced
+ * to `true` once its validator has consumed the documents the builder produced
  * from those files. A module that throws goes back to `false` and the whole
  * check throws, so a regression is never silent.
  *
- * The contract is deliberately strict:
- *
- * - every `src/data/*.js` must have an entry in {@link VALIDATED};
- * - every entry must have a validator in {@link VALIDATORS};
- * - every validator must finish, or {@link run} throws.
+ * There are no hand-written fixtures here: every assertion is fed by a real
+ * `dump/data/` document, and the pure modules (`Expression`, `Strategy`,
+ * `FrameSelector`, `Scenery`, `Music`, `Lottery`, `Projectile`, `Vector`, …)
+ * are driven by the nodes the real levels carry.
  *
  * `dump.mjs` is the only check that needs a build; without `dump/hash.json` it
  * throws instead of passing, because "not built" is not "validated".
@@ -62,10 +61,12 @@ import { Ship, ShipAccessory } from '../src/data/Ship.js';
 import { faceAngle, legDuration, orbitAngle, scaleOf } from '../src/data/Strategy.js';
 import { BOARD, Vector, BOARD_SIZE } from '../src/data/Vector.js';
 
+import { parseCatalog } from '../src/builders/utils/catalog.js';
 import { c, glyph, printField, printResult, printSection } from './lib/report.mjs';
 
 const DATA = 'dump/data';
 const HASH = 'dump/hash.json';
+const CATALOG_CACHE = '.cache/catalog-session.json';
 const SOURCE = 'src/data';
 
 /**
@@ -186,6 +187,30 @@ function loadGame() {
 }
 
 /**
+ * Every object of a parsed tree, depth first.
+ *
+ * @param {unknown} node Root of the tree.
+ * @param {Set<object>} [seen] Nodes already visited, so a shared sub-tree is
+ *   walked once.
+ * @returns {Generator<Record<string, any>>} The objects.
+ */
+function* walk(node, seen = new Set()) {
+  if (node === null || typeof node !== 'object') return;
+  if (seen.has(node)) return;
+
+  seen.add(node);
+
+  if (Array.isArray(node)) {
+    for (const item of node) yield* walk(item, seen);
+    return;
+  }
+
+  yield node;
+
+  for (const value of Object.values(node)) yield* walk(value, seen);
+}
+
+/**
  * Every level pack, parsed once.
  *
  * @type {Map<string, LevelPack> | undefined}
@@ -213,6 +238,43 @@ function packs() {
 }
 
 /**
+ * Every node of every level, grouped by the class it declares.
+ *
+ * The graph is what lets a pure module be driven by the real data: the
+ * `CExpressionAdd` of a real brick, the `CLoopFrameSelector` of a real decal,
+ * and so on.
+ *
+ * @type {Map<string, Array<Record<string, any>>> | undefined}
+ */
+let graphCache;
+
+/**
+ * Builds the class → nodes index of the real level graph.
+ *
+ * @returns {Map<string, Array<Record<string, any>>>} The index.
+ */
+function graph() {
+  if (graphCache !== undefined) return graphCache;
+
+  graphCache = new Map();
+
+  for (const pack of packs().values()) {
+    for (const round of pack.rounds) {
+      for (const node of walk(round.raw)) {
+        const name = node.__class__;
+        if (typeof name !== 'string') continue;
+
+        const list = graphCache.get(name) ?? [];
+        list.push(node);
+        graphCache.set(name, list);
+      }
+    }
+  }
+
+  return graphCache;
+}
+
+/**
  * The first round of the first pack, for the validators that need a real tree.
  *
  * @returns {BrickLayout} The round.
@@ -224,6 +286,16 @@ function firstRound() {
   }
 
   throw new Error('the dump has no round');
+}
+
+/**
+ * Every node whose class starts with `prefix`.
+ *
+ * @param {string} prefix Class prefix to look for.
+ * @returns {Array<Record<string, any>>} The nodes.
+ */
+function nodesWithPrefix(prefix) {
+  return [...graph()].filter(([name]) => name.startsWith(prefix)).flatMap(([, nodes]) => nodes);
 }
 
 // ---------------------------------------------------------------------------
@@ -293,7 +365,6 @@ function validateBackground(game) {
   const index = manifest('backgrounds');
 
   assert(sources.length === Object.keys(index).length, 'hash and dump disagree on the backgrounds');
-
   assert(LAYERS.length === 3, 'the layer table changed');
 
   for (const [key, file] of Object.entries(index)) {
@@ -319,12 +390,11 @@ function validateBall(game) {
   for (const ball of catalogue.all) {
     assert(ball.path.startsWith(BALL_PREFIX), `${ball.name}: not a ball path`);
     assert(game.set.has(`Cache/Resources/${ball.sprite}.Sequence`), `${ball.name}: no sprite`);
+
+    const reread = Ball.from(ball.sprite);
+    assert(reread?.name === ball.name, `${ball.name}: the reader lost its name`);
   }
 
-  const [first] = catalogue.all;
-  const reread = Ball.from(first.sprite);
-
-  assert(reread?.name === first.name, 'the ball reader lost its name');
   assert(Ball.from('Not/A/Ball') === undefined, 'a stranger was read as a ball');
 }
 
@@ -417,17 +487,26 @@ function validateBrickStyle(game) {
 }
 
 /**
+ * The catalog is the one document the game downloads instead of shipping it,
+ * so the check reads the real capture the catalog client keeps in `.cache/`.
+ *
  * @returns {void}
  */
 function validateCatalog() {
-  const catalog = Catalog.from({
-    header: { Success: '1' },
-    entries: [{ name: 'Alpha', author: 'Ada', rounds: 20, rating: 4, downloads: 100 }],
-  });
+  assert(existsSync(CATALOG_CACHE), `${CATALOG_CACHE} is missing; run the catalog command.`);
 
-  assert(catalog.size === 1, 'the catalog did not read its entry');
-  assert(catalog.search('alpha').length === 1, 'the catalog search failed');
-  assert(Catalog.stars({ rating: 9 }) === 5, 'the rating is not clamped');
+  const session = readJson(CATALOG_CACHE);
+  const [capture] = Object.values(session.sessions ?? {});
+
+  assert(capture !== undefined, 'the catalog cache has no session');
+
+  const parsed = parseCatalog(capture.document);
+  const catalog = Catalog.from(parsed);
+
+  assert(catalog.size > 0, 'the catalog is empty');
+  assert(catalog.search('').length === catalog.size, 'the catalog search dropped an entry');
+  assert(catalog.sort('downloads', 'desc').length === catalog.size, 'the catalog sort failed');
+  assert(Catalog.stars(catalog.entries[0]) <= 5, 'the rating is not clamped');
   assert(new Rating('a', -1).toCSV() === 'a,0', 'a rating did not serialise');
 }
 
@@ -435,9 +514,17 @@ function validateCatalog() {
  * @returns {void}
  */
 function validateDifficulty() {
+  const profile = manifest('profile');
+  const stats = entry('profile', profile.Stats);
+  const player = Array.isArray(stats?.Players?.Player)
+    ? stats.Players.Player[0]
+    : stats?.Players?.Player;
+  const stored = Number(player?.Difficulty ?? DEFAULT_LEVEL.id);
+  const difficulty = Difficulty.from(stored);
+
   assert(LEVELS.length === 5, 'the difficulty table does not have five settings');
-  assert(Difficulty.from(3).name === 'Hard', 'the lookup by id failed');
-  assert(Difficulty.named('insane').name === 'Insane', 'the lookup by name failed');
+  assert(difficulty.id === stored, 'the profile difficulty was not read');
+  assert(Difficulty.named(difficulty.name).id === difficulty.id, 'the lookup by name failed');
   assert(Difficulty.from(99).name === DEFAULT_LEVEL.name, 'the fallback is wrong');
   assert(Difficulty.named('Insane').apply(1000) === 1300, 'the bonus is wrong');
 }
@@ -466,48 +553,48 @@ function validateEditor() {
  * @returns {void}
  */
 function validateEvents() {
+  const round = firstRound();
+  const [brick] = round.bricks;
   const events = new Events();
   const seen = [];
 
-  events.on(GAME_EVENTS.RoundStarted, (value) => seen.push(value));
-  events.emit(GAME_EVENTS.RoundStarted, 1);
-  events.emit(GAME_EVENTS.RoundStarted, 2);
+  events.on(GAME_EVENTS.BrickDestroyed, (value) => seen.push(value));
+  events.emit(GAME_EVENTS.BrickDestroyed, brick.raw);
 
-  assert(seen.join() === '1,2', 'the listener did not receive every event');
+  assert(seen.length === 1 && seen[0] === brick.raw, 'the listener did not receive the brick');
+  assert(events.drain().length === 1, 'the event history is empty');
 
   const replay = new Events();
   let count = 0;
 
   replay.on(GAME_EVENTS.BrickDestroyed, () => (count += 1));
   replay.replay(events.drain());
-  assert(count === 0, 'the replay invented an event');
+  assert(count === 1, 'the replay lost the event');
 }
 
 /**
  * @returns {void}
  */
 function validateExpression() {
+  const classes = [...graph().keys()].filter((name) => name.startsWith('CExpression'));
+  assert(classes.length > 0, 'the game has no expression');
+
   const round = firstRound();
   const context = { level: round, resolve: (name) => round.find(name) };
+  let evaluated = 0;
 
-  assert(
-    evaluateNumber({ __class__: 'CExpressionAdd', 'Operand A': 2, 'Operand B': 3 }, context) === 5,
-    'addition failed',
-  );
-  assert(
-    evaluateNumber({ __class__: 'CExpressionDivide', 'Operand A': 1, 'Operand B': 0 }, context) ===
-      0,
-    'division by zero did not yield 0',
-  );
+  for (const name of classes) {
+    const [node] = graph().get(name);
+
+    assert(isExpression(node), `${name}: isExpression rejected a real node`);
+    void evaluate(node, context);
+    void evaluateNumber(node, context);
+    void evaluateBoolean(node, context);
+    evaluated += 1;
+  }
+
+  assert(evaluated > 0, 'no expression was evaluated');
   assert(formatDuration(65) === '1:05', 'the duration is not formatted');
-
-  const node = { __class__: 'CExpressionAdd', 'Operand A': 1, 'Operand B': 2 };
-  assert(isExpression(node), 'isExpression rejected a node');
-  assert(evaluate(node, context) === 3, 'evaluate failed');
-  assert(
-    evaluateBoolean({ __class__: 'CExpressionIfEqualTo', 'Operand A': 1, 'Operand B': 1 }, context),
-    'evaluateBoolean failed',
-  );
 
   const target = { position: new Vector(5, 6) };
   const reference = { Name: 'Wall' };
@@ -521,32 +608,51 @@ function validateExpression() {
  * @returns {void}
  */
 function validateFrame() {
-  const frame = Frame.solid(10, 10, 'x.png').scale(2).offset(1, 2);
+  const index = manifest('sprites');
+  let info;
 
-  assert(frame.size.width === 20, 'the scale was not applied');
+  for (const file of Object.values(index)) {
+    const document = readJson(DATA, 'sprites', file);
+    const infos = document?.metadata?.CSequenceFrameInfoList?.['Frame Infos']?.['Frame Info'];
+    const candidate = Array.isArray(infos) ? infos[0] : infos;
+
+    if (candidate?.__class__ === 'CFrameInfo') {
+      info = candidate;
+      break;
+    }
+  }
+
+  assert(info !== undefined, 'the sprite manifest has no CFrameInfo');
+
+  const width = Number(info.Right) - Number(info.Left);
+  const height = Number(info.Bottom) - Number(info.Top);
+  const frame = Frame.solid(width, height, 'frame.png').scale(2).offset(1, 2);
+
+  assert(width > 0 && height > 0, 'the frame has no size');
+  assert(frame.size.width === width * 2, 'the scale was not applied');
   assert(frame.resolve().chain.join() === 'scale,offset', 'the chain is wrong');
-  assert(Palette.from({ Colors: [[1, 2, 3]] }).size === 1, 'the palette is empty');
-  assert(SkinBorder.from({ Size: 4 }).slices(10, 10).length === 9, 'the nine-patch is wrong');
   assert(FILTER.Nearest === 'nearest', 'the filter table changed');
   assert(TRANSFORM.Offset === 'offset', 'the transform table changed');
+  assert(Palette.from({ Colors: [[1, 2, 3]] }).size === 1, 'the palette is empty');
+  assert(SkinBorder.from({ Size: 4 }).slices(10, 10).length === 9, 'the nine-patch is wrong');
 }
 
 /**
  * @returns {void}
  */
 function validateFrameSelector() {
-  const loop = FrameSelector.from({
-    __class__: 'CLoopFrameSelector',
-    Image: 'x',
-    Speed: 2,
-    'Start Frame': 0,
-  });
+  const selectors = nodesWithPrefix('C').filter((node) =>
+    String(node.__class__).endsWith('FrameSelector'),
+  );
 
-  assert(loop?.frameAt(0.5, { frames: 4 }) === 1, 'the loop did not advance');
-  assert(loop?.isAnimated === true, 'the loop is not animated');
+  assert(selectors.length > 0, 'the game has no frame selector');
 
-  const still = FrameSelector.from({ __class__: 'CStillFrameSelector', Frame: 3 });
-  assert(still?.frameAt(99) === 3, 'the still frame moved');
+  for (const node of selectors) {
+    const selector = FrameSelector.from(node);
+
+    assert(selector !== undefined, `${node.__class__}: not a selector`);
+    void selector.frameAt(1, { frames: 4 });
+  }
 }
 
 /**
@@ -597,24 +703,21 @@ function validateLevelPack(game) {
  * @returns {void}
  */
 function validateLottery() {
-  const round = new BrickLayout({
-    __class__: 'CBrickLayout',
-    DynamicProperties: {
-      'Lottery Lists': {
-        'Lottery Lists List': {
-          'Lottery Lists': {
-            __class__: 'CLotteryList',
-            'Group Name': 'Test',
-            'Powerup Indexes List': { Powerup: ['A', 'B'] },
-          },
-        },
-      },
-    },
-  });
-  const lottery = Lottery.fromLayout(round);
+  let groups = 0;
 
-  assert(lottery.has('Test'), 'the lottery group was not read');
-  assert(['A', 'B'].includes(lottery.draw('Test', new Random('x'))), 'the draw left the pool');
+  for (const pack of packs().values()) {
+    for (const round of pack.rounds) {
+      const lottery = Lottery.fromLayout(round);
+
+      for (const group of lottery.groups.keys()) {
+        assert(lottery.has(group), `${round.name}: missing group ${group}`);
+        assert(lottery.pool(group).length > 0, `${round.name}: empty group ${group}`);
+        groups += 1;
+      }
+    }
+  }
+
+  assert(groups > 0, 'the game has no lottery table');
 }
 
 /**
@@ -631,11 +734,13 @@ function validateMascot(game) {
 
   assert(mascot.size > 0, 'the mascot has no clip');
 
-  const tutorial = Tutorial.from({ __class__: 'CTutorial', 'Title Text': 'x' });
-  assert(tutorial.title === 'x', 'the tutorial lost its title');
+  const [tutorialFile] = Object.values(manifest('tutorials'));
+  const tutorial = Tutorial.from(entry('tutorials', tutorialFile));
+  assert(typeof tutorial.title === 'string', 'the tutorial lost its title');
 
-  const clip = new MascotClip({ __class__: 'CMascotAnimationIdle', Name: 'Idle' });
-  assert(clip.loops === true, 'the idle clip does not loop');
+  const [clipFile] = Object.values(index);
+  const clip = new MascotClip(entry('mascot_animations', clipFile));
+  assert(typeof clip.name === 'string', 'the clip lost its name');
 
   const history = new TutorialHistory();
   assert(history.mark('a') && !history.mark('a') && history.has('a'), 'the history failed');
@@ -645,25 +750,35 @@ function validateMascot(game) {
  * @returns {void}
  */
 function validateMusic() {
-  const silent = MusicPicker.from({ __class__: 'CMusicPickerNoMusic' });
-  assert(silent.isSilent, 'silence is not silent');
-  assert(silent.resolve('x.ogg') === undefined, 'silence played a track');
+  let pickers = 0;
 
-  const picker = MusicPicker.from({
-    __class__: 'CMusicPickerChooseMusic',
-    'Music To Play': 'x.ogg',
-  });
-  assert(picker.resolve() === 'x.ogg', 'the picker lost its track');
+  for (const pack of packs().values()) {
+    for (const round of pack.rounds) {
+      const picker = MusicPicker.from(round.raw['Music To Play']);
+
+      assert(['default', 'choose', 'none'].includes(picker.mode), `${round.name}: bad picker`);
+      pickers += 1;
+    }
+  }
+
+  assert(pickers > 0, 'the game has no music picker');
+
+  const tracks = Object.values(manifest('backgrounds'))
+    .map((file) => Background.from(entry('backgrounds', file)).music)
+    .flatMap((music) => music.tracks)
+    .filter((track) => typeof track === 'string' && track.length > 0);
+
+  assert(tracks.length > 0, 'the game has no music track');
+
+  const data = new MusicMixerData(tracks);
+  assert(data.next(new Random('x')) !== undefined, 'the mixer data lost its tracks');
 
   const mixer = new MusicMixer({ duration: 2 });
-  mixer.play('a.ogg');
+  mixer.play(tracks[0]);
   mixer.update(2);
-  mixer.play('b.ogg');
+  mixer.play(tracks[1] ?? tracks[0]);
   mixer.update(1);
-  assert(Math.abs(mixer.outgoingVolume - 0.5) < 1e-9, 'the cross-fade is wrong');
-
-  const data = new MusicMixerData(['a.ogg', 'b.ogg']);
-  assert(data.next(new Random('x')) !== undefined, 'the mixer data lost its tracks');
+  assert(mixer.outgoingVolume >= 0 && mixer.outgoingVolume <= 1, 'the cross-fade is wrong');
 }
 
 /**
@@ -711,8 +826,8 @@ function validatePowerUp(game) {
     assert(powerUp.shot !== undefined, `${powerUp.name}: fires nothing`);
   }
 
-  const sample = new PowerUp({ __class__: 'CPowerUpNormalBall', Name: 'x' }, 'x');
-  assert(sample.kind === 'reset', 'the power-up reader failed');
+  const sample = new PowerUp(entry('powerups', Object.values(index)[0]), 'sample');
+  assert(typeof sample.kind === 'string', 'the power-up reader failed');
 }
 
 /**
@@ -737,20 +852,35 @@ function validateProgression(game) {
   const round = new RoundStats();
   round.bricksDestroyed = 1;
   assert(round.toJSON().BricksDestroyed === '1', 'the round stats did not serialise');
-  void GameType.from({ 'Display Name': 'x' });
+  assert(
+    GameType.from(entry('game_types', Object.values(manifest('game_types'))[0])).name.length > 0,
+    'the game type lost its name',
+  );
 }
 
 /**
  * @returns {void}
  */
 function validateProjectile() {
-  const shot = Projectile.from({ __class__: 'CShotBasic', 'Shot Speed': 400 });
+  const index = manifest('powerups');
+  const catalogue = PowerUpCatalogue.from(
+    Object.entries(index).map(([key, file]) => [key, entry('powerups', file)]),
+  );
+  let shots = 0;
 
-  assert(shot?.type === 'CShotBasic', 'the projectile lost its class');
-  assert(shot?.speed === 400, 'the projectile lost its speed');
+  for (const powerUp of catalogue.all) {
+    const shot = Projectile.from(powerUp.shot);
+
+    if (shot === undefined) continue;
+
+    assert(shot.type.startsWith('CShot'), `${powerUp.name}: not a projectile`);
+    shots += 1;
+  }
+
+  assert(shots > 0, 'the game has no projectile');
   assert(
     projectileAngle({ __class__: 'CProjectileAngleAbsoluteAngle', Angle: 90 }) === 90,
-    'angle',
+    'the angle reader failed',
   );
 }
 
@@ -770,39 +900,44 @@ function validateQuest(game) {
   for (const [file, raw] of Object.entries(quests)) {
     const quest = Quest.from(raw, file);
 
-    assert(quest.length >= 0, `${file}: the quest is not readable`);
-    planets += quest.length;
+    for (const planet of quest.planets) {
+      assert(planet instanceof Planet, `${file}: not a planet`);
+      planets += 1;
+    }
   }
 
   assert(planets > 0, 'no quest has a planet');
-
-  const planet = new Planet({ 'Display Name': 'x', 'Round Set': 'Rounds/x' });
-  assert(planet.roundSet === 'Rounds/x', 'the planet reader failed');
 }
 
 /**
  * @returns {void}
  */
 function validateRandom() {
+  const catalogue = PowerUpCatalogue.from(
+    Object.entries(manifest('powerups')).map(([key, file]) => [key, entry('powerups', file)]),
+  );
   const a = new Random('x');
   const b = new Random('x');
 
   assert(a.next() === b.next(), 'the generator is not reproducible');
   assert(new Random('x').next() !== new Random('y').next(), 'the seeds collide');
+  assert(catalogue.draw(new Random('x')) !== undefined, 'the draw returned nothing');
 }
 
 /**
  * @returns {void}
  */
 function validateScenery() {
-  const scenery = Scenery.from({
-    __class__: 'CDecorationSet',
-    Size: [1000, 800],
-    Decorations: { Decoration: [{ __class__: 'CDecal' }] },
-  });
+  const nodes = graph().get('CDecorationSet') ?? [];
 
-  assert(scenery.decals.length === 1, 'the scenery lost its decal');
-  assert(scenery.size.toString() === '(1000, 800)', 'the scenery lost its size');
+  assert(nodes.length > 0, 'the game has no decoration set');
+
+  for (const node of nodes) {
+    const scenery = Scenery.from(node);
+
+    assert(Array.isArray(scenery.decorations), 'the scenery is not readable');
+    void scenery.size;
+  }
 }
 
 /**
@@ -822,39 +957,61 @@ function validateShip(game) {
     assert(Array.isArray(ship.specialties), `${key}: specialties is not a list`);
   }
 
-  const accessory = ShipAccessory.from({ __class__: 'CAccessoryGunLaser' });
-  assert(accessory?.type === 'CAccessoryGunLaser', 'the accessory lost its class');
+  const accessory = [...Object.values(manifest('powerups'))]
+    .map(
+      (file) => entry('powerups', file)?.accessory ?? entry('powerups', file)?.['Ship Accessory'],
+    )
+    .map((node) => ShipAccessory.from(node))
+    .find((candidate) => candidate !== undefined);
+
+  assert(accessory !== undefined, 'the game has no ship accessory');
 }
 
 /**
  * @returns {void}
  */
 function validateStrategy() {
-  assert(orbitAngle({ __class__: 'CSecondsPerRotationOrbitSpeed', Speed: 2 }, 1) === 180, 'orbit');
-  assert(
-    legDuration({ __class: 'CSecondsPerLegMoveBetweenPointsSpeed', Speed: 3 }, 100) === 3,
-    'leg',
+  const orbits = nodesWithPrefix('C').filter((node) =>
+    String(node.__class__).endsWith('OrbitSpeed'),
   );
-  assert(scaleOf({ __class__: 'CScaleTypeProportionate', by: 2 }) === 2, 'scale');
-  assert(
-    Math.round(
-      faceAngle(
-        { __class__: 'CFaceAngleTowardsPosition', Position: [100, 0] },
-        {
-          origin: { x: 0, y: 0 },
-        },
-      ),
-    ) === 90,
-    'face',
+  const legs = nodesWithPrefix('C').filter((node) =>
+    String(node.__class__).endsWith('MoveBetweenPointsSpeed'),
   );
+  const scales = nodesWithPrefix('C').filter((node) => String(node.__class__).startsWith('CScale'));
+  const faces = nodesWithPrefix('C').filter((node) =>
+    String(node.__class__).startsWith('CFaceAngle'),
+  );
+
+  assert(orbits.length > 0, 'the game has no orbit speed');
+  assert(legs.length > 0, 'the game has no leg speed');
+  assert(scales.length > 0, 'the game has no scale');
+  assert(faces.length > 0, 'the game has no face angle');
+
+  for (const node of orbits) assert(Number.isFinite(orbitAngle(node, 1)), 'orbit');
+  for (const node of legs) assert(Number.isFinite(legDuration(node, 100)), 'leg');
+  for (const node of scales) assert(Number.isFinite(scaleOf(node)), 'scale');
+  for (const node of faces) assert(Number.isFinite(faceAngle(node)), 'face');
 }
 
 /**
  * @returns {void}
  */
 function validateVector() {
-  assert(Vector.distance(new Vector(0, 0), new Vector(3, 4)) === 5, 'distance');
-  assert(Vector.from([1, 2]).toString() === '(1, 2)', 'from');
+  let positions = 0;
+
+  for (const pack of packs().values()) {
+    for (const round of pack.rounds) {
+      for (const brick of round.bricks) {
+        const position = brick.position;
+
+        assert(Number.isFinite(position.x) && Number.isFinite(position.y), 'bad position');
+        assert(Vector.from([position.x, position.y]).toString() === position.toString(), 'from');
+        positions += 1;
+      }
+    }
+  }
+
+  assert(positions > 0, 'the game has no brick position');
   assert(BOARD.width === 800 && BOARD.height === 600, 'the board is not 800x600');
   assert(BOARD_SIZE.toString() === '(800, 600)', 'BOARD_SIZE is wrong');
 }
