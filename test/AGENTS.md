@@ -244,6 +244,13 @@ Four things beyond the loader assertions:
    with no brick, or a simulation that throws fails the run and names the pack
    (and the round) that broke. The report ends with
    `levels 14 pack(s) 216 round(s) 34812 brick(s) simulated`.
+   **Community levels are covered too**: `checkCommunityLevels()` scans
+   `<game>/Rounds` and `extracted/game/Rounds`, decodes every
+   `.RicochetI` / `.Ricochet` / `.RicochetLW` with the project's own
+   `ricochetToJson`, and runs the same walk and simulation on them. A player
+   who drops a pack in the game folder sees it tested without touching the
+   suite:
+   `community 59 file(s) 2060 round(s) 287275 brick(s) simulated`.
 3. **Every file in `dump/hash.json` is loadable.** `checkHashCoverage()` walks
    the hash manifest and classifies each file as a **document** (loaded
    through `Dump#entry`), a **level** (parsed from `extracted/` with the same

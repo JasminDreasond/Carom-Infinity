@@ -38,6 +38,7 @@ import {
   API_VALIDATORS,
   buildApiFixtures,
   checkDataConnection,
+  checkCommunityLevels,
   checkHashCoverage,
   checkLevels,
 } from './lib/api.mjs';
@@ -1136,6 +1137,7 @@ async function runClassPhase(report) {
   const connection = checkDataConnection(report);
   let coverage;
   let levels;
+  let community;
 
   try {
     coverage = fixtures === undefined ? undefined : await checkHashCoverage(fixtures.dump, report);
@@ -1163,7 +1165,19 @@ async function runClassPhase(report) {
     report.fail('api', 'Game#pack', { detail: levels.error });
   }
 
-  return { results, connection, coverage, levels };
+  try {
+    community = checkCommunityLevels(report);
+  } catch (error) {
+    community = {
+      files: 0,
+      rounds: 0,
+      bricks: 0,
+      error: error instanceof Error ? error.message : String(error),
+    };
+    report.fail('community', 'levels', { detail: community.error });
+  }
+
+  return { results, connection, coverage, levels, community };
 }
 
 /**
@@ -1226,13 +1240,20 @@ export async function run() {
   // connection, and every file in `dump/hash.json`. They all run against the
   // real dump, so they are skipped (not failed) when it is not built.
   const report = new Report(reportOptions());
-  const { levels } = await runClassPhase(report);
+  const { levels, community } = await runClassPhase(report);
   const ok = report.print();
 
   if (levels !== undefined) {
     printField(
       'levels',
       `${levels.packs} pack(s)   ${levels.rounds} round(s)   ${levels.bricks} brick(s) simulated`,
+    );
+  }
+
+  if (community !== undefined && community.files > 0) {
+    printField(
+      'community',
+      `${community.files} file(s)   ${community.rounds} round(s)   ${community.bricks} brick(s) simulated`,
     );
   }
 

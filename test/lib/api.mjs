@@ -20,6 +20,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
+import { resolveGameDir } from '../../src/builders/config.js';
 import { ricochetToJson } from '../../src/builders/utils/ricochet.js';
 import { BrickLayout } from '../../src/data/BrickLayout.js';
 import { Difficulty } from '../../src/data/Difficulty.js';
@@ -503,13 +504,145 @@ export async function checkHashCoverage(dump, report) {
 }
 
 /**
- * Loads every level pack, walks every round and every brick, and plays a few
- * seconds of every round through the headless `Simulation`.
+ * Walks one round: every brick, then a short headless simulation.
  *
- * This is the level half of the three-layer check: `checkHashCoverage` proves
- * the bytes are readable, this proves the model and the simulation can use
- * them. It records one entry per pack (under the `api` layer) and one per
- * round (under `data`), so a broken level names the pack and the round.
+ * @param {import('../../src/data/BrickLayout.js').BrickLayout} round Round to walk.
+ * @param {string} label Label used by the error messages.
+ * @returns {{ bricks: number }} What was read.
+ */
+function walkRound(round, label) {
+  if (round.bricks.length === 0) throw new Error(`${label}: the round has no brick`);
+
+  for (const brick of round.bricks) {
+    if (typeof brick.type !== 'string' || brick.type.length === 0) {
+      throw new Error(`${label}: a brick has no type`);
+    }
+
+    void brick.name;
+    void brick.position;
+    void brick.style;
+    void brick.scaleX;
+    void brick.scaleY;
+    void brick.rotation;
+    void brick.tint;
+    void brick.isBreakableByShip;
+    void brick.isSpawnedByBrickLayer;
+    void brick.plugins;
+  }
+
+  void round.background;
+  void round.scenery;
+  void round.lottery;
+  void round.disallowedPowerUps;
+  void round.automaticPowerUps;
+  void round.allowsLevelBreakers;
+  void round.requiredBricks;
+  void round.size;
+
+  const simulation = Simulation.start(round, { seed: 'levels' });
+
+  simulation.launch();
+
+  for (let step = 0; step < 10; step += 1) simulation.step(1 / 60);
+
+  return { bricks: round.bricks.length };
+}
+
+/**
+ * Walks every round of a pack.
+ *
+ * @param {import('../../src/data/LevelPack.js').LevelPack} pack Pack to walk.
+ * @param {string} label Label used by the error messages.
+ * @returns {{ rounds: number, bricks: number }} What was read.
+ */
+function walkPack(pack, label) {
+  if (pack.length === 0) throw new Error('the pack has no round');
+
+  let bricks = 0;
+
+  for (const { round } of pack) {
+    const name = round.name.length > 0 ? round.name : `${label} (unnamed)`;
+
+    bricks += walkRound(round, name).bricks;
+  }
+
+  return { rounds: pack.length, bricks };
+}
+
+/**
+ * Loads a level file with the same codec the builder uses and walks it.
+ *
+ * @param {string} file Absolute path of the level file.
+ * @returns {{ rounds: number, bricks: number }} What was read.
+ */
+function walkLevelFile(file) {
+  const json = ricochetToJson(readFileSync(file), basename(file));
+
+  if (json?.__class__ === 'CBrickLayout') {
+    return { rounds: 1, bricks: walkRound(new BrickLayout(json), basename(file)).bricks };
+  }
+
+  return walkPack(new LevelPack(json), basename(file));
+}
+
+/**
+ * Finds the community levels the player dropped in the game folder and runs the
+ * same three-layer check on them.
+ *
+ * The campaign lives in `dump/`; a community pack does not, so the files are
+ * read from disk and decoded with the same codec the builder uses. Both the
+ * game install (`<game>/Rounds`) and the copy the build makes
+ * (`extracted/game/Rounds`) are scanned; a name that appears in both is only
+ * tested once.
+ *
+ * @param {import('./registry.mjs').Report} report Report to write to.
+ * @param {{ gameDir?: string | null }} [options] Overrides, for the tests.
+ * @returns {{ files: number, rounds: number, bricks: number }} What was read.
+ */
+export function checkCommunityLevels(report, options = {}) {
+  const gameDir = options.gameDir === undefined ? resolveGameDir(process.cwd()) : options.gameDir;
+  const roots = [
+    ...(gameDir === null ? [] : [join(gameDir, 'Rounds')]),
+    join('extracted', 'game', 'Rounds'),
+  ];
+  const files = new Map();
+
+  for (const root of roots) {
+    if (!existsSync(root)) continue;
+
+    for (const name of readdirSync(root)) {
+      if (!/\.(ricocheti|ricochet|ricochetlw)$/i.test(name)) continue;
+      if (!files.has(name.toLowerCase())) files.set(name.toLowerCase(), join(root, name));
+    }
+  }
+
+  let rounds = 0;
+  let bricks = 0;
+
+  for (const [name, file] of files) {
+    try {
+      const stats = walkLevelFile(file);
+
+      rounds += stats.rounds;
+      bricks += stats.bricks;
+      report.pass('community', name, {
+        path: file,
+        detail: `${stats.rounds} round(s), ${stats.bricks} brick(s)`,
+      });
+    } catch (error) {
+      report.fail('community', name, {
+        path: file,
+        detail: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  return { files: files.size, rounds, bricks };
+}
+
+/**
+ * Runs the level check on every campaign pack and every planet of every
+ * campaign.
  *
  * @param {import('../../src/api/Game.js').Game} game Game to read.
  * @param {import('./registry.mjs').Report} report Report to write to.
@@ -524,49 +657,10 @@ export async function checkLevels(game, report) {
   for (const key of keys) {
     try {
       const pack = await game.pack(key);
+      const stats = walkPack(pack, key);
 
-      if (pack.length === 0) throw new Error('the pack has no round');
-
-      for (const { round } of pack) {
-        const name = round.name.length > 0 ? round.name : `${key} (unnamed)`;
-
-        if (round.bricks.length === 0) throw new Error(`${name}: the round has no brick`);
-
-        for (const brick of round.bricks) {
-          if (typeof brick.type !== 'string' || brick.type.length === 0) {
-            throw new Error(`${name}: a brick has no type`);
-          }
-
-          void brick.name;
-          void brick.position;
-          void brick.style;
-          void brick.scaleX;
-          void brick.scaleY;
-          void brick.rotation;
-          void brick.tint;
-          void brick.isBreakableByShip;
-          void brick.isSpawnedByBrickLayer;
-          void brick.plugins;
-          bricks += 1;
-        }
-
-        void round.background;
-        void round.scenery;
-        void round.lottery;
-        void round.disallowedPowerUps;
-        void round.automaticPowerUps;
-        void round.allowsLevelBreakers;
-        void round.requiredBricks;
-        void round.size;
-
-        const simulation = game.play(round, { seed: 'levels' });
-
-        simulation.launch();
-
-        for (let step = 0; step < 10; step += 1) simulation.step(1 / 60);
-
-        rounds += 1;
-      }
+      rounds += stats.rounds;
+      bricks += stats.bricks;
 
       report.pass('api', `Game#pack ${key}`, {
         path: key,
