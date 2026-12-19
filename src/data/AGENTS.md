@@ -96,3 +96,20 @@ reader has to put the behaviour somewhere.
   this folder over every document in `dump/data/`, so a renamed field, a list
   that changes shape or a new builder folder without a model is caught. Both
   run over the retail campaign when the game is installed.
+
+## Editing this folder means editing its tests
+
+`src/data/` is covered twice, and both layers must move with it:
+
+| Change here | Update in the same change |
+| :--- | :--- |
+| Add/rename/remove a class, method, getter or export | [`test/lib/classes.mjs`](../test/lib/classes.mjs) |
+| Add/rename/remove a class | `CLASS_NAMES` in `test/lib/classes.mjs` |
+| Change what a module reads from `dump/` | [`test/dump.mjs`](../test/dump.mjs) |
+| Add a class with no test yet | `CLASS_VALIDATORS` in `test/lib/classes.mjs` |
+
+`test/dump.mjs` runs one validator per module (against the real dump) and
+`test/lib/classes.mjs` runs one per class (every getter and every method). The
+suite fails when a class has no validator or a validator has no class, so the
+fix is always to **extend the validator**, never to weaken the assertion or
+delete the entry.
