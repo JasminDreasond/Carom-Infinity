@@ -105,4 +105,7 @@ only layer that knows about files, archives and the save file.
   export of `src/data/` to be consumed, reached through a return value, or
   documented as out of scope.
 - **Editing a layer means editing its tests in the same change.** See the
-  golden rule in the root [`AGENTS.md`](../AGENTS.md).
+  golden rule in the root [`AGENTS.md`](../AGENTS.md). While iterating, run
+  `npm test -- --no-pass` to print only the failures and the skips; the full
+  report is thousands of lines, and the flag is the fastest way to see what a
+  change actually broke.

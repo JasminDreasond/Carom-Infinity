@@ -278,9 +278,22 @@ summary plus the list of failures and skips:
   total     2549 checked   2490 passed   0 failed   59 skipped   1.03 s
 ```
 
-Pass `QUIET=1` to hide the per-file lines and keep only the summary and the
-failures. A failure prints the layer, the file, its registered path and the
-error, so a red run is enough to know what broke and where to look.
+The flags work on `node test/api.mjs` and `node test/dump.mjs` (and are
+forwarded by `npm test -- <flag>`):
+
+| Flag              | What it does                                                    |
+| :---------------- | :-------------------------------------------------------------- |
+| `--no-pass`       | Hide the `✔` lines; keep failures and skips.                    |
+| `--failures-only` | Alias for `--no-pass`.                                          |
+| `--quiet`         | Hide every per-file line (same as `QUIET=1`); keep the summary. |
+| `--no-color`      | Disable ANSI colours (also honours `NO_COLOR`).                 |
+
+`--no-pass` is the one to reach for while iterating: a green suite prints
+only the summary, and a red one prints exactly the failing and skipped files
+with their registered paths, which is what makes a 2 500-line run readable.
+
+A failure prints the layer, the file, its registered path and the error, so a
+red run is enough to know what broke and where to look.
 
 ### `types.mjs`
 
@@ -326,18 +339,22 @@ node test/types.mjs --mods --only=PowerUp # both flags combine
 ## Usage
 
 ```sh
-npm test                 # runs every check with a summary
+npm test                    # runs every check with a summary
+npm test -- --no-pass       # same, but only failures and skips are printed
 # or individually
 node test/hash.mjs
 node test/dump-guard.mjs
 node test/roundtrip-ricochet.mjs
 node test/roundtrip-stats.mjs
 node test/roundtrip-mods.mjs
-node test/dump.mjs
+node test/dump.mjs --no-pass
+node test/api.mjs --no-pass
 node test/types.mjs
 ```
 
-Pass `--no-color` to disable ANSI colors (also honours `NO_COLOR`).
+Pass `--no-color` to disable ANSI colors (also honours `NO_COLOR`) and
+`--no-pass` to hide the successful lines while keeping the failures and the
+skips.
 
 ## Adding a new check
 

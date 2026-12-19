@@ -41,7 +41,7 @@ import {
   checkHashCoverage,
 } from './lib/api.mjs';
 import { existsSync } from 'node:fs';
-import { Report } from './lib/registry.mjs';
+import { Report, reportOptions } from './lib/registry.mjs';
 import { c, glyph, pad, printField, printResult, printRule, printSection } from './lib/report.mjs';
 
 /**
@@ -1211,7 +1211,7 @@ export async function run() {
   // Phase 2: every export of `src/api/`, the `src/api` → `src/data`
   // connection, and every file in `dump/hash.json`. They all run against the
   // real dump, so they are skipped (not failed) when it is not built.
-  const report = new Report({ live: process.env.QUIET !== '1' });
+  const report = new Report(reportOptions());
 
   await runClassPhase(report);
 

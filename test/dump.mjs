@@ -69,6 +69,7 @@ import {
   validateExpressionHelpers,
   validateStrategyHelpers,
 } from './lib/classes.mjs';
+import { reportOptions } from './lib/registry.mjs';
 import { c, glyph, pad, printField, printResult, printRule, printSection } from './lib/report.mjs';
 
 const DATA = 'dump/data';
@@ -1142,9 +1143,10 @@ function printCheck(result, width, showFiles) {
  * @param {string} title Section title.
  * @param {CheckResult[]} results Results, in execution order.
  * @param {boolean} showFiles Whether the section reads dump files.
+ * @param {boolean} [showPass] Whether the successful lines are printed.
  * @returns {boolean} `true` when every check passed.
  */
-function printSectionResults(title, results, showFiles) {
+function printSectionResults(title, results, showFiles, showPass = true) {
   const width = Math.max(...results.map((result) => result.name.length));
   const failed = results.filter((result) => !result.ok);
   const passed = results.length - failed.length;
@@ -1152,7 +1154,9 @@ function printSectionResults(title, results, showFiles) {
   console.log('');
   console.log(`  ${c.bold(c.white(title))}`);
 
-  for (const result of results) printCheck(result, width, showFiles);
+  for (const result of results) {
+    if (showPass || !result.ok) printCheck(result, width, showFiles);
+  }
 
   if (failed.length > 0) {
     console.log('');
@@ -1246,8 +1250,10 @@ export async function run() {
   );
 
   const elapsed = performance.now() - started;
-  printSectionResults('modules', moduleResults, true);
-  printSectionResults('classes', classResults, false);
+  const { showPass } = reportOptions();
+
+  printSectionResults('modules', moduleResults, true, showPass);
+  printSectionResults('classes', classResults, false, showPass);
   const percent = game.files.length === 0 ? 0 : (readFiles.size / game.files.length) * 100;
 
   console.log('');

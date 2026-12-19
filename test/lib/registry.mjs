@@ -63,11 +63,15 @@ export class Report {
   /**
    * @param {object} [options] Report options.
    * @param {boolean} [options.live] Print each entry as it is recorded.
+   * @param {boolean} [options.showPass] Print the successful entries too.
+   *   Failures and skips are always printed.
    * @param {NodeJS.WriteStream} [options.stream] Stream to write to.
    */
-  constructor({ live = true, stream = process.stdout } = {}) {
+  constructor({ live = true, showPass = true, stream = process.stdout } = {}) {
     /** Whether each entry is printed as it is recorded. */
     this.live = live;
+    /** Whether the successful entries are printed too. */
+    this.showPass = showPass;
     /** Stream the live output goes to. */
     this.stream = stream;
     /** Every entry, in the order it was recorded. */
@@ -91,7 +95,11 @@ export class Report {
 
     this.entries.push(entry);
 
-    if (this.live) this.stream.write(`${this.format(entry)}\n`);
+    // `--no-pass` keeps the failures and the skips, which are the lines a red
+    // run is about; the passes are only noise once a suite is green.
+    if (this.live && (this.showPass || status !== 'pass')) {
+      this.stream.write(`${this.format(entry)}\n`);
+    }
 
     return entry;
   }
@@ -225,4 +233,23 @@ export class Report {
  */
 export function row(label, value) {
   return `  ${style.gray(pad(String(value), 8))} ${label}`;
+}
+
+/**
+ * Reads the report flags from the command line.
+ *
+ * - `--no-pass` (or `--failures-only`) hides the successful entries and keeps
+ *   the failures and the skips;
+ * - `--quiet` hides every per-file line (same as `QUIET=1`).
+ *
+ * @param {string[]} [argv] Arguments to read; defaults to `process.argv`.
+ * @returns {{ live: boolean, showPass: boolean }} The report options.
+ */
+export function reportOptions(argv = process.argv.slice(2)) {
+  const flags = new Set(argv);
+
+  return {
+    live: !flags.has('--quiet') && process.env.QUIET !== '1',
+    showPass: !flags.has('--no-pass') && !flags.has('--failures-only'),
+  };
 }

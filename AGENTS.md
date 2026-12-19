@@ -92,7 +92,9 @@ docs/                       User-facing documentation.
   either folder **must** be mirrored in those files in the same commit. A new
   class also needs its name in `CLASS_NAMES` (data) or `API_NAMES` (api). The
   suite fails otherwise, and the fix is never to weaken the test: update the
-  validator to cover the new member.
+  validator to cover the new member. Run `npm test -- --no-pass` while you
+  iterate: it prints only the failures and the skips, which is what makes the
+  ~2 500-file report readable.
 - **Types are JSDoc + `tsc --noEmit`.** There is no build step for the source;
   `npm run build` runs the CLI. Type-check with `npx tsc --noEmit -p tsconfig.json`.
 - **The build type-checks its own output.** After the builders run,
