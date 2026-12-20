@@ -15,7 +15,22 @@ This is my first, and likely my last, game preservation project I will dedicate 
 > **This repository contains no game assets.** You must own a legitimately
 > obtained copy of Ricochet Infinity. See [NOTICE.md](NOTICE.md).
 
-## ⚠️ Legal notice — read before you start
+## Documentation
+
+| Guide                                  | What is inside                                                                 |
+| :------------------------------------- | :----------------------------------------------------------------------------- |
+| [Builder](docs/build.md)               | Installation, CLI options, pipeline, JSON shape, validation and output layout. |
+| [Web client](docs/web.md)              | Running the game in a browser tab or a Tauri window, and the layers behind it. |
+| [Configuration](docs/configuration.md) | Every `ricochet.config.json` key, build mode and environment variable.         |
+| [Managing mods](docs/mods.md)          | List, extract and repack `.red` mods.                                          |
+
+## Community guidelines
+
+Be excellent to each other and to the people who made the game and its mods.
+Read [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) before opening an issue, a pull
+request or a discussion.
+
+## License & legal
 
 **You must own a legitimately obtained copy of Ricochet Infinity to run a build
 against it.** This tool does not include, ship, bundle, download or distribute
@@ -58,23 +73,6 @@ a shop, version or installation method it does not know about is simply not
 detected. It is not a copy-protection or DRM system, it does not claim to cover
 every distribution, and it is not a promise that anything is or is not on your
 system — only the check this project chose to run on itself.
-
-## Documentation
-
-| Guide                                  | What is inside                                                                 |
-| :------------------------------------- | :----------------------------------------------------------------------------- |
-| [Builder](docs/build.md)               | Installation, CLI options, pipeline, JSON shape, validation and output layout. |
-| [Web client](docs/web.md)              | Running the game in a browser tab or a Tauri window, and the layers behind it. |
-| [Configuration](docs/configuration.md) | Every `ricochet.config.json` key, build mode and environment variable.         |
-| [Managing mods](docs/mods.md)          | List, extract and repack `.red` mods.                                          |
-
-## Community guidelines
-
-Be excellent to each other and to the people who made the game and its mods.
-Read [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) before opening an issue, a pull
-request or a discussion.
-
-## License & legal
 
 The source code of this project is released under the GNU AGPL-3.0 (see
 [`LICENSE`](LICENSE)). That license covers **only the code in this repository**.
