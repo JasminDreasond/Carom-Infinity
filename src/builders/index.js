@@ -200,6 +200,7 @@ async function runBuild(cli) {
   // paid for never reaches the dump. A copy from a shop nobody here knows is
   // not detected at all and always builds.
   const license = inspectLicense(config.gameDir);
+
   assertLicensed(license);
 
   alogger.log(LEGAL_NOTICE);
@@ -215,6 +216,7 @@ async function runBuild(cli) {
   logField('tasks', selected.map((b) => b.name).join(', '));
   logField('clean', String(config.clean));
   logDivider();
+  reportLicense(license);
 
   if (config.shouldExtract) {
     const result = await extractGameData(config, { force: cli.force });
@@ -276,6 +278,38 @@ async function runBuild(cli) {
     `${style.bold(style.green(`${symbols.success} Build complete`))}`,
     `${style.gray('tasks')}  ${selected.length}   ${style.gray('out')}  ${destination}`,
   ]);
+}
+
+/**
+ * Glyph of each licence step.
+ *
+ * @type {Readonly<Record<import('#drm/index.js').LicenseStep['status'], string>>}
+ */
+const LICENSE_GLYPH = {
+  pass: style.green(symbols.success),
+  fail: style.red(symbols.error),
+  skip: style.gray('·'),
+  info: style.gray(symbols.bullet),
+};
+
+/**
+ * Prints the licence check, one line per step.
+ *
+ * The steps are deliberately coarse: the shop, whether it is activated and
+ * whether the build goes ahead. Which file was read, where it lives and what it
+ * had to say is not something a build log has to teach.
+ *
+ * @param {import('#drm/index.js').LicenseReport} report The licence report.
+ * @returns {void}
+ */
+function reportLicense(report) {
+  blogger.log(style.bold(style.cyan('Licence')));
+
+  for (const { status, message } of report.steps) {
+    blogger.log(`  ${LICENSE_GLYPH[status]} ${style.gray(message)}`);
+  }
+
+  blogger.log('');
 }
 
 /**

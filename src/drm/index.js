@@ -64,7 +64,6 @@ import { bigFishGames } from '#drm/big-fish-games/index.js';
  * @typedef {object} ServiceState
  * @property {boolean} installed Whether the shop is on this machine at all.
  * @property {boolean} activated Whether a copy that belongs here was paid for.
- * @property {string[]} evidence What was found, for the report.
  */
 
 /**
@@ -78,6 +77,19 @@ import { bigFishGames } from '#drm/big-fish-games/index.js';
  *   What the machine has installed, read from outside the game folder.
  * @property {(installation: Installation) => string[]} detect
  *   What makes this folder recognisable, empty when the folder is silent.
+ */
+
+/**
+ * One line of the check, in the order it happened.
+ *
+ * The build prints these, and only these: enough to see that the check ran and
+ * what it concluded, and nothing about how it got there. A message that names
+ * the file it looked for is a map of the check, and the check is not a hint
+ * anyone gets for free.
+ *
+ * @typedef {object} LicenseStep
+ * @property {'pass' | 'fail' | 'skip' | 'info'} status What the step found.
+ * @property {string} message What was checked, in the player's terms.
  */
 
 /**
@@ -108,15 +120,16 @@ export const PLATFORMS = Object.freeze(['win32', 'linux']);
  * @property {string | null} store Where to buy it, `null` when none matched.
  * @property {boolean} activated Whether the copy may be dumped.
  * @property {string[]} detectedBy What in the folder gave the shop away.
- * @property {string[]} evidence What the machine says. Never a key.
+ * @property {LicenseStep[]} steps What was checked, for the build to print.
  */
 
 /**
  * The report for a copy nothing here has an opinion about.
  *
+ * @param {LicenseStep[]} steps What was checked.
  * @returns {LicenseReport} A report that always allows the build.
  */
-function unknown() {
+function unknown(steps) {
   return {
     detected: false,
     service: null,
@@ -124,7 +137,7 @@ function unknown() {
     store: null,
     activated: true,
     detectedBy: [],
-    evidence: [],
+    steps,
   };
 }
 
@@ -138,16 +151,46 @@ function unknown() {
 export function inspectLicense(gameDir, options = {}) {
   const installation = new Installation(gameDir, options);
 
-  if (!PLATFORMS.includes(installation.platform)) return unknown();
+  /** @type {LicenseStep[]} */
+  const steps = [];
+  const step = (/** @type {LicenseStep['status']} */ status, /** @type {string} */ message) => {
+    steps.push({ status, message });
+  };
+
+  step('info', `platform ${installation.platform}`);
+
+  if (!PLATFORMS.includes(installation.platform)) {
+    step('skip', 'not a platform this project ships for');
+
+    return unknown(steps);
+  }
 
   // 1. What is installed on this machine? The answer comes from outside the
   //    game folder, so hiding a file cannot change it.
   const machines = (options.services ?? SERVICES)
     .map((service) => ({ service, state: service.install(installation, options) }))
-    .filter(({ state }) => state.installed);
+    .filter(({ service, state }) => {
+      step(
+        state.installed ? 'pass' : 'skip',
+        `${service.name}: ${state.installed ? 'installed' : 'not installed'}`,
+      );
+
+      if (!state.installed) return false;
+
+      step(
+        state.activated ? 'pass' : 'fail',
+        `${service.name}: ${state.activated ? 'activated' : 'not activated'}`,
+      );
+
+      return true;
+    });
 
   // 2. No shop on this machine: there is nothing to check.
-  if (machines.length === 0) return unknown();
+  if (machines.length === 0) {
+    step('skip', 'nothing to check');
+
+    return unknown(steps);
+  }
 
   // 3. Which one does the folder belong to? This is a label for the report:
   //    an empty answer means the folder is silent, not that the copy is fine.
@@ -158,19 +201,26 @@ export function inspectLicense(gameDir, options = {}) {
   const owner = owners.find(({ detectedBy }) => detectedBy.length > 0) ?? owners[0];
 
   // 4. One purchase is enough, and one shop installed without it is not.
+  const activated = machines.some(({ state }) => state.activated);
+
+  step(activated ? 'pass' : 'fail', activated ? 'build allowed' : 'build refused');
+
   return {
     detected: true,
     service: owner.service.id,
     name: owner.service.name,
     store: owner.service.store,
-    activated: machines.some(({ state }) => state.activated),
+    activated,
     detectedBy: owner.detectedBy,
-    evidence: machines.flatMap(({ state }) => state.evidence),
+    steps,
   };
 }
 
 /**
  * Refuses to go on when the copy has to be activated and is not.
+ *
+ * The message says what is wrong and what to do about it, and nothing else: a
+ * report that names the file it missed is a map of the check.
  *
  * @param {LicenseReport} report Result of {@link inspectLicense}.
  * @returns {void}
@@ -180,12 +230,11 @@ export function assertLicensed(report) {
   if (!report.detected || report.activated) return;
 
   const store = report.store === null ? '' : ` (${report.store})`;
-  const evidence = report.evidence.length === 0 ? '' : `\n  Found: ${report.evidence.join(', ')}.`;
 
   throw new Error(
-    `assertLicensed: this ${report.name} copy is not activated.${evidence}\n` +
-      `  Carom Infinity only dumps a copy that was paid for: activate the game with ` +
-      `${report.name}${store} and run the build again.`,
+    `assertLicensed: this ${report.name} copy is not activated.\n` +
+      `  Carom Infinity only dumps a copy that was paid for. Activate the game ` +
+      `with ${report.name}${store} and run the build again.`,
   );
 }
 

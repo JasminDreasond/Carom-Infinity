@@ -55,7 +55,6 @@ function shopAt(root, machine = {}) {
     install: () => ({
       installed: machine.installed ?? false,
       activated: machine.activated ?? false,
-      evidence: machine.installed === true ? [`${root} (installed)`] : [],
     }),
     detect: (installation) => (installation.has(MARKER) ? [`${MARKER} (marker)`] : []),
   };
@@ -181,7 +180,7 @@ function cases(root) {
         let installed = true;
         const shop = {
           ...shopAt(root),
-          install: () => ({ installed, activated: false, evidence: [] }),
+          install: () => ({ installed, activated: false }),
         };
         const dir = folder(join(root, 'uninstalled'), { 'data.dat': 'x' });
 
@@ -244,6 +243,47 @@ function cases(root) {
       },
     ],
     [
+      'the report explains every step it took',
+      () => {
+        const shop = shopAt(root, { installed: true });
+        const dir = folder(join(root, 'steps'), { [MARKER]: 'x' });
+        const report = inspectLicense(dir, { services: [shop] });
+        const statuses = report.steps.map((step) => step.status);
+
+        assert(report.steps.length > 0, 'no steps');
+        assert(statuses.includes('fail'), 'the failure is not in the steps');
+        assert(
+          report.steps.some((step) => step.message.includes(shop.name)),
+          'the shop is not named',
+        );
+        assert(
+          report.steps.every((step) => typeof step.message === 'string' && step.message.length > 0),
+          'a step without a message',
+        );
+
+        const clean = inspectLicense(join(root, 'nope'), { services: [shopAt(root)] });
+
+        assert(clean.steps.length > 0, 'a build with nothing to check has no steps');
+        assert(!clean.steps.some((step) => step.status === 'fail'), 'a clean build has a failure');
+      },
+    ],
+    [
+      'the steps never say how the check works',
+      () => {
+        const shop = shopAt(root, { installed: true });
+        const dir = folder(join(root, 'quiet'), { [MARKER]: 'x' });
+        const report = inspectLicense(dir, { services: [shop] });
+
+        // A step names the shop and what it concluded. The moment it names a
+        // key, a path or a file, the log became a map of the check.
+        for (const { message } of report.steps) {
+          for (const leak of ['HKLM', 'HKCU', 'HKEY', '\\\\', '/', '.reg', '.xml']) {
+            assert(!message.includes(leak), `"${message}" gives the check away`);
+          }
+        }
+      },
+    ],
+    [
       'the report only carries the documented keys',
       () => {
         const report = inspectLicense(join(root, 'nope'), { services: [shopAt(root)] });
@@ -254,7 +294,7 @@ function cases(root) {
           'store',
           'activated',
           'detectedBy',
-          'evidence',
+          'steps',
         ];
 
         for (const key of Object.keys(report)) {

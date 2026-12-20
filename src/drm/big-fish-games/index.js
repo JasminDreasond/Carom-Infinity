@@ -167,9 +167,7 @@ export const bigFishGames = {
       }));
     });
 
-    if (roots.length === 0 && games.length === 0) {
-      return { installed: false, activated: false, evidence: [] };
-    }
+    if (roots.length === 0 && games.length === 0) return { installed: false, activated: false };
 
     const product = productOf(installation);
     const folder = folderOf(installation);
@@ -181,16 +179,8 @@ export const bigFishGames = {
     // The folder is a hint, not a permission: when it names nothing the whole
     // database is in scope, so deleting a file cannot make the check smaller.
     const scope = own.length > 0 ? own : games;
-    const evidence = [
-      ...roots.map((key) => `${key} (installed)`),
-      ...scope.map((game) => `${game.path} (${ACTIVATED}=${game.activated ? 1 : 0})`),
-    ];
 
-    return {
-      installed: true,
-      activated: scope.some((game) => game.activated),
-      evidence,
-    };
+    return { installed: true, activated: scope.some((game) => game.activated) };
   },
 
   /**

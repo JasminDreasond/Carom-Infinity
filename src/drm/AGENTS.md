@@ -163,3 +163,24 @@ node test/drm.mjs      # the whole gate, in a throw-away folder
 The test registers a shop of its own and drives the gate through it — unknown
 copy, trial, purchase, first match wins — so it runs everywhere and no fixture
 of a real store ships with the project.
+
+## What the build prints
+
+The gate runs before the banner, so `inspectLicense()` returns a `steps` array
+(one entry per thing it asked, in order) and `runBuild()` prints it through
+`reportLicense()`:
+
+```text
+Licence
+  • platform linux
+  ✔ Big Fish Games: installed
+  ✔ Big Fish Games: activated
+  ✔ build allowed
+```
+
+That is the whole budget. A step names the shop and what it concluded — never a
+key, a path or a file. The check is not a hint anyone gets for free, and a log
+line that names the file it looked for is a map of the check.
+
+`assertLicensed()` follows the same rule: the error says the copy is not
+activated and what to do about it, and nothing about why it knows.
