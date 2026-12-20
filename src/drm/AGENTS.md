@@ -1,7 +1,9 @@
 # `src/drm/` — the licence gate
 
 Ricochet Infinity is not sold by its own studio anymore: the official Reflexive
-channels are gone, and this project treats the game as abandonware. It exists so
+channels are gone, and this project treats the game as abandonware — a
+description, not a legal status (see the [legal notice](README.md#legal-notice)).
+It exists so
 the game stays playable, not so it becomes a mirror of whatever a store is still
 handing out. Some of the shops that sold it keep a try-before-you-buy build
 behind the same download, and a trial is not a copy of the game — it is the

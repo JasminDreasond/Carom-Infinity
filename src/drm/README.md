@@ -62,6 +62,29 @@ door was never opened. The goal is to keep a store's free trial from becoming
 the project's download source — not to interfere with how that store sells,
 licenses or protects its software.
 
+### What this notice is not
+
+This section explains how the project understands its own behaviour. It is
+**not legal advice**, it does not create a lawyer–client relationship, and it is
+not a promise that a court or a store will agree with it.
+
+- **"Abandonware" is not a legal status.** It is shorthand for "the rights
+  holder is no longer selling the game and its official channels are gone". It
+  grants no licence and is not a defence. The only licence this project can
+  grant is the one in [`LICENSE`](../../LICENSE), and it covers this source
+  code only — never the game or its assets.
+- **This folder is not a warranty of legality.** It is a good-faith attempt to
+  keep the project on the right side of the stores that still sell the game. If
+  a rights holder disagrees, [the folder goes](#when-the-shop-stops-selling-the-game).
+- **Nothing here adds a restriction to the AGPL-3.0.** The rules below are what
+  this project chooses to do and to accept; they are project policy, not
+  additional terms on the source code, and they do not limit any right the
+  AGPL-3.0 already grants.
+- **The names and marks belong to their owners.** "Big Fish Games" and any
+  other store name are used only to identify the shop whose records are being
+  read; their use here is nominative and implies no affiliation or endorsement.
+  See [`NOTICE.md`](../../NOTICE.md).
+
 ### Who wrote the folder decides what it may do
 
 There are exactly two kinds of folder in `src/drm/`, and the difference is not
@@ -130,13 +153,19 @@ answers for it. See
 ## Claiming a store folder
 
 If a company sends an official pull request to add the DRM of its own store, or
-to edit the DRM that belongs to it, that company has every right to restrict
-other users from changing that subfolder.
+to edit the DRM that belongs to it, this project will treat that folder as
+theirs and will not merge changes to it without the company's word.
+
+That is a **project policy, not a copyright restriction**. The AGPL-3.0 already
+lets anyone fork this repository and change any folder; nothing in this
+document takes that back. What the policy means is narrower and only binds the
+maintainer: a pull request touching a claimed folder is not merged without the
+company that claimed it.
 
 When a company takes control of the folder that belongs to it, the commit must
 include a `README.md` **inside that subfolder** stating the claim: who is
-maintaining it, and how to reach them. From that commit on, the folder is
-theirs.
+maintaining it, and how to reach them. From that commit on, the maintainer
+defers to the folder as described above.
 
 That pull request is also the only thing that changes what the folder **is**.
 Before it, the folder is the read-only view of public data described in the
@@ -220,6 +249,10 @@ Until then, a folder stays, and the rules above apply to it.
 
 **A fork that removes this DRM without meeting the requirement above is not a
 fork of this project, and the community is asked to treat it that way.**
+
+This is a request, not a condition of the licence: the AGPL-3.0 lets you fork
+this repository and remove the gate, and this document does not — and cannot —
+take that right away. What it can do is be clear about what this project is.
 
 The requirement is short: the shop has to confirm, officially, that it does not
 sell the game anymore. A fork that strips the gate to save itself the wait is
