@@ -1,20 +1,19 @@
-import { readRegistryValue } from '#drm/windows-registry.js';
+import { listRegistryKeys, readRegistryValue } from '#drm/windows-registry.js';
 
 /**
  * Big Fish Games.
  *
- * The Game Manager installs the same folder for everybody and decides what the
- * player may do from two places:
+ * The Game Manager keeps one key per game in the registry, and that is the only
+ * thing this module trusts. The files next to the executable are read for one
+ * purpose — knowing *which* game this is — because a text file in a folder the
+ * player owns is a text file the player can delete.
  *
- * - `bfgstate.xml`, next to the executable, which says **which game** this is
- *   and what the installer was told to do with it;
- * - the per-game key the manager keeps in the registry, which is the only one
- *   of the two a player cannot edit with Notepad.
- *
- * The state file is a plain text file in a folder the player owns, so it is
- * read for the product id and for nothing else: **the purchase is only ever
- * confirmed by the registry**. A copy whose state file claims to be paid for
- * and whose registry entry is missing is a copy that was never paid for.
+ * ```text
+ * HKLM\Software\Big Fish Games\Persistence\GameDB\F2138T1L1
+ *   Activated      = 1
+ *   ExecutablePath = C:\Program Files\Ricochet - Infinity\ljgtqlz.exe
+ *   Name           = Ricochet: Infinity
+ * ```
  *
  * Nothing here runs the game, and nothing here keeps what it reads: see
  * [`windows-registry.js`](../windows-registry.js).
@@ -25,8 +24,9 @@ import { readRegistryValue } from '#drm/windows-registry.js';
 /**
  * Files that only the Big Fish Games installer puts in the folder.
  *
- * The list is about *names* on purpose: it has to be readable, and it has to be
- * one line to extend the day a build shows up that is not recognised.
+ * Used to attribute a folder to this shop for the report, never to decide
+ * whether the copy may build: a player who deletes them changes what the build
+ * says, not what it does.
  *
  * @type {{ pattern: RegExp; why: string }[]}
  */
@@ -37,7 +37,8 @@ const MARKERS = [
 ];
 
 /**
- * The state file the installer writes next to the game.
+ * The state file the installer writes next to the game. Read for the product
+ * id and for nothing else.
  *
  * @type {string}
  */
@@ -48,7 +49,7 @@ const STATE_FILE = 'bfgstate.xml';
  *
  * @type {string}
  */
-const GAME_DB = 'Software\\Big Fish Games\\Persistence\\GameDB';
+const GAME_DB = `HKLM\\Software\\Big Fish Games\\Persistence\\GameDB`;
 
 /**
  * Value the manager writes once the game is paid for.
@@ -58,51 +59,13 @@ const GAME_DB = 'Software\\Big Fish Games\\Persistence\\GameDB';
 const ACTIVATED = 'Activated';
 
 /**
- * Value the manager writes with the same meaning, in the same enum as the state
- * file. Only the "purchased" step means anything on its own, and it is named
- * here so the report can say which one it found instead of a bare number.
+ * One game the manager knows about.
  *
- * @type {Readonly<Record<number, string>>}
+ * @typedef {object} InstalledGame
+ * @property {string} id Product id, as the manager names the key.
+ * @property {string | null} executable Where the game lives, as the manager wrote it.
+ * @property {boolean} activated Whether the manager says it was paid for.
  */
-const STATES = Object.freeze({
-  1: 'installed',
-  2: 'trial',
-  3: 'trial expired',
-  4: 'trial',
-  5: 'purchased',
-});
-
-/**
- * What the installer left on disk, and nothing else.
- *
- * @typedef {object} State
- * @property {string | null} product Product id, when the file names one.
- * @property {number | null} state Step of the installer state machine.
- * @property {string[]} evidence What was found, for the report.
- */
-
-/**
- * Reads the state file the installer leaves next to the game.
- *
- * @param {import('#drm/installation.js').Installation} installation Folder to inspect.
- * @returns {State} What the file says, with `null` for what it does not.
- */
-function readState(installation) {
-  const text = installation.read(STATE_FILE);
-
-  if (text === null) return { product: null, state: null, evidence: [] };
-
-  const product = /<productID>\s*([^<]+?)\s*<\/productID>/i.exec(text);
-  const state = /<state>\s*(\d+)\s*<\/state>/i.exec(text);
-  const value = state === null ? null : Number(state[1]);
-  const label = value === null ? null : (STATES[value] ?? `state ${value}`);
-
-  return {
-    product: product === null ? null : product[1],
-    state: value,
-    evidence: label === null ? [] : [`${STATE_FILE} (${label})`],
-  };
-}
 
 /**
  * Whether a registry value means "yes".
@@ -122,35 +85,29 @@ function isOn(value) {
 }
 
 /**
- * Asks the Game Manager's own record whether this copy was paid for.
+ * The name of the folder the game is installed in, lower-cased.
  *
  * @param {import('#drm/installation.js').Installation} installation Folder to inspect.
- * @param {string | null} product Product id, when the state file named one.
- * @param {import('#drm/index.js').InstallationOptions} options Platform overrides.
- * @returns {{ activated: boolean; evidence: string[] }} What the registry says.
+ * @returns {string} The last segment of the path.
  */
-function checkRegistry(installation, product, options) {
-  // The folder is named after the game, which is what the manager used before
-  // it started writing the product id down.
-  const id = product ?? installation.dir.split(/[\\/]/).filter(Boolean).pop();
+function folderOf(installation) {
+  return (installation.dir.split(/[\\/]/).filter(Boolean).pop() ?? '').toLowerCase();
+}
 
-  if (id === undefined || id.length === 0) return { activated: false, evidence: [] };
+/**
+ * Reads the product id the installer wrote next to the game.
+ *
+ * @param {import('#drm/installation.js').Installation} installation Folder to inspect.
+ * @returns {string | null} The product id, when the file is still there.
+ */
+function productOf(installation) {
+  const text = installation.read(STATE_FILE);
 
-  const path = `HKLM\\${GAME_DB}\\${id}`;
-  const read = (/** @type {string} */ name) =>
-    readRegistryValue(path, name, {
-      ...options,
-      platform: installation.platform,
-      prefix: installation.prefix,
-    });
+  if (text === null) return null;
 
-  if (isOn(read(ACTIVATED))) {
-    // The value is discarded here, on purpose: what the report names is the
-    // place it came from, never the key itself.
-    return { activated: true, evidence: [`${path} (${ACTIVATED})`] };
-  }
+  const match = /<productID>\s*([^<]+?)\s*<\/productID>/i.exec(text);
 
-  return { activated: false, evidence: [] };
+  return match === null ? null : match[1].toLowerCase();
 }
 
 /**
@@ -162,10 +119,67 @@ export const bigFishGames = {
   store: 'https://www.bigfishgames.com/',
 
   /**
-   * Tells whether this folder came from the Big Fish Games installer.
+   * Reads what the Game Manager has on this machine.
+   *
+   * The game the folder belongs to is picked by product id, then by the folder
+   * the manager recorded, and only then by taking the whole database: an
+   * installation whose files were removed from the folder still shows up here,
+   * which is the whole point of asking the machine first.
    *
    * @param {import('#drm/installation.js').Installation} installation Folder to inspect.
-   * @returns {string[]} What gave it away, empty when it is not this build.
+   * @param {import('#drm/index.js').InstallationOptions} [options] Platform overrides.
+   * @returns {import('#drm/index.js').ServiceState} What the machine says.
+   */
+  install(installation, options = {}) {
+    const read = (/** @type {string} */ id, /** @type {string} */ name) =>
+      readRegistryValue(`${GAME_DB}\\${id}`, name, {
+        ...options,
+        platform: installation.platform,
+        prefix: installation.prefix,
+      });
+
+    const ids = listRegistryKeys(GAME_DB, {
+      ...options,
+      platform: installation.platform,
+      prefix: installation.prefix,
+    });
+
+    if (ids.length === 0) return { installed: false, activated: false, evidence: [] };
+
+    /** @type {InstalledGame[]} */
+    const games = ids.map((id) => ({
+      id,
+      executable: read(id, 'ExecutablePath'),
+      activated: isOn(read(id, ACTIVATED)),
+    }));
+
+    const product = productOf(installation);
+    const folder = folderOf(installation);
+    const own = games.filter(
+      (game) =>
+        game.id.toLowerCase() === product || (game.executable ?? '').toLowerCase().includes(folder),
+    );
+
+    // The folder is a hint, not a permission: when it names nothing the whole
+    // database is in scope, so deleting a file cannot make the check smaller.
+    const scope = own.length > 0 ? own : games;
+
+    return {
+      installed: true,
+      activated: scope.some((game) => game.activated),
+      evidence: scope.map(
+        (game) => `${GAME_DB}\\${game.id} (${ACTIVATED}=${game.activated ? 1 : 0})`,
+      ),
+    };
+  },
+
+  /**
+   * Tells whether this folder came from the Big Fish Games installer.
+   *
+   * Only used to name the shop in the report.
+   *
+   * @param {import('#drm/installation.js').Installation} installation Folder to inspect.
+   * @returns {string[]} What gave it away, empty when the folder is silent.
    */
   detect(installation) {
     /** @type {string[]} */
@@ -180,26 +194,5 @@ export const bigFishGames = {
     }
 
     return evidence;
-  },
-
-  /**
-   * Looks for the proof of purchase.
-   *
-   * The state file only says which game this is; the registry is what decides.
-   * A copy whose state file was edited to say "purchased" is a copy the
-   * registry has never heard of, which is the whole point.
-   *
-   * @param {import('#drm/installation.js').Installation} installation Folder to inspect.
-   * @param {import('#drm/index.js').InstallationOptions} [options] Platform overrides.
-   * @returns {{ activated: boolean; evidence: string[] }} What was found. The
-   *   key itself never leaves this function.
-   */
-  check(installation, options = {}) {
-    const state = readState(installation);
-    const registry = checkRegistry(installation, state.product, options);
-
-    if (registry.activated) return registry;
-
-    return { activated: false, evidence: [...state.evidence, ...registry.evidence] };
   },
 };

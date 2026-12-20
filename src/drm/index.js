@@ -8,13 +8,23 @@ import { bigFishGames } from '#drm/big-fish-games/index.js';
  * abandonware: the goal here is **not** to police the player. It is the
  * opposite. The shops that still ship the game keep a try-before-you-buy build
  * behind the same download, and a trial is not a copy of the game — it is the
- * first hour of it. A dump made from one is a dump of a demo, and "the trial
- * is free" is not a good reason for the project to become a mirror of it.
+ * first hour of it. A dump made from one is a dump of a demo, and "the trial is
+ * free" is not a good reason for the project to become a mirror of it.
  *
- * So: recognise the shops that shipped a copy that can be run before it is paid
- * for, and refuse to build from one that was never activated. Every other
- * distribution — the retail CD, a copy the player assembled themselves — is not
- * detected by anything here and builds without a question.
+ * The order below is the whole design, and it is the opposite of the obvious
+ * one:
+ *
+ * 1. **Ask the machine what it has installed.** The answer comes from outside
+ *    the game folder, so deleting a file cannot change it.
+ * 2. **A machine with a shop installed and nothing bought is refused**, even
+ *    when the folder looks like it belongs to nobody. That is the case a
+ *    folder-first check gets wrong: hide the markers and you are a stranger.
+ * 3. **Only then look at the folder**, to say *which* shop the copy came from.
+ *    That is a label on the report, never the decision.
+ *
+ * Every other distribution — the retail CD, a folder a player assembled
+ * themselves, a machine with no shop installed at all — is not detected by
+ * anything here and builds without a question.
  *
  * The rules, in the order they matter:
  *
@@ -49,16 +59,25 @@ import { bigFishGames } from '#drm/big-fish-games/index.js';
  */
 
 /**
+ * What one shop has on this machine.
+ *
+ * @typedef {object} ServiceState
+ * @property {boolean} installed Whether the shop is on this machine at all.
+ * @property {boolean} activated Whether a copy that belongs here was paid for.
+ * @property {string[]} evidence What was found, for the report.
+ */
+
+/**
  * What one service knows about a copy.
  *
  * @typedef {object} Service
  * @property {string} id Folder name under `src/drm/`.
  * @property {string} name Name of the shop, for the report.
  * @property {string} store Where the player can buy it.
+ * @property {(installation: Installation, options: InstallationOptions) => ServiceState} install
+ *   What the machine has installed, read from outside the game folder.
  * @property {(installation: Installation) => string[]} detect
- *   What makes this build recognisable, empty when it is not this shop.
- * @property {(installation: Installation, options: InstallationOptions) => { activated: boolean; evidence: string[] }} check
- *   Whether the copy was paid for.
+ *   What makes this folder recognisable, empty when the folder is silent.
  */
 
 /**
@@ -83,13 +102,13 @@ export const PLATFORMS = Object.freeze(['win32', 'linux']);
  * The result of {@link inspectLicense}.
  *
  * @typedef {object} LicenseReport
- * @property {boolean} detected Whether a known shop built this copy.
+ * @property {boolean} detected Whether a known shop is installed on this machine.
  * @property {string | null} service Service id, `null` when none matched.
  * @property {string | null} name Name of the shop, `null` when none matched.
  * @property {string | null} store Where to buy it, `null` when none matched.
  * @property {boolean} activated Whether the copy may be dumped.
- * @property {string[]} detectedBy What gave the shop away.
- * @property {string[]} evidence What proves the purchase. Never a key.
+ * @property {string[]} detectedBy What in the folder gave the shop away.
+ * @property {string[]} evidence What the machine says. Never a key.
  */
 
 /**
@@ -110,10 +129,7 @@ function unknown() {
 }
 
 /**
- * Works out where a copy of the game came from and whether it was paid for.
- *
- * A copy from a shop nobody here knows is reported as `detected: false` and is
- * always allowed: the check only ever restricts the shops in {@link SERVICES}.
+ * Works out whether the copy on this machine was paid for.
  *
  * @param {string} gameDir Folder the build reads the game from.
  * @param {InstallationOptions} [options] Platform overrides, for the tests.
@@ -124,25 +140,33 @@ export function inspectLicense(gameDir, options = {}) {
 
   if (!PLATFORMS.includes(installation.platform)) return unknown();
 
-  for (const service of options.services ?? SERVICES) {
-    const detectedBy = service.detect(installation);
+  // 1. What is installed on this machine? The answer comes from outside the
+  //    game folder, so hiding a file cannot change it.
+  const machines = (options.services ?? SERVICES)
+    .map((service) => ({ service, state: service.install(installation, options) }))
+    .filter(({ state }) => state.installed);
 
-    if (detectedBy.length === 0) continue;
+  // 2. No shop on this machine: there is nothing to check.
+  if (machines.length === 0) return unknown();
 
-    const { activated, evidence } = service.check(installation, options);
+  // 3. Which one does the folder belong to? This is a label for the report:
+  //    an empty answer means the folder is silent, not that the copy is fine.
+  const owners = machines.map(({ service }) => ({
+    service,
+    detectedBy: service.detect(installation),
+  }));
+  const owner = owners.find(({ detectedBy }) => detectedBy.length > 0) ?? owners[0];
 
-    return {
-      detected: true,
-      service: service.id,
-      name: service.name,
-      store: service.store,
-      activated,
-      detectedBy,
-      evidence,
-    };
-  }
-
-  return unknown();
+  // 4. One purchase is enough, and one shop installed without it is not.
+  return {
+    detected: true,
+    service: owner.service.id,
+    name: owner.service.name,
+    store: owner.service.store,
+    activated: machines.some(({ state }) => state.activated),
+    detectedBy: owner.detectedBy,
+    evidence: machines.flatMap(({ state }) => state.evidence),
+  };
 }
 
 /**
@@ -150,7 +174,7 @@ export function inspectLicense(gameDir, options = {}) {
  *
  * @param {LicenseReport} report Result of {@link inspectLicense}.
  * @returns {void}
- * @throws {Error} When a recognised shop sold a copy that is not activated.
+ * @throws {Error} When a recognised shop is installed and nothing was bought.
  */
 export function assertLicensed(report) {
   if (!report.detected || report.activated) return;

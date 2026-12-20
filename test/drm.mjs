@@ -4,10 +4,13 @@
  *
  * The gate is the one part of the project that is allowed to say "no" to a
  * build, so it is checked with a shop of its own: the test registers a service
- * that reads one file, and asserts the whole contract — unknown copy, trial,
- * purchase, first match wins — against it. No store is named here and no
- * fixture ships with the project, which is also what keeps the gate honest:
- * what is being tested is the rule, not the shop that happens to be in it.
+ * that reads one file, and asserts the whole contract against it. No store is
+ * named here and no fixture ships with the project, which is also what keeps
+ * the gate honest — what is being tested is the rule, not the shop in it.
+ *
+ * The shop below models the two halves of the real thing on purpose: `install()`
+ * answers from *outside* the game folder (the machine) and `detect()` from
+ * inside it (the folder). Most of the cases are about the folder lying.
  *
  * @module test/drm
  */
@@ -17,35 +20,41 @@ import { fileURLToPath } from 'node:url';
 
 import { assertLicensed, inspectLicense, PLATFORMS, SERVICES } from '../src/drm/index.js';
 import { readWineRegistryValue, winePrefixOf } from '../src/drm/wine.js';
-import { readRegistryValue } from '../src/drm/windows-registry.js';
 import { c, glyph, printResult, printSection } from './lib/report.mjs';
 import { tempDir } from './lib/temp.mjs';
 
-/** File the fake service looks for. */
+/** File the fake shop looks for inside the game folder. */
 const MARKER = 'receipt.txt';
 
 /**
- * A shop that reads one file: `paid` when it says so, a trial otherwise.
+ * The machine, as the fake shop sees it: two flags next to the game folder, so
+ * a test can install a shop without touching the folder being inspected.
  *
- * @type {import('../src/drm/index.js').Service}
+ * @typedef {object} Machine
+ * @property {boolean} [installed] Whether the shop is on the machine.
+ * @property {boolean} [activated] Whether it was paid for.
  */
-const shop = {
-  id: 'test-shop',
-  name: 'Test Shop',
-  store: 'https://example.com',
-  detect: (installation) => (installation.has(MARKER) ? [`${MARKER} (marker)`] : []),
-  check: (installation) => ({
-    activated: installation.read(MARKER) === 'paid',
-    evidence: [],
-  }),
-};
 
 /**
- * A second shop, to prove the first match wins.
+ * A shop that reads the machine from `root` and the folder from `MARKER`.
  *
- * @type {import('../src/drm/index.js').Service}
+ * @param {string} root Where the machine flags live.
+ * @param {Machine} [machine] What the machine has.
+ * @returns {import('../src/drm/index.js').Service} The service.
  */
-const other = { ...shop, id: 'other-shop', name: 'Other Shop' };
+function shopAt(root, machine = {}) {
+  return {
+    id: 'test-shop',
+    name: 'Test Shop',
+    store: 'https://example.com',
+    install: () => ({
+      installed: machine.installed ?? false,
+      activated: machine.activated ?? false,
+      evidence: machine.installed === true ? [`${root} (installed)`] : [],
+    }),
+    detect: (installation) => (installation.has(MARKER) ? [`${MARKER} (marker)`] : []),
+  };
+}
 
 /**
  * Asserts a condition.
@@ -101,12 +110,12 @@ function folder(dir, files = {}) {
 function cases(root) {
   return [
     [
-      'a copy from an unknown shop builds',
+      'a machine with no shop installed builds',
       () => {
         const dir = folder(join(root, 'retail'), { 'data.dat': 'x' });
-        const report = inspectLicense(dir, { services: [shop] });
+        const report = inspectLicense(dir, { services: [shopAt(root)] });
 
-        assert(report.detected === false, 'a retail copy was detected as a shop');
+        assert(report.detected === false, 'a machine with no shop was detected');
         assert(report.activated === true, 'a retail copy was not allowed to build');
         assertLicensed(report);
       },
@@ -114,28 +123,17 @@ function cases(root) {
     [
       'a folder that does not exist builds',
       () => {
-        const report = inspectLicense(join(root, 'nope'), { services: [shop] });
+        const report = inspectLicense(join(root, 'nope'), { services: [shopAt(root)] });
 
         assert(report.detected === false, 'a missing folder was detected as a shop');
         assertLicensed(report);
       },
     ],
     [
-      'a trial does not build',
-      () => {
-        const dir = folder(join(root, 'trial'), { [MARKER]: 'trial' });
-        const report = inspectLicense(dir, { services: [shop] });
-
-        assert(report.detected === true, 'the shop was not detected');
-        assert(report.service === shop.id, report.service ?? 'no service');
-        assert(report.activated === false, 'a trial was accepted');
-        assertThrows(() => assertLicensed(report), 'the trial was allowed to build');
-      },
-    ],
-    [
       'a purchase builds',
       () => {
-        const dir = folder(join(root, 'paid'), { [MARKER]: 'paid' });
+        const shop = shopAt(root, { installed: true, activated: true });
+        const dir = folder(join(root, 'paid'), { [MARKER]: 'x' });
         const report = inspectLicense(dir, { services: [shop] });
 
         assert(report.detected === true, 'the shop was not detected');
@@ -144,18 +142,66 @@ function cases(root) {
       },
     ],
     [
-      'the first shop that matches wins',
+      'a trial does not build',
       () => {
-        const dir = folder(join(root, 'both'), { [MARKER]: 'paid' });
-        const report = inspectLicense(dir, { services: [other, shop] });
+        const shop = shopAt(root, { installed: true });
+        const dir = folder(join(root, 'trial'), { [MARKER]: 'x' });
+        const report = inspectLicense(dir, { services: [shop] });
 
-        assert(report.service === other.id, report.service ?? 'no service');
+        assert(report.detected === true, 'the shop was not detected');
+        assert(report.activated === false, 'a trial was accepted');
+        assertThrows(() => assertLicensed(report), 'the trial was allowed to build');
+      },
+    ],
+    [
+      'a trial with the markers deleted still does not build',
+      () => {
+        // The whole point of asking the machine first: the folder is silent,
+        // and the copy is still refused.
+        const shop = shopAt(root, { installed: true });
+        const dir = folder(join(root, 'hidden'), { 'data.dat': 'x' });
+        const report = inspectLicense(dir, { services: [shop] });
+
+        assert(report.detected === true, 'the machine was not asked');
+        assert(report.detectedBy.length === 0, 'the folder is not supposed to have markers');
+        assert(report.activated === false, 'hiding the markers was enough to build');
+      },
+    ],
+    [
+      'one purchase is enough when two shops are installed',
+      () => {
+        const dir = folder(join(root, 'two-shops'), { [MARKER]: 'x' });
+        const report = inspectLicense(dir, {
+          services: [
+            shopAt(root, { installed: true }),
+            { ...shopAt(root, { installed: true, activated: true }), id: 'other-shop' },
+          ],
+        });
+
+        assert(report.activated === true, 'a second shop was not enough');
+      },
+    ],
+    [
+      'the folder names the shop, and only the shop',
+      () => {
+        const silent = shopAt(root, { installed: true, activated: true });
+        const named = { ...silent, id: 'other-shop', name: 'Other Shop' };
+        const dir = folder(join(root, 'attributed'), { [MARKER]: 'x' });
+
+        // Both shops are installed and paid for; the folder says nothing, so
+        // the first one answers and the report still allows the build.
+        const report = inspectLicense(dir, { services: [silent, named] });
+
+        assert(report.service === 'test-shop', report.service ?? 'no service');
+        assert(report.detectedBy.length > 0, 'the folder was not read');
+        assert(report.activated === true, 'a purchase was rejected');
       },
     ],
     [
       'the error names the shop and what was found',
       () => {
-        const dir = folder(join(root, 'message'), { [MARKER]: 'trial' });
+        const shop = shopAt(root, { installed: true });
+        const dir = folder(join(root, 'message'), { [MARKER]: 'x' });
         const report = inspectLicense(dir, { services: [shop] });
 
         try {
@@ -175,7 +221,7 @@ function cases(root) {
     [
       'the report only carries the documented keys',
       () => {
-        const report = inspectLicense(join(root, 'nope'), { services: [shop] });
+        const report = inspectLicense(join(root, 'nope'), { services: [shopAt(root)] });
         const allowed = [
           'detected',
           'service',
@@ -194,7 +240,8 @@ function cases(root) {
     [
       'a platform the project does not ship for is not inspected',
       () => {
-        const dir = folder(join(root, 'other-platform'), { [MARKER]: 'trial' });
+        const shop = shopAt(root, { installed: true });
+        const dir = folder(join(root, 'other-platform'), { [MARKER]: 'x' });
         const report = inspectLicense(dir, { platform: 'aix', services: [shop] });
 
         assert(report.detected === false, 'an unsupported platform was inspected');
@@ -210,55 +257,13 @@ function cases(root) {
             assert(typeof service[key] === 'string' && service[key].length > 0, `${key} missing`);
           }
 
+          assert(typeof service.install === 'function', `${service.id} has no install()`);
           assert(typeof service.detect === 'function', `${service.id} has no detect()`);
-          assert(typeof service.check === 'function', `${service.id} has no check()`);
 
           const empty = inspectLicense(join(root, 'nope'), { services: [service] });
 
           assert(empty.detected === false, `${service.id} detects an empty folder`);
         }
-      },
-    ],
-    [
-      'a shop can take its verdict from the registry of a prefix',
-      () => {
-        const prefix = join(root, 'verdict-prefix');
-
-        mkdirSync(join(prefix, 'drive_c'), { recursive: true });
-        writeFileSync(
-          join(prefix, 'system.reg'),
-          [
-            'WINE REGISTRY Version 2',
-            '',
-            '[Software\\\\Vendor\\\\Game] 1',
-            '"Activated"=dword:00000001',
-            '',
-          ].join('\n'),
-        );
-
-        const game = join(prefix, 'drive_c', 'game');
-
-        mkdirSync(game, { recursive: true });
-        writeFileSync(join(game, MARKER), 'paid');
-
-        // The folder says "paid"; only the registry can confirm it.
-        const fromRegistry = {
-          ...shop,
-          check: (installation) => ({
-            activated:
-              readRegistryValue('HKLM\\Software\\Vendor\\Game', 'Activated', {
-                platform: 'win32',
-                prefix: installation.prefix,
-              }) === '1',
-            evidence: [],
-          }),
-        };
-
-        assert(inspectLicense(game, { services: [fromRegistry] }).activated === true, 'no verdict');
-
-        const lying = { ...shop, check: () => ({ activated: false, evidence: [] }) };
-
-        assert(inspectLicense(game, { services: [lying] }).activated === false, 'the file decided');
       },
     ],
     [

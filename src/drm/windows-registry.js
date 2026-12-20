@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 
-import { readWineRegistryValue } from '#drm/wine.js';
+import { listWineRegistryKeys, readWineRegistryValue } from '#drm/wine.js';
 
 /**
  * The little of the Windows registry this project is allowed to touch.
@@ -44,6 +44,39 @@ function run(command, args) {
     timeout: 5000,
     stdio: ['ignore', 'pipe', 'ignore'],
   });
+}
+
+/**
+ * Lists the sub-keys of a registry key.
+ *
+ * @param {string} key Key to list, e.g. `HKLM\\Software\\Vendor\\GameDB`.
+ * @param {import('#drm/index.js').InstallationOptions} [options] Platform
+ *   overrides and the Wine prefix, when there is one.
+ * @returns {string[]} The name of each sub-key, without the parent path.
+ */
+export function listRegistryKeys(key, options = {}) {
+  const platform = options.platform ?? process.platform;
+  const prefix = options.prefix ?? null;
+
+  if (prefix !== null) return listWineRegistryKeys(prefix, key);
+
+  if (platform !== 'win32') return [];
+
+  const exec = options.run ?? run;
+
+  try {
+    const stdout = String(exec('reg', ['query', key]));
+    const base = key.toLowerCase();
+
+    return stdout
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line.toLowerCase().startsWith(`${base}\\`))
+      .map((line) => line.slice(key.length + 1))
+      .filter((name) => name.length > 0 && !name.includes('\\'));
+  } catch {
+    return [];
+  }
 }
 
 /**

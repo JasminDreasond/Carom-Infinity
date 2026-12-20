@@ -178,6 +178,38 @@ export function readWineRegistryValue(prefix, key, name) {
 }
 
 /**
+ * Lists the sub-keys of a key in the registry of a Wine prefix.
+ *
+ * @param {string} prefix Root of the prefix (the folder with `drive_c`).
+ * @param {string} key Key to list, e.g. `HKLM\\Software\\Vendor\\GameDB`.
+ * @returns {string[]} The name of each sub-key, without the parent path.
+ */
+export function listWineRegistryKeys(prefix, key) {
+  const [hive, ...rest] = key.split('\\');
+  const file = HIVES[hive.toUpperCase()];
+
+  if (file === undefined) return [];
+
+  const base = rest.join('\\').toLowerCase();
+  const sections = load(join(prefix, file));
+  /** @type {string[]} */
+  const keys = [];
+
+  for (const name of sections.keys()) {
+    if (!name.startsWith(`${base}\\`)) continue;
+
+    const child = name.slice(base.length + 1);
+
+    // One level only: a grandchild is a different game's business.
+    if (child.length === 0 || child.includes('\\')) continue;
+
+    keys.push(child);
+  }
+
+  return keys;
+}
+
+/**
  * Forgets every prefix read so far.
  *
  * @returns {void}

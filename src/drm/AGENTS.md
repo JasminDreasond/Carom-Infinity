@@ -15,22 +15,35 @@ so nothing here restricts them.
 > only takes glitch fixes; new stores are added by the project owner.
 
 ```text
-                 ┌──────────────────────────────┐
-  game folder ──▶│  detect()  — which shop?      │──▶ nobody ──▶ build
-                 └──────────────┬───────────────┘
-                                │ a folder in SERVICES
-                                ▼
-                 ┌──────────────────────────────┐
-                 │  check()   — was it paid for? │──▶ no ──────▶ stop
-                 └──────────────┬───────────────┘
-                                │ yes
-                                ▼
-                              build
+                 ┌──────────────────────────────────────────┐
+  the machine ───▶│  install()  — what is installed here?     │──▶ nothing ──▶ build
+  (registry)      └───────────────────┬──────────────────────┘
+                                      │ one or more shops
+                                      ▼
+                  ┌──────────────────────────────────────────┐
+                  │  is any of them paid for?                 │──▶ no ──────▶ stop
+                  └───────────────────┬──────────────────────┘
+                                      │ yes
+                                      ▼
+                  ┌──────────────────────────────────────────┐
+                  │  detect()  — which one owns the folder?   │──▶ build
+                  └──────────────────────────────────────────┘
 ```
 
-Inside `check()`, the files are never the verdict: they say _which_ game this
-is, and the registry says whether it was paid for. A text file in the game
-folder is a text file the player can edit; the registry is not.
+The files are never the verdict: they say _which_ game this is, and the
+registry says whether it was paid for. A text file in the game folder is a text
+file the player can edit; the registry is not.
+
+The order is the whole design, and it is the opposite of the obvious one.
+Asking the folder first means a player who deletes `bfgstate.xml` — or copies
+the game somewhere else — is a stranger, and a stranger builds. Asking the
+machine first means the only way to be a stranger is to not have the shop
+installed at all.
+
+For the same reason the check **fails closed**: a shop installed on this
+machine with nothing bought is refused even when the folder looks like it
+belongs to nobody. Hiding a file changes what the build says, never what it
+does.
 
 The gate runs in `runBuild()` **before** anything is read, so a copy that is not
 allowed to build never reaches `extracted/` or `dump/`.
@@ -63,17 +76,26 @@ export const myShop = {
   name: 'My Shop', // how the report calls it
   store: 'https://…', // where the player can buy it
 
-  /** @returns {string[]} What makes this build recognisable. */
+  /**
+   * What the machine has, read from outside the game folder.
+   *
+   * @returns {{ installed: boolean; activated: boolean; evidence: string[] }}
+   */
+  install(installation) {
+    return { installed: false, activated: false, evidence: [] };
+  },
+
+  /** @returns {string[]} What makes this folder recognisable. */
   detect(installation) {
     return installation.find(/^myshop\.dat$/i);
   },
-
-  /** @returns {{ activated: boolean; evidence: string[] }} */
-  check(installation) {
-    return { activated: false, evidence: [] };
-  },
 };
 ```
+
+`install()` is the one that decides, and it must read from outside the game
+folder — the registry, an activation service, a file in the user's home. It
+answers two questions: is this shop on this machine at all, and is anything it
+installed paid for. `detect()` only names the shop in the report.
 
 Then:
 
