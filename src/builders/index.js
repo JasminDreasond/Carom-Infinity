@@ -208,7 +208,6 @@ async function runBuild(cli) {
   logBanner('Carom Infinity', 'asset & level extractor');
   logField('root', config.root);
   logField('game', config.gameDir);
-  logField('license', describeLicense(license));
   logField('assets', config.assetsDir);
   logField('out', config.outDir);
   logField('data', config.dataDir);
@@ -299,10 +298,20 @@ const LICENSE_GLYPH = {
  * whether the build goes ahead. Which file was read, where it lives and what it
  * had to say is not something a build log has to teach.
  *
+ * They are only worth printing when a shop was actually recognised: a copy
+ * nobody here has an opinion about is a single line, because the steps of a
+ * check that found nothing are a list of the shops the gate knows for free.
+ *
  * @param {import('#drm/index.js').LicenseReport} report The licence report.
  * @returns {void}
  */
 function reportLicense(report) {
+  if (!report.detected) {
+    logInfo('No licence check found.');
+
+    return;
+  }
+
   blogger.log(style.bold(style.cyan('Licence')));
 
   for (const { status, message } of report.steps) {
@@ -310,20 +319,6 @@ function reportLicense(report) {
   }
 
   blogger.log('');
-}
-
-/**
- * One line for the header: where the copy came from, and what it is allowed to
- * do. The report is only interesting when a shop was recognised, so anything
- * else is summarised instead of explained.
- *
- * @param {import('#drm/index.js').LicenseReport} report The licence report.
- * @returns {string} The line to print.
- */
-function describeLicense(report) {
-  if (!report.detected) return 'not required';
-
-  return `${report.name} ${style.gray('(activated)')}`;
 }
 
 /**

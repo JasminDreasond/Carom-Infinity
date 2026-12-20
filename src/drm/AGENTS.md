@@ -188,7 +188,7 @@ of a real store ships with the project.
 
 The gate runs before the banner, so `inspectLicense()` returns a `steps` array
 (one entry per thing it asked, in order) and `runBuild()` prints it through
-`reportLicense()`:
+`reportLicense()` — but only when a shop was actually recognised:
 
 ```text
 Licence
@@ -197,6 +197,15 @@ Licence
   ✔ Big Fish Games: activated
   ✔ build allowed
 ```
+
+A copy no shop claims prints a single line instead, and none of the steps:
+
+```text
+ℹ No licence check found.
+```
+
+The steps of a check that found nothing are a list of the shops this gate knows
+for free, and the common case is the one that has nothing to say.
 
 That is the whole budget. A step names the shop and what it concluded — never a
 key, a path or a file. The check is not a hint anyone gets for free, and a log
