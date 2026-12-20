@@ -11,6 +11,9 @@ for.
 - [Claiming a store folder](#claiming-a-store-folder)
 - [What a store may put in its folder](#what-a-store-may-put-in-its-folder)
 - [Changing the DRM API](#changing-the-drm-api)
+- [When the shop stops selling the game](#when-the-shop-stops-selling-the-game)
+- [Forks](#forks)
+- [Waiting for an answer](#waiting-for-an-answer)
 - [Technical guide](#technical-guide)
 
 ## Why this folder exists
@@ -88,6 +91,47 @@ everybody else:
 Keeping the two apart is what makes the claim above work: the folder a store
 owns stays small and reviewable, and the shared code stays under the rules of
 the project.
+
+## When the shop stops selling the game
+
+A store that has **officially confirmed it no longer sells the game** gives the
+DRM registered here every right to be removed in any future update. Not
+disabled, not bypassed: deleted, from this repository, by the maintainer.
+
+That is the whole point. This folder exists because a shop is still selling
+something, and it stops existing the moment that stops being true. An official
+statement from the shop — a page, an e-mail, a support answer, a
+discontinuation notice — is all it takes. Open an issue with the link.
+
+Until then, a folder stays, and the rules above apply to it.
+
+## Forks
+
+**A fork that removes this DRM without meeting the requirement above is not a
+fork of this project, and the community is asked to treat it that way.**
+
+The requirement is short: the shop has to confirm, officially, that it does not
+sell the game anymore. A fork that strips the gate to save itself the wait is
+not preserving anything — it is this project with the one part the author
+disagreed with taken out. If you want the DRM gone, get the confirmation and
+open the issue. If the shop is gone, say so, and the folder goes with it.
+
+The same goes for a fork that keeps the folder and weakens it: a check that
+always passes, a service that was never installed, a `return true` behind an
+option. That is not a fork either.
+
+## Waiting for an answer
+
+This is a small project with one maintainer, and a pull request here can sit
+for a while.
+
+If a week goes by without an answer, **send an e-mail to the address linked to
+the GitHub account of the project owner** — the one on the profile that owns
+this repository. It is the same person, and the message reaches a real inbox
+that is checked far more often than the notification tab.
+
+Please open the pull request or the issue first anyway. A link in an e-mail is
+worth ten paragraphs of description.
 
 ## Technical guide
 
