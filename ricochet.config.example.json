@@ -1,7 +1,7 @@
 {
   "$schema": "./ricochet.config.schema.json",
   "game": "/path/to/game",
-  "catalog_url": "https://<URL>/gateway/catalog.php",
+  "catalog_url": "https://example.com/gateway/catalog.php",
   "mode": "production",
   "dump": "dump",
   "out": "dump/assets",
