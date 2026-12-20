@@ -18,6 +18,7 @@ import {
 } from '#utils/logger.js';
 import { parseCli, USAGE, LEGAL_NOTICE } from '#builders/cli.js';
 import { resolveConfig, assertConfig } from '#builders/config.js';
+import { assertLicensed, inspectLicense } from '#drm/index.js';
 import { extractGameData } from '#builders/utils/extract.js';
 import { runMods } from '#builders/mods/commands/mods.js';
 import { runScc } from '#builders/scc/commands/scc.js';
@@ -195,11 +196,18 @@ async function runBuild(cli) {
 
   const selected = selectBuilders(cli.only);
 
+  // The licence gate runs before anything is read, so a copy that was never
+  // paid for never reaches the dump. A copy from a shop nobody here knows is
+  // not detected at all and always builds.
+  const license = inspectLicense(config.gameDir);
+  assertLicensed(license);
+
   alogger.log(LEGAL_NOTICE);
   console.log('');
   logBanner('Carom Infinity', 'asset & level extractor');
   logField('root', config.root);
   logField('game', config.gameDir);
+  logField('license', describeLicense(license));
   logField('assets', config.assetsDir);
   logField('out', config.outDir);
   logField('data', config.dataDir);
@@ -268,6 +276,20 @@ async function runBuild(cli) {
     `${style.bold(style.green(`${symbols.success} Build complete`))}`,
     `${style.gray('tasks')}  ${selected.length}   ${style.gray('out')}  ${destination}`,
   ]);
+}
+
+/**
+ * One line for the header: where the copy came from, and what it is allowed to
+ * do. The report is only interesting when a shop was recognised, so anything
+ * else is summarised instead of explained.
+ *
+ * @param {import('#drm/index.js').LicenseReport} report The licence report.
+ * @returns {string} The line to print.
+ */
+function describeLicense(report) {
+  if (!report.detected) return 'not required';
+
+  return `${report.name} ${style.gray('(activated)')}`;
 }
 
 /**

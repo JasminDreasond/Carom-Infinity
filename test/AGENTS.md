@@ -66,6 +66,7 @@ test/
   logger.mjs              Console formatting (no game data).
   schemas.mjs             The two JSON Schemas in the repository root.
   docs.mjs                Links, anchors and npm scripts of the docs.
+  drm.mjs                 Licence gate for the shops that sold the game.
   export-hashes.mjs       scripts/export-hashes.mjs (no game data).
   dump-guard.mjs          Exercises the dump allow-list (no game data).
   robustness.mjs          --only, I/O failures and concurrent extraction.
@@ -166,6 +167,15 @@ link resolves, every `#anchor` matches a heading (including across documents),
 every `npm run <script>` exists in `package.json`, every fence is closed and
 every file ends with a newline. It also asserts that `docs/test-report.md`
 mentions every `test/*.mjs`, so the report cannot go stale.
+
+### `drm.mjs`
+
+Runs the licence gate of [`src/drm/`](../src/drm/AGENTS.md) over throw-away
+folders. The test registers a shop of its own (one file: paid or not) and
+drives the whole contract through it — unknown copy, trial, purchase, first
+match wins, the error message, the platform gate — so no store is named and no
+fixture of a real one ships with the project. The Wine registry is read from a
+synthetic `user.reg`, so the check runs on any platform.
 
 ### `export-hashes.mjs`
 
@@ -511,6 +521,7 @@ node test/mods-command.mjs
 node test/logger.mjs
 node test/schemas.mjs
 node test/docs.mjs
+node test/drm.mjs
 node test/export-hashes.mjs
 node test/dump-guard.mjs
 node test/robustness.mjs

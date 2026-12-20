@@ -80,12 +80,27 @@ function install(root) {
   const assets = join(root, 'assets');
   const dump = join(root, 'dump');
   const extracted = join(root, 'extracted');
+  const game = join(root, 'game');
 
   mkdirSync(assets, { recursive: true });
+  mkdirSync(game, { recursive: true });
   writeFileSync(join(assets, 'a.txt'), 'a');
 
   return {
-    args: ['--assets', assets, '--dump', dump, '--extracted', extracted, '--no-color'],
+    // `--game` is always explicit: without it the run would fall back to
+    // `ricochet.config.json`, and a developer pointing it at a real
+    // installation would make these checks depend on their machine.
+    args: [
+      '--game',
+      game,
+      '--assets',
+      assets,
+      '--dump',
+      dump,
+      '--extracted',
+      extracted,
+      '--no-color',
+    ],
   };
 }
 

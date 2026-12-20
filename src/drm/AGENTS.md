@@ -1,0 +1,128 @@
+# `src/drm/` — the licence gate
+
+Ricochet Infinity is not sold anymore, and this project treats it as
+abandonware: it exists so the game stays playable, not so it becomes a mirror of
+whatever a store is still handing out. Some of the shops that sold it keep a
+try-before-you-buy build behind the same download, and a trial is not a copy of
+the game — it is the first hour of it. A dump made from one is a dump of a demo.
+
+This folder recognises those shops and refuses to build from a copy that was
+never activated. **Every other distribution builds without a question.** The
+retail CD, a folder a player assembled themselves — nothing here detects them,
+so nothing here restricts them.
+
+> **Before changing anything here, read [`README.md`](README.md).** This folder
+> only takes glitch fixes; new stores are added by the project owner.
+
+```text
+                 ┌──────────────────────────────┐
+  game folder ──▶│  detect()  — which shop?      │──▶ nobody ──▶ build
+                 └──────────────┬───────────────┘
+                                │ a folder in SERVICES
+                                ▼
+                 ┌──────────────────────────────┐
+                 │  check()   — was it paid for? │──▶ no ──────▶ stop
+                 └──────────────┬───────────────┘
+                                │ yes
+                                ▼
+                              build
+```
+
+Inside `check()`, the files are never the verdict: they say _which_ game this
+is, and the registry says whether it was paid for. A text file in the game
+folder is a text file the player can edit; the registry is not.
+
+The gate runs in `runBuild()` **before** anything is read, so a copy that is not
+allowed to build never reaches `extracted/` or `dump/`.
+
+## The rules
+
+- **Nothing is executed.** No file in the game folder is run, imported or
+  inspected as code. The whole layer is `readdir`, `stat` and `readFile` — and
+  on Linux it reads the Wine registry as a file instead of asking for one.
+- **Nothing is stored.** A key is read, compared and dropped: it is not logged,
+  hashed, cached or sent anywhere. A report names the _place_ a key was found
+  (`HKCU\…\License`), never the key.
+- **A doubt is not a pass.** Only positive evidence of a purchase activates a
+  copy. An unreadable receipt, a missing key, a `reg` that times out — all of
+  them leave the copy unactivated, and the error says what was looked for.
+- **The gate never writes.** There is no code path here that creates, modifies
+  or deletes a file, and none that opens a registry key for writing.
+- **Windows and Linux only.** Those are the platforms the project ships for, and
+  the only ones `PLATFORMS` inspects: `reg query` on Windows, a Wine prefix
+  everywhere else. Anywhere else the build is not gated at all.
+
+## Adding a shop
+
+A shop is a folder with an `index.js` that exports the `Service` shape from
+[`index.js`](index.js):
+
+```js
+export const myShop = {
+  id: 'my-shop', // the folder name
+  name: 'My Shop', // how the report calls it
+  store: 'https://…', // where the player can buy it
+
+  /** @returns {string[]} What makes this build recognisable. */
+  detect(installation) {
+    return installation.find(/^myshop\.dat$/i);
+  },
+
+  /** @returns {{ activated: boolean; evidence: string[] }} */
+  check(installation) {
+    return { activated: false, evidence: [] };
+  },
+};
+```
+
+Then:
+
+1. Add it to `SERVICES` in [`index.js`](index.js).
+2. Add a case to [`test/drm.mjs`](../../test/drm.mjs). The test builds its own
+   shop, so it never names a real one: what it proves is the rule, not the
+   store that happens to be in it.
+
+The `Installation` helper ([`installation.js`](installation.js)) caches the
+folder listing and is case-insensitive, because the same game folder is
+`Program Files` on one machine and `program files` on the next.
+
+## Services
+
+| Folder                               | Detected by                             | Activated by                                                          |
+| :----------------------------------- | :-------------------------------------- | :-------------------------------------------------------------------- |
+| [`big-fish-games/`](big-fish-games/) | `bfgstate.xml` and the `.bfg` launchers | the per-game key the Game Manager writes in the registry, and only it |
+
+The state file next to the executable is a text file in a folder the player
+owns, so it is read for **the product id and nothing else**: it says which game
+this is, the registry says whether it was paid for. A copy whose state file was
+edited to say "purchased" is a copy the registry has never heard of.
+
+## Wine: building a Windows copy from Linux
+
+The Windows copy is usually installed inside a Wine prefix (Lutris, Bottles,
+`WINEPREFIX`) and dumped from Linux, where there is no `reg.exe` to ask. There
+does not need to be one: a prefix is a folder and its registry is two text
+files, so [`wine.js`](wine.js) reads `user.reg` (`HKCU`) and `system.reg`
+(`HKLM`) directly.
+
+```text
+~/Games/big-fish-games-app/
+  drive_c/Program Files/Ricochet - Infinity/   ← the game
+  user.reg                                     ← HKEY_CURRENT_USER
+  system.reg                                   ← HKEY_LOCAL_MACHINE
+```
+
+The prefix is the folder above `drive_c`, which means the game folder alone is
+enough to find it; `WINEPREFIX` is the fallback, for a copy that was moved out
+of its prefix. Nothing is executed: the file is opened read-only, and a prefix
+that cannot be read is a prefix with no keys in it.
+
+## Testing
+
+```sh
+node test/drm.mjs      # the whole gate, in a throw-away folder
+```
+
+The test registers a shop of its own and drives the gate through it — unknown
+copy, trial, purchase, first match wins — so it runs everywhere and no fixture
+of a real store ships with the project.

@@ -40,15 +40,7 @@
  * - `id-list` — `;`-separated integers (may be empty).
  */
 type CatalogFieldType =
-  | 'string'
-  | 'text'
-  | 'integer'
-  | 'number'
-  | 'url'
-  | 'date'
-  | 'flag'
-  | 'list'
-  | 'id-list';
+  'string' | 'text' | 'integer' | 'number' | 'url' | 'date' | 'flag' | 'list' | 'id-list';
 
 /**
  * One field of the catalog, as described by the schema module.

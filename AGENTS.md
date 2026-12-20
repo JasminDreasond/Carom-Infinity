@@ -49,6 +49,8 @@ src/
   canvas/                   The renderer, one folder per engine (layer 4).
     vanilla/                Plain Canvas 2D, no third-party engine.
   web/                      The browser/Tauri shell: DOM, input, frame (layer 5).
+  drm/                      Licence gate for the shops that sold the game.
+    <service-name>/         One folder per shop (read its README first).
   types/                    Global `.d.ts` ambient types (JSDoc, checked by tsc).
   utils/                    Small shared helpers.
     logger.js               Shared console output (TinyDebugger-backed).
@@ -112,6 +114,15 @@ table; the short version:
 - **Never write outside the configured output dirs.** Builds write to `dump/`
   and `extracted/`; tests write to `temp/`. All three (plus `r-dump.dat`) are
   git-ignored.
+- **The licence gate runs before the build, and only ever restricts known
+  shops.** [`src/drm/`](src/drm/AGENTS.md) recognises the stores that shipped a
+  try-before-you-buy copy and refuses to dump one that was never activated.
+  Every other distribution is not detected and always builds. It never runs a
+  game file, never writes anything and never stores a key: read
+  [`src/drm/README.md`](src/drm/README.md) before touching the folder, and note
+  that the name of a store never leaves `src/drm/`. A Windows copy installed in
+  a Wine prefix is read from the prefix (`user.reg`/`system.reg`), so the gate
+  works when the build runs on Linux.
 - **Editing `src/data/` or `src/api/` means editing its tests in the same
   change.** Every export of `src/data/` is validated by
   [`test/dump.mjs`](test/dump.mjs) (one entry per module, reading the real
@@ -179,17 +190,18 @@ table; the short version:
 
 ## Folder guides
 
-| Path                  | Guide                                                    |
-| :-------------------- | :------------------------------------------------------- |
-| `src/builders/`       | Build pipeline, CLI, config resolution.                  |
-| `src/builders/utils/` | Binary codecs (Reflexive container, level/stats/coerce). |
-| `src/builders/json/`  | Per-format manifest builders.                            |
-| `src/builders/image/` | CFrame image-stream decoder (sharp-backed).              |
-| `src/builders/zip/`   | ZIP reader/writer.                                       |
-| `src/builders/mods/`  | `.red` mod archives.                                     |
-| `src/data/`           | The game model (layer 2).                                |
-| `src/api/`            | The loader (layer 3).                                    |
-| `src/canvas/`         | The renderer, one folder per engine (layer 4).           |
-| `src/web/`            | The browser/Tauri shell (layer 5).                       |
-| `src/types/`          | Ambient type declarations.                               |
-| `test/`               | Round-trip test suite.                                   |
+| Path                  | Guide                                                      |
+| :-------------------- | :--------------------------------------------------------- |
+| `src/builders/`       | Build pipeline, CLI, config resolution.                    |
+| `src/builders/utils/` | Binary codecs (Reflexive container, level/stats/coerce).   |
+| `src/builders/json/`  | Per-format manifest builders.                              |
+| `src/builders/image/` | CFrame image-stream decoder (sharp-backed).                |
+| `src/builders/zip/`   | ZIP reader/writer.                                         |
+| `src/builders/mods/`  | `.red` mod archives.                                       |
+| `src/data/`           | The game model (layer 2).                                  |
+| `src/api/`            | The loader (layer 3).                                      |
+| `src/canvas/`         | The renderer, one folder per engine (layer 4).             |
+| `src/web/`            | The browser/Tauri shell (layer 5).                         |
+| `src/drm/`            | Licence gate (one folder per shop; read its README first). |
+| `src/types/`          | Ambient type declarations.                                 |
+| `test/`               | Round-trip test suite.                                     |

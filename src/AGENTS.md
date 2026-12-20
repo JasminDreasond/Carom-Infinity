@@ -129,6 +129,7 @@ both of them load. A new platform is a new wrapper around layer 5 — never a
 
 | Path         | Responsibility                                                                      |
 | :----------- | :---------------------------------------------------------------------------------- |
+| `src/drm/`   | Licence gate: refuses to dump a copy a known shop never had activated.              |
 | `src/types/` | Ambient `.d.ts` interfaces for everything the builders write. Global, not imported. |
 | `src/utils/` | Small shared helpers, including the console (`logger.js`).                          |
 

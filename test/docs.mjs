@@ -40,6 +40,8 @@ const DOCUMENTS = [
   'src/canvas/AGENTS.md',
   'src/canvas/vanilla/AGENTS.md',
   'src/data/AGENTS.md',
+  'src/drm/AGENTS.md',
+  'src/drm/README.md',
   'src/types/AGENTS.md',
   'src/web/AGENTS.md',
   'test/AGENTS.md',

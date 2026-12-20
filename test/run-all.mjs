@@ -24,6 +24,7 @@ import { run as runCatalogClient } from './catalog-client.mjs';
 import { run as runCatalogSchema } from './catalog-schema.mjs';
 import { run as runCli } from './cli.mjs';
 import { run as runDocs } from './docs.mjs';
+import { run as runDrm } from './drm.mjs';
 import { run as runDump } from './dump.mjs';
 import { run as runDumpGuard } from './dump-guard.mjs';
 import { run as runExportHashes } from './export-hashes.mjs';
@@ -60,6 +61,7 @@ const CHECKS = [
   runLogger,
   runExportHashes,
   runDocs,
+  runDrm,
   runDumpGuard,
   runRobustness,
   // Round-trips (need the game install).
