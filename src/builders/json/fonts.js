@@ -1,7 +1,7 @@
 import { copyFile, mkdir } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 
-import { blogger } from '../../logger.js';
+import { blogger } from '../../utils/logger.js';
 import { stripExtension, walkFiles } from '../utils/fs-utils.js';
 import { buildDocuments } from './documents.js';
 

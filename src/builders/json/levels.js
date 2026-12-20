@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join, basename, extname } from 'node:path';
 
-import { blogger } from '../../logger.js';
+import { blogger } from '../../utils/logger.js';
 import { fileExists, stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js';
 import { ricochetToJson } from '../utils/ricochet.js';
 

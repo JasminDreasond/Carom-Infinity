@@ -2,7 +2,7 @@ import { mkdir, writeFile, readFile, rm, readdir, copyFile } from 'node:fs/promi
 import { existsSync, readdirSync } from 'node:fs';
 import { join, dirname, basename, resolve, relative } from 'node:path';
 
-import { blogger } from '../../logger.js';
+import { blogger } from '../../utils/logger.js';
 import { listZipEntries, readZipEntry, restoreZipSignature } from '../zip/zip.js';
 
 /**

@@ -1,7 +1,7 @@
 import { open, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, join, posix, extname, sep } from 'node:path';
 
-import { blogger, style, symbols } from '../../logger.js';
+import { blogger, style, symbols } from '../../utils/logger.js';
 import { extractRounds } from '../json/levels.js';
 import { fileExists, stripExtension, toPosixRelative, walkFiles } from './fs-utils.js';
 import { DEFAULT_HASH_ALGORITHM, hashBuffer, hashFile } from './hash.js';

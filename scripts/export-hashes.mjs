@@ -25,7 +25,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { logError, logInfo, style } from '../src/logger.js';
+import { logError, logInfo, style } from '../src/utils/logger.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 

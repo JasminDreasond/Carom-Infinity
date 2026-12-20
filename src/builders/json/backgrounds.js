@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
-import { blogger } from '../../logger.js';
+import { blogger } from '../../utils/logger.js';
 import { stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js';
 import { decodeDocument } from '../utils/document.js';
 

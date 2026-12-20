@@ -2,7 +2,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { join, extname, dirname } from 'node:path';
 import sharp from 'sharp';
 
-import { blogger } from '../../logger.js';
+import { blogger } from '../../utils/logger.js';
 import { fileExists, stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js';
 import { decodeDocument } from '../utils/document.js';
 import { decodeRicochet } from '../utils/ricochet.js';

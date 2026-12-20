@@ -1,6 +1,6 @@
 import { readFile, rm, stat, unlink } from 'node:fs/promises';
 
-import { blogger, style, symbols } from '../../logger.js';
+import { blogger, style, symbols } from '../../utils/logger.js';
 import { gameFileHashes } from '../hashes.js';
 import { toPosixRelative, walkFiles } from './fs-utils.js';
 import { hashBuffer } from './hash.js';

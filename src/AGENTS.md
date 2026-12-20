@@ -86,8 +86,7 @@ only layer that knows about files, archives and the save file.
 | Path            | Responsibility                                                                      |
 | :-------------- | :---------------------------------------------------------------------------------- |
 | `src/types/`    | Ambient `.d.ts` interfaces for everything the builders write. Global, not imported. |
-| `src/logger.js` | The console used by the CLI and the tests (TinyDebugger-backed).                    |
-| `src/utils/`    | Small shared helpers (currently the package version).                               |
+| `src/utils/`    | Small shared helpers, including the console (`logger.js`).                           |
 
 ## Golden rules
 

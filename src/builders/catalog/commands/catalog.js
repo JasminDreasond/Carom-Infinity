@@ -7,7 +7,7 @@ import {
   logCatalogSuccess,
   logCatalogTable,
   style,
-} from '../../../logger.js';
+} from '../../../utils/logger.js';
 import { resolveCatalogUrl, resolveRoot } from '../../config.js';
 import {
   decodeCatalogText,

@@ -25,7 +25,6 @@ npm test                                                # round-trip test suite
 
 ```
 src/
-  logger.js                 Shared console output (TinyDebugger-backed).
   builders/
     index.js                CLI entry point + builder registry (see below).
     cli.js                  Argument parsing (parseCli) and USAGE text.
@@ -40,6 +39,9 @@ src/
     ricochet/ stats/ scc/   Standalone sub-commands (no nested guide).
     catalog/                Level server client (`catalog` command).
   types/                    Global `.d.ts` ambient types (JSDoc, checked by tsc).
+  utils/                    Small shared helpers.
+    logger.js               Shared console output (TinyDebugger-backed).
+    version.mjs             Reads the package version.
 
 scripts/export-hashes.mjs   `npm run hashes`: dump/hash.json -> flat arrays.
 test/                       Round-trip test suite (see test/AGENTS.md).
@@ -113,7 +115,7 @@ docs/                       User-facing documentation.
 - Every exported function has a JSDoc block with `@param`/`@returns`; the code is
   type-checked with `checkJs`.
 - Errors are thrown with a `FunctionName: message` prefix.
-- Log through `src/logger.js` (`blogger`, `style`, `symbols`), never `console.log`
+- Log through `src/utils/logger.js` (`blogger`, `style`, `symbols`), never `console.log`
   in `src/` (tests may use the reporter in `test/lib/report.mjs`).
 
 ## Folder guides

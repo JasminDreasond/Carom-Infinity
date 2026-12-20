@@ -1,7 +1,7 @@
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, resolve } from 'node:path';
 
-import { blogger, style, symbols } from '../../../logger.js';
+import { blogger, style, symbols } from '../../../utils/logger.js';
 import { decodeStats, encodeStats, isStats, jsonToStats, statsToJson } from '../../utils/stats.js';
 
 /**

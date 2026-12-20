@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { blogger } from '../../logger.js';
+import { blogger } from '../../utils/logger.js';
 import { fileExists } from '../utils/fs-utils.js';
 import { statsToJson } from '../utils/stats.js';
 

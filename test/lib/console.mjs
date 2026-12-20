@@ -1,7 +1,7 @@
 /**
  * Captures everything the CLI writes through `console`.
  *
- * `src/logger.js` is a thin layer over `tiny-essentials`' `TinyDebugger`,
+ * `src/utils/logger.js` is a thin layer over `tiny-essentials`' `TinyDebugger`,
  * which ultimately calls `console.log` / `console.info` / `console.warn` /
  * `console.error`. Patching those four methods is enough to assert on the
  * formatted output without spawning a process, and it keeps the test fast
@@ -27,7 +27,7 @@ export function stripAnsi(value) {
 /**
  * Runs `body` with `console` and `process.stdout` captured.
  *
- * `src/logger.js` writes through `console`, but `--json` payloads go straight
+ * `src/utils/logger.js` writes through `console`, but `--json` payloads go straight
  * to `process.stdout.write`, so both are captured and merged in order.
  *
  * ANSI escapes are stripped by default: the assertions are about the text the

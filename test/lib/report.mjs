@@ -1,7 +1,7 @@
 /**
  * Console reporter for the test suite.
  *
- * It is a thin layer on top of the project's own logger (`src/logger.js`), so
+ * It is a thin layer on top of the project's own logger (`src/utils/logger.js`), so
  * the tests share the exact same palette, glyphs and TinyDebugger-backed output
  * as the builder. Only the test-specific layout (sections, progress, summary)
  * lives here.
@@ -16,7 +16,7 @@ import {
   style,
   symbols,
   visibleLength,
-} from '../../src/logger.js';
+} from '../../src/utils/logger.js';
 
 /** Project palette, re-exported under the short name the tests use. */
 export const c = style;

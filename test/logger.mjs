@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Exercises the console layer in `src/logger.js`.
+ * Exercises the console layer in `src/utils/logger.js`.
  *
  * Every other check in the suite reads its own output through this module, so a
  * broken `logStep()` or a `logCatalogTable()` that stops aligning is a silent
@@ -33,7 +33,7 @@ import {
   style,
   symbols,
   visibleLength,
-} from '../src/logger.js';
+} from '../src/utils/logger.js';
 import { captureConsole, stripAnsi, stripPrefixes } from './lib/console.mjs';
 import { c, glyph, printResult, printSection } from './lib/report.mjs';
 
@@ -62,7 +62,7 @@ function contains(value, needle, label = 'output') {
   }
 }
 
-/** Width of the decorative frames, mirrored from `src/logger.js`. */
+/** Width of the decorative frames, mirrored from `src/utils/logger.js`. */
 const FRAME_WIDTH = 64;
 
 export async function run() {

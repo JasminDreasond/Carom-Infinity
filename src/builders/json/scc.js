@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 
-import { blogger, logWarn } from '../../logger.js';
+import { blogger, logWarn } from '../../utils/logger.js';
 import { toPosixRelative, walkFiles } from '../utils/fs-utils.js';
 import { isScc, parseScc } from '../utils/scc.js';
 

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { basename, extname, join, resolve } from 'node:path';
 
 import { resolveGameDir, resolveRoot } from '../../config.js';
-import { mlogger, style, symbols } from '../../../logger.js';
+import { mlogger, style, symbols } from '../../../utils/logger.js';
 import { extractMod, findMods, packMod, readMod } from '../mods.js';
 import { checkModTypes, validateModDirectory } from '../typecheck.js';
 

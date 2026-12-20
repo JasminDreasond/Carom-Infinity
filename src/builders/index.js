@@ -15,7 +15,7 @@ import {
   logWarn,
   style,
   symbols,
-} from '../logger.js';
+} from '../utils/logger.js';
 import { parseCli, USAGE, LEGAL_NOTICE } from './cli.js';
 import { resolveConfig, assertConfig } from './config.js';
 import { extractGameData } from './utils/extract.js';

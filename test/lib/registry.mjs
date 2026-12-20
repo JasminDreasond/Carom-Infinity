@@ -17,7 +17,7 @@
  *
  * @module test/lib/registry
  */
-import { style } from '../../src/logger.js';
+import { style } from '../../src/utils/logger.js';
 import { formatDuration, pad } from './report.mjs';
 
 /**

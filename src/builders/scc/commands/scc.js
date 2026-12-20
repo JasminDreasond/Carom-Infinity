@@ -1,7 +1,7 @@
 import { stat, readFile, mkdir, writeFile } from 'node:fs/promises';
 import { extname, resolve, basename, dirname } from 'node:path';
 
-import { blogger, style, symbols } from '../../../logger.js';
+import { blogger, style, symbols } from '../../../utils/logger.js';
 import { walkFiles } from '../../utils/fs-utils.js';
 import { isScc, parseScc } from '../../utils/scc.js';
 

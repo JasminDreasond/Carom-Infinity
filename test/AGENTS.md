@@ -49,7 +49,7 @@ same checkout) without deleting each other's files.
 ```
 test/
   AGENTS.md               This file.
-  lib/report.mjs          Console reporter built on top of src/logger.js.
+  lib/report.mjs          Console reporter built on top of src/utils/logger.js.
   lib/sandbox.mjs         Builds/removes the temp/sandbox tree.
   lib/console.mjs         Captures console/process.stdout for the output tests.
   lib/env.mjs             --require-dump and RI_REQUIRE_DUMP.
@@ -147,7 +147,7 @@ unreadable archive). Needs no game data.
 ### `logger.mjs`
 
 Captures `console` and `process.stdout` (see `lib/console.mjs`) and asserts the
-exact text every helper in `src/logger.js` produces: frame widths, glyphs,
+exact text every helper in `src/utils/logger.js` produces: frame widths, glyphs,
 `logStep` optional fields, `logSummary` truncation, the catalog table alignment
 and the empty-input early returns.
 
@@ -546,7 +546,7 @@ output is deterministic. It is skipped when `extracted/assets` is missing.
    async.
 2. Use the helpers in `test/lib/report.mjs` (`printSection`, `printField`,
    `printResult`, `c`, `glyph`, ...) so the output stays consistent. The
-   reporter is a thin layer over `src/logger.js` (and therefore over the
+   reporter is a thin layer over `src/utils/logger.js` (and therefore over the
    project's `tiny-essentials` `TinyDebugger`), so every line is prefixed and
    colored exactly like the builder output.
 3. `process.exit(1)` from the `import.meta.url` guard when anything failed.
