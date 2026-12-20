@@ -33,11 +33,15 @@ const DOCUMENTS = [
   'docs/catalog.md',
   'docs/configuration.md',
   'docs/mods.md',
+  'docs/web.md',
   'src/AGENTS.md',
   'src/api/AGENTS.md',
   'src/builders/AGENTS.md',
+  'src/canvas/AGENTS.md',
+  'src/canvas/vanilla/AGENTS.md',
   'src/data/AGENTS.md',
   'src/types/AGENTS.md',
+  'src/web/AGENTS.md',
   'test/AGENTS.md',
 ];
 

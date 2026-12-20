@@ -5,9 +5,13 @@ first, then the `AGENTS.md` of the folder you are about to touch.
 
 ## What this project is
 
-A **Node.js (ESM) asset & level extractor for Ricochet Infinity**. It reads a
-local game installation, unpacks `data.dat`, decodes every proprietary format
-and dumps everything as PNGs plus JSON manifests under `dump/`.
+Two halves of the same preservation work:
+
+1. A **Node.js (ESM) asset & level extractor for Ricochet Infinity**. It reads a
+   local game installation, unpacks `data.dat`, decodes every proprietary
+   format and dumps everything as PNGs plus JSON manifests under `dump/`.
+2. A **client** that plays that dump back in a browser tab or a desktop window
+   (Vite + Tauri), with the renderer written from scratch.
 
 > **No game assets live in this repo.** Every byte it produces is derived from
 > the user's own installation. Never commit `extracted/`, `dump/` or `r-dump.dat`.
@@ -19,6 +23,8 @@ npm install
 npm run build -- --game "/path/to/Ricochet Infinity"   # production: packs r-dump.dat
 npm run build -- --development                          # keeps dump/ on disk
 npm test                                                # round-trip test suite
+npm run dev                                             # the game, in a browser tab
+npm run tauri -- dev                                    # the game, in a desktop window
 ```
 
 ## Where things live
@@ -38,11 +44,19 @@ src/
     mods/                   `.red` mods (list/extract/pack, --editable).
     ricochet/ stats/ scc/   Standalone sub-commands (no nested guide).
     catalog/                Level server client (`catalog` command).
+  data/                     The game model: documents with behaviour (layer 2).
+  api/                      The loader: a dump in, a Game out (layer 3).
+  canvas/                   The renderer, one folder per engine (layer 4).
+    vanilla/                Plain Canvas 2D, no third-party engine.
+  web/                      The browser/Tauri shell: DOM, input, frame (layer 5).
   types/                    Global `.d.ts` ambient types (JSDoc, checked by tsc).
   utils/                    Small shared helpers.
     logger.js               Shared console output (TinyDebugger-backed).
     version.mjs             Reads the package version.
 
+index.html                  The document Vite serves; loads src/web/main.ts.
+vite.config.ts              Dev server (port 1420) and the browser build.
+src-tauri/                  The Tauri window around the same bundle (layer 6).
 scripts/export-hashes.mjs   `npm run hashes`: dump/hash.json -> flat arrays.
 test/                       Round-trip test suite (see test/AGENTS.md).
 docs/                       User-facing documentation.
@@ -56,6 +70,22 @@ docs/                       User-facing documentation.
 2. **Standalone commands** — `ricochet`, `stats`, `scc`, `mods`. They never run
    as part of a build; they are invoked explicitly and are the only place that
    round-trips data back to a binary format.
+
+## The six layers
+
+The source is a stack, and dependencies only ever point down:
+`builders → data → api → canvas → web`, wrapped by the shell (Vite + Tauri)
+that ships it. [`src/AGENTS.md`](src/AGENTS.md) has the diagram and the full
+table; the short version:
+
+| #   | Layer           | Answers                                                    |
+| :-- | :-------------- | :--------------------------------------------------------- |
+| 1   | `src/builders/` | What does the game ship, and what does it mean?            |
+| 2   | `src/data/`     | What does this document mean, as an object with behaviour? |
+| 3   | `src/api/`      | How do I load a game and play it?                          |
+| 4   | `src/canvas/`   | How is the state drawn?                                    |
+| 5   | `src/web/`      | How does it run in a browser or a desktop window?          |
+| 6   | Vite + Tauri    | How is it built and shipped?                               |
 
 ## Golden rules
 
@@ -119,17 +149,27 @@ docs/                       User-facing documentation.
   | :----------- | :-------------- |
   | `#api/`      | `src/api/`      |
   | `#builders/` | `src/builders/` |
+  | `#canvas/`   | `src/canvas/`   |
   | `#data/`     | `src/data/`     |
   | `#types/`    | `src/types/`    |
   | `#utils/`    | `src/utils/`    |
+  | `#web/`      | `src/web/`      |
 
   So a file in `src/api/` writes `import { Ship } from '#data/Ship.js'`
   instead of `'../data/Ship.js'`. The alias is the whole path below `src/`
-  (`#builders/utils/hash.js` is `src/builders/utils/hash.js`), the `.js`
-  extension is mandatory, and it works in `import`, `export … from` and in the
-  `import('…')` of a JSDoc type, because Node, `tsc` and Vite all read the same
-  field. There is no build step and no path mapping to keep in sync: a new
-  folder under `src/` gets an entry there and nowhere else.
+  (`#builders/utils/hash.js` is `src/builders/utils/hash.js`), the specifier
+  always ends in `.js` — even from `src/web/`, whose files are `.ts` — and it
+  works in `import`, `export … from` and in the `import('…')` of a JSDoc type,
+  because Node, `tsc` and Vite all read the same field. There is no build step
+  and no path mapping to keep in sync: a new folder under `src/` gets an entry
+  there and nowhere else.
+
+- **JavaScript below the client, TypeScript in it.** Everything is `.js` with
+  JSDoc types except `src/web/`, which is `.ts`: it is the only layer that
+  talks to the DOM and the Tauri API, so it is the only one that gets a real
+  type-aware file. Both are checked by the same
+  `npx tsc --noEmit -p tsconfig.json`, so a document is described once, in
+  `src/types/`, and the client consumes the same interfaces.
 
 - Every exported function has a JSDoc block with `@param`/`@returns`; the code is
   type-checked with `checkJs`.
@@ -147,5 +187,9 @@ docs/                       User-facing documentation.
 | `src/builders/image/` | CFrame image-stream decoder (sharp-backed).              |
 | `src/builders/zip/`   | ZIP reader/writer.                                       |
 | `src/builders/mods/`  | `.red` mod archives.                                     |
+| `src/data/`           | The game model (layer 2).                                |
+| `src/api/`            | The loader (layer 3).                                    |
+| `src/canvas/`         | The renderer, one folder per engine (layer 4).           |
+| `src/web/`            | The browser/Tauri shell (layer 5).                       |
 | `src/types/`          | Ambient type declarations.                               |
 | `test/`               | Round-trip test suite.                                   |

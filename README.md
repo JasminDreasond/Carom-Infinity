@@ -42,6 +42,7 @@ Use it only with content you are legally allowed to use.
 | Guide                                  | What is inside                                                                 |
 | :------------------------------------- | :----------------------------------------------------------------------------- |
 | [Builder](docs/build.md)               | Installation, CLI options, pipeline, JSON shape, validation and output layout. |
+| [Web client](docs/web.md)              | Running the game in a browser tab or a Tauri window, and the layers behind it. |
 | [Configuration](docs/configuration.md) | Every `ricochet.config.json` key, build mode and environment variable.         |
 | [Managing mods](docs/mods.md)          | List, extract and repack `.red` mods.                                          |
 

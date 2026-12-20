@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The main window: the only one, and the one the game runs in.",
+  "windows": ["main"],
+  "permissions": ["core:default", "opener:default"]
+}

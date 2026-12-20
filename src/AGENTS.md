@@ -1,4 +1,4 @@
-# `src/` — the three layers
+# `src/` — the six layers
 
 The source is a pipeline. A file that ships with the game is read **once**, by
 the builder, and every layer after that only ever sees the JSON the builder
@@ -26,16 +26,29 @@ wrote. Nothing skips a step, and no layer reaches back to the one before it.
   └─────────────────┘
         │
         ▼
-     the game
+  ┌─────────────────┐   draws the state on a <canvas>
+  │  src/canvas/    │   (one folder per engine: vanilla, …)
+  └─────────────────┘
+        │
+        ▼
+  ┌─────────────────┐   owns the DOM, the input and the frame loop
+  │   src/web/      │   (browser tab, Tauri window)
+  └─────────────────┘
+        │
+        ▼
+  index.html + vite + src-tauri/    the sixth layer: the shell that ships it
 ```
 
-## The three layers
+## The six layers
 
-| #   | Folder          | Question it answers                                        | Reads                        | Writes                          |
-| --- | :-------------- | :--------------------------------------------------------- | :--------------------------- | :------------------------------ |
-| 1   | `src/builders/` | What does the game ship, and what does it mean?            | `data.dat` + the game folder | `dump/`, `r-dump.dat`           |
-| 2   | `src/data/`     | What does this document mean, as an object with behaviour? | `dump/data/` JSON            | nothing (a view over the tree)  |
-| 3   | `src/api/`      | How do I load a game and play it?                          | `dump/` or `r-dump.dat`      | nothing (the caller owns state) |
+| #   | Folder                                       | Question it answers                                        | Reads                        | Writes                          |
+| --- | :------------------------------------------- | :--------------------------------------------------------- | :--------------------------- | :------------------------------ |
+| 1   | `src/builders/`                              | What does the game ship, and what does it mean?            | `data.dat` + the game folder | `dump/`, `r-dump.dat`           |
+| 2   | `src/data/`                                  | What does this document mean, as an object with behaviour? | `dump/data/` JSON            | nothing (a view over the tree)  |
+| 3   | `src/api/`                                   | How do I load a game and play it?                          | `dump/` or `r-dump.dat`      | nothing (the caller owns state) |
+| 4   | `src/canvas/`                                | How is the state drawn?                                    | the `src/api/` model         | pixels on a canvas              |
+| 5   | `src/web/`                                   | How does it run in a browser or a desktop window?          | `#api/`, `#canvas/`          | the DOM, the input, the loop    |
+| 6   | `index.html`, `vite.config.ts`, `src-tauri/` | How is it built and shipped?                               | everything above             | `dist/`, the desktop bundle     |
 
 ### 1. `src/builders/` — the original files
 
@@ -81,6 +94,37 @@ only layer that knows about files, archives and the save file.
 - May import: `src/data/` and `node:*`.
 - Must **not** be imported by `src/data/` or `src/builders/`.
 
+### 4. `src/canvas/` — the renderer
+
+The state is not the picture. This layer takes the model and draws it, and it
+does **not** care where it runs: each subfolder is a complete engine (today
+only [`vanilla/`](canvas/vanilla/AGENTS.md), plain `CanvasRenderingContext2D`)
+behind the same contract, so the shell picks one and the game does not change.
+
+- Guide: [`src/canvas/AGENTS.md`](canvas/AGENTS.md).
+- May import: `src/data/`, `src/utils/`.
+- Must **not** import `src/api/`, `src/builders/` or `src/web/`, and never
+  touches `document`, `fetch` or the file system.
+
+### 5. `src/web/` — the browser shell
+
+The only layer that knows a browser exists: it boots, owns the `<canvas>`, the
+input and the frame loop, loads a `Game` from `src/api/`, hands it to an engine
+in `src/canvas/` and runs the same code in a tab and in a Tauri window.
+
+- Entry point: [`src/web/main.ts`](web/main.ts).
+- Guide: [`src/web/AGENTS.md`](web/AGENTS.md).
+- May import: `src/api/`, `src/canvas/`, `src/data/`, `src/utils/`.
+- Must **not** be imported by anything: it is the top of the graph.
+
+### 6. `index.html`, Vite and Tauri — the shell
+
+Not a folder of `src/`, on purpose: nothing here is application code. Vite
+serves the tab and bundles the app (`vite.config.ts`), Tauri wraps the same
+bundle in a desktop window (`src-tauri/`), and `index.html` is the document
+both of them load. A new platform is a new wrapper around layer 5 — never a
+`if (isTauri)` inside the layers below.
+
 ## Supporting folders
 
 | Path         | Responsibility                                                                      |
@@ -90,15 +134,22 @@ only layer that knows about files, archives and the save file.
 
 ## Golden rules
 
-- **Dependencies point down, never up.** `builders → data → api` is the only
-  allowed direction. A new import that goes the other way is a design bug, not
-  a shortcut.
-- **Import through the aliases.** `#api/`, `#builders/`, `#data/`, `#types/`
-  and `#utils/` are the folders of this directory (`package.json#imports`), so
-  a file says `'#data/Ship.js'` and never `'../data/Ship.js'`.
+- **Dependencies point down, never up.** `builders → data → api → canvas → web`
+  is the only allowed direction, and the shell wraps the whole thing. A new
+  import that goes the other way is a design bug, not a shortcut.
+- **Import through the aliases.** `#api/`, `#builders/`, `#canvas/`, `#data/`,
+  `#types/`, `#utils/` and `#web/` are the folders of this directory
+  (`package.json#imports`), so a file says `'#data/Ship.js'` and never
+  `'../data/Ship.js'`. The specifier always ends in `.js`, even from the `.ts`
+  files of `src/web/`: `#web/main.js` is `src/web/main.ts`.
+- **TypeScript only in `src/web/`.** Every other layer is `.js` with JSDoc
+  types; the new layer is the one exception because it is the only one that
+  talks to the DOM and to Tauri.
 - **One source of truth per layer.** The builder is the only place that parses
   a binary; `src/data/` is the only place that knows what a document _means_;
-  `src/api/` is the only place that touches the disk or the save file.
+  `src/api/` is the only place that touches the disk or the save file;
+  `src/canvas/` is the only place that draws; `src/web/` is the only place that
+  touches the DOM.
 - **Keep `src/types/` in step with the builders.** The build type-checks its
   own output; a document without an interface fails the suite.
 - **Every layer is tested against the real dump.** `test/dump.mjs` (with
