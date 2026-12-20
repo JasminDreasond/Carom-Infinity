@@ -33,7 +33,6 @@ const DOCUMENTS = [
   'docs/catalog.md',
   'docs/configuration.md',
   'docs/mods.md',
-  'docs/test-report.md',
   'src/AGENTS.md',
   'src/api/AGENTS.md',
   'src/builders/AGENTS.md',
