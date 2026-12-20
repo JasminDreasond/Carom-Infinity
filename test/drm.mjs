@@ -19,7 +19,12 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { assertLicensed, inspectLicense, PLATFORMS, SERVICES } from '../src/drm/index.js';
-import { readWineRegistryValue, winePrefixOf } from '../src/drm/wine.js';
+import {
+  hasWineRegistryKey,
+  listWineRegistryKeys,
+  readWineRegistryValue,
+  winePrefixOf,
+} from '../src/drm/wine.js';
 import { c, glyph, printResult, printSection } from './lib/report.mjs';
 import { tempDir } from './lib/temp.mjs';
 
@@ -168,6 +173,26 @@ function cases(root) {
       },
     ],
     [
+      'a shop that was uninstalled still counts as installed',
+      () => {
+        // The machine remembers the shop even when the game is gone: an
+        // uninstall that leaves a key behind is not a machine without the
+        // shop, and the folder being silent must not be a way out.
+        let installed = true;
+        const shop = {
+          ...shopAt(root),
+          install: () => ({ installed, activated: false, evidence: [] }),
+        };
+        const dir = folder(join(root, 'uninstalled'), { 'data.dat': 'x' });
+
+        assert(inspectLicense(dir, { services: [shop] }).activated === false, 'not blocked');
+
+        installed = false;
+
+        assert(inspectLicense(dir, { services: [shop] }).activated === true, 'blocked forever');
+      },
+    ],
+    [
       'one purchase is enough when two shops are installed',
       () => {
         const dir = folder(join(root, 'two-shops'), { [MARKER]: 'x' });
@@ -306,6 +331,18 @@ function cases(root) {
         assert(readWineRegistryValue(prefix, key, 'Enabled') === '1', 'dword value');
         assert(readWineRegistryValue(prefix, key, 'Missing') === null, 'invented a value');
         assert(readWineRegistryValue(prefix, 'HKCU\\Nope', 'X') === null, 'invented a key');
+
+        // The two questions the gate asks about a machine: is the shop here,
+        // and which games does it know about.
+        assert(hasWineRegistryKey(prefix, key), 'a key that is there is missing');
+        assert(hasWineRegistryKey(prefix, 'HKCU\\Software\\Vendor'), 'a parent key is missing');
+        assert(!hasWineRegistryKey(prefix, 'HKCU\\Software\\Nope'), 'invented a key');
+
+        assert(
+          listWineRegistryKeys(prefix, 'HKCU\\Software\\Vendor').join() === 'game',
+          'wrong sub-keys',
+        );
+        assert(listWineRegistryKeys(prefix, 'HKCU\\Nope').length === 0, 'invented sub-keys');
       },
     ],
   ];

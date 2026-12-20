@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 
-import { listWineRegistryKeys, readWineRegistryValue } from '#drm/wine.js';
+import { hasWineRegistryKey, listWineRegistryKeys, readWineRegistryValue } from '#drm/wine.js';
 
 /**
  * The little of the Windows registry this project is allowed to touch.
@@ -44,6 +44,33 @@ function run(command, args) {
     timeout: 5000,
     stdio: ['ignore', 'pipe', 'ignore'],
   });
+}
+
+/**
+ * Tells whether a key exists.
+ *
+ * @param {string} key Key to look for, e.g. `HKLM\\Software\\Vendor`.
+ * @param {import('#drm/index.js').InstallationOptions} [options] Platform
+ *   overrides and the Wine prefix, when there is one.
+ * @returns {boolean} `true` when the key, or one of its children, is there.
+ */
+export function hasRegistryKey(key, options = {}) {
+  const platform = options.platform ?? process.platform;
+  const prefix = options.prefix ?? null;
+
+  if (prefix !== null) return hasWineRegistryKey(prefix, key);
+
+  if (platform !== 'win32') return false;
+
+  const exec = options.run ?? run;
+
+  try {
+    exec('reg', ['query', key]);
+
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**

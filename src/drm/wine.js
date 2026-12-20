@@ -178,6 +178,27 @@ export function readWineRegistryValue(prefix, key, name) {
 }
 
 /**
+ * Tells whether a key exists in the registry of a Wine prefix.
+ *
+ * @param {string} prefix Root of the prefix (the folder with `drive_c`).
+ * @param {string} key Key to look for, e.g. `HKLM\\Software\\Vendor`.
+ * @returns {boolean} `true` when the key, or one of its children, is there.
+ */
+export function hasWineRegistryKey(prefix, key) {
+  const [hive, ...rest] = key.split('\\');
+  const file = HIVES[hive.toUpperCase()];
+
+  if (file === undefined) return false;
+
+  const wanted = rest.join('\\').toLowerCase();
+  const sections = load(join(prefix, file));
+
+  if (sections.has(wanted)) return true;
+
+  return [...sections.keys()].some((name) => name.startsWith(`${wanted}\\`));
+}
+
+/**
  * Lists the sub-keys of a key in the registry of a Wine prefix.
  *
  * @param {string} prefix Root of the prefix (the folder with `drive_c`).

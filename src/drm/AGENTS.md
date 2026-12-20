@@ -45,6 +45,11 @@ machine with nothing bought is refused even when the folder looks like it
 belongs to nobody. Hiding a file changes what the build says, never what it
 does.
 
+And a shop that _was_ installed still counts. An uninstall leaves the per-user
+key behind and the machine-wide one keeps its persistence data, so "install the
+shop, install the trial, uninstall the shop" is not a way back to a machine
+that never saw it. The only way to be a stranger is to have never installed it.
+
 The gate runs in `runBuild()` **before** anything is read, so a copy that is not
 allowed to build never reaches `extracted/` or `dump/`.
 
@@ -113,6 +118,16 @@ folder listing and is case-insensitive, because the same game folder is
 | Folder                               | Detected by                             | Activated by                                                          |
 | :----------------------------------- | :-------------------------------------- | :-------------------------------------------------------------------- |
 | [`big-fish-games/`](big-fish-games/) | `bfgstate.xml` and the `.bfg` launchers | the per-game key the Game Manager writes in the registry, and only it |
+
+The shop counts as installed when **either** the client key or one of the game
+keys is there: removing the game from the manager uninstalls nothing, and a
+machine that once had the shop is still a machine the shop was installed on.
+
+That includes the keys an uninstall forgets. The per-user key is never removed,
+the machine-wide one keeps its persistence data, and a 32-bit manager on a
+64-bit Windows writes under `WOW6432Node` — all three are checked, so
+uninstalling the shop does not turn a machine that had it into a machine that
+never did. The only way to be a stranger is to have never installed it.
 
 The state file next to the executable is a text file in a folder the player
 owns, so it is read for **the product id and nothing else**: it says which game

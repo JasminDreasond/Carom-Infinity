@@ -1,4 +1,4 @@
-import { listRegistryKeys, readRegistryValue } from '#drm/windows-registry.js';
+import { hasRegistryKey, listRegistryKeys, readRegistryValue } from '#drm/windows-registry.js';
 
 /**
  * Big Fish Games.
@@ -9,11 +9,16 @@ import { listRegistryKeys, readRegistryValue } from '#drm/windows-registry.js';
  * player owns is a text file the player can delete.
  *
  * ```text
+ * HKLM\Software\Big Fish Games\Client                 ← the shop, installed
  * HKLM\Software\Big Fish Games\Persistence\GameDB\F2138T1L1
  *   Activated      = 1
  *   ExecutablePath = C:\Program Files\Ricochet - Infinity\ljgtqlz.exe
  *   Name           = Ricochet: Infinity
  * ```
+ *
+ * The shop counts as installed when **either** key is there: a manager with an
+ * empty game list is still a manager, and deleting the game from it does not
+ * uninstall anything.
  *
  * Nothing here runs the game, and nothing here keeps what it reads: see
  * [`windows-registry.js`](../windows-registry.js).
@@ -45,11 +50,22 @@ const MARKERS = [
 const STATE_FILE = 'bfgstate.xml';
 
 /**
- * Where the Game Manager keeps one key per game, under its product id.
+ * Machine-wide keys the Game Manager writes under.
+ *
+ * A 32-bit manager on a 64-bit Windows lands in `WOW6432Node`; a Wine prefix
+ * keeps everything under `Software`. Both are the same shop.
+ *
+ * @type {string[]}
+ */
+const MACHINE = ['HKLM\\Software\\Big Fish Games', 'HKLM\\Software\\WOW6432Node\\Big Fish Games'];
+
+/**
+ * Per-user key. Nothing removes it but the player, which is why an uninstall
+ * leaves it behind — and why it counts as the shop having been here.
  *
  * @type {string}
  */
-const GAME_DB = `HKLM\\Software\\Big Fish Games\\Persistence\\GameDB`;
+const USER = 'HKCU\\Software\\Big Fish Games';
 
 /**
  * Value the manager writes once the game is paid for.
@@ -57,15 +73,6 @@ const GAME_DB = `HKLM\\Software\\Big Fish Games\\Persistence\\GameDB`;
  * @type {string}
  */
 const ACTIVATED = 'Activated';
-
-/**
- * One game the manager knows about.
- *
- * @typedef {object} InstalledGame
- * @property {string} id Product id, as the manager names the key.
- * @property {string | null} executable Where the game lives, as the manager wrote it.
- * @property {boolean} activated Whether the manager says it was paid for.
- */
 
 /**
  * Whether a registry value means "yes".
@@ -121,6 +128,12 @@ export const bigFishGames = {
   /**
    * Reads what the Game Manager has on this machine.
    *
+   * The shop counts as installed as soon as it left a trace: the client, a
+   * game, or the keys an uninstall forgets. Removing the game from the
+   * manager uninstalls nothing, uninstalling the manager leaves the per-user
+   * key behind, and a machine the shop was ever installed on is a machine the
+   * shop was installed on.
+   *
    * The game the folder belongs to is picked by product id, then by the folder
    * the manager recorded, and only then by taking the whole database: an
    * installation whose files were removed from the folder still shows up here,
@@ -131,27 +144,32 @@ export const bigFishGames = {
    * @returns {import('#drm/index.js').ServiceState} What the machine says.
    */
   install(installation, options = {}) {
-    const read = (/** @type {string} */ id, /** @type {string} */ name) =>
-      readRegistryValue(`${GAME_DB}\\${id}`, name, {
-        ...options,
-        platform: installation.platform,
-        prefix: installation.prefix,
-      });
-
-    const ids = listRegistryKeys(GAME_DB, {
+    const settings = {
       ...options,
       platform: installation.platform,
       prefix: installation.prefix,
+    };
+
+    const read = (/** @type {string} */ key, /** @type {string} */ name) =>
+      readRegistryValue(key, name, settings);
+
+    // Everything the manager ever wrote, machine-wide and per user.
+    const roots = [...MACHINE, USER].filter((key) => hasRegistryKey(key, settings));
+
+    const games = MACHINE.flatMap((root) => {
+      const db = `${root}\\Persistence\\GameDB`;
+
+      return listRegistryKeys(db, settings).map((id) => ({
+        path: `${db}\\${id}`,
+        id,
+        executable: read(`${db}\\${id}`, 'ExecutablePath'),
+        activated: isOn(read(`${db}\\${id}`, ACTIVATED)),
+      }));
     });
 
-    if (ids.length === 0) return { installed: false, activated: false, evidence: [] };
-
-    /** @type {InstalledGame[]} */
-    const games = ids.map((id) => ({
-      id,
-      executable: read(id, 'ExecutablePath'),
-      activated: isOn(read(id, ACTIVATED)),
-    }));
+    if (roots.length === 0 && games.length === 0) {
+      return { installed: false, activated: false, evidence: [] };
+    }
 
     const product = productOf(installation);
     const folder = folderOf(installation);
@@ -163,13 +181,15 @@ export const bigFishGames = {
     // The folder is a hint, not a permission: when it names nothing the whole
     // database is in scope, so deleting a file cannot make the check smaller.
     const scope = own.length > 0 ? own : games;
+    const evidence = [
+      ...roots.map((key) => `${key} (installed)`),
+      ...scope.map((game) => `${game.path} (${ACTIVATED}=${game.activated ? 1 : 0})`),
+    ];
 
     return {
       installed: true,
       activated: scope.some((game) => game.activated),
-      evidence: scope.map(
-        (game) => `${GAME_DB}\\${game.id} (${ACTIVATED}=${game.activated ? 1 : 0})`,
-      ),
+      evidence,
     };
   },
 
