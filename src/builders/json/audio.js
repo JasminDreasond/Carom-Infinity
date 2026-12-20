@@ -1,13 +1,13 @@
 import { rm, mkdir, copyFile } from 'node:fs/promises';
 import { join, dirname, extname } from 'node:path';
 
-import { blogger } from '../../utils/logger.js';
-import { stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js';
+import { blogger } from '#utils/logger.js';
+import { stripExtension, toPosixRelative, walkFiles } from '#builders/utils/fs-utils.js';
 
 /**
  * The resolved build configuration shared by every builder.
  *
- * @typedef {import('../config.js').BuildConfig} BuildConfig
+ * @typedef {import('#builders/config.js').BuildConfig} BuildConfig
  */
 
 const AUDIO_EXTENSIONS = new Set(['.ogg', '.wav']);

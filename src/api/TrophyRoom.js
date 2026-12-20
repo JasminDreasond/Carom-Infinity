@@ -1,4 +1,4 @@
-import { Achievement } from '../data/Achievement.js';
+import { Achievement } from '#data/Achievement.js';
 
 /**
  * The trophy room.
@@ -44,7 +44,7 @@ export class TrophyRoom {
    *
    * @param {Iterable<Achievement>} catalogue Achievements the dump defines.
    * @param {Iterable<string>} earned Names the profile earned.
-   * @param {import('../data/Difficulty.js').Difficulty} [difficulty] Setting the
+   * @param {import('#data/Difficulty.js').Difficulty} [difficulty] Setting the
    *   player is on, when the caller wants the ones it locks reported.
    * @returns {TrophyRoom} The room.
    */

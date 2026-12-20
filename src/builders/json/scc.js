@@ -1,14 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 
-import { blogger, logWarn } from '../../utils/logger.js';
-import { toPosixRelative, walkFiles } from '../utils/fs-utils.js';
-import { isScc, parseScc } from '../utils/scc.js';
+import { blogger, logWarn } from '#utils/logger.js';
+import { toPosixRelative, walkFiles } from '#builders/utils/fs-utils.js';
+import { isScc, parseScc } from '#builders/utils/scc.js';
 
 /**
  * The resolved build configuration shared by every builder.
  *
- * @typedef {import('../config.js').BuildConfig} BuildConfig
+ * @typedef {import('#builders/config.js').BuildConfig} BuildConfig
  */
 
 /**

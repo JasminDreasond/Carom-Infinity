@@ -1,6 +1,9 @@
-import { coerceTree } from './coerce.js';
-import { parseReflexiveObjectText, stringifyReflexiveObjectText } from './reflexive.js';
-import { assertDocument } from './schema.js';
+import { coerceTree } from '#builders/utils/coerce.js';
+import {
+  parseReflexiveObjectText,
+  stringifyReflexiveObjectText,
+} from '#builders/utils/reflexive.js';
+import { assertDocument } from '#builders/utils/schema.js';
 
 /**
  * The single gateway between the game files and the rest of the project.
@@ -37,7 +40,7 @@ import { assertDocument } from './schema.js';
  *   `coerce: false` keeps every leaf as the original string (lossless
  *   round-trip); `label` names the document in the error message.
  * @returns {Record<string, any>} The parsed tree.
- * @throws {import('./schema.js').SchemaError} When the document is not a valid `kind`.
+ * @throws {import('#builders/utils/schema.js').SchemaError} When the document is not a valid `kind`.
  * @throws {TypeError} When `kind` is unknown.
  */
 export function decodeDocument(kind, text, options = {}) {
@@ -84,7 +87,7 @@ export function tryDecodeDocument(text) {
  * @param {Record<string, any>} json Tree to encode.
  * @param {{ label?: string }} [options] `label` names the document in the error message.
  * @returns {string} The Reflexive object text, terminated by a newline.
- * @throws {import('./schema.js').SchemaError} When `json` is not a valid `kind`.
+ * @throws {import('#builders/utils/schema.js').SchemaError} When `json` is not a valid `kind`.
  * @throws {TypeError} When `kind` is unknown or `json` is not an object.
  */
 export function encodeDocument(kind, json, options = {}) {

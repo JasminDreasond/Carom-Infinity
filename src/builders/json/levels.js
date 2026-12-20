@@ -1,14 +1,19 @@
 import { readFile } from 'node:fs/promises';
 import { join, basename, extname } from 'node:path';
 
-import { blogger } from '../../utils/logger.js';
-import { fileExists, stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js';
-import { ricochetToJson } from '../utils/ricochet.js';
+import { blogger } from '#utils/logger.js';
+import {
+  fileExists,
+  stripExtension,
+  toPosixRelative,
+  walkFiles,
+} from '#builders/utils/fs-utils.js';
+import { ricochetToJson } from '#builders/utils/ricochet.js';
 
 /**
  * The resolved build configuration shared by every builder.
  *
- * @typedef {import('../config.js').BuildConfig} BuildConfig
+ * @typedef {import('#builders/config.js').BuildConfig} BuildConfig
  */
 
 const QUEST_FILES = [

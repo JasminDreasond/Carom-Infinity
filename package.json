@@ -7,6 +7,13 @@
   "engines": {
     "node": ">=20.0.0"
   },
+  "imports": {
+    "#api/*": "./src/api/*",
+    "#builders/*": "./src/builders/*",
+    "#data/*": "./src/data/*",
+    "#types/*": "./src/types/*",
+    "#utils/*": "./src/utils/*"
+  },
   "scripts": {
     "build": "node src/builders/index.js",
     "test": "node test/run-all.mjs",

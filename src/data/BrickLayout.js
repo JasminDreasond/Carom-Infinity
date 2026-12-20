@@ -1,11 +1,11 @@
-import { Brick, isBrick } from './Brick.js';
-import { BrickPlugIn } from './BrickPlugIn.js';
-import { Events } from './Events.js';
-import { evaluate, evaluateNumber } from './Expression.js';
-import { Lottery } from './Lottery.js';
-import { Random } from './Random.js';
-import { Scenery } from './Scenery.js';
-import { BOARD, Vector } from './Vector.js';
+import { Brick, isBrick } from '#data/Brick.js';
+import { BrickPlugIn } from '#data/BrickPlugIn.js';
+import { Events } from '#data/Events.js';
+import { evaluate, evaluateNumber } from '#data/Expression.js';
+import { Lottery } from '#data/Lottery.js';
+import { Random } from '#data/Random.js';
+import { Scenery } from '#data/Scenery.js';
+import { BOARD, Vector } from '#data/Vector.js';
 
 /**
  * One playable round — the editor's `CBrickLayout`.
@@ -306,8 +306,8 @@ export class BrickLayout {
    * Evaluates an expression against the round.
    *
    * @param {unknown} node Expression to evaluate.
-   * @param {import('./Brick.js').Brick} [brick] Brick that owns the expression.
-   * @returns {import('./Expression.js').ExpressionValue} The value.
+   * @param {import('#data/Brick.js').Brick} [brick] Brick that owns the expression.
+   * @returns {import('#data/Expression.js').ExpressionValue} The value.
    */
   evaluate(node, brick) {
     return evaluate(node, {
@@ -322,7 +322,7 @@ export class BrickLayout {
    * Evaluates an expression and coerces it to a number.
    *
    * @param {unknown} node Expression to evaluate.
-   * @param {import('./Brick.js').Brick} [brick] Brick that owns the expression.
+   * @param {import('#data/Brick.js').Brick} [brick] Brick that owns the expression.
    * @returns {number} The value.
    */
   evaluateNumber(node, brick) {
@@ -338,7 +338,7 @@ export class BrickLayout {
    * Resolves a `CScriptPosition*` node to a point.
    *
    * @param {unknown} node Position node.
-   * @param {import('./Expression.js').ExpressionContext} [context] World the
+   * @param {import('#data/Expression.js').ExpressionContext} [context] World the
    *   node is read from; defaults to the round itself.
    * @returns {Vector} The point, or the origin when the node is unknown.
    */

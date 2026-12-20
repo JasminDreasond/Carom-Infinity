@@ -112,6 +112,25 @@ docs/                       User-facing documentation.
 ## Conventions
 
 - ESM only (`"type": "module"`). Use `node:` prefixed built-ins.
+- **Import through the aliases, never through `../..`.** The `imports` field of
+  `package.json` maps one alias per folder under `src/`:
+
+  | Specifier    | Folder          |
+  | :----------- | :-------------- |
+  | `#api/`      | `src/api/`      |
+  | `#builders/` | `src/builders/` |
+  | `#data/`     | `src/data/`     |
+  | `#types/`    | `src/types/`    |
+  | `#utils/`    | `src/utils/`    |
+
+  So a file in `src/api/` writes `import { Ship } from '#data/Ship.js'`
+  instead of `'../data/Ship.js'`. The alias is the whole path below `src/`
+  (`#builders/utils/hash.js` is `src/builders/utils/hash.js`), the `.js`
+  extension is mandatory, and it works in `import`, `export … from` and in the
+  `import('…')` of a JSDoc type, because Node, `tsc` and Vite all read the same
+  field. There is no build step and no path mapping to keep in sync: a new
+  folder under `src/` gets an entry there and nowhere else.
+
 - Every exported function has a JSDoc block with `@param`/`@returns`; the code is
   type-checked with `checkJs`.
 - Errors are thrown with a `FunctionName: message` prefix.

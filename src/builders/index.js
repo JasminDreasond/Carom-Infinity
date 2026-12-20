@@ -15,33 +15,37 @@ import {
   logWarn,
   style,
   symbols,
-} from '../utils/logger.js';
-import { parseCli, USAGE, LEGAL_NOTICE } from './cli.js';
-import { resolveConfig, assertConfig } from './config.js';
-import { extractGameData } from './utils/extract.js';
-import { runMods } from './mods/commands/mods.js';
-import { runScc } from './scc/commands/scc.js';
-import { runStats } from './stats/commands/stats.js';
-import { runRicochet } from './ricochet/commands/ricochet.js';
-import { runCatalog } from './catalog/commands/catalog.js';
-import { buildSprites } from './json/sprites.js';
-import { buildBrickStyles } from './json/brick-styles.js';
-import { buildBackgrounds } from './json/backgrounds.js';
-import { buildPowerUps } from './json/powerups.js';
-import { buildShips } from './json/ships.js';
-import { buildQuestsAndLevels } from './json/levels.js';
-import { copyAudioAndFonts } from './json/audio.js';
-import { buildFonts } from './json/fonts.js';
-import { buildMovies } from './json/movies.js';
-import { buildMisc } from './json/misc.js';
-import { buildProfile } from './json/profile.js';
-import { buildScc } from './json/scc.js';
-import { createDocumentBuilders } from './json/documents.js';
-import { writeManifestIndex, writeManifestTree } from './utils/tree.js';
-import { checkTypes, groupDumpByType, typeCoverage } from './utils/typecheck.js';
-import { zipDirectory } from './zip/archive.js';
-import { reportValidation } from './utils/validate.js';
-import { assertDumpComplete, reportDumpVerification, verifyDump } from './utils/dump-guard.js';
+} from '#utils/logger.js';
+import { parseCli, USAGE, LEGAL_NOTICE } from '#builders/cli.js';
+import { resolveConfig, assertConfig } from '#builders/config.js';
+import { extractGameData } from '#builders/utils/extract.js';
+import { runMods } from '#builders/mods/commands/mods.js';
+import { runScc } from '#builders/scc/commands/scc.js';
+import { runStats } from '#builders/stats/commands/stats.js';
+import { runRicochet } from '#builders/ricochet/commands/ricochet.js';
+import { runCatalog } from '#builders/catalog/commands/catalog.js';
+import { buildSprites } from '#builders/json/sprites.js';
+import { buildBrickStyles } from '#builders/json/brick-styles.js';
+import { buildBackgrounds } from '#builders/json/backgrounds.js';
+import { buildPowerUps } from '#builders/json/powerups.js';
+import { buildShips } from '#builders/json/ships.js';
+import { buildQuestsAndLevels } from '#builders/json/levels.js';
+import { copyAudioAndFonts } from '#builders/json/audio.js';
+import { buildFonts } from '#builders/json/fonts.js';
+import { buildMovies } from '#builders/json/movies.js';
+import { buildMisc } from '#builders/json/misc.js';
+import { buildProfile } from '#builders/json/profile.js';
+import { buildScc } from '#builders/json/scc.js';
+import { createDocumentBuilders } from '#builders/json/documents.js';
+import { writeManifestIndex, writeManifestTree } from '#builders/utils/tree.js';
+import { checkTypes, groupDumpByType, typeCoverage } from '#builders/utils/typecheck.js';
+import { zipDirectory } from '#builders/zip/archive.js';
+import { reportValidation } from '#builders/utils/validate.js';
+import {
+  assertDumpComplete,
+  reportDumpVerification,
+  verifyDump,
+} from '#builders/utils/dump-guard.js';
 
 /**
  * One entry of the build pipeline.
@@ -50,8 +54,8 @@ import { assertDumpComplete, reportDumpVerification, verifyDump } from './utils/
  * @property {string} name Builder name.
  * @property {string[]} aliases Alternate builder names.
  * @property {string} dir Folder (under `data/`) that receives one JSON file per entry.
- * @property {(config: import('./config.js').BuildConfig) => Promise<unknown>} run
- * @property {import('./utils/tree.js').ManifestExtension | string} [extension]
+ * @property {(config: import('#builders/config.js').BuildConfig) => Promise<unknown>} run
+ * @property {import('#builders/utils/tree.js').ManifestExtension | string} [extension]
  *   Extension of the game file each entry was built from, so the JSON keeps it
  *   (`Alien.Background.json`). Omit it for indexes that mirror no single file.
  */
@@ -182,7 +186,7 @@ function selectBuilders(only) {
 /**
  * Runs the full build pipeline.
  *
- * @param {import('./cli.js').CliOptions} cli The parsed command line.
+ * @param {import('#builders/cli.js').CliOptions} cli The parsed command line.
  * @returns {Promise<void>} Resolves once the build is complete.
  */
 async function runBuild(cli) {
@@ -273,7 +277,7 @@ async function runBuild(cli) {
  * The check is the same one `mods check` runs, so a document is validated the
  * same way whether it came from the installation or from a community archive.
  *
- * @param {import('./config.js').BuildConfig} config The resolved build configuration.
+ * @param {import('#builders/config.js').BuildConfig} config The resolved build configuration.
  * @returns {void}
  * @throws {Error} When a document does not match its interface.
  */
@@ -348,7 +352,7 @@ function reportTypeCoverage(types) {
  * Packs the whole `dump/` folder into a single ZIP archive and removes the
  * scratch folders, so a production run leaves only the archive behind.
  *
- * @param {import('./config.js').BuildConfig} config The resolved build configuration.
+ * @param {import('#builders/config.js').BuildConfig} config The resolved build configuration.
  * @returns {Promise<void>} Resolves once the archive is written.
  */
 async function finalizeProduction(config) {

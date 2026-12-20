@@ -1,8 +1,8 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
-import { toPosixRelative, walkFiles } from '../utils/fs-utils.js';
-import { createZip } from './zip-writer.js';
+import { toPosixRelative, walkFiles } from '#builders/utils/fs-utils.js';
+import { createZip } from '#builders/zip/zip-writer.js';
 
 /**
  * Summary of a completed {@link zipDirectory} run.

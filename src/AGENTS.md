@@ -93,6 +93,9 @@ only layer that knows about files, archives and the save file.
 - **Dependencies point down, never up.** `builders → data → api` is the only
   allowed direction. A new import that goes the other way is a design bug, not
   a shortcut.
+- **Import through the aliases.** `#api/`, `#builders/`, `#data/`, `#types/`
+  and `#utils/` are the folders of this directory (`package.json#imports`), so
+  a file says `'#data/Ship.js'` and never `'../data/Ship.js'`.
 - **One source of truth per layer.** The builder is the only place that parses
   a binary; `src/data/` is the only place that knows what a document _means_;
   `src/api/` is the only place that touches the disk or the save file.

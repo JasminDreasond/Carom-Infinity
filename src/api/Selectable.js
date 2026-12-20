@@ -1,5 +1,5 @@
-import { BallCatalogue } from '../data/Ball.js';
-import { Ship } from '../data/Ship.js';
+import { BallCatalogue } from '#data/Ball.js';
+import { Ship } from '#data/Ship.js';
 
 /**
  * What the player has, and what is still locked.

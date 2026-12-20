@@ -1,10 +1,10 @@
-import { Achievement, AchievementHistory } from '../data/Achievement.js';
-import { Difficulty } from '../data/Difficulty.js';
-import { GameType, Progression, RoundStats, SuspendedGame } from '../data/Progression.js';
-import { Hud } from '../data/Hud.js';
-import { Mascot } from '../data/Mascot.js';
-import { MusicPicker } from '../data/Music.js';
-import { Ship } from '../data/Ship.js';
+import { Achievement, AchievementHistory } from '#data/Achievement.js';
+import { Difficulty } from '#data/Difficulty.js';
+import { GameType, Progression, RoundStats, SuspendedGame } from '#data/Progression.js';
+import { Hud } from '#data/Hud.js';
+import { Mascot } from '#data/Mascot.js';
+import { MusicPicker } from '#data/Music.js';
+import { Ship } from '#data/Ship.js';
 
 /**
  * The player profile: `Stats.dat`.

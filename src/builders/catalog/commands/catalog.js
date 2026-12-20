@@ -7,8 +7,8 @@ import {
   logCatalogSuccess,
   logCatalogTable,
   style,
-} from '../../../utils/logger.js';
-import { resolveCatalogUrl, resolveRoot } from '../../config.js';
+} from '#utils/logger.js';
+import { resolveCatalogUrl, resolveRoot } from '#builders/config.js';
 import {
   decodeCatalogText,
   encodeCatalogText,
@@ -19,39 +19,44 @@ import {
   getHeader,
   parseCatalog,
   serializeCatalog,
-} from '../../utils/catalog.js';
+} from '#builders/utils/catalog.js';
 import {
   downloadLevelSet,
   fetchCatalog,
   resolveDownloadUrl,
   submitLevelSet,
   syncRatings,
-} from '../client.js';
+} from '#builders/catalog/client.js';
 import {
   createSession,
   readSession,
   requireSession,
   sessionCatalog,
   writeSession,
-} from '../session.js';
-import { assertValidCatalog, describeSchema, formatIssues, validateCatalog } from '../schema.js';
+} from '#builders/catalog/session.js';
+import {
+  assertValidCatalog,
+  describeSchema,
+  formatIssues,
+  validateCatalog,
+} from '#builders/catalog/schema.js';
 
 /**
  * The parsed command line.
  *
- * @typedef {import('../../cli.js').CliOptions} CliOptions
+ * @typedef {import('#builders/cli.js').CliOptions} CliOptions
  */
 
 /**
  * Parsed catalog document.
  *
- * @typedef {import('../../utils/catalog.js').Catalog} Catalog
+ * @typedef {import('#builders/utils/catalog.js').Catalog} Catalog
  */
 
 /**
  * One catalog row.
  *
- * @typedef {import('../../utils/catalog.js').CatalogEntry} CatalogEntry
+ * @typedef {import('#builders/utils/catalog.js').CatalogEntry} CatalogEntry
  */
 
 /** Columns printed by `catalog list` when the terminal is narrow. */

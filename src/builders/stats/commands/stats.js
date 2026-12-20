@@ -1,13 +1,17 @@
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, resolve } from 'node:path';
 
-import { blogger, style, symbols } from '../../../utils/logger.js';
-import { decodeStats, encodeStats, isStats, jsonToStats, statsToJson } from '../../utils/stats.js';
+import { blogger, style, symbols } from '#utils/logger.js';
+import {
+  isStats,
+  jsonToStats,
+  statsToJson,
+} from '#builders/utils/stats.js';
 
 /**
  * The parsed command line.
  *
- * @typedef {import('../../cli.js').CliOptions} CliOptions
+ * @typedef {import('#builders/cli.js').CliOptions} CliOptions
  */
 
 /**

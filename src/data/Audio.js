@@ -82,7 +82,7 @@ export class AudioNode {
    * A node that cannot be resolved is silent, which is what the game does: a
    * missing sound must not stop the level.
    *
-   * @param {import('./Random.js').Random} random Generator, for the random nodes.
+   * @param {import('#data/Random.js').Random} random Generator, for the random nodes.
    * @returns {AudioClip | undefined} The clip, or `undefined` for silence.
    */
   resolve(random) {
@@ -137,7 +137,7 @@ export class AudioNode {
    * Resolves the first child, which is what every wrapper around a single
    * sound does.
    *
-   * @param {import('./Random.js').Random} random Generator.
+   * @param {import('#data/Random.js').Random} random Generator.
    * @returns {AudioClip | undefined} The clip.
    */
   resolveChild(random) {

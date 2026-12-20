@@ -2,9 +2,9 @@ import { readFile, mkdir, writeFile, stat } from 'node:fs/promises';
 import { openSync, readSync, closeSync, readdirSync } from 'node:fs';
 import { join, basename, extname, dirname } from 'node:path';
 
-import { listZipEntries, readZipEntry, restoreZipSignature } from '../zip/zip.js';
-import { createZip } from '../zip/zip-writer.js';
-import { fromEditable, isEditableName, toEditable } from './convert.js';
+import { listZipEntries, readZipEntry, restoreZipSignature } from '#builders/zip/zip.js';
+import { createZip } from '#builders/zip/zip-writer.js';
+import { fromEditable, isEditableName, toEditable } from '#builders/mods/convert.js';
 
 /**
  * Helpers for the `.red` mod format.
@@ -217,7 +217,7 @@ export async function packMod(sourceDir, targetFile, options = {}) {
   /**
    * Archive entries collected from the directory.
    *
-   * @type {import('../zip/zip-writer.js').ZipInput[]}
+   * @type {import('#builders/zip/zip-writer.js').ZipInput[]}
    */
   const inputs = [];
 

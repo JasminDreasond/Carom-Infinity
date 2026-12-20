@@ -20,7 +20,7 @@
  * One planet, with the progress the profile has.
  *
  * @typedef {object} StoryPlanet
- * @property {import('../data/Quest.js').Planet} planet The planet itself.
+ * @property {import('#data/Quest.js').Planet} planet The planet itself.
  * @property {number} index Position in the campaign, from zero.
  * @property {boolean} unlocked Whether the player may play it.
  * @property {boolean} completed Whether the player finished it.
@@ -33,7 +33,7 @@
  */
 export class Story {
   /**
-   * @param {import('../data/Quest.js').Quest} quest Campaign being read.
+   * @param {import('#data/Quest.js').Quest} quest Campaign being read.
    * @param {StoryPlanet[]} planets One entry per planet.
    */
   constructor(quest, planets) {
@@ -51,7 +51,7 @@ export class Story {
    * two planets at once more than once, and the first one is always open so a
    * fresh save has somewhere to go.
    *
-   * @param {import('../data/Quest.js').Quest} quest Campaign to read.
+   * @param {import('#data/Quest.js').Quest} quest Campaign to read.
    * @param {(roundSet: string) => { completed: boolean; rings: number; totalRings: number }} progress
    *   What the profile knows about one level pack.
    * @returns {Story} The campaign, with progress.

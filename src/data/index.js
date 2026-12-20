@@ -7,8 +7,8 @@
  *
  * ```js
  * import { readFileSync } from 'node:fs';
- * import { ricochetToJson } from '../builders/utils/ricochet.js';
- * import { LevelPack } from './data/index.js';
+ * import { ricochetToJson } from '#builders/utils/ricochet.js';
+ * import { LevelPack } from '#data/index.js';
  *
  * const pack = new LevelPack(ricochetToJson(readFileSync('Choices.RicochetI')));
  *
@@ -53,17 +53,17 @@
  * @module game
  */
 
-export { Achievement, AchievementHistory } from './Achievement.js';
-export { AudioNode } from './Audio.js';
-export { Background, LAYERS } from './Background.js';
-export { Ball, BALL_PREFIX, BallCatalogue } from './Ball.js';
-export { Brick, isBrick } from './Brick.js';
-export { BrickStyle } from './BrickStyle.js';
-export { BrickLayout } from './BrickLayout.js';
-export { BrickPlugIn } from './BrickPlugIn.js';
-export { Catalog, Rating } from './Catalog.js';
-export { LevelBuilder, ScrapBook, Selection } from './Editor.js';
-export { Events, GAME_EVENTS } from './Events.js';
+export { Achievement, AchievementHistory } from '#data/Achievement.js';
+export { AudioNode } from '#data/Audio.js';
+export { Background, LAYERS } from '#data/Background.js';
+export { Ball, BALL_PREFIX, BallCatalogue } from '#data/Ball.js';
+export { Brick, isBrick } from '#data/Brick.js';
+export { BrickStyle } from '#data/BrickStyle.js';
+export { BrickLayout } from '#data/BrickLayout.js';
+export { BrickPlugIn } from '#data/BrickPlugIn.js';
+export { Catalog, Rating } from '#data/Catalog.js';
+export { LevelBuilder, ScrapBook, Selection } from '#data/Editor.js';
+export { Events, GAME_EVENTS } from '#data/Events.js';
 export {
   evaluate,
   evaluateBoolean,
@@ -72,21 +72,21 @@ export {
   isExpression,
   resolveTarget,
   targetPosition,
-} from './Expression.js';
-export { FILTER, Frame, Palette, SkinBorder, TRANSFORM } from './Frame.js';
-export { FrameSelector } from './FrameSelector.js';
-export { Hud, Overlay, overlayKind } from './Hud.js';
-export { LevelPack } from './LevelPack.js';
-export { Lottery } from './Lottery.js';
-export { Mascot, MascotClip, Tutorial, TutorialHistory } from './Mascot.js';
-export { MusicMixer, MusicMixerData, MusicPicker } from './Music.js';
-export { ParticleGenerator, ParticleSystem } from './Particle.js';
-export { PowerUp, PowerUpCatalogue } from './PowerUp.js';
-export { Projectile, projectileAngle } from './Projectile.js';
-export { GameType, Progression, RoundStats, SuspendedGame } from './Progression.js';
-export { Planet, Quest } from './Quest.js';
-export { Random } from './Random.js';
-export { Scenery } from './Scenery.js';
-export { Ship, ShipAccessory } from './Ship.js';
-export { faceAngle, legDuration, orbitAngle, scaleOf } from './Strategy.js';
-export { BOARD, BOARD_SIZE, Vector } from './Vector.js';
+} from '#data/Expression.js';
+export { FILTER, Frame, Palette, SkinBorder, TRANSFORM } from '#data/Frame.js';
+export { FrameSelector } from '#data/FrameSelector.js';
+export { Hud, Overlay, overlayKind } from '#data/Hud.js';
+export { LevelPack } from '#data/LevelPack.js';
+export { Lottery } from '#data/Lottery.js';
+export { Mascot, MascotClip, Tutorial, TutorialHistory } from '#data/Mascot.js';
+export { MusicMixer, MusicMixerData, MusicPicker } from '#data/Music.js';
+export { ParticleGenerator, ParticleSystem } from '#data/Particle.js';
+export { PowerUp, PowerUpCatalogue } from '#data/PowerUp.js';
+export { Projectile, projectileAngle } from '#data/Projectile.js';
+export { GameType, Progression, RoundStats, SuspendedGame } from '#data/Progression.js';
+export { Planet, Quest } from '#data/Quest.js';
+export { Random } from '#data/Random.js';
+export { Scenery } from '#data/Scenery.js';
+export { Ship, ShipAccessory } from '#data/Ship.js';
+export { faceAngle, legDuration, orbitAngle, scaleOf } from '#data/Strategy.js';
+export { BOARD, BOARD_SIZE, Vector } from '#data/Vector.js';

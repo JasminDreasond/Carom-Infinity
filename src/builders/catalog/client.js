@@ -24,7 +24,7 @@
 
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { GAME_USER_AGENT } from '../../utils/version.mjs';
+import { GAME_USER_AGENT } from '#utils/version.mjs';
 
 /** Default timeout of a single request, in milliseconds. */
 export const DEFAULT_TIMEOUT = 30_000;

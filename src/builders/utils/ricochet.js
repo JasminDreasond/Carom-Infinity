@@ -2,9 +2,9 @@ import {
   decodeReflexiveContainer,
   encodeReflexiveContainer,
   isReflexiveContainer,
-} from './reflexive-container.js';
-import { decodeDocument, encodeDocument } from './document.js';
-import { levelKindOf } from './schema.js';
+} from '#builders/utils/reflexive-container.js';
+import { decodeDocument, encodeDocument } from '#builders/utils/document.js';
+import { levelKindOf } from '#builders/utils/schema.js';
 
 /**
  * Codec for the `*.RicochetI` / `*.Ricochet` / `*.RicochetLW` level files.
@@ -104,7 +104,7 @@ export function encodeRicochet(text, options = {}) {
  * @param {{ coerce?: boolean }} [options] Set `coerce: false` to keep every leaf
  *   as the original string (lossless round-trip, used by the `ricochet` CLI).
  * @returns {Record<string, any>} Parsed Reflexive tree.
- * @throws {import('./schema.js').SchemaError} When the file is not a valid level.
+ * @throws {import('#builders/utils/schema.js').SchemaError} When the file is not a valid level.
  */
 export function ricochetToJson(buffer, label = 'level', options = {}) {
   const { text } = decodeRicochet(buffer, label);
@@ -122,7 +122,7 @@ export function ricochetToJson(buffer, label = 'level', options = {}) {
  * @param {{ compress?: boolean, version?: number }} [options] Encoding options.
  * @returns {Buffer} The encoded level file.
  * @throws {TypeError} When `json` is not a plain object.
- * @throws {import('./schema.js').SchemaError} When `json` is not a valid level.
+ * @throws {import('#builders/utils/schema.js').SchemaError} When `json` is not a valid level.
  */
 export function jsonToRicochet(json, options = {}) {
   if (json === null || typeof json !== 'object' || Array.isArray(json)) {

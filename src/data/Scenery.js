@@ -1,5 +1,5 @@
-import { FrameSelector } from './FrameSelector.js';
-import { Vector } from './Vector.js';
+import { FrameSelector } from '#data/FrameSelector.js';
+import { Vector } from '#data/Vector.js';
 
 /**
  * What a round draws behind the bricks.

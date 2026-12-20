@@ -1,14 +1,14 @@
 import { stat, readFile, mkdir, writeFile } from 'node:fs/promises';
 import { extname, resolve, basename, dirname } from 'node:path';
 
-import { blogger, style, symbols } from '../../../utils/logger.js';
-import { walkFiles } from '../../utils/fs-utils.js';
-import { isScc, parseScc } from '../../utils/scc.js';
+import { blogger, style, symbols } from '#utils/logger.js';
+import { walkFiles } from '#builders/utils/fs-utils.js';
+import { isScc, parseScc } from '#builders/utils/scc.js';
 
 /**
  * The parsed command line.
  *
- * @typedef {import('../../cli.js').CliOptions} CliOptions
+ * @typedef {import('#builders/cli.js').CliOptions} CliOptions
  */
 
 /**

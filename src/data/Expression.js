@@ -1,4 +1,4 @@
-import { Vector } from './Vector.js';
+import { Vector } from '#data/Vector.js';
 
 /**
  * The expression language of the level editor.
@@ -23,10 +23,10 @@ import { Vector } from './Vector.js';
  * The world an expression is evaluated against.
  *
  * @typedef {object} ExpressionContext
- * @property {import('./BrickLayout.js').BrickLayout} level Round the expression belongs to.
- * @property {import('./Brick.js').Brick} [brick] Brick that owns the expression.
+ * @property {import('#data/BrickLayout.js').BrickLayout} level Round the expression belongs to.
+ * @property {import('#data/Brick.js').Brick} [brick] Brick that owns the expression.
  * @property {Map<string, number>} [variables] Local variables of `brick`.
- * @property {(name: string) => import('./Brick.js').Brick | undefined} [resolve]
+ * @property {(name: string) => import('#data/Brick.js').Brick | undefined} [resolve]
  *   Looks a brick up by name, for the `CScriptReferenceToTarget` nodes.
  */
 
@@ -102,7 +102,7 @@ export function evaluateBoolean(node, context) {
  *
  * @param {unknown} reference Reference node.
  * @param {ExpressionContext} context World the expression is read from.
- * @returns {import('./Brick.js').Brick | undefined} The brick, when it exists.
+ * @returns {import('#data/Brick.js').Brick | undefined} The brick, when it exists.
  */
 export function resolveTarget(reference, context) {
   if (!isExpression(reference)) return undefined;

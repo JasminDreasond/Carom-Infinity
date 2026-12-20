@@ -1,5 +1,5 @@
-import { MusicMixerData } from './Music.js';
-import { Random } from './Random.js';
+import { MusicMixerData } from '#data/Music.js';
+import { Random } from '#data/Random.js';
 
 /**
  * What moves behind the bricks.

@@ -4,8 +4,8 @@ import {
   decodeReflexiveContainer,
   encodeReflexiveContainer,
   isReflexiveContainer,
-} from './reflexive-container.js';
-import { decodeDocument, encodeDocument } from './document.js';
+} from '#builders/utils/reflexive-container.js';
+import { decodeDocument, encodeDocument } from '#builders/utils/document.js';
 
 /**
  * Codec for the `Stats.dat` player profile.
@@ -17,7 +17,7 @@ import { decodeDocument, encodeDocument } from './document.js';
  * Both directions are validated against the `stats` kind of
  * `src/types/schema.js` through {@link decodeDocument} / {@link encodeDocument}.
  *
- * @typedef {import('./reflexive-container.js').ReflexiveContainer} StatsFile
+ * @typedef {import('#builders/utils/reflexive-container.js').ReflexiveContainer} StatsFile
  */
 
 /**
@@ -63,7 +63,7 @@ export function encodeStats(text, options = {}) {
  * @param {{ coerce?: boolean }} [options] Set `coerce: false` to keep every leaf
  *   as the original string (lossless round-trip, used by the `stats` CLI).
  * @returns {Record<string, any>} Parsed Reflexive tree.
- * @throws {import('./schema.js').SchemaError} When the file is not a valid profile.
+ * @throws {import('#builders/utils/schema.js').SchemaError} When the file is not a valid profile.
  */
 export function statsToJson(buffer, options = {}) {
   const { text } = decodeStats(buffer);
@@ -81,7 +81,7 @@ export function statsToJson(buffer, options = {}) {
  * @param {{ version?: number }} [options] Container options (version override).
  * @returns {Buffer} The encoded `Stats.dat` buffer.
  * @throws {TypeError} When `json` is not a plain object.
- * @throws {import('./schema.js').SchemaError} When `json` is not a valid profile.
+ * @throws {import('#builders/utils/schema.js').SchemaError} When `json` is not a valid profile.
  */
 export function jsonToStats(json, options = {}) {
   if (json === null || typeof json !== 'object' || Array.isArray(json)) {

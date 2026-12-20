@@ -1,13 +1,13 @@
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, resolve } from 'node:path';
 
-import { blogger, style, symbols } from '../../../utils/logger.js';
-import { jsonToRicochet, ricochetToJson } from '../../utils/ricochet.js';
+import { blogger, style, symbols } from '#utils/logger.js';
+import { jsonToRicochet, ricochetToJson } from '#builders/utils/ricochet.js';
 
 /**
  * The parsed command line.
  *
- * @typedef {import('../../cli.js').CliOptions} CliOptions
+ * @typedef {import('#builders/cli.js').CliOptions} CliOptions
  */
 
 /**

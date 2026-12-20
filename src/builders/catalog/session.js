@@ -22,8 +22,8 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { getHeader, parseCatalog, serializeCatalog } from '../utils/catalog.js';
-import { assertValidCatalog } from './schema.js';
+import { getHeader, parseCatalog, serializeCatalog } from '#builders/utils/catalog.js';
+import { assertValidCatalog } from '#builders/catalog/schema.js';
 
 /** Header fields the CLI caches and reuses. */
 export const CACHED_FIELDS = Object.freeze([
@@ -136,7 +136,7 @@ export async function requireSession(root, catalogUrl, options = {}) {
 /**
  * Builds a session out of a parsed catalog.
  *
- * @param {import('../utils/catalog.js').Catalog} catalog Parsed catalog.
+ * @param {import('#builders/utils/catalog.js').Catalog} catalog Parsed catalog.
  * @param {{ catalogUrl: string; document: string; etag?: string; lastModified?: string }} meta Session metadata.
  * @returns {CatalogSession} The new session.
  */
@@ -191,7 +191,7 @@ export async function writeSession(root, session) {
  * Rebuilds the parsed catalog of a cached session.
  *
  * @param {CatalogSession} session Cached session.
- * @returns {import('../utils/catalog.js').Catalog} Parsed catalog.
+ * @returns {import('#builders/utils/catalog.js').Catalog} Parsed catalog.
  */
 export function sessionCatalog(session) {
   return parseCatalog(session.document);
@@ -201,7 +201,7 @@ export function sessionCatalog(session) {
  * Re-serializes the cached document, so callers never mutate the cache by
  * accident.
  *
- * @param {import('../utils/catalog.js').Catalog} catalog Catalog to serialise.
+ * @param {import('#builders/utils/catalog.js').Catalog} catalog Catalog to serialise.
  * @returns {string} The serialised catalog document.
  */
 export function sessionDocument(catalog) {

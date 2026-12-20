@@ -2,13 +2,13 @@ import { mkdir, writeFile, readFile, rm, readdir, copyFile } from 'node:fs/promi
 import { existsSync, readdirSync } from 'node:fs';
 import { join, dirname, basename, resolve, relative } from 'node:path';
 
-import { blogger } from '../../utils/logger.js';
-import { listZipEntries, readZipEntry, restoreZipSignature } from '../zip/zip.js';
+import { blogger } from '#utils/logger.js';
+import { listZipEntries, readZipEntry, restoreZipSignature } from '#builders/zip/zip.js';
 
 /**
  * The resolved build configuration shared by every builder.
  *
- * @typedef {import('../config.js').BuildConfig} BuildConfig
+ * @typedef {import('#builders/config.js').BuildConfig} BuildConfig
  */
 
 /**

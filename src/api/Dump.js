@@ -1,10 +1,10 @@
-import { joinPath, openSource } from './source.js';
+import { joinPath, openSource } from '#api/source.js';
 
 /**
  * The whole game, loaded from a `dump/` folder or an `r-dump.dat` archive.
  *
  * ```js
- * import { Dump } from './src/api/index.js';
+ * import { Dump } from '#api/index.js';
  *
  * const dump = await Dump.open('r-dump.dat');
  *
@@ -76,7 +76,7 @@ export const MANIFESTS = Object.freeze({
  */
 export class Dump {
   /**
-   * @param {import('./source.js').Source} source Backing store.
+   * @param {import('#api/source.js').Source} source Backing store.
    */
   constructor(source) {
     /** Backing store. */

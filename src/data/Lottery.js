@@ -18,7 +18,7 @@
 export class Lottery {
   /**
    * @param {Map<string, string[]>} [groups] Power-up names, keyed by group.
-   * @param {import('./PowerUp.js').PowerUpCatalogue} [catalogue] Catalogue to
+   * @param {import('#data/PowerUp.js').PowerUpCatalogue} [catalogue] Catalogue to
    *   fall back to when a group is empty.
    */
   constructor(groups = new Map(), catalogue) {
@@ -31,7 +31,7 @@ export class Lottery {
   /**
    * Reads the tables a round declares.
    *
-   * @param {import('./BrickLayout.js').BrickLayout} layout Round to read.
+   * @param {import('#data/BrickLayout.js').BrickLayout} layout Round to read.
    * @returns {Lottery} The tables, empty when the round declares none.
    */
   static fromLayout(layout) {
@@ -86,7 +86,7 @@ export class Lottery {
    * silently swallowing the prize.
    *
    * @param {string} group Group to draw from.
-   * @param {import('./Random.js').Random} random Generator to draw from.
+   * @param {import('#data/Random.js').Random} random Generator to draw from.
    * @returns {string | undefined} The power-up, or `undefined` when there is
    *   nothing to drop.
    */

@@ -1,4 +1,4 @@
-import { FrameSelector } from './FrameSelector.js';
+import { FrameSelector } from '#data/FrameSelector.js';
 
 /**
  * The mascot, and the tutorial pages it points at.

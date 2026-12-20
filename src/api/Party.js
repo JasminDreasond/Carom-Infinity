@@ -24,7 +24,7 @@ export class Party {
   /**
    * @param {object} [options] Party options.
    * @param {number} [options.players] How many are playing, `1` to `3`.
-   * @param {import('../data/Progression.js').GameType} [options.gameType] Mode being played.
+   * @param {import('#data/Progression.js').GameType} [options.gameType] Mode being played.
    * @param {number} [options.lives] Lives each player starts with.
    */
   constructor(options = {}) {

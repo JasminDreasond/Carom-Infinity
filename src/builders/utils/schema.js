@@ -14,7 +14,7 @@
  * the project goes through {@link assertDocument}:
  *
  * ```js
- * import { assertDocument } from './schema.js';
+ * import { assertDocument } from '#builders/utils/schema.js';
  *
  * assertDocument('levelPack', tree, { label: 'Choices.RicochetI' });
  * ```

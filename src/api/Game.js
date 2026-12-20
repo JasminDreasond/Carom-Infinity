@@ -1,33 +1,32 @@
-import { Dump } from './Dump.js';
-import { Achievement } from '../data/Achievement.js';
-import { Background } from '../data/Background.js';
-import { BrickStyle } from '../data/BrickStyle.js';
-import { Catalog } from '../data/Catalog.js';
-import { GameType } from '../data/Progression.js';
-import { Hud } from '../data/Hud.js';
-import { LevelPack } from '../data/LevelPack.js';
-import { Mascot } from '../data/Mascot.js';
-import { PowerUpCatalogue } from '../data/PowerUp.js';
-import { Quest } from '../data/Quest.js';
-import { Ship } from '../data/Ship.js';
-import { BallCatalogue } from '../data/Ball.js';
-import { Difficulty } from '../data/Difficulty.js';
-import { LevelBuilder } from '../data/Editor.js';
-import { Party } from './Party.js';
-import { Profile } from './Profile.js';
-import { Statistics } from './Statistics.js';
-import { Story } from './Story.js';
-import { Selectables } from './Selectable.js';
-import { countRings } from './Rings.js';
-import { Rings } from './Rings.js';
-import { Settings } from './Settings.js';
-import { TrophyRoom } from './TrophyRoom.js';
-import { Simulation } from './Simulation.js';
+import { Dump } from '#api/Dump.js';
+import { Achievement } from '#data/Achievement.js';
+import { Background } from '#data/Background.js';
+import { BrickStyle } from '#data/BrickStyle.js';
+import { GameType } from '#data/Progression.js';
+import { Hud } from '#data/Hud.js';
+import { LevelPack } from '#data/LevelPack.js';
+import { Mascot } from '#data/Mascot.js';
+import { PowerUpCatalogue } from '#data/PowerUp.js';
+import { Quest } from '#data/Quest.js';
+import { Ship } from '#data/Ship.js';
+import { BallCatalogue } from '#data/Ball.js';
+import { Difficulty } from '#data/Difficulty.js';
+import { LevelBuilder } from '#data/Editor.js';
+import { Party } from '#api/Party.js';
+import { Profile } from '#api/Profile.js';
+import { Statistics } from '#api/Statistics.js';
+import { Story } from '#api/Story.js';
+import { Selectables } from '#api/Selectable.js';
+import { countRings } from '#api/Rings.js';
+import { Rings } from '#api/Rings.js';
+import { Settings } from '#api/Settings.js';
+import { TrophyRoom } from '#api/TrophyRoom.js';
+import { Simulation } from '#api/Simulation.js';
 
 /**
  * Name of a manifest.
  *
- * @typedef {import('./Dump.js').ManifestName} ManifestName
+ * @typedef {import('#api/Dump.js').ManifestName} ManifestName
  */
 
 /**
@@ -202,7 +201,7 @@ export class Game {
   /**
    * The level pack a planet plays.
    *
-   * @param {import('../data/Quest.js').Planet} planet Planet to resolve.
+   * @param {import('#data/Quest.js').Planet} planet Planet to resolve.
    * @returns {Promise<LevelPack>} The pack.
    */
   async packOf(planet) {
@@ -457,8 +456,8 @@ export class Game {
    * The editor is a document, not a loader: it wraps a round and records what
    * it changes so the change can be undone.
    *
-   * @param {import('../data/BrickLayout.js').BrickLayout} round Round to edit.
-   * @returns {import('../data/Editor.js').LevelBuilder} The editor.
+   * @param {import('#data/BrickLayout.js').BrickLayout} round Round to edit.
+   * @returns {import('#data/Editor.js').LevelBuilder} The editor.
    */
   editor(round) {
     return new LevelBuilder(round);
@@ -707,7 +706,7 @@ export class Game {
   /**
    * Starts a round.
    *
-   * @param {import('../data/BrickLayout.js').BrickLayout} round Round to play.
+   * @param {import('#data/BrickLayout.js').BrickLayout} round Round to play.
    * @param {{ seed?: string | number, lives?: number }} [options] Simulation options.
    * @returns {Simulation} The running round.
    */

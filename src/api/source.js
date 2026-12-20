@@ -1,7 +1,7 @@
 import { open, readdir, readFile, stat } from 'node:fs/promises';
 import { join, posix } from 'node:path';
 
-import { listZipEntries, readZipEntry } from '../builders/zip/zip.js';
+import { listZipEntries, readZipEntry } from '#builders/zip/zip.js';
 
 /**
  * Where the dump lives.

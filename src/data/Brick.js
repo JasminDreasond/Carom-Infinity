@@ -1,5 +1,5 @@
-import { BrickPlugIn } from './BrickPlugIn.js';
-import { Vector } from './Vector.js';
+import { BrickPlugIn } from '#data/BrickPlugIn.js';
+import { Vector } from '#data/Vector.js';
 
 /**
  * Reports whether a raw node is a brick.
@@ -37,7 +37,7 @@ export function isBrick(value) {
 export class Brick {
   /**
    * @param {Record<string, any>} raw Parsed node, as it appears in the file.
-   * @param {import('./BrickLayout.js').BrickLayout} [layout] Round the brick belongs to.
+   * @param {import('#data/BrickLayout.js').BrickLayout} [layout] Round the brick belongs to.
    */
   constructor(raw, layout) {
     /** Parsed node. Mutate it to change the level. */

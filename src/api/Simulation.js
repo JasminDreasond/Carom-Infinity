@@ -1,7 +1,7 @@
-import { Difficulty } from '../data/Difficulty.js';
-import { Events, GAME_EVENTS } from '../data/Events.js';
-import { Random } from '../data/Random.js';
-import { BOARD, Vector } from '../data/Vector.js';
+import { Difficulty } from '#data/Difficulty.js';
+import { Events, GAME_EVENTS } from '#data/Events.js';
+import { Random } from '#data/Random.js';
+import { BOARD, Vector } from '#data/Vector.js';
 
 /**
  * A headless round.
@@ -58,7 +58,7 @@ export const PLAYFIELD = Object.freeze({
  * What the simulation knows about a brick while it is in play.
  *
  * @typedef {object} LiveBrick
- * @property {import('../data/Brick.js').Brick} brick Brick this was built from.
+ * @property {import('#data/Brick.js').Brick} brick Brick this was built from.
  * @property {number} x Left edge.
  * @property {number} y Top edge.
  * @property {number} width Width.
@@ -71,7 +71,7 @@ export const PLAYFIELD = Object.freeze({
  */
 export class Simulation {
   /**
-   * @param {import('../data/BrickLayout.js').BrickLayout} layout Round to play.
+   * @param {import('#data/BrickLayout.js').BrickLayout} layout Round to play.
    * @param {{ seed?: string | number, lives?: number; difficulty?: Difficulty | string | number }} [options]
    *   Simulation options. `difficulty` defaults to the one the game starts on.
    */
@@ -112,7 +112,7 @@ export class Simulation {
   /**
    * Starts a round.
    *
-   * @param {import('../data/BrickLayout.js').BrickLayout} layout Round to play.
+   * @param {import('#data/BrickLayout.js').BrickLayout} layout Round to play.
    * @param {{ seed?: string | number, lives?: number }} [options] Simulation options.
    * @returns {Simulation} The running round.
    */
@@ -366,7 +366,7 @@ function toDifficulty(value) {
  * A brick the brick layer does not place is spawned by a script, so it is not
  * on the board when the round starts and must not be hittable.
  *
- * @param {import('../data/BrickLayout.js').BrickLayout} layout Round to read.
+ * @param {import('#data/BrickLayout.js').BrickLayout} layout Round to read.
  * @returns {LiveBrick[]} The bricks that start on the board.
  */
 function buildBricks(layout) {

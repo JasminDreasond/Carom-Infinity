@@ -7,7 +7,7 @@
  *
  * 1. {@link API_VALIDATORS} exercises every export of `src/api/`, member by
  *    member, against a real `Game` built from `dump/`.
- * 2. {@link checkDataConnection} reads the `../data/` imports of `src/api/`
+ * 2. {@link checkDataConnection} reads the `#data/` imports of `src/api/`
  *    and asserts that every export of `src/data/` is either consumed, reached
  *    through an API return value, or explicitly documented as out of scope.
  *
@@ -117,7 +117,11 @@ export function dataExports() {
 }
 
 /**
- * The `../data/` imports of `src/api/`, keyed by the imported name.
+ * The `#data/` imports of `src/api/`, keyed by the imported name.
+ *
+ * The specifier is matched in both the aliased form (`package.json#imports`)
+ * and the relative one, so the check keeps working for a file that has not
+ * been migrated yet.
  *
  * @returns {Map<string, string[]>} Import name to the API files that import it.
  */
@@ -129,7 +133,9 @@ export function dataImports() {
 
     const source = read(API_DIR, file);
 
-    for (const match of source.matchAll(/import\s*\{([^}]+)\}\s*from\s*'\.\.\/data\/[^']+';/g)) {
+    for (const match of source.matchAll(
+      /import\s*\{([^}]+)\}\s*from\s*'(?:#data|\.\.\/data)\/[^']+';/g,
+    )) {
       for (const part of match[1].split(',')) {
         const name = part
           .trim()

@@ -1,4 +1,4 @@
-import { evaluate, evaluateNumber } from './Expression.js';
+import { evaluate, evaluateNumber } from '#data/Expression.js';
 
 /**
  * The behaviour tree of a brick.
@@ -19,7 +19,7 @@ import { evaluate, evaluateNumber } from './Expression.js';
 export class BrickPlugIn {
   /**
    * @param {Record<string, any>} raw Parsed node.
-   * @param {import('./Brick.js').Brick} [brick] Brick the node belongs to.
+   * @param {import('#data/Brick.js').Brick} [brick] Brick the node belongs to.
    */
   constructor(raw, brick) {
     /** Parsed node. */
@@ -130,7 +130,7 @@ export class BrickPlugIn {
   /**
    * The world the expressions of this node are evaluated against.
    *
-   * @returns {import('./Expression.js').ExpressionContext} The context.
+   * @returns {import('#data/Expression.js').ExpressionContext} The context.
    */
   context() {
     return {

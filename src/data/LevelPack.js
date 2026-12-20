@@ -1,4 +1,4 @@
-import { BrickLayout } from './BrickLayout.js';
+import { BrickLayout } from '#data/BrickLayout.js';
 
 /**
  * A level pack — the editor's `CRoundSetUserMade`.

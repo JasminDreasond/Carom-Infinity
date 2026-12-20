@@ -4,9 +4,9 @@ import {
   isReflexiveContainer,
   inflateReflexiveSegment,
   readReflexiveContainer,
-} from '../utils/reflexive-container.js';
-import { encodeDocument, tryDecodeDocument } from '../utils/document.js';
-import { encodeRicochet } from '../utils/ricochet.js';
+} from '#builders/utils/reflexive-container.js';
+import { encodeDocument, tryDecodeDocument } from '#builders/utils/document.js';
+import { encodeRicochet } from '#builders/utils/ricochet.js';
 
 /**
  * Editable conversion layer for `.red` mods.

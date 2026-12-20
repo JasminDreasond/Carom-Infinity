@@ -1,4 +1,4 @@
-import { Projectile } from './Projectile.js';
+import { Projectile } from '#data/Projectile.js';
 
 /**
  * The player ship and the accessories it can carry.

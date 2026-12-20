@@ -1,4 +1,4 @@
-import { Random } from './Random.js';
+import { Random } from '#data/Random.js';
 
 /**
  * The power-ups, read from the dump.

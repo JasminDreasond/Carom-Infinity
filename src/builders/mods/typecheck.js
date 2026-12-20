@@ -2,8 +2,8 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { coerceTree } from '../utils/coerce.js';
-import { checkTypes, walkJson } from '../utils/typecheck.js';
+import { coerceTree } from '#builders/utils/coerce.js';
+import { checkTypes, walkJson } from '#builders/utils/typecheck.js';
 
 /**
  * Type-checks the JSON produced from `.red` mods against the ambient interfaces
@@ -117,7 +117,7 @@ export function groupByType(root) {
  * @param {{ outDir?: string; typesDir: string; cwd: string }} options
  *   Forwarded to {@link checkTypes}. The generated modules always go to the
  *   temporary tree this function creates, never to `options.outDir`.
- * @returns {import('../utils/typecheck.js').TypeCheckResult} Outcome of `tsc`.
+ * @returns {import('#builders/utils/typecheck.js').TypeCheckResult} Outcome of `tsc`.
  */
 export function validateModDirectory(root, options) {
   const workDir = mkdtempSync(join(tmpdir(), 'carom-mod-types-'));
@@ -141,7 +141,7 @@ export function validateModDirectory(root, options) {
  * @param {{ outDir?: string; typesDir: string; cwd: string }} options
  *   `outDir` receives the generated modules (a temp folder when omitted),
  *   `typesDir` is the `src/types` folder and `cwd` is where `tsc` runs.
- * @returns {import('../utils/typecheck.js').TypeCheckResult} Outcome of `tsc`.
+ * @returns {import('#builders/utils/typecheck.js').TypeCheckResult} Outcome of `tsc`.
  */
 export function checkModTypes(root, options) {
   const groups = [...groupByType(root)].map(([type, files]) => ({

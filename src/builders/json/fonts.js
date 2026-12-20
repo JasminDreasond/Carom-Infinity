@@ -1,14 +1,14 @@
 import { copyFile, mkdir } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 
-import { blogger } from '../../utils/logger.js';
-import { stripExtension, walkFiles } from '../utils/fs-utils.js';
-import { buildDocuments } from './documents.js';
+import { blogger } from '#utils/logger.js';
+import { stripExtension, walkFiles } from '#builders/utils/fs-utils.js';
+import { buildDocuments } from '#builders/json/documents.js';
 
 /**
  * The resolved build configuration shared by every builder.
  *
- * @typedef {import('../config.js').BuildConfig} BuildConfig
+ * @typedef {import('#builders/config.js').BuildConfig} BuildConfig
  */
 
 /**

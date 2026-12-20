@@ -2,16 +2,21 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { join, extname, dirname } from 'node:path';
 import sharp from 'sharp';
 
-import { blogger } from '../../utils/logger.js';
-import { fileExists, stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js';
-import { decodeDocument } from '../utils/document.js';
-import { decodeRicochet } from '../utils/ricochet.js';
-import { decodeImageStream } from '../image/image-stream.js';
+import { blogger } from '#utils/logger.js';
+import {
+  fileExists,
+  stripExtension,
+  toPosixRelative,
+  walkFiles,
+} from '#builders/utils/fs-utils.js';
+import { decodeDocument } from '#builders/utils/document.js';
+import { decodeRicochet } from '#builders/utils/ricochet.js';
+import { decodeImageStream } from '#builders/image/image-stream.js';
 
 /**
  * The resolved build configuration shared by every builder.
  *
- * @typedef {import('../config.js').BuildConfig} BuildConfig
+ * @typedef {import('#builders/config.js').BuildConfig} BuildConfig
  */
 
 /**

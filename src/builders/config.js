@@ -154,7 +154,7 @@ export function resolveCatalogUrl(root, override) {
 /**
  * Resolves the whole build configuration.
  *
- * @param {import('./cli.js').CliOptions} cli Parsed command line options.
+ * @param {import('#builders/cli.js').CliOptions} cli Parsed command line options.
  * @returns {BuildConfig} Configuration used by the whole build.
  */
 export function resolveConfig(cli) {

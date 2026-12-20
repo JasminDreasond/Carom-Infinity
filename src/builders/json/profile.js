@@ -1,14 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { blogger } from '../../utils/logger.js';
-import { fileExists } from '../utils/fs-utils.js';
-import { statsToJson } from '../utils/stats.js';
+import { blogger } from '#utils/logger.js';
+import { fileExists } from '#builders/utils/fs-utils.js';
+import { statsToJson } from '#builders/utils/stats.js';
 
 /**
  * The resolved build configuration shared by every builder.
  *
- * @typedef {import('../config.js').BuildConfig} BuildConfig
+ * @typedef {import('#builders/config.js').BuildConfig} BuildConfig
  */
 
 /**

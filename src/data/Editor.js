@@ -19,7 +19,7 @@
  * @module game/Editor
  */
 
-import { Vector } from './Vector.js';
+import { Vector } from '#data/Vector.js';
 
 /**
  * One undoable change.
@@ -38,7 +38,7 @@ import { Vector } from './Vector.js';
  */
 export class Selection {
   /**
-   * @param {import('./Brick.js').Brick[]} [bricks] Bricks to start with.
+   * @param {import('#data/Brick.js').Brick[]} [bricks] Bricks to start with.
    */
   constructor(bricks = []) {
     /** Selected bricks. */
@@ -95,7 +95,7 @@ export class Selection {
   /**
    * Adds a brick to the selection.
    *
-   * @param {import('./Brick.js').Brick} brick Brick to add.
+   * @param {import('#data/Brick.js').Brick} brick Brick to add.
    * @returns {this} The selection, for chaining.
    */
   add(brick) {
@@ -107,7 +107,7 @@ export class Selection {
   /**
    * Removes a brick from the selection.
    *
-   * @param {import('./Brick.js').Brick} brick Brick to remove.
+   * @param {import('#data/Brick.js').Brick} brick Brick to remove.
    * @returns {boolean} `true` when it was selected.
    */
   remove(brick) {
@@ -136,7 +136,7 @@ export class Selection {
  */
 export class LevelBuilder {
   /**
-   * @param {import('./BrickLayout.js').BrickLayout} round Round to edit.
+   * @param {import('#data/BrickLayout.js').BrickLayout} round Round to edit.
    */
   constructor(round) {
     /** Round being edited. */
@@ -234,7 +234,7 @@ export class LevelBuilder {
   /**
    * Selects bricks.
    *
-   * @param {import('./Brick.js').Brick[]} bricks Bricks to select.
+   * @param {import('#data/Brick.js').Brick[]} bricks Bricks to select.
    * @returns {this} The editor, for chaining.
    */
   select(bricks) {
@@ -326,7 +326,7 @@ export class LevelBuilder {
    * reason the manual recommends it: pasting 60 times by hand is how a level
    * ends up with one brick that behaves differently.
    *
-   * @param {import('./Brick.js').Brick} source Brick to copy from.
+   * @param {import('#data/Brick.js').Brick} source Brick to copy from.
    * @returns {number} How many bricks were changed.
    */
   pastePlugIns(source) {
@@ -389,7 +389,7 @@ export class ScrapBook {
    * Saves a group.
    *
    * @param {string} name Name to save it under.
-   * @param {import('./Brick.js').Brick[]} bricks Bricks to save.
+   * @param {import('#data/Brick.js').Brick[]} bricks Bricks to save.
    * @returns {number} How many bricks were saved.
    */
   save(name, bricks) {

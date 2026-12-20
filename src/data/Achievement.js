@@ -127,7 +127,7 @@ export class Achievement {
    * The two that say so in their description — *cannot be earned on Easy or
    * Kids difficulty settings* — are the ones the streak counters back.
    *
-   * @param {import('./Difficulty.js').Difficulty} difficulty Setting played at.
+   * @param {import('#data/Difficulty.js').Difficulty} difficulty Setting played at.
    * @returns {boolean} `true` when it can be earned.
    */
   allows(difficulty) {

@@ -3,15 +3,15 @@ import { statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, extname, join, resolve } from 'node:path';
 
-import { resolveGameDir, resolveRoot } from '../../config.js';
-import { mlogger, style, symbols } from '../../../utils/logger.js';
-import { extractMod, findMods, packMod, readMod } from '../mods.js';
-import { checkModTypes, validateModDirectory } from '../typecheck.js';
+import { resolveGameDir, resolveRoot } from '#builders/config.js';
+import { mlogger, style, symbols } from '#utils/logger.js';
+import { extractMod, findMods, packMod, readMod } from '#builders/mods/mods.js';
+import { checkModTypes, validateModDirectory } from '#builders/mods/typecheck.js';
 
 /**
  * The parsed command line.
  *
- * @typedef {import('../../cli.js').CliOptions} CliOptions
+ * @typedef {import('#builders/cli.js').CliOptions} CliOptions
  */
 
 /**

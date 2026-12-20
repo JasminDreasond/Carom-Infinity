@@ -1,14 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
-import { blogger } from '../../utils/logger.js';
-import { stripExtension, toPosixRelative, walkFiles } from '../utils/fs-utils.js';
-import { decodeDocument } from '../utils/document.js';
+import { blogger } from '#utils/logger.js';
+import { stripExtension, toPosixRelative, walkFiles } from '#builders/utils/fs-utils.js';
+import { decodeDocument } from '#builders/utils/document.js';
 
 /**
  * The resolved build configuration shared by every builder.
  *
- * @typedef {import('../config.js').BuildConfig} BuildConfig
+ * @typedef {import('#builders/config.js').BuildConfig} BuildConfig
  */
 
 /**

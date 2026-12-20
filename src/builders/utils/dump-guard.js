@@ -1,15 +1,15 @@
 import { readFile, rm, stat, unlink } from 'node:fs/promises';
 
-import { blogger, style, symbols } from '../../utils/logger.js';
-import { gameFileHashes } from '../hashes.js';
-import { toPosixRelative, walkFiles } from './fs-utils.js';
-import { hashBuffer } from './hash.js';
-import { isScc } from './scc.js';
+import { blogger, style, symbols } from '#utils/logger.js';
+import { gameFileHashes } from '#builders/hashes.js';
+import { toPosixRelative, walkFiles } from '#builders/utils/fs-utils.js';
+import { hashBuffer } from '#builders/utils/hash.js';
+import { isScc } from '#builders/utils/scc.js';
 
 /**
  * The resolved build configuration shared by every builder.
  *
- * @typedef {import('../config.js').BuildConfig} BuildConfig
+ * @typedef {import('#builders/config.js').BuildConfig} BuildConfig
  */
 
 /**

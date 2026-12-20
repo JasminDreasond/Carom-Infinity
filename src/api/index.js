@@ -6,7 +6,7 @@
  * it gives back the same object graph either way:
  *
  * ```js
- * import { load } from './src/api/index.js';
+ * import { load } from '#api/index.js';
  *
  * const game = await load('r-dump.dat');
  *
@@ -20,7 +20,7 @@
  * @module api
  */
 
-export { Dump, MANIFESTS } from './Dump.js';
-export { Game, load } from './Game.js';
-export { ArchiveSource, DirectorySource, joinPath, openSource, Source } from './source.js';
-export { BRICK, PLAYFIELD, Simulation } from './Simulation.js';
+export { Dump, MANIFESTS } from '#api/Dump.js';
+export { Game, load } from '#api/Game.js';
+export { ArchiveSource, DirectorySource, joinPath, openSource, Source } from '#api/source.js';
+export { BRICK, PLAYFIELD, Simulation } from '#api/Simulation.js';
