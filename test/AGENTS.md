@@ -383,21 +383,29 @@ Four things beyond the loader assertions:
    document the API cannot parse, a level that does not parse, or a skip that
    no longer matches a file, fails the check.
 4. **`src/api/` is connected to `src/data/`.** `checkDataConnection()` parses
-   the `../data/` imports of `src/api/` and requires every export of
+   the `#data/` imports of `src/api/` and requires every export of
    `src/data/` to be one of:
 
-   - **direct** — imported by `src/api/` (24 today);
+   - **direct** — imported by `src/api/` (23 today);
    - **transitive** — returned by an API member (`DATA_TRANSITIVE`, 13 today);
    - **out of scope** — documented in `DATA_NOT_CONSUMED` with a reason
-     (34 today).
+     (35 today).
 
    A new export in `src/data/` fails the check until it is classified, and a
-   name in either map that no longer exists fails as stale.
+   name in either map that no longer exists fails as stale. A failure names the
+   module and line the export is declared on, so the report is enough to know
+   what to open:
+
+   ```text
+   ✖ [data] Catalog <- src/data/Catalog.js:35 (not imported by src/api/: use it
+     there, or classify it in DATA_TRANSITIVE (reached through a return value) or
+     in DATA_NOT_CONSUMED (out of scope) in test/lib/api.mjs)
+   ```
 
    Every name in `DATA_NOT_CONSUMED` **also** has a functional check in
    `DATA_CHECKS`: `Frame` is scaled, `evaluate` is called, `isBrick` is fed a
    brick, `orbitAngle` is measured, and so on. The `data` layer therefore has
-   no skips — the 34 exports the API does not consume are still proven to
+   no skips — the 35 exports the API does not consume are still proven to
    work, they are just proven in isolation instead of through the API.
 
 `API_NAMES` is the source of truth for the class list; `assertApiCoverage()`

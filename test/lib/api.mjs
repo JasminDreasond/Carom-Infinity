@@ -74,6 +74,9 @@ import { TrophyRoom } from '../../src/api/TrophyRoom.js';
 const API_DIR = 'src/api';
 const DATA_DIR = 'src/data';
 
+/** This file, as the report prints it. */
+const SELF = 'test/lib/api.mjs';
+
 /**
  * Throws when `condition` is false.
  *
@@ -114,6 +117,34 @@ export function dataExports() {
   }
 
   return exports;
+}
+
+/**
+ * Where an export of `src/data/` is declared, as `path:line`.
+ *
+ * A failure that names the export but not the file is a scavenger hunt: the
+ * reader knows `Catalog` is unclassified but not which of the ~50 modules in
+ * `src/data/` it comes from, nor where to add the missing classification. The
+ * line is the `export` itself, which is what the reader has to open.
+ *
+ * @param {Map<string, string>} exports Export name to module name.
+ * @param {string} name Export to locate.
+ * @returns {string} `src/data/<module>.js:<line>`, or `src/data/` when the
+ *   export has no module (which is itself the bug being reported).
+ */
+export function dataOrigin(exports, name) {
+  const module = exports.get(name);
+
+  if (module === undefined) return `${DATA_DIR}/`;
+
+  const file = `${DATA_DIR}/${module}.js`;
+  const line = read(DATA_DIR, `${module}.js`)
+    .split('\n')
+    .findIndex((text) =>
+      new RegExp(`^export\\s+(?:class|function|const)\\s+${name}\\b`).test(text),
+    );
+
+  return line === -1 ? file : `${file}:${line + 1}`;
 }
 
 /**
@@ -184,6 +215,7 @@ export const DATA_NOT_CONSUMED = Object.freeze({
   AudioNode: 'the caller plays a sound; the API only lists the audio files',
   BALL_PREFIX: 'the API hands out Ball instances, not manifest keys',
   BOARD_SIZE: 'BOARD is the contract; the Vector form is a convenience',
+  Catalog: 'the level browser is fed by the level server; the dump has no catalog',
   DEFAULT_LEVEL: 'Difficulty is the contract; the table is an implementation detail',
   FILTER: 'the API does not render',
   Frame: 'the API does not render',
@@ -194,7 +226,7 @@ export const DATA_NOT_CONSUMED = Object.freeze({
   Palette: 'the API does not render',
   ParticleGenerator: 'the API does not expose particles yet',
   ParticleSystem: 'the API does not expose particles yet',
-  Rating: 'the catalog is read-only in the API',
+  Rating: 'the API never submits a rating',
   ScrapBook: 'the API exposes LevelBuilder, not the scrapbook',
   Selection: 'the API exposes LevelBuilder, not the selection',
   SkinBorder: 'the API does not render',
@@ -271,6 +303,16 @@ export const DATA_CHECKS = Object.freeze({
 
   BOARD_SIZE() {
     assert(BOARD_SIZE.toString() === '(800, 600)', BOARD_SIZE.toString());
+  },
+
+  Catalog() {
+    const catalog = Catalog.from({
+      entries: [{ Name: 'Space', Author: 'Someone', Rounds: '3', Rating: '4' }],
+    });
+
+    assert(catalog.size === 1, 'Catalog#size');
+    assert(catalog.search('space')[0]?.author === 'Someone', 'Catalog#search');
+    assert(Catalog.stars(catalog.entries[0]) === 4, 'Catalog.stars');
   },
 
   DEFAULT_LEVEL() {
@@ -554,12 +596,18 @@ export function checkDataConnection(report) {
       const error = runDataCheck(name);
 
       if (error !== undefined) {
-        report.fail('data', name, { detail: error });
+        report.fail('data', name, { path: dataOrigin(exports, name), detail: error });
         continue;
       }
 
       if (undocumented.includes(name)) {
-        report.fail('data', name, { detail: 'not consumed by src/api' });
+        report.fail('data', name, {
+          path: dataOrigin(exports, name),
+          detail:
+            'not imported by src/api/: use it there, or classify it in ' +
+            'DATA_TRANSITIVE (reached through a return value) or in ' +
+            `DATA_NOT_CONSUMED (out of scope) in ${SELF}`,
+        });
         continue;
       }
 
@@ -570,6 +618,25 @@ export function checkDataConnection(report) {
 
       report.pass('data', name, {
         detail: DATA_TRANSITIVE[name] ?? (imports.get(name) ?? []).join(', '),
+      });
+    }
+
+    // A name `src/api/` imports but `src/data/` does not export, and a name a
+    // map classifies but `src/data/` no longer has, are the same bug from both
+    // sides: the check and the code stopped describing each other.
+    for (const name of unknown) {
+      report.fail('data', name, {
+        path: (imports.get(name) ?? []).map((file) => `${API_DIR}/${file}`).join(', '),
+        detail: `imported from ${DATA_DIR}/ but no module there exports it`,
+      });
+    }
+
+    for (const name of stale) {
+      const map = name in DATA_TRANSITIVE ? 'DATA_TRANSITIVE' : 'DATA_NOT_CONSUMED';
+
+      report.fail('data', name, {
+        path: SELF,
+        detail: `listed in ${map} but ${DATA_DIR}/ no longer exports it: drop the entry`,
       });
     }
   }
