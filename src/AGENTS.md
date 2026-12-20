@@ -83,10 +83,10 @@ only layer that knows about files, archives and the save file.
 
 ## Supporting folders
 
-| Path            | Responsibility                                                                      |
-| :-------------- | :---------------------------------------------------------------------------------- |
-| `src/types/`    | Ambient `.d.ts` interfaces for everything the builders write. Global, not imported. |
-| `src/utils/`    | Small shared helpers, including the console (`logger.js`).                           |
+| Path         | Responsibility                                                                      |
+| :----------- | :---------------------------------------------------------------------------------- |
+| `src/types/` | Ambient `.d.ts` interfaces for everything the builders write. Global, not imported. |
+| `src/utils/` | Small shared helpers, including the console (`logger.js`).                          |
 
 ## Golden rules
 
