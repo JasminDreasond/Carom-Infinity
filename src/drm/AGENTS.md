@@ -103,6 +103,23 @@ folder — the registry, an activation service, a file in the user's home. It
 answers two questions: is this shop on this machine at all, and is anything it
 installed paid for. `detect()` only names the shop in the report.
 
+### The limits of a store folder
+
+A folder may do exactly one thing — say whether a copy was paid for — and the
+[four limits](../../src/drm/README.md#the-four-limits) are part of the review:
+
+1. **A licence check, and nothing else.** No telemetry, no update check, no
+   news, no advert, no "install our client" nudge.
+2. **Only after the shop is known to be installed.** `install()` reads the
+   machine first; a folder that reaches the network before knowing the shop is
+   there has already broken this.
+3. **Only the licence that shop issued**, for the shop's own product.
+4. **Only the shop's own official API** — one host, for that one question.
+
+A folder that needs one of them relaxed does not get it. See
+[what a store may put in its folder](README.md#what-a-store-may-put-in-its-folder)
+for the policy these come from.
+
 Then:
 
 1. Add it to `SERVICES` in [`index.js`](index.js).

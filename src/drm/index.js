@@ -70,14 +70,26 @@ import { bigFishGames } from '#drm/big-fish-games/index.js';
 /**
  * What one service knows about a copy.
  *
+ * A service answers one question — was this copy paid for? — and the four
+ * limits in [`README.md`](./README.md#the-four-limits) are part of the
+ * contract, not a suggestion:
+ *
+ * 1. a licence check, and nothing else;
+ * 2. only after {@link ServiceState.installed} says the shop is on the machine;
+ * 3. only the licence that shop issued;
+ * 4. only against that shop's own official API.
+ *
  * @typedef {object} Service
  * @property {string} id Folder name under `src/drm/`.
  * @property {string} name Name of the shop, for the report.
  * @property {string} store Where the player can buy it.
  * @property {(installation: Installation, options: InstallationOptions) => ServiceState} install
- *   What the machine has installed, read from outside the game folder.
+ *   What the machine has installed, read from outside the game folder. This is
+ *   the only place a folder may reach the network, and only once it has
+ *   something to validate.
  * @property {(installation: Installation) => string[]} detect
- *   What makes this folder recognisable, empty when the folder is silent.
+ *   What makes this folder recognisable, empty when the folder is silent. Reads
+ *   the folder and nothing else.
  */
 
 /**
