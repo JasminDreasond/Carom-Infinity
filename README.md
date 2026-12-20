@@ -12,15 +12,15 @@ This was one of my favorite childhood games, and I spent a lot of time playing i
 
 This is my first, and likely my last, game preservation project I will dedicate myself to as a preservation effort, ensuring the game remains functional across multiple platforms using modern code.
 
-> **This repository contains no game assets.** You must own an original copy of
-> Ricochet Infinity. See [NOTICE.md](NOTICE.md).
+> **This repository contains no game assets.** You must own a legitimately
+> obtained copy of Ricochet Infinity. See [NOTICE.md](NOTICE.md).
 
 ## ⚠️ Legal notice — read before you start
 
-**You must own a legitimate, original copy of Ricochet Infinity to use this
-project.** This tool does not include, ship, bundle, download or distribute any
-asset from the game — no textures, sprites, sounds, music, fonts, levels or any
-other copyrighted material. It only contains code.
+**You must own a legitimately obtained copy of Ricochet Infinity to run a build
+against it.** This tool does not include, ship, bundle, download or distribute
+any asset from the game — no textures, sprites, sounds, music, fonts, levels or
+any other copyrighted material. It only contains code.
 
 Everything this project produces is generated locally, on your machine, from a
 game installation **you** already own. Because of that:
@@ -35,7 +35,29 @@ game installation **you** already own. Because of that:
 - This project is unaffiliated with, and not endorsed or supported by, the
   original authors or rights holders of Ricochet Infinity.
 
+Ricochet Infinity is no longer sold by its own studio: the official Reflexive
+Entertainment channels are gone, the studio does not exist as it did, and there
+is no first party left to sell, patch or support the game. That is the sense in
+which this project treats it as **abandonware** — a description of the
+situation, **not a legal status**, not a licence and not a defence. Where a
+store still sells the game, buy it there.
+
 Use it only with content you are legally allowed to use.
+
+This notice is a good-faith summary for a preservation project, **not legal
+advice**, and it comes with **no warranty**: the AGPL-3.0 in
+[`LICENSE`](LICENSE) governs, including its disclaimer of warranty and
+limitation of liability. Nothing here circumvents a technical protection
+measure: the build reads files you already have and only refuses to run on a
+copy that was never activated (see [`src/drm/`](src/drm/README.md)).
+
+The [`src/drm/`](src/drm/README.md) folder is a **voluntary, best-effort
+courtesy**, not an absolute lock. It recognises a small number of known shops
+and can only see what happens to be installed on the machine running the build;
+a shop, version or installation method it does not know about is simply not
+detected. It is not a copy-protection or DRM system, it does not claim to cover
+every distribution, and it is not a promise that anything is or is not on your
+system — only the check this project chose to run on itself.
 
 ## Documentation
 
@@ -59,10 +81,13 @@ The source code of this project is released under the GNU AGPL-3.0 (see
 It does **not** grant you any rights over Ricochet Infinity or its assets.
 
 - This project contains **zero** files from the original game.
-- You must own an original copy of Ricochet Infinity to use it.
-- Generated assets are for personal use only and must not be distributed.
-- Ricochet Infinity and all related assets are trademarks and copyright of their
-  respective owners. This project is not affiliated with or endorsed by them.
+- You must own a legitimately obtained copy of Ricochet Infinity to run a build
+  against it.
+- Generated assets remain the property of their respective rights holders. You
+  are responsible for how you use them; do not redistribute them.
+- "Ricochet Infinity" and all related assets are trademarks or copyrights of
+  their respective owners. This project is not affiliated with or endorsed by
+  them.
 
 ### 💡 Credits
 

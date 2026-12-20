@@ -32,9 +32,9 @@
     "targets": "all",
     "category": "ArcadeGame",
     "publisher": "JasminDreasond",
-    "copyright": "Carom Infinity is released under the AGPL-3.0. Ricochet Infinity and all related assets are trademarks and copyright of their respective owners.",
+    "copyright": "Carom Infinity is released under the AGPL-3.0. Ricochet Infinity and all related assets are trademarks or copyrights of their respective owners.",
     "shortDescription": "A modern client for Ricochet Infinity.",
-    "longDescription": "Carom Infinity loads the dump produced by its own builder and plays it in the browser or in a desktop window, with a renderer written from scratch. It ships no game assets: you need an original copy of Ricochet Infinity.",
+    "longDescription": "Carom Infinity loads the dump produced by its own builder and plays it in the browser or in a desktop window, with a renderer written from scratch. It ships no game assets: you need a legitimately obtained copy of Ricochet Infinity.",
     "homepage": "https://github.com/JasminDreasond/Carom-Infinity",
     "icon": [
       "icons/32x32.png",

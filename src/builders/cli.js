@@ -106,13 +106,13 @@ Environment:
 Precedence: CLI > environment > ricochet.config.json > defaults.
 
 Legal:
-  This tool ships NO game assets. You must own an original copy of
-  Ricochet Infinity; every file it produces is generated locally from your
-  own installation and must not be redistributed.`;
+  This tool ships NO game assets. You must own a legitimately obtained copy of
+  Ricochet Infinity; every file it produces is generated locally from your own
+  installation and must not be redistributed. See NOTICE.md.`;
 
 export const LEGAL_NOTICE = `Carom Infinity does not include, host or distribute any Ricochet Infinity
-asset. You must own an original copy of the game. All output is generated
-locally from your own installation — do not redistribute it.`;
+asset. You must own a legitimately obtained copy of the game. All output is
+generated locally from your own installation — do not redistribute it.`;
 
 /**
  * Options accepted by every sub-command.

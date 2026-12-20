@@ -247,7 +247,7 @@ export function assertConfig(config) {
     throw new Error(
       `Game directory not found: ${config.gameDir}\n` +
         `Pass --game <path>, set RI_GAME, or create ${CONFIG_FILE_NAME}.\n` +
-        'You must own an original copy of Ricochet Infinity; no game files are bundled.',
+        'You must own a legitimately obtained copy of Ricochet Infinity; no game files are bundled.',
     );
   }
 }
