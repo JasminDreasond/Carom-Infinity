@@ -15,12 +15,13 @@
  * @module test/build-fresh
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { c, glyph, printResult, printSection } from './lib/report.mjs';
+import { tempDir } from './lib/temp.mjs';
 import { requireDump } from './lib/env.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -122,7 +123,7 @@ export async function run() {
     return { title: 'build-fresh', passed: 0, failed: 0, elapsed: performance.now() - started };
   }
 
-  const sandbox = mkdtempSync(join(tmpdir(), 'carom-build-fresh-'));
+  const sandbox = tempDir('carom-build-fresh-');
 
   /** @type {Array<[string, () => void]>} */
   const assertions = [];

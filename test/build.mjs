@@ -10,7 +10,7 @@
  * @module test/build
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +22,7 @@ import { MOD_TYPES, groupByType, modTypeOf } from '../src/builders/mods/typechec
 import { GAME_USER_AGENT, VERSION } from '../src/utils/version.mjs';
 import { captureConsole } from './lib/console.mjs';
 import { c, glyph, printResult, printSection } from './lib/report.mjs';
+import { tempDir } from './lib/temp.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
@@ -84,241 +85,237 @@ export async function run() {
     }
   });
 
-  const sandbox = mkdtempSync(join(tmpdir(), 'carom-build-'));
+  const sandbox = tempDir('carom-build-');
 
-  try {
-    test('groupByType coerces the documents in place', () => {
-      const root = join(sandbox, 'mod');
-      mkdirSync(root, { recursive: true });
-      writeFileSync(join(root, 'a.PowerUp.json'), JSON.stringify({ weight: '12' }));
-      writeFileSync(join(root, 'b.bin'), 'not a document');
+  test('groupByType coerces the documents in place', () => {
+    const root = join(sandbox, 'mod');
+    mkdirSync(root, { recursive: true });
+    writeFileSync(join(root, 'a.PowerUp.json'), JSON.stringify({ weight: '12' }));
+    writeFileSync(join(root, 'b.bin'), 'not a document');
 
-      const groups = groupByType(root);
-      if (!groups.has('PowerUp')) throw new Error('no PowerUp group');
-      if (groups.get('PowerUp').length !== 1) throw new Error('wrong count');
+    const groups = groupByType(root);
+    if (!groups.has('PowerUp')) throw new Error('no PowerUp group');
+    if (groups.get('PowerUp').length !== 1) throw new Error('wrong count');
 
-      const coerced = JSON.parse(readFileSync(join(root, 'a.PowerUp.json'), 'utf8'));
-      if (coerced.weight !== 12) throw new Error(`weight = ${JSON.stringify(coerced.weight)}`);
-    });
+    const coerced = JSON.parse(readFileSync(join(root, 'a.PowerUp.json'), 'utf8'));
+    if (coerced.weight !== 12) throw new Error(`weight = ${JSON.stringify(coerced.weight)}`);
+  });
 
-    // ------------------------------------------------------- extract.js
-    test('findArchive finds the archive variants', () => {
-      const gameDir = join(sandbox, 'game');
-      mkdirSync(gameDir, { recursive: true });
-      writeFileSync(join(gameDir, 'Data.dat'), '');
-      if (!findArchive(gameDir).endsWith('Data.dat')) throw new Error('not found');
-    });
+  // ------------------------------------------------------- extract.js
+  test('findArchive finds the archive variants', () => {
+    const gameDir = join(sandbox, 'game');
+    mkdirSync(gameDir, { recursive: true });
+    writeFileSync(join(gameDir, 'Data.dat'), '');
+    if (!findArchive(gameDir).endsWith('Data.dat')) throw new Error('not found');
+  });
 
-    test('findArchive rejects a folder without data.dat', () => {
-      const empty = join(sandbox, 'empty-game');
-      mkdirSync(empty, { recursive: true });
-      let threw = false;
-      try {
-        findArchive(empty);
-      } catch {
-        threw = true;
-      }
-      if (!threw) throw new Error('expected a throw');
-    });
+  test('findArchive rejects a folder without data.dat', () => {
+    const empty = join(sandbox, 'empty-game');
+    mkdirSync(empty, { recursive: true });
+    let threw = false;
+    try {
+      findArchive(empty);
+    } catch {
+      threw = true;
+    }
+    if (!threw) throw new Error('expected a throw');
+  });
 
-    test('extractGameData unpacks assets and copies allowed game files', async () => {
-      const gameDir = join(sandbox, 'install');
-      const extractedDir = join(sandbox, 'extracted');
-      mkdirSync(join(gameDir, 'Rounds'), { recursive: true });
-      mkdirSync(join(gameDir, 'GLCache'), { recursive: true });
-      writeFileSync(join(gameDir, 'Stats.dat'), 'profile');
-      writeFileSync(join(gameDir, 'GLCache', 'shader.bin'), 'skip me');
-      writeFileSync(join(gameDir, 'Rounds', 'Level.RicochetI'), 'round');
+  test('extractGameData unpacks assets and copies allowed game files', async () => {
+    const gameDir = join(sandbox, 'install');
+    const extractedDir = join(sandbox, 'extracted');
+    mkdirSync(join(gameDir, 'Rounds'), { recursive: true });
+    mkdirSync(join(gameDir, 'GLCache'), { recursive: true });
+    writeFileSync(join(gameDir, 'Stats.dat'), 'profile');
+    writeFileSync(join(gameDir, 'GLCache', 'shader.bin'), 'skip me');
+    writeFileSync(join(gameDir, 'Rounds', 'Level.RicochetI'), 'round');
 
-      // A synthetic data.dat: a normal ZIP with two files.
-      writeFileSync(
-        join(gameDir, 'data.dat'),
-        createZip([
-          { name: 'Resources/a.txt', data: Buffer.from('a') },
-          { name: 'Resources/b.txt', data: Buffer.from('b') },
-        ]),
-      );
+    // A synthetic data.dat: a normal ZIP with two files.
+    writeFileSync(
+      join(gameDir, 'data.dat'),
+      createZip([
+        { name: 'Resources/a.txt', data: Buffer.from('a') },
+        { name: 'Resources/b.txt', data: Buffer.from('b') },
+      ]),
+    );
 
-      const config = {
-        root: sandbox,
-        gameDir,
-        extractedDir,
-        assetsDir: join(extractedDir, 'assets'),
-        gameOutDir: join(extractedDir, 'game'),
-      };
-
-      // `extractGameData()` logs its progress; keep the suite output clean.
-      const { result: first } = await captureConsole(() => extractGameData(config));
-      if (first.assets !== 2) throw new Error(`assets = ${first.assets}`);
-      if (first.game !== 2) throw new Error(`game = ${first.game}`);
-      if (first.cached) throw new Error('reported cached');
-
-      // Stats.dat and Rounds/ are copied, GLCache/ and data.dat are not.
-      const copied = readdirSync(join(extractedDir, 'game')).sort();
-      if (copied.join(',') !== 'Rounds,Stats.dat') throw new Error(copied.join(','));
-
-      const { result: second } = await captureConsole(() => extractGameData(config));
-      if (!second.cached) throw new Error('did not reuse the cache');
-    });
-
-    // ----------------------------------------------------- validateAssets
-    test('validateAssets reports missing and orphan assets', async () => {
-      const dataDir = join(sandbox, 'data');
-      const outDir = join(sandbox, 'assets');
-      const assetsDir = join(sandbox, 'extracted-assets');
-      mkdirSync(join(sandbox, 'dump'), { recursive: true });
-      mkdirSync(join(dataDir, 'backgrounds'), { recursive: true });
-      mkdirSync(outDir, { recursive: true });
-      mkdirSync(assetsDir, { recursive: true });
-      writeFileSync(join(assetsDir, 'a.png'), 'source');
-
-      writeFileSync(
-        join(dataDir, 'backgrounds', 'a.json'),
-        JSON.stringify({ image: 'assets/sprites/a.png' }),
-      );
-      // An orphan file no manifest references.
-      mkdirSync(join(outDir, 'sprites'), { recursive: true });
-      writeFileSync(join(outDir, 'sprites', 'orphan.png'), 'x');
-
-      const report = await validateAssets({
-        root: sandbox,
-        dumpDir: join(sandbox, 'dump'),
-        dataDir,
-        outDir,
-        assetsDir,
-        isProduction: false,
-        skipMovies: true,
-      });
-
-      if (report.dataFiles !== 1) throw new Error(`dataFiles = ${report.dataFiles}`);
-      if (report.references !== 1) throw new Error(`references = ${report.references}`);
-      if (report.missing.length !== 1) throw new Error(`missing = ${report.missing.length}`);
-      if (report.orphans.length !== 1) throw new Error(`orphans = ${report.orphans.length}`);
-      if (report.hashes.count === 0) throw new Error('no hash manifest');
-    });
-
-    test('validateAssets rejects a non-object config', async () => {
-      let threw = false;
-      try {
-        // @ts-expect-error -- deliberately wrong type.
-        await validateAssets(null);
-      } catch {
-        threw = true;
-      }
-      if (!threw) throw new Error('expected a throw');
-    });
-
-    // ------------------------------------------------ validate: coverage
-    //
-    // `checkCoverage()` is the only caller of `isPng()` and `isEmptyFile()`,
-    // so the cases below build the smallest `extracted/assets` tree that
-    // reaches them.
-
-    /**
-     * Builds a coverage fixture.
-     *
-     * @param {string} name Sandbox sub-folder.
-     * @returns {{ config: any; png: string; frame: string }} The fixture.
-     */
-    const coverageFixture = (name) => {
-      const root = join(sandbox, name);
-      const assetsDir = join(root, 'extracted');
-      const outDir = join(root, 'dump', 'assets');
-      const frame = join(assetsDir, 'Cache', 'sprite.frame');
-      const png = join(outDir, 'sprites', 'sprite.png');
-
-      mkdirSync(join(assetsDir, 'Cache'), { recursive: true });
-      mkdirSync(join(outDir, 'sprites'), { recursive: true });
-      mkdirSync(join(root, 'dump', 'data'), { recursive: true });
-      writeFileSync(frame, 'source');
-
-      return {
-        config: {
-          root,
-          dumpDir: join(root, 'dump'),
-          dataDir: join(root, 'dump', 'data'),
-          outDir,
-          assetsDir,
-          isProduction: false,
-          skipMovies: true,
-        },
-        png,
-        frame,
-      };
+    const config = {
+      root: sandbox,
+      gameDir,
+      extractedDir,
+      assetsDir: join(extractedDir, 'assets'),
+      gameOutDir: join(extractedDir, 'game'),
     };
 
-    test('checkCoverage accepts a decoded PNG', async () => {
-      const { config, png } = coverageFixture('coverage-png');
-      writeFileSync(png, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]));
+    // `extractGameData()` logs its progress; keep the suite output clean.
+    const { result: first } = await captureConsole(() => extractGameData(config));
+    if (first.assets !== 2) throw new Error(`assets = ${first.assets}`);
+    if (first.game !== 2) throw new Error(`game = ${first.game}`);
+    if (first.cached) throw new Error('reported cached');
 
-      const report = await validateAssets(config);
-      if (report.coverage.mismatched !== 0) {
-        throw new Error(`mismatched = ${report.coverage.mismatched}`);
-      }
+    // Stats.dat and Rounds/ are copied, GLCache/ and data.dat are not.
+    const copied = readdirSync(join(extractedDir, 'game')).sort();
+    if (copied.join(',') !== 'Rounds,Stats.dat') throw new Error(copied.join(','));
+
+    const { result: second } = await captureConsole(() => extractGameData(config));
+    if (!second.cached) throw new Error('did not reuse the cache');
+  });
+
+  // ----------------------------------------------------- validateAssets
+  test('validateAssets reports missing and orphan assets', async () => {
+    const dataDir = join(sandbox, 'data');
+    const outDir = join(sandbox, 'assets');
+    const assetsDir = join(sandbox, 'extracted-assets');
+    mkdirSync(join(sandbox, 'dump'), { recursive: true });
+    mkdirSync(join(dataDir, 'backgrounds'), { recursive: true });
+    mkdirSync(outDir, { recursive: true });
+    mkdirSync(assetsDir, { recursive: true });
+    writeFileSync(join(assetsDir, 'a.png'), 'source');
+
+    writeFileSync(
+      join(dataDir, 'backgrounds', 'a.json'),
+      JSON.stringify({ image: 'assets/sprites/a.png' }),
+    );
+    // An orphan file no manifest references.
+    mkdirSync(join(outDir, 'sprites'), { recursive: true });
+    writeFileSync(join(outDir, 'sprites', 'orphan.png'), 'x');
+
+    const report = await validateAssets({
+      root: sandbox,
+      dumpDir: join(sandbox, 'dump'),
+      dataDir,
+      outDir,
+      assetsDir,
+      isProduction: false,
+      skipMovies: true,
     });
 
-    test('checkCoverage rejects a file that is not a PNG', async () => {
-      const { config, png } = coverageFixture('coverage-bad-png');
-      writeFileSync(png, 'not a png');
+    if (report.dataFiles !== 1) throw new Error(`dataFiles = ${report.dataFiles}`);
+    if (report.references !== 1) throw new Error(`references = ${report.references}`);
+    if (report.missing.length !== 1) throw new Error(`missing = ${report.missing.length}`);
+    if (report.orphans.length !== 1) throw new Error(`orphans = ${report.orphans.length}`);
+    if (report.hashes.count === 0) throw new Error('no hash manifest');
+  });
 
-      const report = await validateAssets(config);
-      if (report.coverage.mismatched !== 1) {
-        throw new Error(`mismatched = ${report.coverage.mismatched}`);
-      }
-    });
+  test('validateAssets rejects a non-object config', async () => {
+    let threw = false;
+    try {
+      // @ts-expect-error -- deliberately wrong type.
+      await validateAssets(null);
+    } catch {
+      threw = true;
+    }
+    if (!threw) throw new Error('expected a throw');
+  });
 
-    test('checkCoverage rejects a truncated PNG header', async () => {
-      const { config, png } = coverageFixture('coverage-short-png');
-      writeFileSync(png, Buffer.from([0x89, 0x50]));
+  // ------------------------------------------------ validate: coverage
+  //
+  // `checkCoverage()` is the only caller of `isPng()` and `isEmptyFile()`,
+  // so the cases below build the smallest `extracted/assets` tree that
+  // reaches them.
 
-      const report = await validateAssets(config);
-      if (report.coverage.mismatched !== 1) {
-        throw new Error(`mismatched = ${report.coverage.mismatched}`);
-      }
-    });
+  /**
+   * Builds a coverage fixture.
+   *
+   * @param {string} name Sandbox sub-folder.
+   * @returns {{ config: any; png: string; frame: string }} The fixture.
+   */
+  const coverageFixture = (name) => {
+    const root = join(sandbox, name);
+    const assetsDir = join(root, 'extracted');
+    const outDir = join(root, 'dump', 'assets');
+    const frame = join(assetsDir, 'Cache', 'sprite.frame');
+    const png = join(outDir, 'sprites', 'sprite.png');
 
-    test('checkCoverage skips an empty movie placeholder', async () => {
-      const { config } = coverageFixture('coverage-empty-movie');
-      const movies = join(config.assetsDir, 'Movies');
-      mkdirSync(movies, { recursive: true });
-      writeFileSync(join(movies, '!none.swf'), '');
+    mkdirSync(join(assetsDir, 'Cache'), { recursive: true });
+    mkdirSync(join(outDir, 'sprites'), { recursive: true });
+    mkdirSync(join(root, 'dump', 'data'), { recursive: true });
+    writeFileSync(frame, 'source');
 
-      const report = await validateAssets({ ...config, skipMovies: false });
-      const group = report.coverage.groups.find((entry) => entry.label === 'movies');
-
-      if (group === undefined) throw new Error('no movies group');
-      if (group.total !== 0) throw new Error(`total = ${group.total}`);
-    });
-
-    test('validateAssets writes dump/hash.json', async () => {
-      const dumpDir = join(sandbox, 'dump2');
-      const dataDir = join(sandbox, 'data2');
-      const outDir = join(sandbox, 'assets2');
-      const assetsDir = join(sandbox, 'extracted-assets2');
-      mkdirSync(dumpDir, { recursive: true });
-      mkdirSync(dataDir, { recursive: true });
-      mkdirSync(outDir, { recursive: true });
-      mkdirSync(assetsDir, { recursive: true });
-      writeFileSync(join(assetsDir, 'a.txt'), 'hello');
-
-      await validateAssets({
-        root: sandbox,
-        dumpDir,
-        dataDir,
+    return {
+      config: {
+        root,
+        dumpDir: join(root, 'dump'),
+        dataDir: join(root, 'dump', 'data'),
         outDir,
         assetsDir,
         isProduction: false,
         skipMovies: true,
-      });
+      },
+      png,
+      frame,
+    };
+  };
 
-      const manifest = JSON.parse(readFileSync(join(dumpDir, 'hash.json'), 'utf8'));
-      if (!manifest.files.some((entry) => entry.file === 'a.txt')) {
-        throw new Error(JSON.stringify(manifest.files));
-      }
+  test('checkCoverage accepts a decoded PNG', async () => {
+    const { config, png } = coverageFixture('coverage-png');
+    writeFileSync(png, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]));
+
+    const report = await validateAssets(config);
+    if (report.coverage.mismatched !== 0) {
+      throw new Error(`mismatched = ${report.coverage.mismatched}`);
+    }
+  });
+
+  test('checkCoverage rejects a file that is not a PNG', async () => {
+    const { config, png } = coverageFixture('coverage-bad-png');
+    writeFileSync(png, 'not a png');
+
+    const report = await validateAssets(config);
+    if (report.coverage.mismatched !== 1) {
+      throw new Error(`mismatched = ${report.coverage.mismatched}`);
+    }
+  });
+
+  test('checkCoverage rejects a truncated PNG header', async () => {
+    const { config, png } = coverageFixture('coverage-short-png');
+    writeFileSync(png, Buffer.from([0x89, 0x50]));
+
+    const report = await validateAssets(config);
+    if (report.coverage.mismatched !== 1) {
+      throw new Error(`mismatched = ${report.coverage.mismatched}`);
+    }
+  });
+
+  test('checkCoverage skips an empty movie placeholder', async () => {
+    const { config } = coverageFixture('coverage-empty-movie');
+    const movies = join(config.assetsDir, 'Movies');
+    mkdirSync(movies, { recursive: true });
+    writeFileSync(join(movies, '!none.swf'), '');
+
+    const report = await validateAssets({ ...config, skipMovies: false });
+    const group = report.coverage.groups.find((entry) => entry.label === 'movies');
+
+    if (group === undefined) throw new Error('no movies group');
+    if (group.total !== 0) throw new Error(`total = ${group.total}`);
+  });
+
+  test('validateAssets writes dump/hash.json', async () => {
+    const dumpDir = join(sandbox, 'dump2');
+    const dataDir = join(sandbox, 'data2');
+    const outDir = join(sandbox, 'assets2');
+    const assetsDir = join(sandbox, 'extracted-assets2');
+    mkdirSync(dumpDir, { recursive: true });
+    mkdirSync(dataDir, { recursive: true });
+    mkdirSync(outDir, { recursive: true });
+    mkdirSync(assetsDir, { recursive: true });
+    writeFileSync(join(assetsDir, 'a.txt'), 'hello');
+
+    await validateAssets({
+      root: sandbox,
+      dumpDir,
+      dataDir,
+      outDir,
+      assetsDir,
+      isProduction: false,
+      skipMovies: true,
     });
-  } finally {
-    rmSync(sandbox, { recursive: true, force: true });
-  }
+
+    const manifest = JSON.parse(readFileSync(join(dumpDir, 'hash.json'), 'utf8'));
+    if (!manifest.files.some((entry) => entry.file === 'a.txt')) {
+      throw new Error(JSON.stringify(manifest.files));
+    }
+  });
 
   let passed = 0;
   let failed = 0;

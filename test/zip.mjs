@@ -8,7 +8,7 @@
  *
  * @module test/zip
  */
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +28,7 @@ import {
   walkFiles,
 } from '../src/builders/utils/fs-utils.js';
 import { c, glyph, printResult, printSection } from './lib/report.mjs';
+import { tempDir } from './lib/temp.mjs';
 
 /**
  * Runs `fn` and returns the thrown error, or `null`.
@@ -142,126 +143,122 @@ export async function run() {
   });
 
   // -------------------------------------------------------------- sandbox
-  const sandbox = mkdtempSync(join(tmpdir(), 'carom-zip-'));
+  const sandbox = tempDir('carom-zip-');
 
-  try {
-    // -------------------------------------------------------- zipDirectory
-    test('zipDirectory packs a folder', async () => {
-      const source = join(sandbox, 'source');
-      mkdirSync(join(source, 'nested'), { recursive: true });
-      writeFileSync(join(source, 'a.txt'), 'hello');
-      writeFileSync(join(source, 'nested', 'b.txt'), 'world');
+  // -------------------------------------------------------- zipDirectory
+  test('zipDirectory packs a folder', async () => {
+    const source = join(sandbox, 'source');
+    mkdirSync(join(source, 'nested'), { recursive: true });
+    writeFileSync(join(source, 'a.txt'), 'hello');
+    writeFileSync(join(source, 'nested', 'b.txt'), 'world');
 
-      const target = join(sandbox, 'out.zip');
-      const result = await zipDirectory(source, target);
-      if (result.files !== 2) throw new Error(`files = ${result.files}`);
-      if (result.bytes <= 0) throw new Error('empty archive');
+    const target = join(sandbox, 'out.zip');
+    const result = await zipDirectory(source, target);
+    if (result.files !== 2) throw new Error(`files = ${result.files}`);
+    if (result.bytes <= 0) throw new Error('empty archive');
 
-      const entries = listZipEntries(readFileSync(target));
-      if (entries.length !== 2) throw new Error(`entries = ${entries.length}`);
-      const names = entries.map((entry) => entry.name).sort();
-      if (names[0] !== 'a.txt' || names[1] !== 'nested/b.txt') {
-        throw new Error(JSON.stringify(names));
-      }
+    const entries = listZipEntries(readFileSync(target));
+    if (entries.length !== 2) throw new Error(`entries = ${entries.length}`);
+    const names = entries.map((entry) => entry.name).sort();
+    if (names[0] !== 'a.txt' || names[1] !== 'nested/b.txt') {
+      throw new Error(JSON.stringify(names));
+    }
+  });
+
+  // ------------------------------------------------------- manifest tree
+  test('sanitizeSegment strips invalid characters', () => {
+    if (sanitizeSegment('a<b>c:d"e|f?g*h') !== 'a_b_c_d_e_f_g_h') {
+      throw new Error(sanitizeSegment('a<b>c:d"e|f?g*h'));
+    }
+    if (sanitizeSegment('') !== '_') throw new Error('empty');
+    if (sanitizeSegment('..') !== '_') throw new Error('dotdot');
+    if (sanitizeSegment('name. ') !== 'name') throw new Error('trailing');
+  });
+
+  test('writeManifestTree writes one file per entry', async () => {
+    const root = join(sandbox, 'tree');
+    const result = await writeManifestTree(root, {
+      'Environments/Alien/Alien': { value: 1 },
+      'Environments/Space/Space': { value: 2 },
     });
 
-    // ------------------------------------------------------- manifest tree
-    test('sanitizeSegment strips invalid characters', () => {
-      if (sanitizeSegment('a<b>c:d"e|f?g*h') !== 'a_b_c_d_e_f_g_h') {
-        throw new Error(sanitizeSegment('a<b>c:d"e|f?g*h'));
-      }
-      if (sanitizeSegment('') !== '_') throw new Error('empty');
-      if (sanitizeSegment('..') !== '_') throw new Error('dotdot');
-      if (sanitizeSegment('name. ') !== 'name') throw new Error('trailing');
-    });
+    if (result.count !== 2) throw new Error(`count = ${result.count}`);
+    if (result.files['Environments/Alien/Alien'] !== 'Environments/Alien/Alien.json') {
+      throw new Error(result.files['Environments/Alien/Alien']);
+    }
 
-    test('writeManifestTree writes one file per entry', async () => {
-      const root = join(sandbox, 'tree');
-      const result = await writeManifestTree(root, {
-        'Environments/Alien/Alien': { value: 1 },
-        'Environments/Space/Space': { value: 2 },
-      });
+    const written = JSON.parse(readFileSync(join(root, 'Environments/Alien/Alien.json'), 'utf8'));
+    if (written.value !== 1) throw new Error('content');
+  });
 
-      if (result.count !== 2) throw new Error(`count = ${result.count}`);
-      if (result.files['Environments/Alien/Alien'] !== 'Environments/Alien/Alien.json') {
-        throw new Error(result.files['Environments/Alien/Alien']);
-      }
+  test('writeManifestTree keeps the original extension', async () => {
+    const root = join(sandbox, 'tree-ext');
+    await writeManifestTree(root, { 'a/b': { value: 1 } }, { extension: '.Background' });
+    const content = JSON.parse(readFileSync(join(root, 'a/b.Background.json'), 'utf8'));
+    if (content.value !== 1) throw new Error('content');
+  });
 
-      const written = JSON.parse(readFileSync(join(root, 'Environments/Alien/Alien.json'), 'utf8'));
-      if (written.value !== 1) throw new Error('content');
-    });
+  test('writeManifestTree breaks collisions', async () => {
+    const root = join(sandbox, 'tree-collide');
+    const result = await writeManifestTree(root, { a: { value: 1 }, 'a~1': { value: 2 } });
+    if (result.count !== 2) throw new Error('count');
+    if (result.files.a === result.files['a~1']) throw new Error('collision not broken');
+  });
 
-    test('writeManifestTree keeps the original extension', async () => {
-      const root = join(sandbox, 'tree-ext');
-      await writeManifestTree(root, { 'a/b': { value: 1 } }, { extension: '.Background' });
-      const content = JSON.parse(readFileSync(join(root, 'a/b.Background.json'), 'utf8'));
-      if (content.value !== 1) throw new Error('content');
-    });
+  test('writeManifestTree rejects a non-object', async () => {
+    let threw = false;
+    try {
+      // @ts-expect-error -- deliberately wrong type.
+      await writeManifestTree(join(sandbox, 'x'), null);
+    } catch {
+      threw = true;
+    }
+    if (!threw) throw new Error('expected a throw');
+  });
 
-    test('writeManifestTree breaks collisions', async () => {
-      const root = join(sandbox, 'tree-collide');
-      const result = await writeManifestTree(root, { a: { value: 1 }, 'a~1': { value: 2 } });
-      if (result.count !== 2) throw new Error('count');
-      if (result.files.a === result.files['a~1']) throw new Error('collision not broken');
-    });
+  test('writeManifestIndex writes the index', async () => {
+    const root = join(sandbox, 'index');
+    mkdirSync(root, { recursive: true });
+    await writeManifestIndex(root, 'things', { b: 'b.json', a: 'a.json' });
+    const index = JSON.parse(readFileSync(join(root, 'things.json'), 'utf8'));
+    const keys = Object.keys(index);
+    if (keys[0] !== 'a' || keys[1] !== 'b') throw new Error(JSON.stringify(keys));
+  });
 
-    test('writeManifestTree rejects a non-object', async () => {
-      let threw = false;
-      try {
-        // @ts-expect-error -- deliberately wrong type.
-        await writeManifestTree(join(sandbox, 'x'), null);
-      } catch {
-        threw = true;
-      }
-      if (!threw) throw new Error('expected a throw');
-    });
+  // ----------------------------------------------------------- fs-utils
+  test('walkFiles returns files in order', () => {
+    const root = join(sandbox, 'walk');
+    mkdirSync(join(root, 'z'), { recursive: true });
+    writeFileSync(join(root, 'b.txt'), 'b');
+    writeFileSync(join(root, 'a.txt'), 'a');
+    writeFileSync(join(root, 'z', 'c.txt'), 'c');
 
-    test('writeManifestIndex writes the index', async () => {
-      const root = join(sandbox, 'index');
-      mkdirSync(root, { recursive: true });
-      await writeManifestIndex(root, 'things', { b: 'b.json', a: 'a.json' });
-      const index = JSON.parse(readFileSync(join(root, 'things.json'), 'utf8'));
-      const keys = Object.keys(index);
-      if (keys[0] !== 'a' || keys[1] !== 'b') throw new Error(JSON.stringify(keys));
-    });
+    const files = walkFiles(root).map((file) => toPosixRelative(root, file));
+    if (files.join(',') !== 'a.txt,b.txt,z/c.txt') throw new Error(files.join(','));
+  });
 
-    // ----------------------------------------------------------- fs-utils
-    test('walkFiles returns files in order', () => {
-      const root = join(sandbox, 'walk');
-      mkdirSync(join(root, 'z'), { recursive: true });
-      writeFileSync(join(root, 'b.txt'), 'b');
-      writeFileSync(join(root, 'a.txt'), 'a');
-      writeFileSync(join(root, 'z', 'c.txt'), 'c');
+  test('walkFiles returns an empty list for a missing folder', () => {
+    if (walkFiles(join(sandbox, 'nope')).length !== 0) throw new Error('not empty');
+  });
 
-      const files = walkFiles(root).map((file) => toPosixRelative(root, file));
-      if (files.join(',') !== 'a.txt,b.txt,z/c.txt') throw new Error(files.join(','));
-    });
+  test('walkFiles rejects an empty path', () => {
+    if (!(caught(() => walkFiles('')) instanceof TypeError)) throw new Error('expected a throw');
+  });
 
-    test('walkFiles returns an empty list for a missing folder', () => {
-      if (walkFiles(join(sandbox, 'nope')).length !== 0) throw new Error('not empty');
-    });
+  test('fileExists', async () => {
+    if (!(await fileExists(sandbox))) throw new Error('sandbox not found');
+    if (await fileExists(join(sandbox, 'nope'))) throw new Error('found a missing file');
+  });
 
-    test('walkFiles rejects an empty path', () => {
-      if (!(caught(() => walkFiles('')) instanceof TypeError)) throw new Error('expected a throw');
-    });
+  test('stripExtension', () => {
+    if (stripExtension('a/b/c.txt') !== 'a/b/c') throw new Error('strip');
+    if (stripExtension('a/b/c') !== 'a/b/c') throw new Error('no extension');
+  });
 
-    test('fileExists', async () => {
-      if (!(await fileExists(sandbox))) throw new Error('sandbox not found');
-      if (await fileExists(join(sandbox, 'nope'))) throw new Error('found a missing file');
-    });
-
-    test('stripExtension', () => {
-      if (stripExtension('a/b/c.txt') !== 'a/b/c') throw new Error('strip');
-      if (stripExtension('a/b/c') !== 'a/b/c') throw new Error('no extension');
-    });
-
-    test('toPosixRelative uses forward slashes', () => {
-      const relative = toPosixRelative('/a', '/a/b/c.txt');
-      if (relative !== 'b/c.txt') throw new Error(relative);
-    });
-  } finally {
-    rmSync(sandbox, { recursive: true, force: true });
-  }
+  test('toPosixRelative uses forward slashes', () => {
+    const relative = toPosixRelative('/a', '/a/b/c.txt');
+    if (relative !== 'b/c.txt') throw new Error(relative);
+  });
 
   let passed = 0;
   let failed = 0;

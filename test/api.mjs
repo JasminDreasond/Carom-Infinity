@@ -11,7 +11,7 @@
  *
  * @module test/api
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -44,6 +44,7 @@ import {
 import { existsSync } from 'node:fs';
 import { Report, reportOptions } from './lib/registry.mjs';
 import { c, glyph, printField, printResult, printSection } from './lib/report.mjs';
+import { tempDir } from './lib/temp.mjs';
 
 /**
  * Builds the smallest dump the loader accepts.
@@ -1189,7 +1190,7 @@ export async function run() {
   const started = performance.now();
   printSection('api', 'the loader in src/api');
 
-  const root = mkdtempSync(join(tmpdir(), 'carom-api-'));
+  const root = tempDir('carom-api-');
   const files = fixture();
 
   writeTree(root, files);

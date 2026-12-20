@@ -9,7 +9,7 @@
  * @module test/catalog-client
  */
 import { createServer } from 'node:http';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,6 +39,7 @@ import { CATALOG_COLUMN_NAMES } from '../src/builders/catalog/schema.js';
 import { parseCatalog } from '../src/builders/utils/catalog.js';
 import { GAME_USER_AGENT, VERSION } from '../src/utils/version.mjs';
 import { c, glyph, printResult, printSection } from './lib/report.mjs';
+import { tempDir } from './lib/temp.mjs';
 
 /**
  * Builds a minimal, schema-valid catalog document.
@@ -204,7 +205,7 @@ export async function run() {
     if (DEFAULT_TIMEOUT <= 0) throw new Error('timeout');
   });
 
-  const sandbox = mkdtempSync(join(tmpdir(), 'carom-session-'));
+  const sandbox = tempDir('carom-session-');
   const server = await startServer(() => DOCUMENT);
   const DOCUMENT = buildDocument(server.url);
 

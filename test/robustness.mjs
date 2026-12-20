@@ -16,7 +16,7 @@
  * @module test/robustness
  */
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +25,7 @@ import { extractGameData } from '../src/builders/utils/extract.js';
 import { createZip } from '../src/builders/zip/zip-writer.js';
 import { captureConsole } from './lib/console.mjs';
 import { c, glyph, printResult, printSection } from './lib/report.mjs';
+import { cleanTemp, isTestFolder, tempDir } from './lib/temp.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const CLI = join(ROOT, 'src/builders/index.js');
@@ -115,7 +116,7 @@ export async function run() {
   const started = performance.now();
   printSection('robustness', '--only, I/O failures and concurrent extraction');
 
-  const sandbox = mkdtempSync(join(tmpdir(), 'carom-robust-'));
+  const sandbox = tempDir('carom-robust-');
   const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
 
   /** @type {Array<[string, () => Promise<void> | void]>} */
@@ -245,6 +246,55 @@ export async function run() {
       });
 
       assert(again.cached === true, 'did not reuse the cache');
+    });
+
+    // ------------------------------------------------------- temp/
+    test('isTestFolder recognises the scratch folders', () => {
+      for (const name of [
+        'sandbox',
+        'sandbox-1234',
+        'hash-99',
+        'dump-guard-1',
+        'types-2',
+        'types-mods-2',
+        'coverage',
+      ]) {
+        assert(isTestFolder(name), `${name} was not recognised`);
+      }
+
+      for (const name of ['notes', 'sandboxed', 'hashmap', 'src']) {
+        assert(!isTestFolder(name), `${name} was wrongly matched`);
+      }
+    });
+
+    test('cleanTemp removes the scratch folders and nothing else', () => {
+      const root = tempDir('carom-temp-');
+
+      try {
+        for (const name of ['sandbox-1', 'hash-2', 'types-3', 'keep-me']) {
+          mkdirSync(join(root, name));
+          writeFileSync(join(root, name, 'file'), 'x');
+        }
+
+        const removed = cleanTemp(root).sort();
+
+        assert(removed.join(',') === 'hash-2,sandbox-1,types-3', removed.join(','));
+        assert(readdirSync(root).join(',') === 'keep-me', readdirSync(root).join(','));
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    test('cleanTemp tolerates a missing folder', () => {
+      assert(cleanTemp(join(sandbox, 'does-not-exist')).length === 0, 'removed something');
+    });
+
+    test('tempDir creates a folder outside the repository', () => {
+      const directory = tempDir('carom-robust-temp-');
+
+      assert(existsSync(directory), 'not created');
+      assert(!directory.startsWith(ROOT), `${directory} is inside the repository`);
+      assert(directory.includes('carom-robust-temp-'), directory);
     });
   } finally {
     // Every case has run.

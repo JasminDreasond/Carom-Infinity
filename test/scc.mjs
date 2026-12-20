@@ -9,7 +9,7 @@
  *
  * @module test/scc
  */
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +18,7 @@ import { isScc, parseScc } from '../src/builders/utils/scc.js';
 import { runScc } from '../src/builders/scc/commands/scc.js';
 import { captureConsole } from './lib/console.mjs';
 import { c, glyph, printResult, printSection } from './lib/report.mjs';
+import { tempDir } from './lib/temp.mjs';
 
 const HEADER_SIZE = 32;
 const ENTRY_SIZE = 16;
@@ -141,7 +142,7 @@ export async function run() {
     if (parsed.root !== '$/empty') throw new Error(parsed.root);
   });
 
-  const sandbox = mkdtempSync(join(tmpdir(), 'carom-scc-'));
+  const sandbox = tempDir('carom-scc-');
 
   let passed = 0;
   let failed = 0;

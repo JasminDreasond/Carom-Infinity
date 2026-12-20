@@ -9,7 +9,7 @@
  *
  * @module test/cli
  */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +23,7 @@ import {
   resolveRoot,
 } from '../src/builders/config.js';
 import { c, glyph, printResult, printSection } from './lib/report.mjs';
+import { tempDir } from './lib/temp.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
@@ -250,7 +251,7 @@ export async function run() {
   });
 
   // ---------------------------------------------------------------- config
-  const sandbox = mkdtempSync(join(tmpdir(), 'carom-cli-'));
+  const sandbox = tempDir('carom-cli-');
 
   /** @type {Array<[string, () => void]>} */
   const configAssertions = [];

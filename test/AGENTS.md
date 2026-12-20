@@ -14,8 +14,10 @@ Run these whenever you touch `src/builders/utils/reflexive.js`,
 1. **Never write test fixtures by hand.** The source of truth is the real game
    installation, pointed at by `ricochet.config.json` (never committed).
 2. **`temp/` is the sandbox.** Every script builds its own environment under
-   `temp/sandbox/` and deletes it when it finishes. Never write to
-   `extracted/`, `dump/` or `src/`.
+   `temp/` and deletes it when it finishes. Never write to `extracted/`,
+   `dump/` or `src/`. The runner empties `temp/` before and after the suite
+   (including on `Ctrl+C`), and every scratch folder carries the process id, so
+   two suites can run at the same time.
 3. **Tests must be idempotent.** They may be run at any time and must clean up
    after themselves (or overwrite their own scratch files in `temp/`).
 4. **Exit code matters.** Every script must `process.exit(1)` when a check
@@ -51,6 +53,7 @@ test/
   lib/sandbox.mjs         Builds/removes the temp/sandbox tree.
   lib/console.mjs         Captures console/process.stdout for the output tests.
   lib/env.mjs             --require-dump and RI_REQUIRE_DUMP.
+  lib/temp.mjs            temp/ and the per-process scratch folders.
   hash.mjs                Exercises the shared hash layer (no game data).
   cli.mjs                 parseCli() and the config resolver (no game data).
   scc.mjs                 vssver2.scc parser and command (no game data).
@@ -518,6 +521,10 @@ skips.
 
 `--require-dump` (or `RI_REQUIRE_DUMP=1`) is what a CI job that just built the
 project should use: without it, a missing `dump/` is a skip, not a failure.
+
+Every scratch folder goes through `tempDir()` (`lib/temp.mjs`), which removes it
+when the process exits, so a check that throws or is interrupted never leaves a
+`carom-*` folder in the OS temp directory.
 
 `npm run test:coverage` runs `scripts/coverage.mjs`, which aggregates the V8
 coverage of every process and enforces the floors in that file. Use

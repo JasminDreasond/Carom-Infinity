@@ -15,6 +15,7 @@
  * @module test/run-all
  */
 import { printBanner, printSummary } from './lib/report.mjs';
+import { withCleanTemp } from './lib/temp.mjs';
 import { run as runApi } from './api.mjs';
 import { run as runBuild } from './build.mjs';
 import { run as runBuildFresh } from './build-fresh.mjs';
@@ -81,11 +82,16 @@ async function main() {
   /** @type {Array<{ title: string; passed: number; failed: number; elapsed: number }>} */
   const results = [];
 
-  for (const check of CHECKS) {
-    results.push(await check());
-  }
+  // `temp/` is scratch space: start from a clean slate and leave it empty,
+  // whatever happens (a failing check, Ctrl+C, an uncaught error).
+  const ok = await withCleanTemp(async () => {
+    for (const check of CHECKS) {
+      results.push(await check());
+    }
 
-  const ok = printSummary(results);
+    return printSummary(results);
+  });
+
   process.exit(ok ? 0 : 1);
 }
 

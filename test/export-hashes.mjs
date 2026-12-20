@@ -11,12 +11,13 @@
  * @module test/export-hashes
  */
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { c, glyph, printResult, printSection } from './lib/report.mjs';
+import { tempDir } from './lib/temp.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SCRIPT = join(ROOT, 'scripts/export-hashes.mjs');
@@ -89,7 +90,7 @@ export async function run() {
   const started = performance.now();
   printSection('export-hashes', 'the npm run hashes script');
 
-  const sandbox = mkdtempSync(join(tmpdir(), 'carom-hashes-'));
+  const sandbox = tempDir('carom-hashes-');
   /** @type {Array<[string, () => void | Promise<void>]>} */
   const assertions = [];
   const test = (name, body) => assertions.push([name, body]);
@@ -238,8 +239,6 @@ export async function run() {
       console.log(`  ${c.red(glyph.fail)} ${c.red(`${name}: ${message}`)}`);
     }
   }
-
-  rmSync(sandbox, { recursive: true, force: true });
 
   const elapsed = performance.now() - started;
   printResult({ passed, failed, elapsed });

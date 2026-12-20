@@ -13,7 +13,7 @@
  * @module test/catalog-command
  */
 import { createServer } from 'node:http';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +23,7 @@ import { sessionFile } from '../src/builders/catalog/session.js';
 import { serializeCatalog } from '../src/builders/utils/catalog.js';
 import { captureConsole, stripAnsi } from './lib/console.mjs';
 import { c, glyph, printResult, printSection } from './lib/report.mjs';
+import { tempDir } from './lib/temp.mjs';
 
 /**
  * Asserts a condition.
@@ -194,7 +195,7 @@ export async function run() {
   const started = performance.now();
   printSection('catalog-command', 'the catalog sub-commands and their session cache');
 
-  const root = mkdtempSync(join(tmpdir(), 'carom-catalog-cmd-'));
+  const root = tempDir('carom-catalog-cmd-');
   const server = await gateway();
   const catalogUrl = `${server.base}/catalog.php`;
 
@@ -479,7 +480,7 @@ export async function run() {
     });
 
     test('validate without a cache and without a file fails', async () => {
-      const empty = mkdtempSync(join(tmpdir(), 'carom-catalog-empty-'));
+      const empty = tempDir('carom-catalog-empty-');
 
       try {
         await rejects(() => exec({ action: 'validate', root: empty }), 'No cached session');
@@ -494,7 +495,7 @@ export async function run() {
     });
 
     test('a missing catalog URL fails with a hint', async () => {
-      const empty = mkdtempSync(join(tmpdir(), 'carom-catalog-nourl-'));
+      const empty = tempDir('carom-catalog-nourl-');
 
       try {
         await rejects(

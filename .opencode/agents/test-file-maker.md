@@ -105,9 +105,9 @@ For each gap, in priority order:
 This is the part people skip. After each gap:
 
 - Re-read the gap list from top to bottom.
-- Ask: *is any "done" item only partially done?* If yes, move it back to
+- Ask: _is any "done" item only partially done?_ If yes, move it back to
   pending with a note.
-- Ask: *did closing this gap reveal a new one?* Add it.
+- Ask: _did closing this gap reveal a new one?_ Add it.
 - Only stop when the list is empty **and** the last full run is green.
 
 ### 2.5 Respect the project's golden rules

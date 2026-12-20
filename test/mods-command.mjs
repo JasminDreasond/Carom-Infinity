@@ -12,7 +12,7 @@
  *
  * @module test/mods-command
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +21,7 @@ import { runMods } from '../src/builders/mods/commands/mods.js';
 import { createZip } from '../src/builders/zip/zip-writer.js';
 import { captureConsole } from './lib/console.mjs';
 import { c, glyph, printResult, printSection } from './lib/report.mjs';
+import { tempDir } from './lib/temp.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
@@ -100,7 +101,7 @@ export async function run() {
   const started = performance.now();
   printSection('mods-command', 'the mods sub-commands');
 
-  const sandbox = mkdtempSync(join(tmpdir(), 'carom-mods-cmd-'));
+  const sandbox = tempDir('carom-mods-cmd-');
   const archive = join(sandbox, 'Test Mod.red');
 
   writeMod(archive, [
@@ -137,7 +138,7 @@ export async function run() {
     });
 
     test('list reports an empty folder', async () => {
-      const empty = mkdtempSync(join(tmpdir(), 'carom-mods-empty-'));
+      const empty = tempDir('carom-mods-empty-');
 
       try {
         const { text } = await captureConsole(() =>

@@ -101,12 +101,12 @@ reader has to put the behaviour somewhere.
 
 `src/data/` is covered twice, and both layers must move with it:
 
-| Change here                                         | Update in the same change                         |
-| :-------------------------------------------------- | :------------------------------------------------ |
+| Change here                                         | Update in the same change                            |
+| :-------------------------------------------------- | :--------------------------------------------------- |
 | Add/rename/remove a class, method, getter or export | [`test/lib/classes.mjs`](../../test/lib/classes.mjs) |
-| Add/rename/remove a class                           | `CLASS_NAMES` in `test/lib/classes.mjs`           |
+| Add/rename/remove a class                           | `CLASS_NAMES` in `test/lib/classes.mjs`              |
 | Change what a module reads from `dump/`             | [`test/dump.mjs`](../../test/dump.mjs)               |
-| Add a class with no test yet                        | `CLASS_VALIDATORS` in `test/lib/classes.mjs`      |
+| Add a class with no test yet                        | `CLASS_VALIDATORS` in `test/lib/classes.mjs`         |
 
 `test/dump.mjs` runs one validator per module (against the real dump) and
 `test/lib/classes.mjs` runs one per class (every getter and every method). The
