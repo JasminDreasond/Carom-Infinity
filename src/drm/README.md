@@ -6,6 +6,7 @@ for.
 **Read this file before opening a pull request that touches anything here.**
 
 - [Why this folder exists](#why-this-folder-exists)
+- [Legal notice](#legal-notice)
 - [What this folder is](#what-this-folder-is)
 - [Who can change what](#who-can-change-what)
 - [Claiming a store folder](#claiming-a-store-folder)
@@ -18,18 +19,83 @@ for.
 
 ## Why this folder exists
 
-Ricochet Infinity is not sold anymore. This project treats it as abandonware,
-and it exists so the game stays playable — **not** so it turns into a mirror of
-whatever a store is still handing out.
+The official Reflexive channels are gone. The studio behind the game does not
+exist as it did, its store is offline, and there is no first party left to sell
+Ricochet Infinity, patch it or keep it running on a modern machine. That is the
+sense in which this project treats the game as abandonware, and it exists so
+the game stays playable — **not** so it turns into a mirror of whatever a store
+is still handing out.
 
-Some of the shops that sold the game keep a try-before-you-buy build behind the
-same download. A trial is not a copy of the game: it is the first hour of it. A
-dump made from one is a dump of a demo, with the levels cut short, and "the
-trial is free" is not a good reason for the project to become a download source
-for it.
+The shops are a different story, and the difference is the whole point: some of
+them still sell the game, and some of them keep a try-before-you-buy build
+behind the same download. A trial is not a copy of the game: it is the first
+hour of it. A dump made from one is a dump of a demo, with the levels cut
+short, and "the trial is free" is not a good reason for the project to become a
+download source for it.
+
+So: no first party to ask, but a shop with a product on the shelf. This folder
+is what keeps the second from being confused with the first.
 
 That is the whole point of the gate: it is a lock on the door of the project,
 not a judgement about the player.
+
+## Legal notice
+
+This folder is a **licence check**, not a copy protection, and the difference is
+the whole point:
+
+- **It does not touch the store's DRM.** Nothing here talks to an activation
+  server, decrypts a file, patches a binary, emulates a licence server or
+  stands in for one. There is no key generator, no bypass and no emulator in
+  this repository, and there is no plan for one.
+- **It only reads what is already on the player's machine.** The records the
+  gate looks at are the ones the shop itself wrote when the game was installed:
+  plain files and registry keys in the player's own profile. They are opened
+  read-only, compared, and dropped. Nothing is modified, and nothing leaves the
+  machine.
+- **It runs where the game already is.** The check is part of the build, on the
+  player's computer, over the player's own copy. There is no server on this
+  side, because there is nothing to serve.
+
+In other words: this project does not pick a lock, it declines to work when the
+door was never opened. The goal is to keep a store's free trial from becoming
+the project's download source — not to interfere with how that store sells,
+licenses or protects its software.
+
+### Who wrote the folder decides what it may do
+
+There are exactly two kinds of folder in `src/drm/`, and the difference is not
+cosmetic:
+
+| Written by                      | What it may do                                                 |
+| :------------------------------ | :------------------------------------------------------------- |
+| This project                    | Read public data that is already on the machine. Nothing else. |
+| The company that owns the store | The same, plus talking to the store's own servers.             |
+
+**A folder this project wrote is a read-only view of public data.** It reads,
+it compares, it returns a boolean. It opens no connection, changes no file of
+the shop, takes no decision on the shop's behalf and stands for nothing the
+shop would say. A folder is a `readFile` with an opinion, and that is the
+ceiling for everything maintained here: the project does not speak for a
+company, so it does not talk to a company's servers.
+
+**A folder the company wrote is the company's own business.** When the store
+itself sends the pull request described in
+[Claiming a store folder](#claiming-a-store-folder), its folder may also reach
+the store's own API — checking a licence against the account that owns it, for
+instance. That is a right the company has over its own service, and a decision
+it is entitled to make. It is not a right this project takes for itself, and
+not something a folder becomes by accident: it takes the pull request, the
+claim inside the folder, and the company's name on the commit.
+
+There is no third state. Until that pull request lands, a folder is the project
+reading public records on the player's own machine, and nothing else.
+
+For the same reason, **a store is only in this folder with the store's own
+consent**: the DRM of a shop is only accepted — and only kept — through a pull
+request from the shop itself. A folder that is here without that is a bug, and
+it is removed as soon as the shop asks. See
+[Claiming a store folder](#claiming-a-store-folder).
 
 ## What this folder is
 
@@ -46,14 +112,20 @@ single file:
 
 ## Who can change what
 
-- **A pull request against this folder is accepted for glitch fixes only.** A
-  crash, a wrong path, a receipt that is read the wrong way — that is a glitch
-  fix.
-- **Only the project owner (or shop owner) adds a new store.** A new folder under `src/drm/` is
-  not a contribution this project accepts from the community, however complete
-  the pull request is.
-- **The company that owns a store is the exception**, and only for its own
-  folder — see below.
+- **From the community: glitch fixes only.** A crash, a wrong path, a receipt
+  that is read the wrong way — that is a glitch fix.
+- **This project may add a shop's folder, and it stops at public readers.** It
+  can recognise the shop and read what the shop already left on the machine.
+  Calling the shop's servers is not the project's call to make, so it does not
+  happen in a folder written here.
+- **The shop may add its own folder, and it may go further.** A pull request
+  from the company that owns the store can wire the folder to the store's own
+  API. That is the only way a folder gets there, and the only way one is
+  allowed to leave the machine.
+
+The last two are the same rule from two sides: whoever writes the folder
+answers for it. See
+[who wrote the folder decides what it may do](#who-wrote-the-folder-decides-what-it-may-do).
 
 ## Claiming a store folder
 
@@ -66,17 +138,56 @@ include a `README.md` **inside that subfolder** stating the claim: who is
 maintaining it, and how to reach them. From that commit on, the folder is
 theirs.
 
+That pull request is also the only thing that changes what the folder **is**.
+Before it, the folder is the read-only view of public data described in the
+[legal notice](#who-wrote-the-folder-decides-what-it-may-do). After it, it is
+maintained by the company, under the company's name, and the company may make
+it talk to its own servers — with the company accountable for what it says.
+There is no third state, and nothing in this repository moves a folder from one
+to the other except that commit.
+
 ## What a store may put in its folder
+
+A store folder does **one thing**: it answers whether the copy the build is
+reading was paid for. Everything below follows from that sentence.
+
+### The four limits
+
+1. **It checks a licence, and nothing else.** A folder that does anything
+   else — telemetry, an update check, a news feed, an advert, "anonymous usage
+   statistics", a nudge to install the shop's client — is out of scope and
+   will be asked to remove it.
+2. **It only runs once the shop is proven to be on the machine.** The order is
+   not a suggestion: `install()` reads the machine first, and a folder that
+   talks to a server before knowing the shop is installed has already broken
+   this rule.
+3. **It only validates the licence that shop issued.** Not a licence from
+   another store, not a hardware fingerprint, not an account elsewhere. The
+   answer is about the shop's own product and nothing else.
+4. **It only talks to the shop's own official API.** One host, the shop's own,
+   for the one request that answers the question above. No third-party
+   analytics, no CDN of convenience, no redirect to somewhere else.
+
+### What the folder is given
 
 A store folder is **restricted to open-source scripts**, and those scripts may
 only talk to the DRM API of this project — the object exported by the folder
-(`id`, `name`, `store`, `detect()`, `check()`) and the helpers it is given
-(`Installation`, `readRegistryValue`).
+(`id`, `name`, `store`, `install()`, `detect()`) and the helpers it is given
+(`Installation`, `readRegistryValue`, `hasRegistryKey`, `listRegistryKeys`).
 
 It may not reach into anything else: no changes to the build, the CLI, the
 tests, the dependencies, the licence gate in `index.js`, or the rest of the
 project. A store folder that needs something the API does not offer is a
 conversation about the API, not a patch around it.
+
+### When a folder breaks a limit
+
+The limits above are what makes the exception in the
+[legal notice](#who-wrote-the-folder-decides-what-it-may-do) defensible, so
+they are not negotiable in a review. A folder that needs limit 2, 3 or 4
+relaxed does not get it; a folder that is found in violation is reverted to the
+last version that respected them, and the company is told why. Failing that, the
+folder goes, and the gate keeps working with one shop fewer.
 
 ## Changing the DRM API
 

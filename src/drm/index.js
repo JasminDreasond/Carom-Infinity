@@ -4,12 +4,13 @@ import { bigFishGames } from '#drm/big-fish-games/index.js';
 /**
  * The licence check the build runs before it touches a single file.
  *
- * Ricochet Infinity is not sold anymore, and this project treats it as
- * abandonware: the goal here is **not** to police the player. It is the
- * opposite. The shops that still ship the game keep a try-before-you-buy build
- * behind the same download, and a trial is not a copy of the game — it is the
- * first hour of it. A dump made from one is a dump of a demo, and "the trial is
- * free" is not a good reason for the project to become a mirror of it.
+ * Ricochet Infinity is not sold by its own studio anymore: the official Reflexive
+ * channels are gone, and this project treats the game as abandonware. The goal
+ * here is **not** to police the player. It is the opposite. The shops that still
+ * ship the game keep a try-before-you-buy build behind the same download, and a
+ * trial is not a copy of the game — it is the first hour of it. A dump made from
+ * one is a dump of a demo, and "the trial is free" is not a good reason for the
+ * project to become a mirror of it.
  *
  * The order below is the whole design, and it is the opposite of the obvious
  * one:
