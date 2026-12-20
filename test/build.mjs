@@ -20,6 +20,7 @@ import { extractGameData, findArchive } from '../src/builders/utils/extract.js';
 import { createZip } from '../src/builders/zip/zip-writer.js';
 import { MOD_TYPES, groupByType, modTypeOf } from '../src/builders/mods/typecheck.js';
 import { GAME_USER_AGENT, VERSION } from '../src/utils/version.mjs';
+import { captureConsole } from './lib/console.mjs';
 import { c, glyph, printResult, printSection } from './lib/report.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -146,7 +147,8 @@ export async function run() {
         gameOutDir: join(extractedDir, 'game'),
       };
 
-      const first = await extractGameData(config);
+      // `extractGameData()` logs its progress; keep the suite output clean.
+      const { result: first } = await captureConsole(() => extractGameData(config));
       if (first.assets !== 2) throw new Error(`assets = ${first.assets}`);
       if (first.game !== 2) throw new Error(`game = ${first.game}`);
       if (first.cached) throw new Error('reported cached');
@@ -155,7 +157,7 @@ export async function run() {
       const copied = readdirSync(join(extractedDir, 'game')).sort();
       if (copied.join(',') !== 'Rounds,Stats.dat') throw new Error(copied.join(','));
 
-      const second = await extractGameData(config);
+      const { result: second } = await captureConsole(() => extractGameData(config));
       if (!second.cached) throw new Error('did not reuse the cache');
     });
 
@@ -204,6 +206,88 @@ export async function run() {
         threw = true;
       }
       if (!threw) throw new Error('expected a throw');
+    });
+
+    // ------------------------------------------------ validate: coverage
+    //
+    // `checkCoverage()` is the only caller of `isPng()` and `isEmptyFile()`,
+    // so the cases below build the smallest `extracted/assets` tree that
+    // reaches them.
+
+    /**
+     * Builds a coverage fixture.
+     *
+     * @param {string} name Sandbox sub-folder.
+     * @returns {{ config: any; png: string; frame: string }} The fixture.
+     */
+    const coverageFixture = (name) => {
+      const root = join(sandbox, name);
+      const assetsDir = join(root, 'extracted');
+      const outDir = join(root, 'dump', 'assets');
+      const frame = join(assetsDir, 'Cache', 'sprite.frame');
+      const png = join(outDir, 'sprites', 'sprite.png');
+
+      mkdirSync(join(assetsDir, 'Cache'), { recursive: true });
+      mkdirSync(join(outDir, 'sprites'), { recursive: true });
+      mkdirSync(join(root, 'dump', 'data'), { recursive: true });
+      writeFileSync(frame, 'source');
+
+      return {
+        config: {
+          root,
+          dumpDir: join(root, 'dump'),
+          dataDir: join(root, 'dump', 'data'),
+          outDir,
+          assetsDir,
+          isProduction: false,
+          skipMovies: true,
+        },
+        png,
+        frame,
+      };
+    };
+
+    test('checkCoverage accepts a decoded PNG', async () => {
+      const { config, png } = coverageFixture('coverage-png');
+      writeFileSync(png, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]));
+
+      const report = await validateAssets(config);
+      if (report.coverage.mismatched !== 0) {
+        throw new Error(`mismatched = ${report.coverage.mismatched}`);
+      }
+    });
+
+    test('checkCoverage rejects a file that is not a PNG', async () => {
+      const { config, png } = coverageFixture('coverage-bad-png');
+      writeFileSync(png, 'not a png');
+
+      const report = await validateAssets(config);
+      if (report.coverage.mismatched !== 1) {
+        throw new Error(`mismatched = ${report.coverage.mismatched}`);
+      }
+    });
+
+    test('checkCoverage rejects a truncated PNG header', async () => {
+      const { config, png } = coverageFixture('coverage-short-png');
+      writeFileSync(png, Buffer.from([0x89, 0x50]));
+
+      const report = await validateAssets(config);
+      if (report.coverage.mismatched !== 1) {
+        throw new Error(`mismatched = ${report.coverage.mismatched}`);
+      }
+    });
+
+    test('checkCoverage skips an empty movie placeholder', async () => {
+      const { config } = coverageFixture('coverage-empty-movie');
+      const movies = join(config.assetsDir, 'Movies');
+      mkdirSync(movies, { recursive: true });
+      writeFileSync(join(movies, '!none.swf'), '');
+
+      const report = await validateAssets({ ...config, skipMovies: false });
+      const group = report.coverage.groups.find((entry) => entry.label === 'movies');
+
+      if (group === undefined) throw new Error('no movies group');
+      if (group.total !== 0) throw new Error(`total = ${group.total}`);
     });
 
     test('validateAssets writes dump/hash.json', async () => {

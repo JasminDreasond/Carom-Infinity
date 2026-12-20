@@ -27,7 +27,8 @@ import { writeHashManifest } from '../src/builders/utils/validate.js';
 import { c, glyph, printSection, printField, printResult } from './lib/report.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const SANDBOX = join(ROOT, 'temp/dump-guard');
+/** Scratch folder, unique per process so two suites can run at once. */
+const SANDBOX = join(ROOT, `temp/dump-guard-${process.pid}`);
 
 /**
  * @param {string} name

@@ -27,7 +27,7 @@ Run these whenever you touch `src/builders/utils/reflexive.js`,
 folder on every run and removes it afterwards:
 
 ```
-temp/sandbox/
+temp/sandbox-<pid>/
   extracted/
     assets/            data.dat, unpacked by the regular build pipeline
     game/              Rounds/ + Stats.dat (only what the CLI reads)
@@ -38,6 +38,10 @@ temp/sandbox/
 same extraction path (including the `extracted/game` allow-list) as a build.
 `disposeSandbox()` deletes the whole tree, whatever the outcome.
 
+Every scratch folder under `temp/` carries the process id, so two suites can run
+at the same time (a watcher plus a manual run, two terminals, a CI matrix on the
+same checkout) without deleting each other's files.
+
 ## Layout
 
 ```
@@ -45,6 +49,8 @@ test/
   AGENTS.md               This file.
   lib/report.mjs          Console reporter built on top of src/logger.js.
   lib/sandbox.mjs         Builds/removes the temp/sandbox tree.
+  lib/console.mjs         Captures console/process.stdout for the output tests.
+  lib/env.mjs             --require-dump and RI_REQUIRE_DUMP.
   hash.mjs                Exercises the shared hash layer (no game data).
   cli.mjs                 parseCli() and the config resolver (no game data).
   scc.mjs                 vssver2.scc parser and command (no game data).
@@ -52,11 +58,19 @@ test/
   zip.mjs                 ZIP writer/reader, manifest tree, fs-utils (no game data).
   build.mjs               CLI dispatch, asset validator, mod type checker (no game data).
   catalog-client.mjs      Level-server client and session cache (local HTTP server).
+  catalog-command.mjs     The 12 `catalog` sub-commands (local HTTP server).
+  mods-command.mjs        mods list/extract/pack/check (no game data).
+  logger.mjs              Console formatting (no game data).
+  schemas.mjs             The two JSON Schemas in the repository root.
+  docs.mjs                Links, anchors and npm scripts of the docs.
+  export-hashes.mjs       scripts/export-hashes.mjs (no game data).
   dump-guard.mjs          Exercises the dump allow-list (no game data).
+  robustness.mjs          --only, I/O failures and concurrent extraction.
   roundtrip-ricochet.mjs  decode→encode every level file and compare bytes.
   roundtrip-stats.mjs     decode→encode Stats.dat and compare the content.
   roundtrip-mods.mjs      extract --editable → pack every .red and compare entries.
   catalog-schema.mjs      Schema and validator of the level catalog (no game data).
+  build-fresh.mjs         Run the build and compare it with the reference dump.
   dump.mjs                Run every src/data/ reader over every dump/data/ document.
   types.mjs               Type-check every dump/data JSON against src/types/.
   run-all.mjs             Run every check and print a summary.
@@ -110,6 +124,67 @@ Starts a throw-away HTTP server and exercises `fetchCatalog`,
 `downloadLevelSet` (redirect), `submitLevelSet`, `syncRatings`, the pure
 helpers and the on-disk session cache (`readSession`, `requireSession`,
 `writeSession`, corrupt cache).
+
+### `catalog-command.mjs`
+
+Drives every `catalog` sub-command through `runCatalog()` against a throw-away
+project root and a local HTTP server: `fetch` (plain, `--json`, `--out`), `list`
+(filters, `--limit`, `--json`), `show`, `image`, `download` (redirect),
+`submit`, `rate`, `session`, `decode`/`encode` round-trip, `schema` and
+`validate` (valid, broken, no cache). The session cache is written to a
+temporary root, never to the repository.
+
+### `mods-command.mjs`
+
+Builds a `.red` in memory and covers `mods list` (table, `--json`, empty
+folder, unreadable archive), `extract` (with and without `--force`), `pack`
+(rebuild, unknown compression) and `check` (empty archive, missing path,
+unreadable archive). Needs no game data.
+
+### `logger.mjs`
+
+Captures `console` and `process.stdout` (see `lib/console.mjs`) and asserts the
+exact text every helper in `src/logger.js` produces: frame widths, glyphs,
+`logStep` optional fields, `logSummary` truncation, the catalog table alignment
+and the empty-input early returns.
+
+### `schemas.mjs`
+
+Validates `ricochet.config.schema.json` and `dump.schema.json`: every `$ref`
+resolves, every definition and property is documented, the example config and
+the repository's own config validate, and every key `src/builders/config.js`
+reads from the file is declared in the schema. This is what keeps the editor
+autocomplete from drifting away from the code.
+
+### `docs.mjs`
+
+Reads the Markdown files listed in `DOCUMENTS` and checks that every relative
+link resolves, every `#anchor` matches a heading (including across documents),
+every `npm run <script>` exists in `package.json`, every fence is closed and
+every file ends with a newline. It also asserts that `docs/test-report.md`
+mentions every `test/*.mjs`, so the report cannot go stale.
+
+### `export-hashes.mjs`
+
+Spawns `scripts/export-hashes.mjs` and checks the two output files (disjoint,
+sorted, `scc`/non-`scc`), the empty manifest, a missing `size`, the
+case-insensitive `.scc` match and every error path (`--help`, missing input,
+invalid JSON, bad shape, unknown argument, missing flag value).
+
+### `robustness.mjs`
+
+Three groups: `--only` (unknown name, empty list, alias, comma-separated),
+I/O failures (a read-only destination must surface `EACCES`, not `ENOENT`) and
+concurrent `extractGameData()` calls (which must share one extraction instead
+of deleting each other's files).
+
+### `build-fresh.mjs`
+
+The only check that runs the build. It builds `misc` and `brick-styles` into a
+temporary folder and compares every document with `dump/data/`, then compares
+the whole `dump/hash.json` and runs the build a second time to prove the output
+is deterministic. Skipped when `extracted/assets` is missing (use
+`--require-dump` to fail instead).
 
 ### `dump-guard.mjs`
 
@@ -406,8 +481,12 @@ node test/types.mjs --mods --only=PowerUp # both flags combine
 ## Usage
 
 ```sh
-npm test                    # runs every check with a summary
-npm test -- --no-pass       # same, but only failures and skips are printed
+npm test                       # runs every check with a summary
+npm test -- --no-pass          # same, but only failures and skips are printed
+npm test -- --require-dump     # fail (instead of skip) when dump/ is missing
+npm run test:unit              # only the checks that need no game data
+npm run test:coverage          # the whole suite plus the coverage gate
+npm run test:build             # just the fresh-build comparison
 # or individually
 node test/hash.mjs
 node test/cli.mjs
@@ -416,18 +495,41 @@ node test/image-stream.mjs
 node test/zip.mjs
 node test/build.mjs
 node test/catalog-client.mjs
+node test/catalog-command.mjs
+node test/mods-command.mjs
+node test/logger.mjs
+node test/schemas.mjs
+node test/docs.mjs
+node test/export-hashes.mjs
 node test/dump-guard.mjs
+node test/robustness.mjs
 node test/roundtrip-ricochet.mjs
 node test/roundtrip-stats.mjs
 node test/roundtrip-mods.mjs
 node test/dump.mjs --no-pass
 node test/api.mjs --no-pass
 node test/types.mjs
+node test/build-fresh.mjs
 ```
 
 Pass `--no-color` to disable ANSI colors (also honours `NO_COLOR`) and
 `--no-pass` to hide the successful lines while keeping the failures and the
 skips.
+
+`--require-dump` (or `RI_REQUIRE_DUMP=1`) is what a CI job that just built the
+project should use: without it, a missing `dump/` is a skip, not a failure.
+
+`npm run test:coverage` runs `scripts/coverage.mjs`, which aggregates the V8
+coverage of every process and enforces the floors in that file. Use
+`--min=<pct>` to override the global floor and `--json` for a machine-readable
+report.
+
+## Checking the build itself
+
+`build-fresh.mjs` is the only check that runs the build. It builds `misc` and
+`brick-styles` into a temporary folder, compares every document with
+`dump/data/`, compares the whole `dump/hash.json` and runs twice to prove the
+output is deterministic. It is skipped when `extracted/assets` is missing.
 
 ## Adding a new check
 

@@ -25,12 +25,20 @@ import { fileURLToPath } from 'node:url';
 
 import { resolveConfig } from '../../src/builders/config.js';
 import { extractGameData } from '../../src/builders/utils/extract.js';
+import { captureConsole } from './console.mjs';
 import { extractMod, findMods } from '../../src/builders/mods/mods.js';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
 /** Root of the throw-away tree. Recreated by {@link createSandbox}. */
-export const SANDBOX_ROOT = join(ROOT, 'temp/sandbox');
+/**
+ * Root of the throw-away tree.
+ *
+ * The process id keeps two suites (or two terminals) from deleting each
+ * other's files, which used to show up as a handful of unrelated failures in
+ * whichever run finished second.
+ */
+export const SANDBOX_ROOT = join(ROOT, `temp/sandbox-${process.pid}`);
 
 /**
  * @typedef {object} Sandbox
@@ -127,7 +135,7 @@ export async function createSandbox(options = {}) {
   // Run the regular extraction against the sandbox: `extracted/game` receives
   // only the loose files the CLI reads (`Rounds/` and `Stats.dat`). The
   // `data.dat` payload is not needed here, so it is skipped.
-  await extractGameData(sandboxConfig, { force: true, assets: false });
+  await captureConsole(() => extractGameData(sandboxConfig, { force: true, assets: false }));
 
   const mods = options.mods === false ? 0 : await unpackMods(config.gameDir, modsDir);
 

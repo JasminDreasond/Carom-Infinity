@@ -10,8 +10,9 @@
   "scripts": {
     "build": "node src/builders/index.js",
     "test": "node test/run-all.mjs",
-    "test:unit": "node test/hash.mjs && node test/cli.mjs && node test/scc.mjs && node test/image-stream.mjs && node test/zip.mjs && node test/build.mjs && node test/catalog-client.mjs && node test/catalog-schema.mjs && node test/schema.mjs && node test/dump-guard.mjs",
-    "test:coverage": "NODE_V8_COVERAGE=temp/coverage node test/run-all.mjs",
+    "test:unit": "node test/hash.mjs && node test/cli.mjs && node test/scc.mjs && node test/image-stream.mjs && node test/zip.mjs && node test/build.mjs && node test/catalog-client.mjs && node test/catalog-command.mjs && node test/mods-command.mjs && node test/catalog-schema.mjs && node test/schema.mjs && node test/schemas.mjs && node test/logger.mjs && node test/export-hashes.mjs && node test/docs.mjs && node test/dump-guard.mjs && node test/robustness.mjs",
+    "test:coverage": "node scripts/coverage.mjs",
+    "test:build": "node test/build-fresh.mjs",
     "hashes": "node scripts/export-hashes.mjs",
     "prettier": "npm run prettier:src && npm run prettier:markdown",
     "prettier:src": "prettier --write \"./src/**/*.js\"",

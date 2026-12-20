@@ -28,8 +28,9 @@ import { c, glyph, printField, printResult, printSection } from './lib/report.mj
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DATA = join(ROOT, 'dump/data');
-const OUT = join(ROOT, 'temp/types');
-const MODS_OUT = join(ROOT, 'temp/types-mods');
+/** Scratch folders, unique per process so two suites can run at once. */
+const OUT = join(ROOT, `temp/types-${process.pid}`);
+const MODS_OUT = join(ROOT, `temp/types-mods-${process.pid}`);
 
 /**
  * Unpacks every `.red` of the installation into `MODS_OUT` and returns the
@@ -93,7 +94,9 @@ export async function run(options = {}) {
   printSection('types', 'JSON output against the ambient interfaces in src/types');
 
   if (!existsSync(DATA)) {
-    console.log(`  ${c.red(glyph.fail)} ${c.red('dump/data not found, run `npm run build` first')}`);
+    console.log(
+      `  ${c.red(glyph.fail)} ${c.red('dump/data not found, run `npm run build` first')}`,
+    );
     return { title: 'types', passed: 0, failed: 1, elapsed: 0 };
   }
 
@@ -154,6 +157,11 @@ export async function run(options = {}) {
   }
   printField('files', `${assertions} JSON file(s) checked`);
   printResult({ passed: failures.length === 0 ? assertions : 0, failed: failures.length, elapsed });
+
+  // The scratch folders are per process, so they are removed here instead of
+  // being reused by the next run.
+  rmSync(OUT, { recursive: true, force: true });
+  rmSync(MODS_OUT, { recursive: true, force: true });
 
   return {
     title: 'types',

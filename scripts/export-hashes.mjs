@@ -21,7 +21,7 @@
  *
  * @module scripts/export-hashes
  */
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -132,6 +132,7 @@ function sccOutputPath(file) {
  * @returns {Promise<void>}
  */
 async function writeHashes(file, hashes) {
+  await mkdir(dirname(file), { recursive: true });
   await writeFile(file, `${JSON.stringify(hashes, null, 2)}\n`, 'utf8');
   logInfo(`Exported ${style.bold(String(hashes.length))} hash(es) to ${style.gray(file)}`);
 }

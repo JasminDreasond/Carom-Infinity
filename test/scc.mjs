@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 import { isScc, parseScc } from '../src/builders/utils/scc.js';
 import { runScc } from '../src/builders/scc/commands/scc.js';
+import { captureConsole } from './lib/console.mjs';
 import { c, glyph, printResult, printSection } from './lib/report.mjs';
 
 const HEADER_SIZE = 32;
@@ -151,7 +152,7 @@ export async function run() {
     writeFileSync(input, fixture);
 
     test('runScc writes the decoded JSON', async () => {
-      await runScc({ positionals: [input], root: sandbox, out: output });
+      await captureConsole(() => runScc({ positionals: [input], root: sandbox, out: output }));
       const parsed = JSON.parse(readFileSync(output, 'utf8'));
       if (parsed.entries.length !== 3) throw new Error('entries');
       if (parsed.entries[0].name !== 'Alien Theme.ogg') throw new Error('name');
@@ -159,7 +160,7 @@ export async function run() {
 
     test('runScc accepts a directory', async () => {
       const dirOut = join(sandbox, 'dir.json');
-      await runScc({ positionals: [sandbox], root: sandbox, out: dirOut });
+      await captureConsole(() => runScc({ positionals: [sandbox], root: sandbox, out: dirOut }));
       const parsed = JSON.parse(readFileSync(dirOut, 'utf8'));
       // The directory contains vssver2.scc, so it decodes one file.
       const decoded = Array.isArray(parsed) ? parsed : [parsed];

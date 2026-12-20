@@ -61,7 +61,9 @@ function check(fn) {
  */
 function equal(actual, expected, label) {
   if (actual !== expected) {
-    throw new Error(`${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+    throw new Error(
+      `${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`,
+    );
   }
 }
 
@@ -85,10 +87,7 @@ export async function run() {
     ['class name', () => equal(catalog.class, 'CCatalogWebResponse', 'class')],
     ['level set count', () => equal(catalog.entries.length, 4769, 'entries')],
     ['column count', () => equal(catalog.columns.length, 21, 'columns')],
-    [
-      'SessionID',
-      () => equal(getHeader(catalog, 'SessionID'), '343882', 'SessionID'),
-    ],
+    ['SessionID', () => equal(getHeader(catalog, 'SessionID'), '343882', 'SessionID')],
     [
       'download URL',
       () =>
@@ -98,10 +97,7 @@ export async function run() {
           'Download URL',
         ),
     ],
-    [
-      'first entry',
-      () => equal(catalog.entries[0].name, 'Reflexive B Sides', 'name'),
-    ],
+    ['first entry', () => equal(catalog.entries[0].name, 'Reflexive B Sides', 'name')],
     [
       'level set file name',
       () => equal(entryFileName(catalog.entries[0]), 'Reflexive B Sides.RicochetLW', 'file'),
@@ -116,13 +112,11 @@ export async function run() {
         ),
     ],
     ['lookup by name', () => equal(findEntry(catalog, 'auto mania')?.id, '2', 'id')],
-    [
-      'serialize is lossless',
-      () => equal(serializeCatalog(catalog), text, 'text'),
-    ],
+    ['serialize is lossless', () => equal(serializeCatalog(catalog), text, 'text')],
     [
       'encode is lossless',
-      () => equal(Buffer.compare(encodeCatalogText(serializeCatalog(catalog)), original), 0, 'bytes'),
+      () =>
+        equal(Buffer.compare(encodeCatalogText(serializeCatalog(catalog)), original), 0, 'bytes'),
     ],
     [
       'ratings CSV header',

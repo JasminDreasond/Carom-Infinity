@@ -34,7 +34,10 @@
       "type": "object",
       "required": ["type", "key"],
       "properties": {
-        "type": { "enum": ["frame", "sequence"] },
+        "type": {
+          "enum": ["frame", "sequence"],
+          "description": "Whether the sprite is a single frame or a sequence."
+        },
         "key": {
           "type": "string",
           "description": "Path relative to `Cache/`, without the extension."
@@ -75,10 +78,14 @@
           "type": "string",
           "description": "Path of the source file, relative to `Resources/`."
         },
-        "data": { "$ref": "#/definitions/reflexiveObject" }
+        "data": {
+          "$ref": "#/definitions/reflexiveObject",
+          "description": "The parsed document, exactly as the game wrote it."
+        }
       }
     },
     "levelPackSummary": {
+      "description": "One entry of the `levels/_packs.json` index.",
       "type": "object",
       "required": [
         "key",
@@ -91,17 +98,27 @@
         "roundNames"
       ],
       "properties": {
-        "key": { "type": "string" },
-        "slug": { "type": "string" },
+        "key": {
+          "type": "string",
+          "description": "Path relative to `Resources/`, without the extension."
+        },
+        "slug": {
+          "type": "string",
+          "description": "File-system safe name, unique inside `levels/`."
+        },
         "extension": {
           "type": "string",
           "description": "Extension of the source file (`.RicochetI`, `.Ricochet`, `.RicochetLW`)."
         },
-        "name": { "type": "string" },
-        "author": { "type": "string" },
-        "description": { "type": "string" },
-        "roundCount": { "type": "number" },
-        "roundNames": { "type": "array", "items": { "type": "string" } }
+        "name": { "type": "string", "description": "Display name of the pack." },
+        "author": { "type": "string", "description": "Author declared by the pack." },
+        "description": { "type": "string", "description": "Description declared by the pack." },
+        "roundCount": { "type": "number", "description": "Number of rounds in the pack." },
+        "roundNames": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Display name of every round, in play order."
+        }
       }
     },
     "levelPackList": {
@@ -110,11 +127,15 @@
       "items": { "$ref": "#/definitions/levelPackSummary" }
     },
     "creditsLine": {
+      "description": "One line of `misc/credits.txt.json`.",
       "type": "object",
       "required": ["type", "value"],
       "properties": {
-        "type": { "enum": ["frame", "text"] },
-        "value": { "type": "string" }
+        "type": {
+          "enum": ["frame", "text"],
+          "description": "Whether the line is a frame or a text run."
+        },
+        "value": { "type": "string", "description": "Frame name or text of the line." }
       }
     },
     "credits": {

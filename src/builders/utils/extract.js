@@ -234,6 +234,36 @@ async function copyGameFolder(config, force) {
 }
 
 /**
+ * Extractions that are currently running, keyed by destination.
+ *
+ * Two concurrent builds of the same installation (a file watcher, a test
+ * runner, an editor task) must not race on the scratch folder: the second call
+ * would `rm -rf` the tree the first one is still writing and fail with an
+ * `ENOENT` on the next `copyFile()`. Keying the promise by destination makes
+ * the second caller await the first and share its result.
+ *
+ * @type {Map<string, Promise<ExtractResult>>}
+ */
+const inFlight = new Map();
+
+/**
+ * Runs `task` at most once per `key` at a time.
+ *
+ * @param {string} key Cache key.
+ * @param {() => Promise<ExtractResult>} task Work to run.
+ * @returns {Promise<ExtractResult>} The result of the first call.
+ */
+function once(key, task) {
+  const running = inFlight.get(key);
+  if (running !== undefined) return running;
+
+  const promise = task().finally(() => inFlight.delete(key));
+  inFlight.set(key, promise);
+
+  return promise;
+}
+
+/**
  * Materialises the game into `<extracted>`:
  *
  * - `<extracted>/assets` — contents of `data.dat`.
@@ -241,6 +271,8 @@ async function copyGameFolder(config, force) {
  *
  * `.red` mods are intentionally **not** unpacked here: mod management lives in
  * the standalone `mods` command (`carom-infinity-builder mods`).
+ *
+ * Concurrent calls that target the same folder share a single extraction.
  *
  * @param {BuildConfig} config The resolved build configuration.
  * @param {{ force?: boolean; assets?: boolean }} [options] Set `assets: false` to
@@ -250,9 +282,12 @@ async function copyGameFolder(config, force) {
 export async function extractGameData(config, options = {}) {
   const force = options.force === true;
   const withAssets = options.assets !== false;
+  const key = [config.assetsDir, config.gameOutDir, String(force), String(withAssets)].join('\0');
 
-  const assets = withAssets ? await extractAssets(config, force) : 0;
-  const game = await copyGameFolder(config, force);
+  return once(key, async () => {
+    const assets = withAssets ? await extractAssets(config, force) : 0;
+    const game = await copyGameFolder(config, force);
 
-  return { assets, game, cached: assets === 0 && game === 0 };
+    return { assets, game, cached: assets === 0 && game === 0 };
+  });
 }

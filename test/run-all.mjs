@@ -6,29 +6,44 @@
  * `{ title, passed, failed, elapsed }`, so this runner can aggregate the
  * results without spawning child processes.
  *
+ * Flags:
+ *
+ * - `--no-pass` / `--failures-only` — hide the successful entries.
+ * - `--quiet` — hide every per-file line.
+ * - `--require-dump` — fail (instead of skip) when `dump/` is missing.
+ *
  * @module test/run-all
  */
 import { printBanner, printSummary } from './lib/report.mjs';
+import { run as runApi } from './api.mjs';
 import { run as runBuild } from './build.mjs';
+import { run as runBuildFresh } from './build-fresh.mjs';
+import { run as runCatalogCommand } from './catalog-command.mjs';
 import { run as runCatalogClient } from './catalog-client.mjs';
+import { run as runCatalogSchema } from './catalog-schema.mjs';
 import { run as runCli } from './cli.mjs';
-import { run as runDumpGuard } from './dump-guard.mjs';
+import { run as runDocs } from './docs.mjs';
 import { run as runDump } from './dump.mjs';
+import { run as runDumpGuard } from './dump-guard.mjs';
+import { run as runExportHashes } from './export-hashes.mjs';
 import { run as runGame } from './game.mjs';
 import { run as runHash } from './hash.mjs';
 import { run as runImageStream } from './image-stream.mjs';
-import { run as runApi } from './api.mjs';
-import { run as runCatalogSchema } from './catalog-schema.mjs';
+import { run as runLogger } from './logger.mjs';
+import { run as runModsCommand } from './mods-command.mjs';
+import { run as runRobustness } from './robustness.mjs';
 import { run as runCatalog } from './roundtrip-catalog.mjs';
 import { run as runMods } from './roundtrip-mods.mjs';
 import { run as runRicochet } from './roundtrip-ricochet.mjs';
+import { run as runStats } from './roundtrip-stats.mjs';
 import { run as runScc } from './scc.mjs';
 import { run as runSchema } from './schema.mjs';
-import { run as runStats } from './roundtrip-stats.mjs';
+import { run as runSchemas } from './schemas.mjs';
 import { run as runTypes } from './types.mjs';
 import { run as runZip } from './zip.mjs';
 
 const CHECKS = [
+  // Pure unit checks (no game, no dump).
   runHash,
   runCli,
   runScc,
@@ -36,17 +51,28 @@ const CHECKS = [
   runZip,
   runBuild,
   runCatalogClient,
+  runCatalogCommand,
+  runModsCommand,
+  runCatalogSchema,
+  runSchema,
+  runSchemas,
+  runLogger,
+  runExportHashes,
+  runDocs,
   runDumpGuard,
+  runRobustness,
+  // Round-trips (need the game install).
   runRicochet,
   runStats,
   runMods,
-  runCatalogSchema,
   runCatalog,
-  runSchema,
   runGame,
+  // Layers (need the built dump).
   runDump,
   runApi,
   runTypes,
+  // The build itself (needs the game install).
+  runBuildFresh,
 ];
 
 async function main() {

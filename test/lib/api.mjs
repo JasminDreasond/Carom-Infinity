@@ -21,6 +21,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
 import { resolveGameDir } from '../../src/builders/config.js';
+import { requireDump } from './env.mjs';
 import { ricochetToJson } from '../../src/builders/utils/ricochet.js';
 import { AudioNode } from '../../src/data/Audio.js';
 import { Background, LAYERS } from '../../src/data/Background.js';
@@ -615,7 +616,10 @@ export const API_NAMES = Object.freeze([
  * @returns {Promise<{ game: Game, dump: Dump, root: string } | undefined>} The fixtures.
  */
 export async function buildApiFixtures() {
-  if (!existsSync('dump')) return undefined;
+  if (!existsSync('dump')) {
+    requireDump('api');
+    return undefined;
+  }
 
   const game = await load('dump');
 

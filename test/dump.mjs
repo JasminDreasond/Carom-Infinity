@@ -70,6 +70,7 @@ import {
   validateStrategyHelpers,
 } from './lib/classes.mjs';
 import { reportOptions } from './lib/registry.mjs';
+import { requireDump } from './lib/env.mjs';
 import { c, glyph, pad, printField, printResult, printRule, printSection } from './lib/report.mjs';
 
 const DATA = 'dump/data';
@@ -188,6 +189,7 @@ function entry(name, file) {
  */
 function loadGame() {
   if (!existsSync(HASH)) {
+    requireDump('dump');
     throw new Error(`${HASH} is missing; run \`npm run build\` before the dump check.`);
   }
 
@@ -1218,6 +1220,17 @@ function runChecks(entries, fixtures) {
 export async function run() {
   const started = performance.now();
   printSection('dump', 'the src/data readers against the real dump');
+
+  // Without a build there is nothing to read. `--require-dump` turns this
+  // skip into a failure, which is what a CI job that just built should use.
+  if (!existsSync(HASH)) {
+    requireDump('dump');
+
+    console.log(`  ${c.yellow(glyph.skip)} ${HASH} is missing; run \`npm run build\` first.`);
+    console.log('');
+
+    return { title: 'dump', passed: 0, failed: 0, elapsed: performance.now() - started };
+  }
 
   const game = loadGame();
   assertCoverage();
