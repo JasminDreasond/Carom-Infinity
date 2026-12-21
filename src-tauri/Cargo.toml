@@ -5,7 +5,6 @@ description = "A modern client for Ricochet Infinity."
 authors = ["JasminDreasond"]
 license = "AGPL-3.0-or-later"
 repository = "https://github.com/JasminDreasond/Carom-Infinity"
-homepage = "https://github.com/JasminDreasond/Carom-Infinity"
 edition = "2024"
 # `tauri-plugin-http` 2.10 (the version `@tauri-apps/plugin-http` is on)
 # needs it, and `edition = "2024"` already needs 1.85.
