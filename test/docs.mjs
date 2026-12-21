@@ -45,6 +45,7 @@ const DOCUMENTS = [
   'src/types/AGENTS.md',
   'src/web/AGENTS.md',
   'test/AGENTS.md',
+  'vector/README.md',
 ];
 
 /**

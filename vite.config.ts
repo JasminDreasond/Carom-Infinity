@@ -6,6 +6,8 @@ import { join } from 'node:path';
 // @ts-expect-error type error without @types/node package
 import process from 'node:process';
 
+import { caromManifest } from './scripts/manifest.mjs';
+
 const host = process.env.TAURI_DEV_HOST;
 
 /**
@@ -61,6 +63,13 @@ export default defineConfig(({ command }) => ({
     // The level server the client opens when it is not told otherwise.
     __CATALOG_URL__: JSON.stringify(readCatalogUrl()),
   },
+
+  plugins: [
+    // The web app manifest and the favicons are derived from `package.json` and
+    // `src-tauri/tauri.conf.json`, so `vite` and `vite build` cannot disagree
+    // with the desktop bundle about what the app is called.
+    caromManifest(),
+  ],
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

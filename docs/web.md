@@ -106,6 +106,41 @@ any of it.
 writes the static bundle to `dist/`, which is what `src-tauri/` packs into the
 desktop application. Neither `dist/` nor `src-tauri/target/` is committed.
 
+`npm run clean` deletes `dist/` (and does nothing when it is not there), which
+is the quickest way to make sure a build is not being served a stale bundle.
+
+## Icons and the web app manifest
+
+The favicons in [`src/web/`](../src/web/AGENTS.md) and the icons in
+[`src-tauri/icons/`](../src-tauri/icons) are generated from
+[`vector/logo.png`](../vector/README.md) — the logo is human work by
+JasminDreasond, and that file is the only copy of it in the repository:
+
+```sh
+npm run icons     # re-renders both folders from vector/logo.png
+```
+
+The manifest itself is not a file. [`scripts/manifest.mjs`](../scripts/manifest.mjs)
+builds it from `package.json` (name, description, colours) and
+`src-tauri/tauri.conf.json` (`productName`, the bundle metadata), and registers
+as a Vite plugin, so `npm run dev` serves it and `npm run build:vite` emits it
+into `dist/`:
+
+| Served at               | Source                                       |
+| :---------------------- | :------------------------------------------- |
+| `/manifest.webmanifest` | `package.json` + `src-tauri/tauri.conf.json` |
+| `/favicon.ico`          | `src/web/favicon.ico`                        |
+| `/favicon-*.png`        | `src/web/favicon-*.png`                      |
+| `/apple-touch-icon.png` | `src/web/apple-touch-icon.png`               |
+| `/icon-*.png`           | `src/web/icon-*.png`                         |
+
+The `<link>` and `<meta>` tags come from the same plugin, so `index.html` does
+not mention the manifest at all. To see what it would emit:
+
+```sh
+npm run manifest
+```
+
 ## Desktop identity
 
 The window, the installer and the bundle metadata live in

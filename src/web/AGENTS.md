@@ -30,6 +30,8 @@ src/web/
   css/styles.css          The page's stylesheet, linked by index.html.
   utils/environment.ts    `isTauri()` and `isTestEnvironment()`.
   test/test-api.ts        `window.carom`, the hooks a test drives.
+  favicon*.png, icon-*.png, favicon.ico, apple-touch-icon.png
+                          Rendered from `vector/logo.png` by `npm run icons`.
 ```
 
 ## What belongs here

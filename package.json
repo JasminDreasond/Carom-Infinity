@@ -4,6 +4,11 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "carom": {
+    "shortName": "Carom",
+    "themeColor": "#c0392b",
+    "backgroundColor": "#140b0b"
+  },
   "engines": {
     "node": ">=20.0.0"
   },
@@ -26,6 +31,7 @@
     "dev": "vite",
     "build": "node src/builders/index.js",
     "build:vite": "tsc --noEmit && vite build",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "preview": "vite preview",
     "tauri": "tauri",
     "test": "node test/run-all.mjs",
@@ -33,6 +39,8 @@
     "test:coverage": "node scripts/coverage.mjs",
     "test:build": "node test/build-fresh.mjs",
     "hashes": "node scripts/export-hashes.mjs",
+    "icons": "node scripts/icons.mjs",
+    "manifest": "node scripts/manifest.mjs",
     "prettier": "npm run prettier:src && npm run prettier:markdown",
     "prettier:src": "prettier --write \"./src/**/*.{js,ts}\"",
     "prettier:markdown": "prettier --write \"**/*.md\""
