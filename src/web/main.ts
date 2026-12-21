@@ -9,8 +9,17 @@
  * @module web/main
  */
 
-/** Where the status line is printed. */
-const status = document.querySelector<HTMLParagraphElement>('#status');
+import TinyToastNotify from 'tiny-essentials/libs/html/notification/TinyToastNotify.js';
+
+import 'tiny-essentials/css/TinyNotify.min.css';
+
+/**
+ * Where the client says what it is doing.
+ *
+ * A toast instead of a line under the board: the page is the game, so a status
+ * line would either move the canvas or sit on top of it forever.
+ */
+const notify = new TinyToastNotify('bottom', 'right');
 
 /**
  * The canvas the game is drawn on.
@@ -24,15 +33,6 @@ if (canvas === null) {
   throw new Error('main: <canvas id="game"> is missing from index.html.');
 }
 
-/**
- * Writes a line to the status area.
- *
- * @param message Message to show.
- */
-function report(message: string): void {
-  if (status !== null) status.textContent = message;
-}
-
 // `__TEST_API__` is the constant `vite.config.ts` injects, and it is read
 // directly (instead of through a helper) on purpose: a release build has to be
 // able to drop this branch, and the chunk behind it, before it is ever
@@ -41,4 +41,4 @@ if (__TEST_API__) {
   void import('#web/test/test-api.js').then(({ installTestApi }) => installTestApi());
 }
 
-report(`Ready — ${canvas.width}x${canvas.height}. Run the builder to load a dump.`);
+notify.show(`Ready — ${canvas.width}x${canvas.height}. Run the builder to load a dump.`);

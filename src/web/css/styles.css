@@ -4,8 +4,9 @@
   line-height: 24px;
   font-weight: 400;
 
-  color: #0f0f0f;
-  background-color: #f6f6f6;
+  color: #f6f6f6;
+  background-color: #000000;
+  color-scheme: dark;
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -14,8 +15,13 @@
   -webkit-text-size-adjust: 100%;
 }
 
+/* The page is the board: no scrollbars, no white flash before the canvas is
+   painted, and no seam around it. */
+html,
 body {
   margin: 0;
+  min-height: 100%;
+  background-color: #000000;
 }
 
 .container {
@@ -32,20 +38,6 @@ body {
    growing past it (the aspect ratio is the renderer's business). */
 canvas {
   max-width: 100%;
-  max-height: 80vh;
+  max-height: 100vh;
   background-color: #000000;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
-}
-
-#status {
-  margin: 0;
-  font-size: 0.875em;
-  opacity: 0.75;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color: #f6f6f6;
-    background-color: #2f2f2f;
-  }
 }
