@@ -19,6 +19,7 @@
  *
  * @module scripts/icons
  */
+import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -95,23 +96,27 @@ const USAGE = `Usage: npm run icons -- [options]
 
 Options:
   -s, --source <path>  Source image (default: vector/logo.png).
+  --if-missing         Do nothing when every icon is already there.
   -h, --help           Show this message.
 
-Rewrites src-tauri/icons/ and the favicons in src/web/ from the source image.`;
+Rewrites src-tauri/icons/ and the favicons in src/web/ from the source image.
+The output is not committed: vector/logo.png is the only copy that is.`;
 
 /**
  * @param {string[]} argv
- * @returns {{ source: string; help: boolean }}
+ * @returns {{ source: string; help: boolean; ifMissing: boolean }}
  * @throws {Error} When a flag is missing its value.
  */
 function parseArgs(argv) {
-  const options = { source: DEFAULT_SOURCE, help: false };
+  const options = { source: DEFAULT_SOURCE, help: false, ifMissing: false };
 
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
 
     if (arg === '-h' || arg === '--help') {
       options.help = true;
+    } else if (arg === '--if-missing') {
+      options.ifMissing = true;
     } else if (arg === '-s' || arg === '--source') {
       const value = argv[index + 1];
       if (value === undefined) throw new Error(`${arg} requires a path.`);
@@ -216,6 +221,21 @@ async function write(file, data) {
   logInfo(`${style.gray('wrote')} ${relative(ROOT, file)} ${style.gray(`(${data.length} B)`)}`);
 }
 
+/**
+ * Lists every file the generator owns.
+ *
+ * @returns {string[]} Absolute paths, in the order they are written.
+ */
+function outputs() {
+  return [
+    ...TAURI_PNG.map(([file]) => join(TAURI_DIR, file)),
+    join(TAURI_DIR, 'icon.ico'),
+    join(TAURI_DIR, 'icon.icns'),
+    ...FAVICONS.map(({ file }) => join(WEB_DIR, file)),
+    join(WEB_DIR, FAVICON_ICO),
+  ];
+}
+
 async function main() {
   const options = parseArgs(process.argv.slice(2));
 
@@ -223,6 +243,10 @@ async function main() {
     console.log(USAGE);
     return;
   }
+
+  // The generated icons are git-ignored, so this is what makes `npm run dev`
+  // cheap on a fresh checkout without making it render them twice.
+  if (options.ifMissing && outputs().every((file) => existsSync(file))) return;
 
   const input = await readFile(options.source);
   logInfo(`${symbols.arrow} ${style.bold(relative(ROOT, options.source))}`);

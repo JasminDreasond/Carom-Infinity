@@ -12,7 +12,7 @@ The artwork Carom Infinity is shipped with.
 | File               | What it is                                                                   |
 | :----------------- | :--------------------------------------------------------------------------- |
 | `logo.png`         | The master raster, 1200 × 1200, transparent. Every icon is rendered from it. |
-| `logo.vectorcraft` | The editable source, in [ArtCraft](https://getartcraft.com/)'s format.       |
+| `logo.vectorcraft` | The editable source, in the `.vectorcraft` format.                           |
 
 `logo.png` is the only file the build reads. Everything else in the repository
 is derived from it and can be regenerated at any time:
@@ -24,7 +24,8 @@ npm run icons
 ## Where it ends up
 
 The command above fans the master out to the two places that need a raster
-icon. Nothing else in the tree should hold a copy of the logo.
+icon. Both are **generated, never committed** — `vector/` is the only copy of
+the artwork in the repository, and `.gitignore` enforces it.
 
 ### The desktop bundle — `src-tauri/icons/`
 
@@ -44,6 +45,9 @@ The favicons, declared once in
 [`scripts/lib/favicons.mjs`](../scripts/lib/favicons.mjs): `favicon.ico` plus
 the PNGs from 16 to 512 px, `apple-touch-icon.png` included.
 
+They are not in `src/web/` until the generator runs, which is what `predev` and
+`prebuild:vite` are for: a fresh clone gets them the first time it needs them.
+
 The [web app manifest](../src/web/AGENTS.md) that points at them is not a file:
 [`scripts/manifest.mjs`](../scripts/manifest.mjs) builds it from `package.json`
 and `src-tauri/tauri.conf.json` and serves it from `vite`, so the tab, the
@@ -54,5 +58,8 @@ application is called.
 
 1. Replace [`logo.png`](logo.png) (keep it square and transparent).
 2. Run `npm run icons`.
-3. Commit the source **and** the generated files together, so a checkout always
-   has icons that match the artwork.
+3. Commit **only** `vector/`.
+
+Nothing below `vector/` is tracked: every icon is a build artefact, and
+`.gitignore` keeps it that way. `npm run dev` and `npm run build:vite` run the
+generator for you when the output is missing, so a fresh clone just works.

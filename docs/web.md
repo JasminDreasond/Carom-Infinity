@@ -114,7 +114,9 @@ is the quickest way to make sure a build is not being served a stale bundle.
 The favicons in [`src/web/`](../src/web/AGENTS.md) and the icons in
 [`src-tauri/icons/`](../src-tauri/icons) are generated from
 [`vector/logo.png`](../vector/README.md) — the logo is human work by
-JasminDreasond, and that file is the only copy of it in the repository:
+JasminDreasond, and that file is the only copy of it in the repository. Both
+folders are git-ignored: `npm run dev` and `npm run build:vite` render them on
+demand, so a fresh clone needs no extra step.
 
 ```sh
 npm run icons     # re-renders both folders from vector/logo.png

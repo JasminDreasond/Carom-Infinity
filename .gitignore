@@ -35,6 +35,14 @@ temp/
 hashes.json
 hashes.scc.json
 
+# Generated icons. `vector/` is the source of truth: `npm run icons` renders
+# every file below from `vector/logo.png`, so only the source is committed.
+src-tauri/icons/
+src/web/favicon.ico
+src/web/favicon-*.png
+src/web/apple-touch-icon.png
+src/web/icon-*.png
+
 # Local game install. Holds machine-specific data (absolute paths, player
 # stats, activation info) that must never be committed.
 /game/

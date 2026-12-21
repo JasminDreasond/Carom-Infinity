@@ -29,8 +29,10 @@
   },
   "scripts": {
     "dev": "vite",
+    "predev": "node scripts/icons.mjs --if-missing",
     "build": "node src/builders/index.js",
     "build:vite": "tsc --noEmit && vite build",
+    "prebuild:vite": "node scripts/icons.mjs --if-missing",
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "preview": "vite preview",
     "tauri": "tauri",
