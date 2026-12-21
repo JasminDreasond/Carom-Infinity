@@ -668,11 +668,10 @@ function checkTuple(key, child, path, issues) {
  *
  * @param {string} kind One of the {@link DOCUMENT_KINDS} keys.
  * @param {unknown} document Parsed document.
- * @param {{ label?: string }} [options] `label` names the document in the issues.
  * @returns {SchemaIssue[]} Everything that is wrong with `document`, empty when it is valid.
  * @throws {TypeError} When `kind` is not a known kind.
  */
-export function validateDocument(kind, document, options = {}) {
+export function validateDocument(kind, document) {
   const definition = DOCUMENT_KINDS[kind];
 
   if (definition === undefined) {
@@ -739,7 +738,7 @@ function checkRoundList(root, issues) {
  * @throws {SchemaError} When `document` does not match `kind`.
  */
 export function assertDocument(kind, document, options = {}) {
-  const issues = validateDocument(kind, document, options);
+  const issues = validateDocument(kind, document);
 
   if (issues.length === 0) return;
 
