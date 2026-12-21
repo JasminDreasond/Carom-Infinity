@@ -15,6 +15,7 @@
  * @module web/ui/dump-prompt
  */
 
+import { playError } from '#web/ui/sound.js';
 import { DUMP_FILE, installDump, locateDump } from '#web/utils/dump.js';
 import { isTauri } from '#web/utils/environment.js';
 
@@ -65,6 +66,9 @@ export async function promptForDump(): Promise<string> {
 
   document.body.append(dialog);
   dialog.showModal();
+
+  // A window with no game in it is a failure, and it sounds like one.
+  void playError();
 
   try {
     return isTauri() ? await askOnDesktop(dialog) : await askInBrowser(dialog);

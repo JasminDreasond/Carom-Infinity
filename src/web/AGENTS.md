@@ -36,6 +36,7 @@ src/web/
   utils/environment.ts    `isTauri()` and `isTestEnvironment()`.
   utils/game.ts           Opens the game from a path (`openGame()`).
   ui/dump-prompt.ts       The panel a client with no game shows.
+  ui/sound.ts             The few sounds the client itself plays.
   input/context-menu.ts   The right button, which belongs to the board.
   input/shortcuts.ts      F11 and F12.
   test/test-api.ts        `window.carom`, the hooks a test drives.

@@ -36,6 +36,7 @@ const DOCUMENTS = [
   'docs/web.md',
   'src/AGENTS.md',
   'src/api/AGENTS.md',
+  'src/audio/README.md',
   'src/builders/AGENTS.md',
   'src/canvas/AGENTS.md',
   'src/canvas/vanilla/AGENTS.md',
