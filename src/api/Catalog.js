@@ -9,6 +9,38 @@ import {
 } from '#builders/catalog/client.js';
 
 /**
+ * Catalog `open()` falls back to when the caller does not name one.
+ *
+ * The CLI keeps the URL in `ricochet.config.json`, which a tab cannot read, so
+ * the host that can (Vite at build time, or Node) hands it over with
+ * {@link setDefaultCatalogUrl} before the first `open()`.
+ *
+ * @type {string | undefined}
+ */
+let defaultUrl;
+
+/**
+ * Sets the catalog {@link CatalogService.open} opens when it is not given one.
+ *
+ * @param {string | null | undefined} url `catalog_url`, or a falsy value to forget it.
+ * @returns {void}
+ */
+export function setDefaultCatalogUrl(url) {
+  const value = typeof url === 'string' ? url.trim() : '';
+
+  defaultUrl = value.length === 0 ? undefined : value;
+}
+
+/**
+ * The catalog {@link CatalogService.open} opens when it is not given one.
+ *
+ * @returns {string | undefined} The configured URL, if the host set one.
+ */
+export function getDefaultCatalogUrl() {
+  return defaultUrl;
+}
+
+/**
  * The level server, in memory.
  *
  * [`Catalog`](../data/Catalog.js) models the document; this is the four
@@ -49,12 +81,19 @@ export class CatalogService {
   /**
    * Downloads the catalog.
    *
-   * @param {string} url `Catalog URL`.
+   * @param {string} [url] `Catalog URL`; the configured one when omitted.
    * @param {{ timeout?: number; userAgent?: string }} [options] Request options.
    * @returns {Promise<CatalogService>} The service, ready to answer.
-   * @throws {Error} When the server cannot be reached or answers with a non-2xx status.
+   * @throws {Error} When there is no URL to open, the server cannot be reached
+   *   or it answers with a non-2xx status.
    */
-  static async open(url, options = {}) {
+  static async open(url = getDefaultCatalogUrl(), options = {}) {
+    if (typeof url !== 'string' || url.length === 0) {
+      throw new Error(
+        'CatalogService.open: no catalog URL. Pass one, or set "catalog_url" in ricochet.config.json.',
+      );
+    }
+
     const document = await fetchCatalog(url, options);
     const service = CatalogService.parse(decodeCatalogText(document), { ...options, url });
 

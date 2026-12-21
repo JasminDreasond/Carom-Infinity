@@ -294,7 +294,8 @@ is the same client, as a library, and it runs in Node and in the browser.
 ```js
 import { CatalogService } from '#api/index.js';
 
-const service = await CatalogService.open('https://<URL>/gateway/catalog.php');
+// The URL is `catalog_url` from `ricochet.config.json`.
+const service = await CatalogService.open();
 
 service.size; // 4769
 service.sessionId; // '343882'
@@ -313,14 +314,18 @@ download, the `tags` as a list and the `gameVersion` that picks the extension.
 
 | Method                        | Endpoint       |
 | :---------------------------- | :------------- |
-| `CatalogService.open(url)`    | `Catalog URL`  |
+| `CatalogService.open(url?)`   | `Catalog URL`  |
 | `CatalogService.parse(text)`  | none (offline) |
 | `service.download(entry)`     | `Download URL` |
 | `service.submit(name, data)`  | `Submit URL`   |
 | `service.rate(name, ratings)` | `Rate URL`     |
 
 `open()` and `parse()` are the two ways in; `parse()` is what a test or an
-offline tool wants, because it never touches the network.
+offline tool wants, because it never touches the network. Without an argument,
+`open()` uses the catalog the host configured with
+`setDefaultCatalogUrl()` — the client fills it in from `catalog_url` in
+`ricochet.config.json` at build time, so `CatalogService.open()` with no
+arguments is the normal call in a tab and in the desktop window alike.
 
 The HTTP transport is the only platform-specific module
 ([`transport.node.js`](../src/builders/catalog/transport.node.js) over

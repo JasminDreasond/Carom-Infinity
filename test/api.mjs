@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CatalogService } from '../src/api/Catalog.js';
+import { CatalogService, getDefaultCatalogUrl, setDefaultCatalogUrl } from '../src/api/Catalog.js';
 import { Dump, MANIFESTS } from '../src/api/Dump.js';
 import { Game, load } from '../src/api/index.js';
 import { Ball, BallCatalogue } from '../src/data/Ball.js';
@@ -1119,6 +1119,33 @@ function catalogAssertions() {
           const rated = await service.rate('Ada', [{ id: '1', stars: 4 }]);
           if (rated.status !== 200) throw new Error(`rate ${rated.status}`);
           if (requests.length !== 4) throw new Error(requests.join(', '));
+
+          // `open()` with no argument uses the configured catalog, which is
+          // what `ricochet.config.json` ends up as in the client.
+          setDefaultCatalogUrl(`  ${base}/catalog.php  `);
+
+          try {
+            if (getDefaultCatalogUrl() !== `${base}/catalog.php`) throw new Error('configured');
+
+            const configured = await CatalogService.open();
+
+            if (configured.size !== 1) throw new Error('open()');
+            if (configured.url !== `${base}/catalog.php`) throw new Error('url');
+          } finally {
+            setDefaultCatalogUrl(undefined);
+          }
+
+          if (getDefaultCatalogUrl() !== undefined) throw new Error('reset');
+
+          let missing = false;
+
+          try {
+            await CatalogService.open();
+          } catch {
+            missing = true;
+          }
+
+          if (!missing) throw new Error('open() without a URL did not throw');
         } finally {
           await new Promise((resolve) => server.close(resolve));
         }

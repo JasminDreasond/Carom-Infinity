@@ -27,6 +27,20 @@ npm run tauri -- dev
 Both watch the sources; a change to `src/web/` or `src/canvas/` reloads the
 page, and a change to `src/data/` or `src/api/` does too.
 
+## The level server
+
+The client opens the catalog `catalog_url` names in `ricochet.config.json` —
+the same file the builder reads. `vite.config.ts` injects it as
+`__CATALOG_URL__`, and `main.ts` hands it to the API with
+`setDefaultCatalogUrl()`, so `CatalogService.open()` needs no argument:
+
+```ts
+const catalog = await CatalogService.open(); // catalog_url
+```
+
+A build without a `ricochet.config.json` still works: `open()` throws until it
+is given a URL.
+
 ## Driving it from a test
 
 `vite.config.ts` injects one constant into the bundle, and `main.ts` reads it

@@ -13,6 +13,8 @@ import TinyToastNotify from 'tiny-essentials/libs/html/notification/TinyToastNot
 
 import 'tiny-essentials/css/TinyNotify.min.css';
 
+import { setDefaultCatalogUrl } from '#api/Catalog.js';
+
 /**
  * Where the client says what it is doing.
  *
@@ -32,6 +34,10 @@ const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (canvas === null) {
   throw new Error('main: <canvas id="game"> is missing from index.html.');
 }
+
+// The level server is the one thing the build knows and the page does not: it
+// comes from `ricochet.config.json`, through `vite.config.ts`.
+setDefaultCatalogUrl(__CATALOG_URL__);
 
 // `__TEST_API__` is the constant `vite.config.ts` injects, and it is read
 // directly (instead of through a helper) on purpose: a release build has to be

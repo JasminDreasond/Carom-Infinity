@@ -29,7 +29,7 @@
  * @module api
  */
 
-export { CatalogService } from '#api/Catalog.js';
+export { CatalogService, getDefaultCatalogUrl, setDefaultCatalogUrl } from '#api/Catalog.js';
 export { Dump, MANIFESTS } from '#api/Dump.js';
 export { Game, load } from '#api/Game.js';
 export { ArchiveSource, DirectorySource, joinPath, openSource, Source } from '#api/source.js';

@@ -24,17 +24,20 @@ import { tempDir } from './lib/temp.mjs';
  * Builds an entry the way `vite` does, with the constants it injects.
  *
  * @param {string} entry Entry point, relative to the project root.
- * @param {{ testApi: boolean }} defines What the build is.
+ * @param {{ testApi: boolean; catalogUrl?: string }} defines What the build is.
  * @returns {Promise<{ file: string; source: string }>} The entry chunk and every chunk it shipped.
  */
-async function bundle(entry, { testApi }) {
+async function bundle(entry, { testApi, catalogUrl = '' }) {
   const outDir = tempDir('carom-web-');
   const name = 'entry.js';
 
   await build({
     configFile: false,
     logLevel: 'error',
-    define: { __TEST_API__: JSON.stringify(testApi) },
+    define: {
+      __TEST_API__: JSON.stringify(testApi),
+      __CATALOG_URL__: JSON.stringify(catalogUrl),
+    },
     build: {
       outDir,
       emptyOutDir: true,
@@ -112,17 +115,28 @@ export async function run() {
   const plain = await bundle('src/web/main.ts', { testApi: false });
   const shipped = await bundle('src/web/main.ts', { testApi: true });
   const hooks = await bundle('src/web/test/test-api.ts', { testApi: true });
+  const configured = await bundle('src/web/main.ts', {
+    testApi: false,
+    catalogUrl: 'https://example.test/gateway/catalog.php',
+  });
 
   /** @type {Array<[string, () => Promise<void> | void]>} */
   const assertions = [];
   const test = (name, body) => assertions.push([name, body]);
 
   test('a build without the hooks does not ship them', () => {
-    if (plain.source.includes('CatalogService')) throw new Error('the catalog client leaked');
+    if (plain.source.includes('carom')) throw new Error('the hooks leaked');
   });
 
   test('a build with the hooks ships them', () => {
     if (!shipped.source.includes('CatalogService')) throw new Error('the catalog is missing');
+  });
+
+  test('the catalog of the build is the configured one', () => {
+    const url = 'https://example.test/gateway/catalog.php';
+
+    if (!configured.source.includes(url)) throw new Error('catalog_url is not in the bundle');
+    if (plain.source.includes(url)) throw new Error('a build without one leaked it');
   });
 
   test('a build with the hooks installs them', async () => {

@@ -1,8 +1,34 @@
 import { defineConfig } from 'vite';
 // @ts-expect-error type error without @types/node package
+import { existsSync, readFileSync } from 'node:fs';
+// @ts-expect-error type error without @types/node package
+import { join } from 'node:path';
+// @ts-expect-error type error without @types/node package
 import process from 'node:process';
 
 const host = process.env.TAURI_DEV_HOST;
+
+/**
+ * Reads `catalog_url` out of `ricochet.config.json`.
+ *
+ * The file is the CLI's, and it is the only place the level server is
+ * configured, so the client is built against the same value instead of
+ * growing a second setting.
+ *
+ * @returns {string} The catalog URL, empty when the file (or the key) is missing.
+ */
+function readCatalogUrl() {
+  const file = join(process.cwd(), 'ricochet.config.json');
+  if (!existsSync(file)) return '';
+
+  try {
+    const { catalog_url: url } = JSON.parse(readFileSync(file, 'utf8'));
+
+    return typeof url === 'string' ? url.trim() : '';
+  } catch {
+    return '';
+  }
+}
 
 /**
  * Values of an environment variable that mean "yes".
@@ -32,6 +58,8 @@ export default defineConfig(({ command }) => ({
     // `window.carom` is a development tool: it is on while `vite` serves the
     // page and off in a release, unless `VITE_TEST_API` says otherwise.
     __TEST_API__: JSON.stringify(flag(process.env.VITE_TEST_API, command === 'serve')),
+    // The level server the client opens when it is not told otherwise.
+    __CATALOG_URL__: JSON.stringify(readCatalogUrl()),
   },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
