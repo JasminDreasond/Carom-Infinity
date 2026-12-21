@@ -70,6 +70,7 @@ test/
   export-hashes.mjs       scripts/export-hashes.mjs (no game data).
   dump-guard.mjs          Exercises the dump allow-list (no game data).
   robustness.mjs          --only, I/O failures and concurrent extraction.
+  web.mjs                 The browser shell and its test hooks (bundled by Vite).
   roundtrip-ricochet.mjs  decode→encode every level file and compare bytes.
   roundtrip-stats.mjs     decode→encode Stats.dat and compare the content.
   roundtrip-mods.mjs      extract --editable → pack every .red and compare entries.
@@ -190,6 +191,18 @@ Three groups: `--only` (unknown name, empty list, alias, comma-separated),
 I/O failures (a read-only destination must surface `EACCES`, not `ENOENT`) and
 concurrent `extractGameData()` calls (which must share one extraction instead
 of deleting each other's files).
+
+### `web.mjs`
+
+Bundles [`src/web/`](../src/web/AGENTS.md) with Vite (the same build the client
+uses) and drives the result with a fake `window`, so the check covers the code
+that ships:
+
+- a build without the hooks does not contain them, and a build with them does
+  (`__TEST_API__` is a constant, so the chunk is either there or it is not);
+- `window.carom.catalog` is the API itself: `open()` downloads a catalog from a
+  local HTTP server and answers `size`/`find` from the `Catalog` model, and
+  installing twice keeps the first object.
 
 ### `build-fresh.mjs`
 

@@ -1,0 +1,98 @@
+/**
+ * The test hooks, hung off `window`.
+ *
+ * The level server is the one part of the client that cannot be reached from
+ * the dump, so it is the one part a test cannot exercise through the UI yet.
+ * This module publishes it as `window.carom`, and nothing else: the game never
+ * reads it, and {@link installTestApi} is a no-op unless the build was made
+ * with the hooks in (`__TEST_API__`, see `vite.config.ts`).
+ *
+ * ```js
+ * // In the console, or in a WebDriver session, with `npm run dev`:
+ * const catalog = await carom.catalog.open('https://<URL>/gateway/catalog.php');
+ * catalog.search('space').map((entry) => entry.name);
+ * ```
+ *
+ * The API is deliberately one object per area of the client rather than a flat
+ * bag of names: `window.carom.catalog` today, `window.carom.<area>` as the
+ * other layers become reachable.
+ *
+ * @module web/test/test-api
+ */
+
+import { CatalogService } from '#api/Catalog.js';
+import { Catalog, Rating } from '#data/Catalog.js';
+
+import { isTestEnvironment } from '#web/utils/environment.js';
+
+/** Property of `window` the API is installed under. */
+export const TEST_API = 'carom';
+
+/** The level server, as a test drives it. */
+export interface CatalogTestApi {
+  /** The document, as the game reads it. */
+  readonly Catalog: typeof Catalog;
+  /** One rating the player sent back. */
+  readonly Rating: typeof Rating;
+  /** The client that speaks to the gateway. */
+  readonly CatalogService: typeof CatalogService;
+  /**
+   * Downloads a catalog.
+   *
+   * @param url `Catalog URL`.
+   * @param options Request options.
+   * @returns The catalog, ready to answer.
+   */
+  open(url: string, options?: { timeout?: number }): Promise<CatalogService>;
+}
+
+/** What {@link installTestApi} hangs off `window`. */
+export interface TestApi {
+  /** Always `true`, so a test can tell the hooks apart from a stray global. */
+  readonly test: true;
+  /** The level server. */
+  readonly catalog: CatalogTestApi;
+}
+
+declare global {
+  interface Window {
+    carom?: TestApi;
+  }
+}
+
+/**
+ * Builds the test API.
+ *
+ * @returns A fresh API, not installed anywhere.
+ */
+export function createTestApi(): TestApi {
+  return {
+    test: true,
+    catalog: {
+      Catalog,
+      Rating,
+      CatalogService,
+      open: (url, options) => CatalogService.open(url, options),
+    },
+  };
+}
+
+/**
+ * Publishes the test API on `window`, unless this is not a test.
+ *
+ * Installing twice keeps the object the first call returned, so a test can
+ * re-run the bootstrap without losing the handles it already has.
+ *
+ * @param target Window to install on, for a test of the test API itself.
+ * @returns The installed API, or `undefined` when this is not a test.
+ */
+export function installTestApi(target: Window = window): TestApi | undefined {
+  if (!isTestEnvironment()) return undefined;
+  if (target.carom !== undefined) return target.carom;
+
+  const api = createTestApi();
+
+  target.carom = api;
+
+  return api;
+}

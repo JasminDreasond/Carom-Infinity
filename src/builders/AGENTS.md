@@ -88,12 +88,13 @@ extension, is the module that holds what both share (the limits, the byte
 helpers, the error a non-2xx response throws). `src/api/Catalog.js` is the
 consumer, so the same client serves the CLI and the game in a tab.
 
-The browser transport has one runtime branch of its own. A tab cannot set
-`User-Agent` (it is a forbidden header), so inside Tauri the request goes
-through `@tauri-apps/plugin-http`, which hands it to Rust and gets the header
-back — see `isTauri()` in `transport.browser.js`. The plugin is registered in
-`src-tauri/src/lib.rs` and scoped in `src-tauri/capabilities/default.json`, so
-a new level server has to be reachable by both `http` and `https`.
+The browser transport has one branch of its own. A tab cannot set `User-Agent`
+(it is a forbidden header), so inside Tauri the request goes through
+`@tauri-apps/plugin-http`, which hands it to Rust and gets the header back.
+The branch is `isTauri()`, so the plugin is a chunk of its own that a tab never
+downloads. The plugin is registered in `src-tauri/src/lib.rs` and scoped in
+`src-tauri/capabilities/default.json`, so a new level server has to be
+reachable by both `http` and `https`.
 
 ## Adding a sub-command
 

@@ -27,6 +27,41 @@ npm run tauri -- dev
 Both watch the sources; a change to `src/web/` or `src/canvas/` reloads the
 page, and a change to `src/data/` or `src/api/` does too.
 
+## Driving it from a test
+
+`vite.config.ts` injects one constant into the bundle, and `main.ts` reads it
+before anything else:
+
+| Constant       | `vite` | `tauri dev` | `vite build` |
+| :------------- | :----- | :---------- | :----------- |
+| `__TEST_API__` | `true` | `true`      | `false`      |
+
+When it is on, the client publishes the level server on `window.carom`:
+
+```js
+const catalog = await carom.catalog.open('https://<URL>/gateway/catalog.php');
+
+catalog.size; // 4769
+catalog.search('space').map((entry) => entry.name);
+```
+
+Because it is a compile-time constant, a release does not carry the hooks at
+all — the branch and the chunk behind it are removed, so `window.carom` is
+`undefined` for a player. `VITE_TEST_API=1` (or `0`) forces the answer either
+way, which is what a build that has to be tested in a Tauri window uses:
+
+```sh
+npm run dev                       # window.carom, in the tab
+npm run tauri -- dev              # window.carom, in the desktop window
+VITE_TEST_API=0 npm run dev       # …and how to get a build without it
+npm run build:vite                # no window.carom
+```
+
+Everything behind the object is the same code the game runs:
+`carom.catalog.open()` is [`CatalogService.open()`](../src/api/Catalog.js) and
+the entries are the [`Catalog`](../src/data/Catalog.js) model, so a test that
+passes here passes against the real thing.
+
 ## The layers behind it
 
 | #   | Layer                            | Lives in                                     |

@@ -33,4 +33,12 @@ function report(message: string): void {
   if (status !== null) status.textContent = message;
 }
 
+// `__TEST_API__` is the constant `vite.config.ts` injects, and it is read
+// directly (instead of through a helper) on purpose: a release build has to be
+// able to drop this branch, and the chunk behind it, before it is ever
+// parsed. A shipped client never carries `window.carom`.
+if (__TEST_API__) {
+  void import('#web/test/test-api.js').then(({ installTestApi }) => installTestApi());
+}
+
 report(`Ready — ${canvas.width}x${canvas.height}. Run the builder to load a dump.`);

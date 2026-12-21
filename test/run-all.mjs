@@ -42,6 +42,7 @@ import { run as runScc } from './scc.mjs';
 import { run as runSchema } from './schema.mjs';
 import { run as runSchemas } from './schemas.mjs';
 import { run as runTypes } from './types.mjs';
+import { run as runWeb } from './web.mjs';
 import { run as runZip } from './zip.mjs';
 
 const CHECKS = [
@@ -64,6 +65,7 @@ const CHECKS = [
   runDrm,
   runDumpGuard,
   runRobustness,
+  runWeb,
   // Round-trips (need the game install).
   runRicochet,
   runStats,

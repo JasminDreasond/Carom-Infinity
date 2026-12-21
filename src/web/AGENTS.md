@@ -22,6 +22,16 @@ requestAnimationFrame(function frame() {
 The same file runs in a tab (`npm run dev`) and inside the desktop window
 (`npm run tauri -- dev`); the only difference is who serves the page.
 
+## Layout
+
+```text
+src/web/
+  main.ts                 The entry point index.html loads.
+  css/styles.css          The page's stylesheet, linked by index.html.
+  utils/environment.ts    `isTauri()` and `isTestEnvironment()`.
+  test/test-api.ts        `window.carom`, the hooks a test drives.
+```
+
 ## What belongs here
 
 | Thing                                         | Why here                                                 |
@@ -31,6 +41,28 @@ The same file runs in a tab (`npm run dev`) and inside the desktop window
 | Input (keyboard, pointer, gamepad)            | Translated into calls on the `src/api/` model.           |
 | The Tauri bridge (`@tauri-apps/api`)          | Saving, the window, the updater.                         |
 | Which engine `src/canvas/` to use             | One import, in one place.                                |
+
+## The test hooks
+
+`window.carom` is the seam a browser or Tauri test drives. It is installed by
+[`test-api.ts`](test/test-api.ts) behind the `__TEST_API__` constant that
+`vite.config.ts` injects, so a release build removes the branch and the chunk
+behind it. [`environment.ts`](utils/environment.ts) is the only module that
+answers the two questions the client asks about its environment:
+
+|                       | `vite` | `tauri dev` | `vite build` |
+| :-------------------- | :----- | :---------- | :----------- |
+| `isTauri()`           | false  | true        | per target   |
+| `isTestEnvironment()` | true   | true        | false        |
+
+Two rules keep it from becoming a public API by accident:
+
+- **A release never installs it.** `main.ts` reads `__TEST_API__` directly (a
+  constant, so the dynamic `import()` is dropped when it is off), which is why
+  the check is not hidden behind a helper.
+- **It only exposes what already exists.** A namespace per area
+  (`carom.catalog` today) that re-exports `src/api/` — never a second
+  implementation, and never anything the game itself cannot do.
 
 ## What does not
 

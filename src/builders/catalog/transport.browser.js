@@ -21,12 +21,14 @@
  * wants, because it only answers an agent that starts with `Ricochet ` or
  * `Rebound `.
  *
- * The choice is made at runtime, once, the first time a request is sent: the
- * same bundle is served to a tab and to the window, so it cannot be a build
- * time one.
+ * The choice is made once, the first time a request is sent: the same bundle
+ * is served to a tab and to the desktop window, so it cannot be a build-time
+ * one.
  *
  * @module builders/catalog/transport.browser
  */
+
+import { isTauri } from '@tauri-apps/api/core';
 
 import { gameUserAgent } from '#utils/user-agent.js';
 import { DEFAULT_TIMEOUT, httpError } from '#builders/catalog/transport.js';
@@ -40,14 +42,14 @@ import { DEFAULT_TIMEOUT, httpError } from '#builders/catalog/transport.js';
  */
 
 /**
- * The backend of this runtime, detected once.
+ * The backend of this build, resolved once.
  *
  * @type {Promise<Backend> | undefined}
  */
 let backend;
 
 /**
- * Finds the `fetch` this runtime should use.
+ * Finds the `fetch` this build should use.
  *
  * `@tauri-apps/plugin-http` is a `fetch` with the same signature, so the rest
  * of the module does not care which one it got.
@@ -55,8 +57,6 @@ let backend;
  * @returns {Promise<Backend>} The backend.
  */
 async function detect() {
-  const { isTauri } = await import('@tauri-apps/api/core');
-
   if (!isTauri()) return { fetch: globalThis.fetch.bind(globalThis), headers: {} };
 
   const [{ fetch }, { getVersion }] = await Promise.all([
@@ -68,7 +68,7 @@ async function detect() {
 }
 
 /**
- * The backend of this runtime.
+ * The backend of this build.
  *
  * @returns {Promise<Backend>} The backend, detected on first use.
  */
