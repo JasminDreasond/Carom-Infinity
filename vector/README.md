@@ -56,6 +56,9 @@ application is called.
 
 ## Changing the logo
 
+You need [VectorCraft](https://getartcraft.com/) to touch
+`logo.vectorcraft`.
+
 1. Replace [`logo.png`](logo.png) (keep it square and transparent).
 2. Run `npm run icons`.
 3. Commit **only** `vector/`.
