@@ -47,6 +47,9 @@ src/web/icon-*.png
 # stats, activation info) that must never be committed.
 /game/
 
+# The player's save, when the CLI is driven from the repository root.
+save/
+
 # Game archives, mods and save files.
 *.red
 *.RicochetI

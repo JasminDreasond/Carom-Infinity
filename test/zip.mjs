@@ -60,7 +60,7 @@ export async function run() {
     { name: 'empty.txt', data: Buffer.alloc(0) },
   ];
 
-  test('createZip → listZipEntries → readZipEntry (stored)', () => {
+  test('createZip → listZipEntries → readZipEntry (stored)', async () => {
     const archive = createZip(files);
     const entries = listZipEntries(archive);
     if (entries.length !== 3) throw new Error(`entries = ${entries.length}`);
@@ -71,18 +71,18 @@ export async function run() {
     for (const file of files) {
       const entry = byName.get(file.name);
       if (entry === undefined) throw new Error(`missing ${file.name}`);
-      const data = readZipEntry(archive, entry);
+      const data = await readZipEntry(archive, entry);
       if (!data.equals(file.data)) throw new Error(`content of ${file.name}`);
     }
   });
 
-  test('createZip → readZipEntry (deflate)', () => {
+  test('createZip → readZipEntry (deflate)', async () => {
     const archive = createZip(files, { compression: 'deflate' });
     const entries = listZipEntries(archive);
     if (entries[0].method !== 8) throw new Error('not deflated');
     for (const entry of entries) {
       const original = files.find((file) => file.name === entry.name);
-      if (!readZipEntry(archive, entry).equals(original.data)) {
+      if (!(await readZipEntry(archive, entry)).equals(original.data)) {
         throw new Error(`content of ${entry.name}`);
       }
     }

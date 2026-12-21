@@ -15,6 +15,9 @@ import 'tiny-essentials/css/TinyNotify.min.css';
 
 import { setDefaultCatalogUrl } from '#api/Catalog.js';
 
+import { applyCursors } from '#web/utils/cursors.js';
+import { openGame } from '#web/utils/game.js';
+
 /**
  * Where the client says what it is doing.
  *
@@ -47,4 +50,33 @@ if (__TEST_API__) {
   void import('#web/test/test-api.js').then(({ installTestApi }) => installTestApi());
 }
 
-notify.show(`Ready — ${canvas.width}x${canvas.height}. Run the builder to load a dump.`);
+/**
+ * Boots the client.
+ *
+ * The game is the model: the shell asks it for what it draws and never reads
+ * a game file itself. Today that is the cursor, which is why a checkout
+ * without a dump still boots — it just keeps the system one.
+ *
+ * @param {HTMLCanvasElement} screen Canvas the game is drawn on.
+ * @returns {Promise<void>}
+ */
+async function boot(screen: HTMLCanvasElement): Promise<void> {
+  const { width, height } = screen;
+
+  try {
+    const game = await openGame();
+
+    // The stylesheet cannot find the images on its own: they are in the dump,
+    // which is not part of the repository. Handing them over is the whole
+    // contract between the game and `sass/_cursors.scss`.
+    applyCursors(await game.cursors(), { root: game.root });
+
+    notify.show(`Ready — ${width}x${height}.`);
+  } catch (error) {
+    // A checkout without a dump is the normal case while the loader is being
+    // written, so it is reported and not thrown: the page is still the shell.
+    notify.show(`Ready — ${width}x${height}. Run the builder to load a dump. ${String(error)}`);
+  }
+}
+
+void boot(canvas);

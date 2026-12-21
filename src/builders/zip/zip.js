@@ -1,4 +1,4 @@
-import { inflateRawSync } from 'node:zlib';
+import { inflateRaw } from '#builders/zip/inflate';
 
 /**
  * Minimal, dependency-free ZIP reader.
@@ -120,12 +120,15 @@ export function listZipEntries(buffer) {
 /**
  * Decompresses a single entry.
  *
+ * Asynchronous because the browser inflates with `DecompressionStream`, which
+ * is the only decompressor a tab has.
+ *
  * @param {Buffer} buffer Archive bytes.
  * @param {ZipEntry} entry Entry previously returned by {@link listZipEntries}.
- * @returns {Buffer} The decompressed file contents.
+ * @returns {Promise<Buffer>} The decompressed file contents.
  * @throws {RangeError} When the local header is invalid or the method is unsupported.
  */
-export function readZipEntry(buffer, entry) {
+export async function readZipEntry(buffer, entry) {
   const header = entry.localHeaderOffset;
   if (header + 30 > buffer.length || buffer.readUInt32LE(header) !== LOCAL_SIGNATURE) {
     throw new RangeError(`Corrupt ZIP local header for "${entry.name}".`);
@@ -143,7 +146,7 @@ export function readZipEntry(buffer, entry) {
   const payload = buffer.subarray(start, end);
 
   if (entry.method === 0) return Buffer.from(payload);
-  if (entry.method === 8) return inflateRawSync(payload);
+  if (entry.method === 8) return Buffer.from(await inflateRaw(payload));
 
   throw new RangeError(`Unsupported ZIP compression method ${entry.method} for "${entry.name}".`);
 }

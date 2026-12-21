@@ -77,6 +77,19 @@ export class Cursor {
   }
 
   /**
+   * Where the image of the cursor is, relative to the root of the dump.
+   *
+   * The sequence is the document that names the PNG, so it wins when the
+   * caller read it; the path is derived from the sprite key otherwise, which
+   * is what the sprite manifest would have said.
+   *
+   * @returns {string} A POSIX path below the dump root.
+   */
+  get url() {
+    return String(this.sequence?.url ?? `assets/sprites/Resources/${this.sprite}.png`);
+  }
+
+  /**
    * The frames of the sequence, in sheet order.
    *
    * @returns {Array<{ x: number; y: number; width: number; height: number; offsetX: number; offsetY: number }>}

@@ -23,10 +23,17 @@ console.log(simulation.score);
 
 ## The two sources
 
-| `path` points at      | `Source`          | Read strategy                                          |
-| :-------------------- | :---------------- | :----------------------------------------------------- |
-| a folder (`dump/`)    | `DirectorySource` | one `readFile` per file                                |
-| a file (`r-dump.dat`) | `ArchiveSource`   | the whole archive in memory, one `Map` lookup per file |
+| `path` points at      | `Source`        | Read strategy                                          |
+| :-------------------- | :-------------- | ------------------------------------------------------ |
+| a folder (`dump/`)    | `FolderSource`  | one `readFile` per file                                |
+| a file (`r-dump.dat`) | `ArchiveSource` | the whole archive in memory, one `Map` lookup per file |
+
+A folder is read through [`source.platform.js`](source.platform.js), which is
+`node:fs/promises` on a server and the origin private file system in a tab:
+`package.json` picks one with the `browser` condition, so nothing below this
+layer imports a Node builtin and `FolderSource` is written once. The ZIP reader
+does the same for the decompressor (`#builders/zip/inflate`): `node:zlib`
+behind the same condition, `DecompressionStream` in a tab.
 
 `openSource(path)` picks one by calling `stat`. Everything above it — `Dump`,
 `Game`, the simulation — only ever sees a `Source`, so a new backing store
@@ -38,13 +45,14 @@ source is.
 
 ## Files
 
-| File            | Responsibility                                                |
-| :-------------- | :------------------------------------------------------------ |
-| `source.js`     | `Source`, `DirectorySource`, `ArchiveSource`, `openSource()`. |
-| `Dump.js`       | `Dump`: the manifests, the assets and the digest.             |
-| `Catalog.js`    | `CatalogService`: the level server, over HTTP.                |
-| `Simulation.js` | `Simulation`: a headless round.                               |
-| `index.js`      | `Game`, `load()`, and the public surface.                     |
+| File                  | Responsibility                                             |
+| :-------------------- | :--------------------------------------------------------- |
+| `source.js`           | `Source`, `FolderSource`, `ArchiveSource`, `openSource()`. |
+| `storage.platform.js` | Where the settings and the save live, per platform.        |
+| `Dump.js`             | `Dump`: the manifests, the assets and the digest.          |
+| `Catalog.js`          | `CatalogService`: the level server, over HTTP.             |
+| `Simulation.js`       | `Simulation`: a headless round.                            |
+| `index.js`            | `Game`, `load()`, and the public surface.                  |
 
 ## `Dump` — what the builder wrote
 
@@ -68,6 +76,12 @@ does not.
 the player rather than about the game. It is also the one that may be missing:
 an installation that was never played has none, and every accessor works on a
 blank profile.
+
+The dump ships the profile the builder found and is never written: `game.save()`
+writes the profile to the storage of the platform (a file on a server, a
+`localStorage` entry in a tab, through
+[`storage.platform.js`](storage.platform.js)), `game.forget()` deletes it, and
+the save wins over the dump when both exist.
 
 ```js
 const profile = await game.profile();

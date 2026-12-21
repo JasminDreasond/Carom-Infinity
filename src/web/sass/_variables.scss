@@ -1,0 +1,28 @@
+// What the stylesheet is allowed to name.
+//
+// One place per value, so the palette of the client is a list and not a
+// search: nothing below `_base` or `_cursors` should contain a colour, a font
+// or a duration of its own.
+
+// -- Palette ---------------------------------------------------------------
+
+/// The page, and the letterbox around the board.
+$background: #000000;
+
+/// The text, when there is any.
+$foreground: #f6f6f6;
+
+/// The red of the logo, used for the accent.
+$accent: #c0392b;
+
+// -- Type -----------------------------------------------------------------
+
+$font-family: Inter, Avenir, Helvetica, Arial, sans-serif;
+$font-size: 16px;
+$line-height: 24px;
+
+// -- The board ------------------------------------------------------------
+
+/// The size the game is drawn at, which is also the size of a level.
+$board-width: 800px;
+$board-height: 600px;

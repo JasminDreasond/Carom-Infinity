@@ -32,5 +32,5 @@
 export { CatalogService, getDefaultCatalogUrl, setDefaultCatalogUrl } from '#api/Catalog.js';
 export { Dump, MANIFESTS } from '#api/Dump.js';
 export { Game, load } from '#api/Game.js';
-export { ArchiveSource, DirectorySource, joinPath, openSource, Source } from '#api/source.js';
+export { ArchiveSource, FolderSource, joinPath, openSource, Source } from '#api/source.js';
 export { BRICK, PLAYFIELD, Simulation } from '#api/Simulation.js';

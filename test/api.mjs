@@ -31,7 +31,7 @@ import { countRings, Rings } from '../src/api/Rings.js';
 import { DEFAULTS, Settings } from '../src/api/Settings.js';
 import { Simulation } from '../src/api/Simulation.js';
 import { TrophyRoom } from '../src/api/TrophyRoom.js';
-import { ArchiveSource, DirectorySource, joinPath, openSource } from '../src/api/source.js';
+import { ArchiveSource, FolderSource, joinPath, openSource } from '../src/api/source.js';
 import { BrickLayout } from '../src/data/BrickLayout.js';
 import {
   API_HELPERS,
@@ -206,7 +206,7 @@ function pathAssertions() {
 /**
  * Asserts the loader against both sources.
  *
- * @param {DirectorySource} directory Folder the fixture was written to.
+ * @param {FolderSource} directory Folder the fixture was written to.
  * @param {ArchiveSource} archive Archive the fixture was packed into.
  * @returns {Array<[string, () => Promise<void> | void]>} The assertions.
  */
@@ -1309,7 +1309,7 @@ export async function run() {
   writeTree(root, files);
   writeFileSync(join(root, 'r-dump.dat'), zip(files));
 
-  const directory = /** @type {DirectorySource} */ (await openSource(root));
+  const directory = /** @type {FolderSource} */ (await openSource(root));
   const archive = /** @type {ArchiveSource} */ (await openSource(join(root, 'r-dump.dat')));
   const dump = await Dump.open(join(root, 'r-dump.dat'));
   const game = await Game.open(join(root, 'r-dump.dat'));

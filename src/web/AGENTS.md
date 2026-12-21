@@ -27,8 +27,13 @@ The same file runs in a tab (`npm run dev`) and inside the desktop window
 ```text
 src/web/
   main.ts                 The entry point index.html loads.
-  css/styles.css          The page's stylesheet, linked by index.html.
+  sass/main.scss          The stylesheet index.html links.
+  sass/_base.scss         The document and the board.
+  sass/_cursors.scss      The pointer, in the game's own art.
+  sass/_variables.scss    The palette, the type and the board size.
+  utils/cursors.ts        Publishes `Game#cursors()` as `--cursor-*`.
   utils/environment.ts    `isTauri()` and `isTestEnvironment()`.
+  utils/game.ts           Where the dump comes from (`openGame()`).
   test/test-api.ts        `window.carom`, the hooks a test drives.
   favicon*.png, icon-*.png, favicon.ico, apple-touch-icon.png
                           Rendered from `vector/logo.png` by `npm run icons`.
@@ -43,6 +48,46 @@ src/web/
 | Input (keyboard, pointer, gamepad)            | Translated into calls on the `src/api/` model.           |
 | The Tauri bridge (`@tauri-apps/api`)          | Saving, the window, the updater.                         |
 | Which engine `src/canvas/` to use             | One import, in one place.                                |
+
+## The pointer is part of the game
+
+The browser draws the cursor, so the only way to wear the game's art is
+`cursor: url(…)` — and the images are in the dump, which is not part of the
+repository. `sass/_cursors.scss` therefore carries no URL: it names one custom
+property per cursor, and [`utils/cursors.ts`](utils/cursors.ts) fills them in
+from the model, once `Game#cursors()` has read the dump.
+
+```ts
+applyCursors(await game.cursors(), { root: game.root });
+```
+
+The property of a cursor is its name, kebab-cased and prefixed with
+`--cursor-`, and its value is the image **and** the hot spot the sequence
+stores, so a rule never repeats a coordinate:
+
+```css
+.cursor-pointer {
+  cursor: var(--cursor-pointer), pointer;
+}
+```
+
+A build without a dump sets no property at all, every rule is invalid and the
+browser keeps the system cursor — which is why the whole theme is one
+`applyCursors()` call in `main.ts` and not a required step.
+
+## SASS
+
+`index.html` links one file, `sass/main.scss`, and the partials under it are an
+implementation detail: `_variables` holds what the others are allowed to name (a
+colour, a font, the size of the board), and `_base` and `_cursors` are the
+rules. A partial starts with an underscore and is never linked.
+
+## Where the game comes from
+
+`utils/game.ts` is the only place that knows, and it is a dynamic import on
+purpose: `#api/` reads the dump through the platform file system — the origin
+private file system in a tab — and a static import would drag the server half
+into the initial chunk.
 
 ## The test hooks
 

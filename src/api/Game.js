@@ -23,6 +23,17 @@ import { Rings } from '#api/Rings.js';
 import { Settings } from '#api/Settings.js';
 import { TrophyRoom } from '#api/TrophyRoom.js';
 import { Simulation } from '#api/Simulation.js';
+import { storage } from '#api/storage.platform';
+
+/**
+ * Where the player's save lives, in the storage of the platform.
+ *
+ * The dump ships the profile the builder found, and it is read-only: this is
+ * the document the game writes back, and the one that wins when both exist.
+ *
+ * @type {string}
+ */
+export const SAVE_FILE = 'save/Stats.json';
 
 /**
  * Name of a manifest.
@@ -441,6 +452,9 @@ export class Game {
   /**
    * The player profile.
    *
+   * The save wins over the dump: it is what the player did, and the document
+   * the builder read is only the state the installation was in.
+   *
    * An installation that was never played has no `Stats.dat`; the profile is
    * blank and every accessor still works.
    *
@@ -449,11 +463,35 @@ export class Game {
   async profile() {
     if (this.profileCache !== undefined) return this.profileCache;
 
-    const raw = await this.dump.entry('profile', 'Stats').catch(() => undefined);
+    const saved = await storage.read(SAVE_FILE);
+    const raw = saved ?? (await this.dump.entry('profile', 'Stats').catch(() => undefined));
 
     this.profileCache = Profile.from(raw);
 
     return this.profileCache;
+  }
+
+  /**
+   * Writes the profile the player has now.
+   *
+   * The save is the one document the game owns: everything else in the dump
+   * is read-only, which is what makes a corrupt save a matter of forgetting
+   * it with {@link Game#forget} instead of rebuilding the installation.
+   *
+   * @returns {Promise<boolean>} `true` when the save was written.
+   */
+  async save() {
+    return storage.write(SAVE_FILE, (await this.profile()).raw);
+  }
+
+  /**
+   * Forgets the save, so the dump is read again.
+   *
+   * @returns {Promise<void>} Resolves once the save is gone.
+   */
+  async forget() {
+    storage.remove(SAVE_FILE);
+    this.profileCache = undefined;
   }
 
   /**

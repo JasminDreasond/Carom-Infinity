@@ -20,6 +20,21 @@
       "browser": "./src/builders/catalog/transport.browser.js",
       "default": "./src/builders/catalog/transport.browser.js"
     },
+    "#builders/zip/inflate": {
+      "node": "./src/builders/zip/inflate.js",
+      "browser": "./src/builders/zip/inflate.browser.js",
+      "default": "./src/builders/zip/inflate.browser.js"
+    },
+    "#api/source.platform": {
+      "node": "./src/api/source.platform.js",
+      "browser": "./src/api/source.platform.browser.js",
+      "default": "./src/api/source.platform.js"
+    },
+    "#api/storage.platform": {
+      "node": "./src/api/storage.platform.js",
+      "browser": "./src/api/storage.platform.browser.js",
+      "default": "./src/api/storage.platform.js"
+    },
     "#canvas/*": "./src/canvas/*",
     "#data/*": "./src/data/*",
     "#drm/*": "./src/drm/*",
@@ -67,6 +82,7 @@
   "devDependencies": {
     "lodash": "^4.17.21",
     "node-polyfill-webpack-plugin": "^4.1.0",
-    "prettier": "^3.9.4"
+    "prettier": "^3.9.4",
+    "sass": "^1.109.0"
   }
 }

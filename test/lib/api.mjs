@@ -62,13 +62,7 @@ import { countRings, Rings } from '../../src/api/Rings.js';
 import { Selectable, Selectables } from '../../src/api/Selectable.js';
 import { DEFAULTS, Settings } from '../../src/api/Settings.js';
 import { BRICK, PLAYFIELD, Simulation } from '../../src/api/Simulation.js';
-import {
-  ArchiveSource,
-  DirectorySource,
-  joinPath,
-  openSource,
-  Source,
-} from '../../src/api/source.js';
+import { ArchiveSource, FolderSource, joinPath, openSource, Source } from '../../src/api/source.js';
 import { GROUPS, Statistics } from '../../src/api/Statistics.js';
 import { Story } from '../../src/api/Story.js';
 import { TrophyRoom } from '../../src/api/TrophyRoom.js';
@@ -675,7 +669,7 @@ export const API_NAMES = Object.freeze([
   'Settings',
   'Simulation',
   'Source',
-  'DirectorySource',
+  'FolderSource',
   'ArchiveSource',
   'Statistics',
   'Story',
@@ -1252,6 +1246,11 @@ export const API_VALIDATORS = {
     const hasProfile = (await game.dump.index('profile')).Stats !== undefined;
 
     assert((await game.profile()).exists === hasProfile, 'profile');
+    // The save is the one document the game owns: it is written next to the
+    // settings, and forgetting it goes back to the dump.
+    assert((await game.save()) === true, 'save');
+    await game.forget();
+    assert((await game.profile()).exists === hasProfile, 'forget');
     assert((await game.progressionRanks()).length > 0, 'progressionRanks');
     assert((await game.rings()).total >= 0, 'rings');
     assert((await game.statistics()).size > 0 === hasProfile, 'statistics');
@@ -1436,11 +1435,11 @@ export const API_VALIDATORS = {
     void fixtures;
   },
 
-  async DirectorySource(fixtures) {
-    const source = new DirectorySource('dump');
+  async FolderSource(fixtures) {
+    const source = new FolderSource('dump');
 
     try {
-      assert(source instanceof DirectorySource, 'not a DirectorySource');
+      assert(source instanceof FolderSource, 'not a FolderSource');
       assert((await source.tryRead('data/levels.json')) !== undefined, 'tryRead');
     } finally {
       await source.close();

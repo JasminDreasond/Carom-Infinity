@@ -129,7 +129,7 @@ async function unpackZipBuffer(buffer, targetRoot) {
     const relative = assertSafeEntry(entry.name);
     const target = join(targetRoot, relative);
 
-    const data = readZipEntry(buffer, entry);
+    const data = await readZipEntry(buffer, entry);
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, data);
 

@@ -152,7 +152,7 @@ export async function extractMod(file, targetDir, options = {}) {
       throw new Error(`Refusing to extract unsafe path: ${entry.name}`);
     }
 
-    const data = readZipEntry(buffer, entry);
+    const data = await readZipEntry(buffer, entry);
     const editable = options.editable === true ? toEditable(data, relative) : null;
     const target = join(targetDir, editable?.path ?? relative);
 

@@ -443,6 +443,7 @@ export const CLASS_VALIDATORS = {
     assert(cursor instanceof Cursor, 'default');
     assert(cursor.name === 'MouseCursor', 'name');
     assert(cursor.sprite === 'Interface/MouseCursor', 'sprite');
+    assert(cursor.url === 'assets/sprites/Resources/Interface/MouseCursor.png', 'url');
     assert(cursor.frames.length === 1, 'frames');
     assert(cursor.size.width > 0 && cursor.size.height > 0, 'size');
     assert(cursor.hotspot.x >= 0 && cursor.hotspot.y >= 0, 'hotspot');

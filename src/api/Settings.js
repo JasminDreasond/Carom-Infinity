@@ -1,11 +1,11 @@
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { storage } from '#api/storage.platform';
 
 /**
  * What the game remembers between sessions.
  *
  * The retail game keeps this in the registry; the dump has no place for it, so
- * the API keeps it next to the save it belongs to and writes it as JSON.
+ * the API keeps it next to the save it belongs to: a JSON file on a server, a
+ * `localStorage` entry in a tab (see [`storage.platform`](storage.platform.js)).
  *
  * ```js
  * const settings = await Settings.open('save/settings.json');
@@ -67,21 +67,15 @@ export class Settings {
   /**
    * Reads the settings, or starts from the defaults.
    *
-   * @param {string} [path] File to read; `undefined` keeps them in memory.
+   * @param {string} [path] Document to read; `undefined` keeps them in memory.
    * @returns {Promise<Settings>} The settings.
    */
   static async open(path) {
-    if (path === undefined || !existsSync(path)) return new Settings(path);
+    if (path === undefined) return new Settings(path);
 
-    try {
-      const parsed = JSON.parse(readFileSync(path, 'utf8'));
+    const parsed = await storage.read(path);
 
-      return new Settings(path, parsed !== null && typeof parsed === 'object' ? parsed : {});
-    } catch {
-      // A corrupt file is not worth failing over: the player loses the
-      // settings, not the game.
-      return new Settings(path);
-    }
+    return new Settings(path, parsed !== null && typeof parsed === 'object' ? parsed : {});
   }
 
   /**
@@ -125,15 +119,12 @@ export class Settings {
   /**
    * Writes the settings.
    *
-   * @returns {boolean} `true` when the file was written.
+   * @returns {boolean} `true` when the document was written.
    */
   save() {
     if (this.path === undefined) return false;
 
-    mkdirSync(dirname(this.path), { recursive: true });
-    writeFileSync(this.path, `${JSON.stringify(this.values, null, 2)}\n`, 'utf8');
-
-    return true;
+    return storage.write(this.path, this.values);
   }
 
   /**

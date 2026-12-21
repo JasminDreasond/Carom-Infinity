@@ -53,11 +53,17 @@ const CLI = join(ROOT, 'src/builders/index.js');
  * @param {string} file
  * @returns {Map<string, Buffer>}
  */
-function readArchive(file) {
+async function readArchive(file) {
   const buffer = readFileSync(file);
   restoreZipSignature(buffer);
 
-  return new Map(listZipEntries(buffer).map((entry) => [entry.name, readZipEntry(buffer, entry)]));
+  const entries = listZipEntries(buffer);
+
+  return new Map(
+    await Promise.all(
+      entries.map(async (entry) => [entry.name, await readZipEntry(buffer, entry)]),
+    ),
+  );
 }
 
 /**
@@ -176,8 +182,8 @@ export async function run() {
       }
 
       try {
-        const before = readArchive(file);
-        const difference = await diffArchives(before, readArchive(result.out));
+        const before = await readArchive(file);
+        const difference = await diffArchives(before, await readArchive(result.out));
 
         if (difference !== null) {
           failed += 1;

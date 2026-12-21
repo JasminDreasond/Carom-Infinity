@@ -462,6 +462,8 @@ function validateCursor(game) {
 
     assert(width > 0 && height > 0, `${read.name}: no frame`);
     assert(read.frames.length >= 1, `${read.name}: no frames`);
+    assert(read.url.endsWith('.png'), `${read.name}: no image`);
+    assert(read.url === read.sequence.url, `${read.name}: the image moved`);
     assert(read.fps > 0, `${read.name}: no speed`);
     assert(hotspot.x >= 0 && hotspot.x <= width, `${read.name}: the hot spot is outside`);
     assert(hotspot.y >= 0 && hotspot.y <= height, `${read.name}: the hot spot is outside`);

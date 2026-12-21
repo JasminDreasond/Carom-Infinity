@@ -1,6 +1,4 @@
-import { open, readdir, readFile, stat } from 'node:fs/promises';
-import { join, posix } from 'node:path';
-
+import { fs } from '#api/source.platform';
 import { listZipEntries, readZipEntry } from '#builders/zip/zip.js';
 
 /**
@@ -22,6 +20,13 @@ import { listZipEntries, readZipEntry } from '#builders/zip/zip.js';
  * `data/levels.json` and `assets/sprites/a.png` mean the same thing whatever
  * the source is.
  *
+ * ## The file system is the platform's
+ *
+ * Nothing here imports `node:fs`. A folder is read through the `fs` object of
+ * `source.platform.js`, which is `node:fs/promises` on a server and the origin
+ * private file system in a tab: the two are similar enough that
+ * {@link FolderSource} is the same class for both.
+ *
  * @module api/source
  */
 
@@ -31,6 +36,19 @@ import { listZipEntries, readZipEntry } from '#builders/zip/zip.js';
  * @typedef {object} SourceEntry
  * @property {string} path Path relative to the root of the dump, POSIX separated.
  * @property {number} size Size in bytes, or `-1` when the source does not know.
+ */
+
+/**
+ * The three calls a folder source makes.
+ *
+ * `node:fs/promises` and the origin private file system both answer them, so
+ * the walk below is written once and the platform only chooses the object.
+ *
+ * @typedef {object} FileSystem
+ * @property {(path: string) => Promise<Uint8Array>} readFile Reads a whole file.
+ * @property {(path: string, options: { withFileTypes: true }) => Promise<any[]>} readdir
+ *   Lists a folder.
+ * @property {(path: string) => Promise<{ size: number }>} stat Reads the metadata.
  */
 
 /**
@@ -64,17 +82,22 @@ export class Source {
    * @throws {Error} When the file does not exist.
    */
   async read(path) {
+    void path;
+
     throw new Error(`${this.constructor.name} must implement read().`);
   }
 
   /**
    * Reads a file as UTF-8 text.
    *
+   * `TextDecoder` and not `Buffer#toString`: a browser source hands out a
+   * `Uint8Array`, and the decoder is the one API both of them have.
+   *
    * @param {string} path Path relative to the root.
    * @returns {Promise<string>} The file contents.
    */
   async text(path) {
-    return (await this.read(path)).toString('utf8');
+    return new TextDecoder().decode(await this.read(path));
   }
 
   /**
@@ -118,6 +141,8 @@ export class Source {
    * @returns {Promise<SourceEntry[]>} The files, sorted by path.
    */
   async list(prefix = '') {
+    void prefix;
+
     return [];
   }
 
@@ -132,14 +157,22 @@ export class Source {
 }
 
 /**
- * A `dump/` folder on disk.
+ * A `dump/` folder.
+ *
+ * The folder is read through `fs`, which is `node:fs/promises` on a server and
+ * the origin private file system in a tab: both answer `readFile`, `readdir`
+ * and `stat` the same way, so the walk below is written once.
  */
-export class DirectorySource extends Source {
+export class FolderSource extends Source {
   /**
-   * @param {string} root Absolute path of the folder.
+   * @param {string} root Path of the folder, in the file system of `fs`.
+   * @param {FileSystem} [fileSystem] File system to read it with.
    */
-  constructor(root) {
+  constructor(root, fileSystem = fs) {
     super(root);
+
+    /** File system the folder lives in. */
+    this.fs = fileSystem;
   }
 
   /**
@@ -157,7 +190,7 @@ export class DirectorySource extends Source {
    * @throws {Error} When the file does not exist.
    */
   async read(path) {
-    return readFile(join(this.root, ...path.split('/')));
+    return /** @type {Buffer} */ (await this.fs.readFile(this.#resolve(path)));
   }
 
   /**
@@ -182,7 +215,7 @@ export class DirectorySource extends Source {
    */
   async size(path) {
     try {
-      return (await stat(join(this.root, ...path.split('/')))).size;
+      return (await this.fs.stat(this.#resolve(path))).size;
     } catch {
       return -1;
     }
@@ -208,9 +241,7 @@ export class DirectorySource extends Source {
       let children;
 
       try {
-        children = await readdir(join(this.root, ...relative.split('/').filter(Boolean)), {
-          withFileTypes: true,
-        });
+        children = await this.fs.readdir(this.#resolve(relative), { withFileTypes: true });
       } catch {
         return;
       }
@@ -230,6 +261,16 @@ export class DirectorySource extends Source {
     await walk(prefix.replace(/\/$/, ''));
 
     return entries.sort((a, b) => a.path.localeCompare(b.path));
+  }
+
+  /**
+   * Turns a path of the dump into a path of the file system.
+   *
+   * @param {string} path Path relative to the root, POSIX separated.
+   * @returns {string} The absolute path.
+   */
+  #resolve(path) {
+    return this.root.length === 0 ? path : `${this.root.replace(/\/+$/, '')}/${path}`;
   }
 }
 
@@ -325,22 +366,14 @@ export async function openSource(path) {
   let info;
 
   try {
-    info = await stat(path);
+    info = await fs.stat(path);
   } catch {
     throw new Error(`Cannot open "${path}": no such file or folder.`);
   }
 
-  if (info.isDirectory()) return new DirectorySource(path);
+  if (info.isDirectory()) return new FolderSource(path);
 
-  const handle = await open(path, 'r');
-
-  try {
-    const buffer = await handle.readFile();
-
-    return new ArchiveSource(path, buffer);
-  } finally {
-    await handle.close();
-  }
+  return new ArchiveSource(path, await fs.readFile(path));
 }
 
 /**
@@ -350,5 +383,10 @@ export async function openSource(path) {
  * @returns {string} The POSIX path.
  */
 export function joinPath(...parts) {
-  return posix.join(...parts.filter((part) => part.length > 0));
+  const joined = parts
+    .filter((part) => part.length > 0)
+    .join('/')
+    .replace(/\/{2,}/g, '/');
+
+  return joined.length > 1 ? joined.replace(/\/$/, '') : joined;
 }

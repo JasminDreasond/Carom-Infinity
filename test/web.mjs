@@ -17,8 +17,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { build } from 'vite';
 
+import { requireDump } from './lib/env.mjs';
 import { c, glyph, printResult, printSection } from './lib/report.mjs';
 import { tempDir } from './lib/temp.mjs';
+
+/** The stylesheet that dresses the pointer in the game's art. */
+const CURSORS_CSS = 'src/web/sass/_cursors.scss';
+
+/** The sprite manifest, which is what says which cursors the game has. */
+const SPRITES = 'dump/data/sprites.json';
 
 /**
  * Builds an entry the way `vite` does, with the constants it injects.
@@ -119,13 +126,25 @@ export async function run() {
     testApi: true,
     catalogUrl: 'https://example.test/gateway/catalog.php',
   });
+  const cursors = await bundle('src/web/utils/cursors.ts', { testApi: false });
 
   /** @type {Array<[string, () => Promise<void> | void]>} */
   const assertions = [];
   const test = (name, body) => assertions.push([name, body]);
 
   test('a build without the hooks does not ship them', () => {
-    if (plain.source.includes('carom')) throw new Error('the hooks leaked');
+    // `installTestApi` is the module the hooks live in: a release drops the
+    // branch and the chunk behind it, so the name cannot be in the bundle.
+    // (The app is called Carom, so the name of the global is not a signal.)
+    if (plain.source.includes('installTestApi')) throw new Error('the hooks leaked');
+  });
+
+  test('the client ships no Node builtin', () => {
+    // The whole point of `#api/source.platform` and `#builders/zip/inflate`:
+    // `node:fs` and `node:zlib` never reach the browser, which has neither.
+    const builtin = plain.source.match(/["']node:[a-z/]+["']/);
+
+    if (builtin !== null) throw new Error(`${builtin[0]} is in the browser bundle`);
   });
 
   test('a build with the hooks ships them', () => {
@@ -171,6 +190,48 @@ export async function run() {
     if (!(service instanceof catalog.CatalogService)) throw new Error('open()');
     if (service.size !== 1) throw new Error(`size = ${service.size}`);
     if (service.find('Space Pack')?.id !== '1') throw new Error('find');
+  });
+
+  test('a cursor is a custom property the stylesheet can read', async () => {
+    const { cursorProperty, cursorValue, dumpUrl } = await load(cursors.file);
+
+    if (cursorProperty('MouseCursor') !== '--cursor-mouse-cursor') {
+      throw new Error(cursorProperty('MouseCursor'));
+    }
+
+    if (cursorProperty('Can Move X Cursor') !== '--cursor-can-move-x-cursor') {
+      throw new Error(cursorProperty('Can Move X Cursor'));
+    }
+
+    if (dumpUrl('/dump', 'a/b.png') !== '/dump/a/b.png') throw new Error('dumpUrl');
+    if (dumpUrl('https://x.test/d/', 'a.png') !== 'https://x.test/d/a.png') throw new Error('url');
+
+    const value = cursorValue({ url: 'assets/c.png', hotspot: { x: 6, y: 0 } }, '/dump/');
+
+    if (value !== 'url("/dump/assets/c.png") 6 0') throw new Error(value);
+  });
+
+  test('the stylesheet only asks for cursors the game has', async () => {
+    if (!existsSync(SPRITES)) {
+      requireDump('web');
+
+      return;
+    }
+
+    const { CursorCatalogue } = await import('../src/data/Cursor.js');
+    const { cursorProperty } = await load(cursors.file);
+    const sprites = Object.keys(JSON.parse(readFileSync(SPRITES, 'utf8')));
+    const known = new Set(CursorCatalogue.from(sprites).all.map((c) => cursorProperty(c.name)));
+    const css = readFileSync(CURSORS_CSS, 'utf8');
+    const used = new Set([...css.matchAll(/var\((--cursor-[a-z0-9-]+)/g)].map((m) => m[1]));
+
+    if (used.size === 0) throw new Error('the stylesheet uses no cursor at all');
+
+    for (const property of used) {
+      if (!known.has(property)) {
+        throw new Error(`${property} is not a cursor of the game`);
+      }
+    }
   });
 
   let passed = 0;

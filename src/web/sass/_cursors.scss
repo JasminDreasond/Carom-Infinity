@@ -1,0 +1,146 @@
+// The mouse cursor, in the game's own art.
+//
+// The browser owns the pointer, so the only way to wear the game's cursors is
+// `cursor: url(…)`, and the images are in the dump — which is not part of the
+// repository, lives wherever the player built it and moves with it. So this
+// file carries no URL: it names a custom property per cursor and lets
+// `utils/cursors.ts` fill them in from the model, once `Game#cursors()` has
+// read the dump.
+//
+//     applyCursors(await game.cursors(), { root: game.root });
+//
+// The property of a cursor is its name, kebab-cased and prefixed with
+// `--cursor-`: `MouseCursor` is `--cursor-mouse-cursor` and `Can Move X
+// Cursor` is `--cursor-can-move-x-cursor`. Its value is the image **and the
+// hot spot** the sequence stores, which is why no rule below repeats a
+// coordinate.
+//
+// Before the properties arrive — and if the dump is missing — every rule is
+// invalid and the browser keeps the system cursor, which is the right thing to
+// fall back to.
+//
+// The list of keywords is the CSS one; the game has fewer cursors than the
+// platform, so a few of them share an image (every diagonal resize is the same
+// double arrow) and the two "busy" ones borrow the only animated cursor the
+// game has.
+
+// The game cursors, by the name of the property they are published as.
+//
+//   --cursor-mouse-cursor            the arrow
+//   --cursor-pointer                 the hand
+//   --cursor-text-cursor             the I-beam
+//   --cursor-moving-cursor           four arrows
+//   --cursor-can-move-x-cursor       horizontal double arrow
+//   --cursor-can-move-y-cursor       vertical double arrow
+//   --cursor-can-resize-cursor       diagonal double arrow
+//   --cursor-can-resize-other-cursor the other diagonal
+//   --cursor-set-xy-cursor           crosshair
+//   --cursor-add-point               plus
+//   --cursor-delete                  crossed out
+//   --cursor-tailgunner-cursor       animated
+
+html {
+  cursor: var(--cursor-mouse-cursor), auto;
+}
+
+// -- Links and text ---------------------------------------------------------
+
+.cursor-alias,
+.cursor-pointer {
+  cursor: var(--cursor-pointer), pointer;
+}
+
+.cursor-context-menu,
+.cursor-default,
+.cursor-help {
+  cursor: var(--cursor-mouse-cursor), default;
+}
+
+.cursor-auto {
+  cursor: var(--cursor-mouse-cursor), auto;
+}
+
+.cursor-text {
+  cursor: var(--cursor-text-cursor), text;
+}
+
+// -- Dragging and moving ----------------------------------------------------
+
+.cursor-all-scroll,
+.cursor-grab,
+.cursor-grabbing,
+.cursor-move {
+  cursor: var(--cursor-moving-cursor), move;
+}
+
+// -- Resizing: the edges ----------------------------------------------------
+
+.cursor-col-resize,
+.cursor-ew-resize,
+.cursor-e-resize,
+.cursor-w-resize {
+  cursor: var(--cursor-can-move-x-cursor), col-resize;
+}
+
+.cursor-row-resize,
+.cursor-ns-resize,
+.cursor-n-resize,
+.cursor-s-resize {
+  cursor: var(--cursor-can-move-y-cursor), row-resize;
+}
+
+// -- Resizing: the corners --------------------------------------------------
+
+.cursor-nwse-resize,
+.cursor-se-resize,
+.cursor-nw-resize {
+  cursor: var(--cursor-can-resize-cursor), nwse-resize;
+}
+
+.cursor-nesw-resize,
+.cursor-ne-resize,
+.cursor-sw-resize {
+  cursor: var(--cursor-can-resize-other-cursor), nesw-resize;
+}
+
+// -- Precision --------------------------------------------------------------
+
+.cursor-cell,
+.cursor-crosshair {
+  cursor: var(--cursor-set-xy-cursor), crosshair;
+}
+
+.cursor-copy {
+  cursor: var(--cursor-add-point), copy;
+}
+
+.cursor-no-drop,
+.cursor-not-allowed {
+  cursor: var(--cursor-delete), not-allowed;
+}
+
+/* The game has no magnifier: the diagonal double arrow is the closest thing
+   it has to "this grows", and it keeps the pair apart. */
+.cursor-zoom-in {
+  cursor: var(--cursor-can-resize-cursor), zoom-in;
+}
+
+.cursor-zoom-out {
+  cursor: var(--cursor-can-resize-other-cursor), zoom-out;
+}
+
+// -- Waiting ----------------------------------------------------------------
+
+/* The only animated cursor of the game, which is as close to a spinner as the
+   interface gets. */
+.cursor-progress,
+.cursor-wait {
+  cursor: var(--cursor-tailgunner-cursor), progress;
+}
+
+// -- Nothing ----------------------------------------------------------------
+
+/* The one keyword with no image: the game draws the pointer itself. */
+.cursor-none {
+  cursor: none;
+}
