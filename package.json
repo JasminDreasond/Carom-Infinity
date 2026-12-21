@@ -10,6 +10,11 @@
   "imports": {
     "#api/*": "./src/api/*",
     "#builders/*": "./src/builders/*",
+    "#builders/catalog/transport": {
+      "node": "./src/builders/catalog/transport.node.js",
+      "browser": "./src/builders/catalog/transport.browser.js",
+      "default": "./src/builders/catalog/transport.browser.js"
+    },
     "#canvas/*": "./src/canvas/*",
     "#data/*": "./src/data/*",
     "#drm/*": "./src/drm/*",
@@ -36,17 +41,18 @@
     "carom-infinity-builder": "src/builders/index.js"
   },
   "dependencies": {
+    "@tauri-apps/api": "^2",
+    "@tauri-apps/cli": "^2",
+    "@tauri-apps/plugin-http": "^2.10.0",
+    "@tauri-apps/plugin-opener": "^2",
     "@types/lodash": "^4.17.16",
     "@types/node": "^26.1.0",
-    "@tauri-apps/api": "^2",
-    "@tauri-apps/plugin-opener": "^2",
-    "@tauri-apps/cli": "^2",
-		"vite": "^8.0.16",
     "sharp": "^0.35.5",
     "tiny-essentials": "^1.30.15",
     "tslib": "^2.8.1",
     "type-fest": "^5.7.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vite": "^8.0.16"
   },
   "devDependencies": {
     "lodash": "^4.17.21",

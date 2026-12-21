@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 
+import { gameUserAgent } from '#utils/user-agent.js';
+
 /**
  * Reads `version` straight from the manifest, so the agent never drifts from the
  * released package.
@@ -18,7 +20,7 @@ function readVersion() {
   return version;
 }
 
-/** 
+/**
  * Version of this package, mirroring `package.json`.
  *
  * @type {string} The semantic version read from `package.json`.
@@ -29,4 +31,4 @@ export const VERSION = readVersion();
  * `User-Agent` of the retail game. The gateway only accepts `Ricochet *` and
  * `Rebound *` agents on the write endpoints, so the prefix is load-bearing.
  */
-export const GAME_USER_AGENT = `Ricochet - Carom Infinity API v${VERSION}`;
+export const GAME_USER_AGENT = gameUserAgent(VERSION);

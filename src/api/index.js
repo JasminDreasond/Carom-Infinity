@@ -17,9 +17,19 @@
  * simulation.launch();
  * ```
  *
+ * The level server is the one thing that is not in the dump, so it is the one
+ * thing that reaches the network:
+ *
+ * ```js
+ * import { CatalogService } from '#api/index.js';
+ *
+ * const catalog = await CatalogService.open('https://<URL>/gateway/catalog.php');
+ * ```
+ *
  * @module api
  */
 
+export { CatalogService } from '#api/Catalog.js';
 export { Dump, MANIFESTS } from '#api/Dump.js';
 export { Game, load } from '#api/Game.js';
 export { ArchiveSource, DirectorySource, joinPath, openSource, Source } from '#api/source.js';

@@ -40,23 +40,25 @@ entry to `BUILDERS`. The tree writer and the validator pick it up automatically.
 
 ## Files
 
-| File                 | Responsibility                                                                                |
-| :------------------- | :-------------------------------------------------------------------------------------------- |
-| `index.js`           | CLI dispatch, `BUILDERS` registry, production zip.                                            |
-| `cli.js`             | `parseCli()` wrappers, `USAGE`, `CliOptions` typedef.                                         |
-| `config.js`          | `resolveConfig()` (CLI > env > `ricochet.config.json`), `assertConfig()`.                     |
-| `hashes.js`          | SHA-256 allow-list of a valid installation (see `utils/dump-guard.js`).                       |
-| `utils/typecheck.js` | `tsc`-backed JSON type checker shared by the build and `mods check`.                          |
-| `json/`              | One module per manifest builder. See [`json/AGENTS.md`](json/AGENTS.md).                      |
-| `utils/`             | Binary codecs + helpers. See [`utils/AGENTS.md`](utils/AGENTS.md).                            |
-| `image/`             | CFrame image-stream decoder (`image-stream.js`, sharp-backed).                                |
-| `zip/`               | Dependency-free ZIP reader/writer. See [`zip/AGENTS.md`](zip/AGENTS.md).                      |
-| `mods/`              | `.red` mod archives. See [`mods/AGENTS.md`](mods/AGENTS.md).                                  |
-| `ricochet/`          | `ricochet decode` / `ricochet encode` command.                                                |
-| `stats/`             | `stats decode` / `stats encode` command.                                                      |
-| `scc/`               | `scc` command (decode-only).                                                                  |
-| `catalog/`           | `catalog` command: level server client. See [`../../docs/catalog.md`](../../docs/catalog.md). |
-| `catalog/schema.js`  | Schema of the catalog (header + columns) and the validator built on it.                       |
+| File                  | Responsibility                                                                                |
+| :-------------------- | :-------------------------------------------------------------------------------------------- |
+| `index.js`            | CLI dispatch, `BUILDERS` registry, production zip.                                            |
+| `cli.js`              | `parseCli()` wrappers, `USAGE`, `CliOptions` typedef.                                         |
+| `config.js`           | `resolveConfig()` (CLI > env > `ricochet.config.json`), `assertConfig()`.                     |
+| `hashes.js`           | SHA-256 allow-list of a valid installation (see `utils/dump-guard.js`).                       |
+| `utils/typecheck.js`  | `tsc`-backed JSON type checker shared by the build and `mods check`.                          |
+| `json/`               | One module per manifest builder. See [`json/AGENTS.md`](json/AGENTS.md).                      |
+| `utils/`              | Binary codecs + helpers. See [`utils/AGENTS.md`](utils/AGENTS.md).                            |
+| `image/`              | CFrame image-stream decoder (`image-stream.js`, sharp-backed).                                |
+| `zip/`                | Dependency-free ZIP reader/writer. See [`zip/AGENTS.md`](zip/AGENTS.md).                      |
+| `mods/`               | `.red` mod archives. See [`mods/AGENTS.md`](mods/AGENTS.md).                                  |
+| `ricochet/`           | `ricochet decode` / `ricochet encode` command.                                                |
+| `stats/`              | `stats decode` / `stats encode` command.                                                      |
+| `scc/`                | `scc` command (decode-only).                                                                  |
+| `catalog/`            | `catalog` command: level server client. See [`../../docs/catalog.md`](../../docs/catalog.md). |
+| `catalog/client.js`   | The gateway requests, with no runtime of its own.                                             |
+| `catalog/transport.*` | `send()` over `node:https` or `fetch`; `package.json` picks one.                              |
+| `catalog/schema.js`   | Schema of the catalog (header + columns) and the validator built on it.                       |
 
 ## Config resolution (`config.js`)
 
@@ -73,6 +75,25 @@ file). Precedence for every value is **CLI flag > `RI_*` env var >
 `--mode development`, `RI_MODE`, `NODE_ENV` or the `mode` config key; only a
 non-production mode keeps `dump/` on disk (production zips it into
 `r-dump.dat` and deletes `dump/` + `extracted/`).
+
+## The catalog transport
+
+`catalog/client.js` is universal: it imports `send()` from
+`#builders/catalog/transport`, and the `imports` field of `package.json`
+resolves that specifier to `transport.node.js` (over `node:https`, so the IP
+family can be pinned and the game `User-Agent` sent) or to
+`transport.browser.js` (over `fetch`), depending on the runtime. The specifier
+has no extension on purpose — `#builders/catalog/transport.js`, with the
+extension, is the module that holds what both share (the limits, the byte
+helpers, the error a non-2xx response throws). `src/api/Catalog.js` is the
+consumer, so the same client serves the CLI and the game in a tab.
+
+The browser transport has one runtime branch of its own. A tab cannot set
+`User-Agent` (it is a forbidden header), so inside Tauri the request goes
+through `@tauri-apps/plugin-http`, which hands it to Rust and gets the header
+back — see `isTauri()` in `transport.browser.js`. The plugin is registered in
+`src-tauri/src/lib.rs` and scoped in `src-tauri/capabilities/default.json`, so
+a new level server has to be reachable by both `http` and `https`.
 
 ## Adding a sub-command
 

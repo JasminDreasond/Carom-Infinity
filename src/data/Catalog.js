@@ -14,19 +14,32 @@
  * @module game/Catalog
  */
 
+/** Extension of a level set that predates Lost Worlds. */
+const EXTENSION = '.RicochetI';
+
+/** Extension of a Lost Worlds level set. */
+const LOST_WORLDS_EXTENSION = '.RicochetLW';
+
 /**
  * One level set the server knows about.
  *
  * @typedef {object} CatalogEntry
+ * @property {string} id Server-side identifier.
  * @property {string} name Name the author gave the set.
  * @property {string} author Author name.
  * @property {string} description One-line blurb.
  * @property {string} url Download URL.
  * @property {string} image Preview image URL.
+ * @property {string} file File name of the download, extension included.
  * @property {number} rounds Number of rounds.
- * @property {number} rating Average rating, `0`-`5`.
+ * @property {number} rating Average rating, `0`-`15`.
  * @property {number} downloads Times the set was downloaded.
- * @property {string} id Server-side identifier.
+ * @property {string} date Publication date, `YYYY-MM-DD`.
+ * @property {string[]} tags Tags the author gave the set.
+ * @property {string} gameVersion `2` for Lost Worlds, `3` for Ricochet Infinity.
+ * @property {boolean} featured Whether the server features the set.
+ * @property {boolean} prerelease Whether the set is a pre-release build.
+ * @property {string} requiredBuild Minimum game build, empty when there is none.
  */
 
 /**
@@ -47,6 +60,10 @@ export class Catalog {
   /**
    * Reads a parsed catalog.
    *
+   * Both the document the builder parses (a `header` as a list of `Key=Value`
+   * pairs, every value a string) and an object that is already normalised are
+   * accepted, so a catalog can be rebuilt from a cached copy of either.
+   *
    * @param {unknown} raw Value `parseCatalog` returns.
    * @returns {Catalog} The catalog.
    */
@@ -54,22 +71,62 @@ export class Catalog {
     const value = /** @type {any} */ (raw);
     if (value === null || typeof value !== 'object') return new Catalog();
 
+    const header = Catalog.header(value.header);
     const entries = Array.isArray(value.entries) ? value.entries : [];
 
     return new Catalog(
-      entries.map((/** @type {any} */ entry) => ({
-        name: String(entry.name ?? entry.Name ?? ''),
-        author: String(entry.author ?? entry.Author ?? ''),
-        description: String(entry.description ?? entry.Description ?? ''),
-        url: String(entry.url ?? entry['Download URL'] ?? ''),
-        image: String(entry.image ?? entry['Image URL'] ?? ''),
-        rounds: Number(entry.rounds ?? entry.Rounds ?? 0),
-        rating: Number(entry.rating ?? entry.Rating ?? 0),
-        downloads: Number(entry.downloads ?? entry.Downloads ?? 0),
-        id: String(entry.id ?? entry.ID ?? ''),
-      })),
-      value.header ?? {},
+      entries.map((/** @type {any} */ entry) => Catalog.entry(entry, header)),
+      header,
     );
+  }
+
+  /**
+   * Normalises the `Key=Value` block, which is a list of pairs on the wire.
+   *
+   * @param {unknown} raw Header as the document, or as a parsed object.
+   * @returns {Record<string, string>} The header, keyed by field name.
+   */
+  static header(raw) {
+    if (raw === null || typeof raw !== 'object') return {};
+    if (!Array.isArray(raw)) return { ...raw };
+
+    return Object.fromEntries(
+      raw
+        .filter((field) => field !== null && typeof field === 'object' && 'key' in field)
+        .map((field) => [String(field.key), String(field.value ?? '')]),
+    );
+  }
+
+  /**
+   * Normalises one CSV row into the entry the game reads.
+   *
+   * @param {any} raw Row as `parseCatalog` returns it.
+   * @param {Record<string, string>} header Header of the catalog that owns it.
+   * @returns {CatalogEntry} The entry.
+   */
+  static entry(raw, header = {}) {
+    const name = String(raw.name ?? raw.Name ?? '');
+    const gameVersion = String(raw.gameversion ?? raw.GameVersion ?? '');
+    const extension = gameVersion === '2' ? LOST_WORLDS_EXTENSION : EXTENSION;
+
+    return {
+      id: String(raw.id ?? raw.ID ?? ''),
+      name,
+      author: String(raw.author ?? raw.Author ?? ''),
+      description: String(raw.description ?? raw.Description ?? ''),
+      url: String(raw.url ?? append(header['Download URL'], name + extension)),
+      image: String(raw.image ?? resolve(header['Image URL'], raw.imageurl)),
+      file: String(raw.file ?? name + extension),
+      rounds: Number(raw.rounds ?? raw.Rounds ?? 0),
+      rating: Number(raw.rating ?? raw.Rating ?? 0),
+      downloads: Number(raw.downloads ?? raw.Downloads ?? 0),
+      date: String(raw.date ?? raw.Date ?? ''),
+      tags: tags(raw.tags ?? raw.Tags),
+      gameVersion,
+      featured: String(raw.featured ?? '') === '1',
+      prerelease: String(raw.prerelease ?? '') === '1',
+      requiredBuild: String(raw.required_build ?? raw.requiredBuild ?? ''),
+    };
   }
 
   /**
@@ -79,6 +136,22 @@ export class Catalog {
    */
   get size() {
     return this.entries.length;
+  }
+
+  /**
+   * Finds a level set by id, or by (case-insensitive) name.
+   *
+   * @param {string} query Identifier or name.
+   * @returns {CatalogEntry | undefined} The entry, if the catalog has it.
+   */
+  find(query) {
+    const needle = query.trim().toLowerCase();
+    if (needle.length === 0) return undefined;
+
+    return (
+      this.entries.find((entry) => entry.id === query.trim()) ??
+      this.entries.find((entry) => entry.name.toLowerCase() === needle)
+    );
   }
 
   /**
@@ -127,6 +200,51 @@ export class Catalog {
   static stars(entry) {
     return Math.min(5, Math.max(0, entry.rating));
   }
+}
+
+/**
+ * Appends a file name to a prefix, which is how `Download URL` works: it
+ * already ends with the folder, so the name is concatenated and not resolved.
+ *
+ * @param {string | undefined} base Prefix the server advertised.
+ * @param {string} file File name to append.
+ * @returns {string} The absolute URL, or the empty string.
+ */
+function append(base, file) {
+  if (base === undefined || base.length === 0) return '';
+
+  return `${base}${encodeURIComponent(file)}`;
+}
+
+/**
+ * Resolves a path against a base URL.
+ *
+ * @param {string | undefined} base Base the server advertised.
+ * @param {unknown} path Path to resolve against it.
+ * @returns {string} The absolute URL, or the empty string.
+ */
+function resolve(base, path) {
+  if (base === undefined || base.length === 0) return '';
+  if (typeof path !== 'string' || path.length === 0) return '';
+
+  try {
+    return new URL(path, base).toString();
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Reads the `;`-separated list of tags the server sends.
+ *
+ * @param {unknown} raw Tags, as the document sends them or already parsed.
+ * @returns {string[]} The tags, empty when there are none.
+ */
+function tags(raw) {
+  if (Array.isArray(raw)) return raw.map((tag) => String(tag));
+  if (typeof raw !== 'string' || raw.length === 0) return [];
+
+  return raw.split(';').filter((tag) => tag.length > 0);
 }
 
 /**

@@ -42,6 +42,7 @@ source is.
 | :-------------- | :------------------------------------------------------------ |
 | `source.js`     | `Source`, `DirectorySource`, `ArchiveSource`, `openSource()`. |
 | `Dump.js`       | `Dump`: the manifests, the assets and the digest.             |
+| `Catalog.js`    | `CatalogService`: the level server, over HTTP.                |
 | `Simulation.js` | `Simulation`: a headless round.                               |
 | `index.js`      | `Game`, `load()`, and the public surface.                     |
 
@@ -111,6 +112,29 @@ const story = await game.story('Ricochet Infinity.Quest.txt');
 story.current; // the first open planet that is not finished
 story.percent; // 0.22
 ```
+
+## `CatalogService` — the level server
+
+The catalog is the one document that is **not** in the dump: it lives on the
+level server and changes while the game is installed. It is also the only thing
+here that talks to the network, and the only thing that works the same in a tab
+and in the CLI, because the HTTP transport is a platform module
+([`builders/catalog/transport.js`](../builders/catalog/transport.js)).
+
+```js
+import { CatalogService } from '#api/index.js';
+
+const service = await CatalogService.open('https://<URL>/gateway/catalog.php');
+
+service.search('space').map((entry) => entry.name);
+await service.download(service.find('Reflexive B Sides'));
+```
+
+The parsed document is wrapped in the [`Catalog`](../data/Catalog.js) model, so
+an entry already carries the absolute `url` and `image`, the `file` name of the
+download and the `tags` as a list: the level browser never concatenates a URL
+itself. `CatalogService.parse(text)` is the same thing without the network,
+which is what the tests use.
 
 ## `Simulation` — the maths
 

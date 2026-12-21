@@ -308,6 +308,29 @@ export async function run() {
       if (result.status !== 200) throw new Error(String(result.status));
     });
 
+    test('the browser transport falls back to the global fetch', async () => {
+      const { send } = await import('../src/builders/catalog/transport.browser.js');
+      const response = await send(`${server.url}/catalog.php`);
+
+      if (response.status !== 200) throw new Error(String(response.status));
+      if (!new TextDecoder().decode(response.body).includes('CCatalogWebResponse')) {
+        throw new Error('body');
+      }
+    });
+
+    test('the browser transport reports a non-2xx status', async () => {
+      const { send } = await import('../src/builders/catalog/transport.browser.js');
+      let threw = false;
+
+      try {
+        await send(`${server.url}/missing.php`);
+      } catch (error) {
+        threw = String(error).includes('404');
+      }
+
+      if (!threw) throw new Error('expected a 404');
+    });
+
     test('fetchCatalog surfaces a non-2xx status', async () => {
       let threw = false;
       try {

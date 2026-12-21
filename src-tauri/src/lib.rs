@@ -9,6 +9,11 @@
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        // The level server only answers the retail game agent, which a webview
+        // is not allowed to send. The HTTP plugin hands the request to Rust,
+        // so `src/builders/catalog/transport.browser.js` gets its
+        // `User-Agent` back (and, unlike `fetch`, is not subject to CORS).
+        .plugin(tauri_plugin_http::init())
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

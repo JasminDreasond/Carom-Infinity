@@ -51,6 +51,7 @@ import { Random } from '../../src/data/Random.js';
 import { faceAngle, legDuration, orbitAngle, scaleOf } from '../../src/data/Strategy.js';
 import { BOARD_SIZE, BOARD, Vector } from '../../src/data/Vector.js';
 import { Rating, Catalog } from '../../src/data/Catalog.js';
+import { CatalogService } from '../../src/api/Catalog.js';
 import { load } from '../../src/api/index.js';
 import { Dump, MANIFESTS } from '../../src/api/Dump.js';
 import { Game } from '../../src/api/Game.js';
@@ -215,7 +216,6 @@ export const DATA_NOT_CONSUMED = Object.freeze({
   AudioNode: 'the caller plays a sound; the API only lists the audio files',
   BALL_PREFIX: 'the API hands out Ball instances, not manifest keys',
   BOARD_SIZE: 'BOARD is the contract; the Vector form is a convenience',
-  Catalog: 'the level browser is fed by the level server; the dump has no catalog',
   DEFAULT_LEVEL: 'Difficulty is the contract; the table is an implementation detail',
   FILTER: 'the API does not render',
   Frame: 'the API does not render',
@@ -226,7 +226,6 @@ export const DATA_NOT_CONSUMED = Object.freeze({
   Palette: 'the API does not render',
   ParticleGenerator: 'the API does not expose particles yet',
   ParticleSystem: 'the API does not expose particles yet',
-  Rating: 'the API never submits a rating',
   ScrapBook: 'the API exposes LevelBuilder, not the scrapbook',
   Selection: 'the API exposes LevelBuilder, not the selection',
   SkinBorder: 'the API does not render',
@@ -312,6 +311,7 @@ export const DATA_CHECKS = Object.freeze({
 
     assert(catalog.size === 1, 'Catalog#size');
     assert(catalog.search('space')[0]?.author === 'Someone', 'Catalog#search');
+    assert(catalog.find('Space')?.name === 'Space', 'Catalog#find');
     assert(Catalog.stars(catalog.entries[0]) === 4, 'Catalog.stars');
   },
 
@@ -658,6 +658,7 @@ export function checkDataConnection(report) {
  * @type {readonly string[]}
  */
 export const API_NAMES = Object.freeze([
+  'CatalogService',
   'Dump',
   'Game',
   'Party',
@@ -1126,6 +1127,63 @@ export async function checkLevels(game, report) {
  * @type {Record<string, (fixtures: any) => Promise<void> | void>}
  */
 export const API_VALIDATORS = {
+  async CatalogService() {
+    const document = [
+      'CCatalogWebResponse',
+      '{',
+      '  Success=1',
+      '  SessionID=343882',
+      '  Catalog URL=https://example.test/catalog.php',
+      '  Download URL=https://example.test/download.php?File=',
+      '  Submit URL=https://example.test/submit.php',
+      '  Image URL=https://example.test/images/',
+      '  Rate URL=https://example.test/rate.php',
+      '}',
+      'id,name,rounds,author,gameversion,imageurl,rating,downloads,description,tags',
+      '1,Space Pack,26,Reflexive,2,space.jpg,4.1,40,Space rounds,Space;Classic',
+      '',
+    ].join('\r\n');
+
+    const service = CatalogService.parse(document, { url: 'https://example.test/catalog.php' });
+
+    assert(service instanceof CatalogService, 'not a CatalogService');
+    assert(service.size === 1, 'size');
+    assert(service.sessionId === '343882', 'sessionId');
+    assert(service.header['Rate URL'] === 'https://example.test/rate.php', 'header');
+    assert(service.entries.length === 1, 'entries');
+    assert(service.search('space').length === 1, 'search');
+    assert(service.sort('name')[0].name === 'Space Pack', 'sort');
+    assert(service.find('Space Pack')?.id === '1', 'find');
+    assert(service.find('nope') === undefined, 'find(missing)');
+    assert(service.entries[0].file === 'Space Pack.RicochetLW', 'file');
+    assert(JSON.parse(JSON.stringify(service)).size === 1, 'toJSON');
+
+    const wrapped = CatalogService.wrap(service.catalog);
+
+    assert(wrapped.size === 1, 'wrap');
+    assert(wrapped.catalog === service.catalog, 'wrap(catalog)');
+    assert(typeof service.download === 'function', 'download');
+
+    // Everything below has to fail before it touches the network: the entry
+    // does not exist, and the endpoint is not advertised.
+    for (const [name, call] of [
+      ['download(unknown)', () => service.download('nope')],
+      ['rate(unknown)', () => service.rate('Ada', [{ id: 'nope', stars: 3 }])],
+      ['submit(no endpoint)', () => wrapped.submit('a.RicochetI', new Uint8Array())],
+      ['download(no endpoint)', () => wrapped.download('1')],
+    ]) {
+      let threw = false;
+
+      try {
+        await call();
+      } catch {
+        threw = true;
+      }
+
+      assert(threw, name);
+    }
+  },
+
   async Dump(fixtures) {
     const dump = fixtures.dump;
 

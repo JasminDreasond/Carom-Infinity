@@ -14,23 +14,19 @@
  * Every request carries the same `User-Agent` the retail game sends, because
  * the gateway rejects anything else (`AllowOnlyGameUserAgent`).
  *
- * The transport is `node:https` rather than the global `fetch` so the family
- * can be pinned: the gateway publishes an AAAA record that never completes the
- * TLS handshake, and Node's happy eyeballs waits for the connect timeout
- * instead of falling back to the (working) IPv4 address.
+ * Nothing here knows which runtime it is on: the transport is a separate
+ * module ([`transport.js`](transport.js), [`transport.node.js`](transport.node.js),
+ * [`transport.browser.js`](transport.browser.js)) and `package.json` picks the
+ * one the platform can run, so this file is the same in the CLI, in the
+ * browser and in a test.
  *
  * @module builders/catalog/client
  */
 
-import { request as httpRequest } from 'node:http';
-import { request as httpsRequest } from 'node:https';
-import { GAME_USER_AGENT } from '#utils/version.mjs';
+import { send } from '#builders/catalog/transport';
+import { DEFAULT_TIMEOUT, concatBytes, decodeBytes, toBytes } from '#builders/catalog/transport.js';
 
-/** Default timeout of a single request, in milliseconds. */
-export const DEFAULT_TIMEOUT = 30_000;
-
-/** Maximum number of redirects followed before giving up. */
-const MAX_REDIRECTS = 5;
+export { DEFAULT_TIMEOUT };
 
 /**
  * Options accepted by every request helper.
@@ -42,106 +38,6 @@ const MAX_REDIRECTS = 5;
  */
 
 /**
- * A fully buffered HTTP response.
- *
- * @typedef {object} HttpResponse
- * @property {number} status HTTP status code.
- * @property {string} url Final URL, after the redirects.
- * @property {Buffer} body Response body.
- */
-
-/**
- * Issues a single request with a fixed IP family.
- *
- * @param {URL} target URL to request.
- * @param {import('node:http').RequestOptions} options Request options.
- * @param {Buffer | undefined} payload Request body, if any.
- * @param {number} timeout Timeout in milliseconds.
- * @returns {Promise<{ status: number; headers: import('node:http').IncomingHttpHeaders; body: Buffer }>} The response.
- */
-function once(target, options, payload, timeout) {
-  return new Promise((resolve, reject) => {
-    const request = target.protocol === 'https:' ? httpsRequest : httpRequest;
-    const req = request(target, options, (res) => {
-      /** @type {Buffer[]} */
-      const chunks = [];
-
-      res.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
-      res.on('end', () => {
-        resolve({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks) });
-      });
-    });
-
-    req.setTimeout(timeout, () => {
-      req.destroy(new Error(`${options.method ?? 'GET'} ${target} timed out after ${timeout} ms`));
-    });
-
-    req.on('error', reject);
-
-    if (payload !== undefined) req.write(payload);
-    req.end();
-  });
-}
-
-/**
- * Performs a single HTTP(S) request, following redirects.
- *
- * The first attempt lets the resolver pick the address; if it times out the
- * request is retried over IPv4 only, which is what makes the gateway work on
- * hosts that publish an unreachable AAAA record.
- *
- * @param {string} url URL to request.
- * @param {{ method?: string; headers?: Record<string, string>; body?: Buffer | string; timeout?: number; redirects?: number }} [options] Request options.
- * @returns {Promise<HttpResponse>} The response.
- * @throws {Error} When the request fails or the server answers with a non-2xx status.
- */
-async function send(url, options = {}) {
-  const { method = 'GET', headers = {}, body, timeout = DEFAULT_TIMEOUT, redirects = 0 } = options;
-
-  const target = new URL(url);
-  const payload = body === undefined ? undefined : Buffer.from(body);
-
-  /** @type {import('node:http').RequestOptions} */
-  const requestOptions = {
-    method,
-    headers: {
-      'User-Agent': GAME_USER_AGENT,
-      ...(payload === undefined ? {} : { 'Content-Length': String(payload.length) }),
-      ...headers,
-    },
-  };
-
-  let response;
-
-  try {
-    response = await once(target, requestOptions, payload, timeout);
-  } catch (error) {
-    const code = /** @type {NodeJS.ErrnoException} */ (error).code;
-
-    if (code !== 'ETIMEDOUT' && code !== 'EAI_AGAIN' && code !== 'ENETUNREACH') throw error;
-
-    response = await once(target, { ...requestOptions, family: 4 }, payload, timeout);
-  }
-
-  const { status, headers: responseHeaders } = response;
-  const location = responseHeaders.location;
-
-  if (status >= 300 && status < 400 && location !== undefined) {
-    if (redirects >= MAX_REDIRECTS) {
-      throw new Error(`Too many redirects while fetching ${url}`);
-    }
-
-    return send(new URL(location, target).toString(), { ...options, redirects: redirects + 1 });
-  }
-
-  if (status < 200 || status >= 300) {
-    throw new Error(`${method} ${url} failed with HTTP ${status}`);
-  }
-
-  return { status, url: target.toString(), body: response.body };
-}
-
-/**
  * Downloads the raw catalog document.
  *
  * The game sends a `POST` with no body; the `GET` variant exists for debugging
@@ -149,7 +45,7 @@ async function send(url, options = {}) {
  *
  * @param {string} url `Catalog URL`.
  * @param {ClientOptions} [options] Request options.
- * @returns {Promise<Buffer>} The raw Windows-1252 document.
+ * @returns {Promise<Uint8Array>} The raw Windows-1252 document.
  */
 export async function fetchCatalog(url, options = {}) {
   const response = await send(url, {
@@ -180,7 +76,7 @@ export function resolveDownloadUrl(downloadUrl, fileName) {
  * @param {string} downloadUrl Value of the `Download URL` header field.
  * @param {string} fileName e.g. `Reflexive B Sides.RicochetI`.
  * @param {ClientOptions} [options] Request options.
- * @returns {Promise<{ url: string; data: Buffer }>} Final URL (after redirects) and bytes.
+ * @returns {Promise<{ url: string; data: Uint8Array }>} Final URL (after redirects) and bytes.
  */
 export async function downloadLevelSet(downloadUrl, fileName, options = {}) {
   const url = resolveDownloadUrl(downloadUrl, fileName);
@@ -213,7 +109,7 @@ export function parseWebResponse(text) {
  * Uploads a level set through the `Submit URL` form.
  *
  * @param {string} submitUrl Value of the `Submit URL` header field.
- * @param {{ fileName: string; data: Buffer; sessionId?: string }} file File to upload.
+ * @param {{ fileName: string; data: Uint8Array; sessionId?: string }} file File to upload.
  * @param {ClientOptions} [options] Request options.
  * @returns {Promise<{ success: boolean; error: string; raw: string }>} The parsed response.
  */
@@ -225,7 +121,7 @@ export async function submitLevelSet(submitUrl, file, options = {}) {
     'Content-Type: application/octet-stream\r\n\r\n';
   const tail = `\r\n--${boundary}--\r\n`;
 
-  const body = Buffer.concat([Buffer.from(head, 'latin1'), file.data, Buffer.from(tail, 'latin1')]);
+  const body = concatBytes([toBytes(head), toBytes(file.data), toBytes(tail)]);
 
   const response = await send(submitUrl, {
     method: 'POST',
@@ -237,7 +133,7 @@ export async function submitLevelSet(submitUrl, file, options = {}) {
     timeout: options.timeout,
   });
 
-  return parseWebResponse(response.body.toString('latin1'));
+  return parseWebResponse(decodeBytes(response.body));
 }
 
 /**
@@ -320,7 +216,7 @@ export async function syncRatings(rateUrl, rows, options = {}) {
 
   const response = await send(rateUrl, {
     method: 'POST',
-    body,
+    body: toBytes(body),
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
       ...(options.userAgent === undefined ? {} : { 'User-Agent': options.userAgent }),
@@ -328,5 +224,5 @@ export async function syncRatings(rateUrl, rows, options = {}) {
     timeout: options.timeout,
   });
 
-  return { status: response.status, body: response.body.toString('latin1') };
+  return { status: response.status, body: decodeBytes(response.body) };
 }

@@ -10,6 +10,7 @@ gateway endpoints (`Catalog URL`, `Download URL`, `Submit URL`, `Rate URL`).
 - [Commands](#commands)
 - [The session cache](#the-session-cache)
 - [The catalog format](#the-catalog-format)
+- [From the API](#from-the-api)
 - [JSON output](#json-output)
 
 ## How the server works
@@ -284,6 +285,55 @@ rest of the CLI:
 The ambient interfaces in [`src/types/catalog.d.ts`](../src/types/catalog.d.ts)
 (`CatalogHeader`, `CatalogEntry`, `CatalogIssue`, …) mirror the schema, so the
 same contract is available to the editor and to `tsc --noEmit`.
+
+## From the API
+
+The game does not shell out to the CLI: [`CatalogService`](../src/api/Catalog.js)
+is the same client, as a library, and it runs in Node and in the browser.
+
+```js
+import { CatalogService } from '#api/index.js';
+
+const service = await CatalogService.open('https://<URL>/gateway/catalog.php');
+
+service.size; // 4769
+service.sessionId; // '343882'
+service.search('space').map((entry) => entry.name);
+
+const entry = service.find('Reflexive B Sides');
+const { data } = await service.download(entry); // Uint8Array
+
+await service.rate('Player', [{ id: entry.id, stars: 5 }]);
+```
+
+The document itself is wrapped in the
+[`Catalog`](../src/data/Catalog.js) model, so an entry already carries what the
+level browser draws: the absolute `url` and `image`, the `file` name of the
+download, the `tags` as a list and the `gameVersion` that picks the extension.
+
+| Method                        | Endpoint       |
+| :---------------------------- | :------------- |
+| `CatalogService.open(url)`    | `Catalog URL`  |
+| `CatalogService.parse(text)`  | none (offline) |
+| `service.download(entry)`     | `Download URL` |
+| `service.submit(name, data)`  | `Submit URL`   |
+| `service.rate(name, ratings)` | `Rate URL`     |
+
+`open()` and `parse()` are the two ways in; `parse()` is what a test or an
+offline tool wants, because it never touches the network.
+
+The HTTP transport is the only platform-specific module
+([`transport.node.js`](../src/builders/catalog/transport.node.js) over
+`node:https`, so the IP family can be pinned, and
+[`transport.browser.js`](../src/builders/catalog/transport.browser.js) over
+`fetch`), and `package.json` picks one.
+
+Both send the game `User-Agent`, because the gateway only answers `Ricochet *`
+and `Rebound *`. A web page is not allowed to set it, so in a tab the header
+is whatever the browser sends — except inside Tauri, where the request goes
+through `@tauri-apps/plugin-http` (Rust) and the header is ours again. That is
+also why a level server does not need to send CORS headers to be usable from
+the desktop window, and does need to when the game runs in a browser tab.
 
 ## JSON output
 

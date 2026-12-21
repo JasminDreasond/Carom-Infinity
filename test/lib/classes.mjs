@@ -403,12 +403,22 @@ export const CLASS_VALIDATORS = {
 
   Catalog(fixtures) {
     const catalog = fixtures.catalog;
+    const [first] = catalog.entries;
 
     assert(catalog.size > 0, 'size');
     assert(Array.isArray(catalog.search('')), 'search');
     assert(Array.isArray(catalog.sort('name')), 'sort');
     assert(typeof Catalog.stars({ rating: 9 }) === 'number', 'stars');
     assert(Catalog.from(undefined).size === 0, 'from(undefined)');
+    assert(typeof catalog.header === 'object', 'header');
+    assert(catalog.find(first.id) === first, 'find(id)');
+    assert(catalog.find(first.name.toUpperCase()) === first, 'find(name)');
+    assert(catalog.find('') === undefined, 'find(empty)');
+    assert(first.file.startsWith(first.name), 'file');
+    assert(first.url.startsWith('http'), 'url');
+    assert(first.image.startsWith('http'), 'image');
+    assert(Array.isArray(first.tags), 'tags');
+    assert(Catalog.entry({ Name: 'X', gameversion: '2' }).file === 'X.RicochetLW', 'entry');
   },
 
   Rating() {

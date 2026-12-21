@@ -12,10 +12,12 @@
  * @module test/api
  */
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { CatalogService } from '../src/api/Catalog.js';
 import { Dump, MANIFESTS } from '../src/api/Dump.js';
 import { Game, load } from '../src/api/index.js';
 import { Ball, BallCatalogue } from '../src/data/Ball.js';
@@ -1042,6 +1044,90 @@ function simulationAssertions(game) {
 }
 
 /**
+ * Asserts that the level server is reachable, end to end.
+ *
+ * A throw-away HTTP server stands in for the gateway, so the whole path runs
+ * for real: the catalog is downloaded, parsed, wrapped in the `Catalog` model
+ * and every endpoint the header advertises is reached through it.
+ *
+ * @returns {Array<[string, () => Promise<void> | void]>} The assertions.
+ */
+function catalogAssertions() {
+  return [
+    [
+      'the level server is read end to end',
+      async () => {
+        /** @type {string[]} */
+        const requests = [];
+
+        const server = createServer((request, response) => {
+          requests.push(`${request.method} ${request.url}`);
+
+          if (request.url === '/catalog.php') {
+            const base = `http://127.0.0.1:${server.address().port}`;
+
+            response.end(
+              [
+                'CCatalogWebResponse',
+                '{',
+                '  Success=1',
+                '  SessionID=343882',
+                `  Catalog URL=${base}/catalog.php`,
+                `  Download URL=${base}/download.php?File=`,
+                `  Submit URL=${base}/submit.php`,
+                `  Image URL=${base}/images/`,
+                `  Rate URL=${base}/rate.php`,
+                '}',
+                'id,name,rounds,author,gameversion,imageurl,rating,downloads,description',
+                '1,Space Pack,26,Reflexive,2,space.jpg,4.1,40,Space rounds',
+                '',
+              ].join('\r\n'),
+            );
+            return;
+          }
+
+          if (request.url?.startsWith('/download.php')) {
+            response.end('level-set-bytes');
+            return;
+          }
+
+          response.end('Success=1\nErrorMessage=');
+        });
+
+        await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+        try {
+          const base = `http://127.0.0.1:${server.address().port}`;
+          const service = await CatalogService.open(`${base}/catalog.php`);
+
+          if (service.size !== 1) throw new Error('size');
+          if (service.sessionId !== '343882') throw new Error('sessionId');
+          if (service.search('space').length !== 1) throw new Error('search');
+
+          const entry = service.find('Space Pack');
+          if (entry === undefined) throw new Error('find');
+          if (!entry.url.endsWith('Space%20Pack.RicochetLW')) throw new Error(entry.url);
+          if (entry.image !== `${base}/images/space.jpg`) throw new Error(entry.image);
+
+          const { data, file } = await service.download(entry);
+          if (file !== 'Space Pack.RicochetLW') throw new Error(file);
+          if (new TextDecoder().decode(data) !== 'level-set-bytes') throw new Error('download');
+
+          const submitted = await service.submit('a.RicochetI', new Uint8Array([65]));
+          if (!submitted.success) throw new Error('submit');
+
+          const rated = await service.rate('Ada', [{ id: '1', stars: 4 }]);
+          if (rated.status !== 200) throw new Error(`rate ${rated.status}`);
+          if (requests.length !== 4) throw new Error(requests.join(', '));
+        } finally {
+          await new Promise((resolve) => server.close(resolve));
+        }
+      },
+    ],
+  ];
+}
+
+/**
  * Asserts the loader against the real dump, when it is on disk.
  *
  * @returns {Array<[string, () => Promise<void> | void]>} The assertions.
@@ -1212,6 +1298,7 @@ export async function run() {
     ...statisticsAssertions(),
     ...storyAssertions(),
     ...simulationAssertions(game),
+    ...catalogAssertions(),
     ...retailAssertions(),
   ];
 
