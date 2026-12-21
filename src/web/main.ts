@@ -49,7 +49,7 @@ setDefaultCatalogUrl(__CATALOG_URL__);
 // The page is the game: the right button belongs to the board, and the two
 // keys the browser keeps for itself are the two a game needs.
 installContextMenu(canvas);
-installShortcuts();
+installShortcuts((error) => notify.show(`Shortcut failed: ${String(error)}`));
 
 // `__TEST_API__` is the constant `vite.config.ts` injects, and it is read
 // directly (instead of through a helper) on purpose: a release build has to be

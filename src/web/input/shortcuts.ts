@@ -77,9 +77,11 @@ export async function toggleDevTools(): Promise<void> {
 /**
  * Installs the shortcuts of the client.
  *
+ * @param onError Called when a shortcut fails, which is almost always a
+ *   missing permission in `src-tauri/capabilities`.
  * @returns A function that removes them, for a test to clean up.
  */
-export function installShortcuts(): () => void {
+export function installShortcuts(onError: (error: unknown) => void = () => {}): () => void {
   /**
    * @param {KeyboardEvent} event The key that was pressed.
    * @returns {void}
@@ -91,7 +93,9 @@ export function installShortcuts(): () => void {
 
     event.preventDefault();
 
-    void (shortcut === 'fullscreen' ? toggleFullscreen() : toggleDevTools());
+    // A shortcut that fails silently is a bug report that says "it does not
+    // work", so the rejection always has somewhere to go.
+    void (shortcut === 'fullscreen' ? toggleFullscreen() : toggleDevTools()).catch(onError);
   };
 
   window.addEventListener('keydown', onKeyDown);
