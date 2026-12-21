@@ -1,3 +1,5 @@
+import { Buffer } from 'buffer';
+
 import { fs } from '#api/source.platform';
 import { listZipEntries, readZipEntry } from '#builders/zip/zip.js';
 
@@ -284,15 +286,20 @@ export class FolderSource extends Source {
 export class ArchiveSource extends Source {
   /**
    * @param {string} root Absolute path of the archive.
-   * @param {Buffer} buffer Archive bytes.
+   * @param {Buffer | Uint8Array} buffer Archive bytes.
    */
   constructor(root, buffer) {
     super(root);
 
+    // The desktop window hands the archive over as a `Uint8Array`, and a
+    // browser has no `Buffer`: the ZIP reader works on one, so it is built
+    // here and never leaks past this line.
+    const bytes = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer);
+
     /** Archive bytes. */
-    this.buffer = buffer;
+    this.buffer = bytes;
     /** File name to entry. */
-    this.entries = new Map(listZipEntries(buffer).map((entry) => [entry.name, entry]));
+    this.entries = new Map(listZipEntries(bytes).map((entry) => [entry.name, entry]));
   }
 
   /**

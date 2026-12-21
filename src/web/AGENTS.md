@@ -32,8 +32,10 @@ src/web/
   sass/_cursors.scss      The pointer, in the game's own art.
   sass/_variables.scss    The palette, the type and the board size.
   utils/cursors.ts        Publishes `Game#cursors()` as `--cursor-*`.
+  utils/dump.ts           Where `r-dump.dat` is, on both platforms.
   utils/environment.ts    `isTauri()` and `isTestEnvironment()`.
-  utils/game.ts           Where the dump comes from (`openGame()`).
+  utils/game.ts           Opens the game from a path (`openGame()`).
+  ui/dump-prompt.ts       The panel a client with no game shows.
   test/test-api.ts        `window.carom`, the hooks a test drives.
   favicon*.png, icon-*.png, favicon.ico, apple-touch-icon.png
                           Rendered from `vector/logo.png` by `npm run icons`.
@@ -84,10 +86,23 @@ rules. A partial starts with an underscore and is never linked.
 
 ## Where the game comes from
 
-`utils/game.ts` is the only place that knows, and it is a dynamic import on
-purpose: `#api/` reads the dump through the platform file system — the origin
-private file system in a tab — and a static import would drag the server half
-into the initial chunk.
+The client ships no assets: it plays the `r-dump.dat` the builder writes, and
+finding it is the first thing `main.ts` does.
+
+|          | desktop                                   | tab                            |
+| :------- | :---------------------------------------- | :----------------------------- |
+| where    | next to the executable                    | the origin private file system |
+| found by | the `dump_file` command                   | `stat` on the OPFS             |
+| missing  | a panel asking for the file, with a retry | a picker, once                 |
+
+`utils/dump.ts` answers "where is it", `ui/dump-prompt.ts` asks for it when the
+answer is "nowhere", and `utils/game.ts` opens it — as bytes through the Rust
+side of the window, or as a path through `#api/`, which is the only layer that
+knows what a dump looks like.
+
+The import of `#api/` is dynamic on purpose: it reads the dump through the
+platform file system, and a static import would drag the server half into the
+initial chunk.
 
 ## The test hooks
 

@@ -127,6 +127,7 @@ export async function run() {
     catalogUrl: 'https://example.test/gateway/catalog.php',
   });
   const cursors = await bundle('src/web/utils/cursors.ts', { testApi: false });
+  const dump = await bundle('src/web/utils/dump.ts', { testApi: false });
 
   /** @type {Array<[string, () => Promise<void> | void]>} */
   const assertions = [];
@@ -190,6 +191,13 @@ export async function run() {
     if (!(service instanceof catalog.CatalogService)) throw new Error('open()');
     if (service.size !== 1) throw new Error(`size = ${service.size}`);
     if (service.find('Space Pack')?.id !== '1') throw new Error('find');
+  });
+
+  test('the archive has one name on every platform', async () => {
+    const { DUMP_FILE, DUMP_PATH } = await load(dump.file);
+
+    if (DUMP_FILE !== 'r-dump.dat') throw new Error(DUMP_FILE);
+    if (DUMP_PATH !== '/r-dump.dat') throw new Error(DUMP_PATH);
   });
 
   test('a cursor is a custom property the stylesheet can read', async () => {

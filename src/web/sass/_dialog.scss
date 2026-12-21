@@ -1,0 +1,98 @@
+// The panel a client with no game shows.
+//
+// It is a <dialog> and not a page of its own: the board is already mounted
+// behind it, and a full reload would throw away the canvas the game is going to
+// be drawn on.
+
+@use 'variables' as *;
+
+.dump {
+  max-width: 34rem;
+  padding: 2rem;
+  border: 1px solid rgba($foreground, 0.15);
+  border-radius: 0.75rem;
+  background-color: #140b0b;
+  color: $foreground;
+  font-family: $font-family;
+  font-size: 1rem;
+  line-height: 1.5;
+
+  &::backdrop {
+    background-color: rgba($background, 0.85);
+  }
+}
+
+.dump__title {
+  margin: 0 0 1rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: $accent;
+}
+
+.dump__text {
+  margin: 0 0 1rem;
+
+  code {
+    padding: 0 0.25em;
+    border-radius: 0.25em;
+    background-color: rgba($foreground, 0.1);
+    font-size: 0.9em;
+  }
+}
+
+.dump__text--hint {
+  color: rgba($foreground, 0.7);
+  font-size: 0.9rem;
+}
+
+.dump__text--error {
+  color: #ff8a80;
+  font-size: 0.9rem;
+}
+
+.dump__drop {
+  display: block;
+  margin-bottom: 1rem;
+  padding: 2rem 1rem;
+  border: 2px dashed rgba($foreground, 0.25);
+  border-radius: 0.5rem;
+  text-align: center;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-within {
+    border-color: $accent;
+  }
+
+  // The native input is the one that opens the picker; the label is what the
+  // player sees, so the input itself is out of the way but still focusable.
+  input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+}
+
+.dump__drop-label {
+  font-weight: 600;
+}
+
+.dump__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.dump__button {
+  padding: 0.5rem 1rem;
+  border: 1px solid $accent;
+  border-radius: 0.375rem;
+  background-color: transparent;
+  color: $foreground;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    background-color: $accent;
+  }
+}

@@ -1,10 +1,10 @@
 /**
  * Entry point of the client.
  *
- * Everything the browser needs starts here: find the canvas, report the
- * environment, and hand the frame over to the renderer. Nothing in this file
- * knows how a level is drawn — that is `src/canvas/` — nor where the data came
- * from — that is `src/api/`.
+ * Everything the browser needs starts here: find the canvas, find the game,
+ * report the environment, and hand the frame over to the renderer. Nothing in
+ * this file knows how a level is drawn — that is `src/canvas/` — nor where the
+ * data came from — that is `src/api/`.
  *
  * @module web/main
  */
@@ -15,7 +15,9 @@ import 'tiny-essentials/css/TinyNotify.min.css';
 
 import { setDefaultCatalogUrl } from '#api/Catalog.js';
 
+import { promptForDump } from '#web/ui/dump-prompt.js';
 import { applyCursors } from '#web/utils/cursors.js';
+import { locateDump } from '#web/utils/dump.js';
 import { openGame } from '#web/utils/game.js';
 
 /**
@@ -54,8 +56,7 @@ if (__TEST_API__) {
  * Boots the client.
  *
  * The game is the model: the shell asks it for what it draws and never reads
- * a game file itself. Today that is the cursor, which is why a checkout
- * without a dump still boots — it just keeps the system one.
+ * a game file itself.
  *
  * @param {HTMLCanvasElement} screen Canvas the game is drawn on.
  * @returns {Promise<void>}
@@ -64,18 +65,24 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
   const { width, height } = screen;
 
   try {
-    const game = await openGame();
+    // The archive is the game: without it there is nothing to open, so the
+    // shell asks for it before anything else and only once.
+    const path = (await locateDump()) ?? (await promptForDump());
+    const game = await openGame(path);
 
     // The stylesheet cannot find the images on its own: they are in the dump,
     // which is not part of the repository. Handing them over is the whole
     // contract between the game and `sass/_cursors.scss`.
-    applyCursors(await game.cursors(), { root: game.root });
+    //
+    // A cursor is a URL, and an archive has none: until the sprites are served
+    // as blobs, the theme is only for a dump that is a folder.
+    if (!game.dump.isArchive) applyCursors(await game.cursors(), { root: game.root });
 
     notify.show(`Ready — ${width}x${height}.`);
   } catch (error) {
-    // A checkout without a dump is the normal case while the loader is being
-    // written, so it is reported and not thrown: the page is still the shell.
-    notify.show(`Ready — ${width}x${height}. Run the builder to load a dump. ${String(error)}`);
+    notify.show(`The game could not be loaded: ${String(error)}`);
+
+    throw error;
   }
 }
 

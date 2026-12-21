@@ -4,11 +4,11 @@
  * A browser has no `node:fs`, so the dump lives in the origin private file
  * system and is read through the OPFS backend of `tiny-essentials`, which
  * implements the same `readFile`/`readdir`/`stat` contract as
- * `node:fs/promises`. That is what lets
- * [`FolderSource`](source.js) be one class instead of two.
+ * `node:fs/promises`. That is what lets [`FolderSource`](source.js) be one
+ * class instead of two.
  *
- * The player drops the output of `npm run build` in the origin private file
- * system once; from then on the client reads it like any other folder.
+ * The archive is put there once, by the loader in `src/web/utils/dump.ts`, and
+ * never leaves the machine: OPFS is per-origin storage, not a server.
  *
  * @module api/source.platform
  */
@@ -20,3 +20,14 @@ export const fs = new TinyOPFSFileSystem();
 
 /** Whether the dump is read from a real disk. */
 export const isNode = false;
+
+/**
+ * Stores a file the player picked.
+ *
+ * @param {string} path Where to write it.
+ * @param {Uint8Array} bytes Contents of the file.
+ * @returns {Promise<void>} Resolves once the file is written.
+ */
+export async function writeFile(path, bytes) {
+  await fs.writeFile(path, bytes);
+}

@@ -1,0 +1,126 @@
+/**
+ * What the client shows when it has no game to play.
+ *
+ * The client ships no assets, so the first run of a fresh installation has
+ * nothing to open. The two platforms answer that differently, because they can:
+ *
+ * - the **desktop window** asks the player to put `r-dump.dat` next to the
+ *   executable, and offers to look again;
+ * - a **tab** cannot read the disk at all, so it asks for the file once,
+ *   stores it in the origin private file system and never asks again.
+ *
+ * Both resolve with the path of the archive, so the caller only has one thing
+ * to do with the answer.
+ *
+ * @module web/ui/dump-prompt
+ */
+
+import { DUMP_FILE, installDump, locateDump } from '#web/utils/dump.js';
+import { isTauri } from '#web/utils/environment.js';
+
+/** Text of the panel the desktop window shows. */
+const DESKTOP_PANEL = `
+  <h2 class="dump__title">Game data not found</h2>
+  <p class="dump__text">
+    Carom Infinity ships no game assets. It plays the <code>${DUMP_FILE}</code>
+    your own copy of the game produced.
+  </p>
+  <p class="dump__text">
+    Put <code>${DUMP_FILE}</code> in the folder of the game and try again.
+  </p>
+  <p class="dump__text dump__text--hint" data-hint></p>
+  <div class="dump__actions">
+    <button type="button" class="dump__button" data-retry>Try again</button>
+  </div>
+`;
+
+/** Text of the panel a tab shows, which can take the file itself. */
+const BROWSER_PANEL = `
+  <h2 class="dump__title">Game data not found</h2>
+  <p class="dump__text">
+    Carom Infinity ships no game assets. Choose the <code>${DUMP_FILE}</code>
+    your own copy of the game produced.
+  </p>
+  <label class="dump__drop">
+    <input type="file" accept=".dat,application/octet-stream" data-file />
+    <span class="dump__drop-label">Choose ${DUMP_FILE}</span>
+  </label>
+  <p class="dump__text dump__text--hint">
+    The file is stored on your computer, in this browser. Nothing is uploaded:
+    the game never leaves your machine.
+  </p>
+  <p class="dump__text dump__text--error" data-error hidden></p>
+`;
+
+/**
+ * Shows a panel until the client has an archive to play.
+ *
+ * @returns The path to open the game with.
+ */
+export async function promptForDump(): Promise<string> {
+  const dialog = document.createElement('dialog');
+
+  dialog.className = 'dump';
+  dialog.innerHTML = isTauri() ? DESKTOP_PANEL : BROWSER_PANEL;
+
+  document.body.append(dialog);
+  dialog.showModal();
+
+  try {
+    return isTauri() ? await askOnDesktop(dialog) : await askInBrowser(dialog);
+  } finally {
+    dialog.close();
+    dialog.remove();
+  }
+}
+
+/**
+ * Waits for the player to drop the archive next to the executable.
+ *
+ * @param dialog The open panel.
+ * @returns The path of the archive, once it is there.
+ */
+function askOnDesktop(dialog: HTMLDialogElement): Promise<string> {
+  const hint = dialog.querySelector<HTMLElement>('[data-hint]');
+  const retry = dialog.querySelector<HTMLButtonElement>('[data-retry]');
+
+  return new Promise((resolve) => {
+    retry?.addEventListener('click', () => {
+      void locateDump().then((found) => {
+        if (found !== undefined) {
+          resolve(found);
+          return;
+        }
+
+        if (hint !== null) hint.textContent = `Still no ${DUMP_FILE} there.`;
+      });
+    });
+  });
+}
+
+/**
+ * Reads the archive the player picks, and stores it for the next visit.
+ *
+ * @param dialog The open panel.
+ * @returns The path of the archive, once it is stored.
+ */
+function askInBrowser(dialog: HTMLDialogElement): Promise<string> {
+  const input = dialog.querySelector<HTMLInputElement>('[data-file]');
+  const error = dialog.querySelector<HTMLElement>('[data-error]');
+
+  return new Promise((resolve) => {
+    input?.addEventListener('change', () => {
+      const [file] = input.files ?? [];
+      if (file === undefined) return;
+
+      if (error !== null) error.hidden = true;
+
+      installDump(file).then(resolve, (reason: unknown) => {
+        if (error === null) return;
+
+        error.hidden = false;
+        error.textContent = reason instanceof Error ? reason.message : String(reason);
+      });
+    });
+  });
+}

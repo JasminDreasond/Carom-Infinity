@@ -10,9 +10,3 @@ declare const __TEST_API__: boolean;
  * CLI talks to without a second place to configure it.
  */
 declare const __CATALOG_URL__: string;
-
-/**
- * Where the client reads the dump from, `/dump/` unless `VITE_DUMP_URL` says
- * otherwise. Injected by `vite.config.ts`.
- */
-declare const __DUMP_URL__: string;

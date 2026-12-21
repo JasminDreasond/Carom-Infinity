@@ -12,10 +12,24 @@
  * @module api/source.platform
  */
 
-import { readFile, readdir, stat } from 'node:fs/promises';
+import { readFile, readdir, stat, writeFile as write } from 'node:fs/promises';
 
 /** The file system of the running platform. */
 export const fs = { readFile, readdir, stat };
 
 /** Whether the dump is read from a real disk. */
 export const isNode = true;
+
+/**
+ * Stores a file the player picked.
+ *
+ * On a server the dump is already a file, so this only exists to keep the
+ * browser and the desktop on the same interface.
+ *
+ * @param {string} path Where to write it.
+ * @param {Uint8Array} bytes Contents of the file.
+ * @returns {Promise<void>} Resolves once the file is written.
+ */
+export async function writeFile(path, bytes) {
+  await write(path, bytes);
+}

@@ -62,9 +62,6 @@ export default defineConfig(({ command }) => ({
     __TEST_API__: JSON.stringify(flag(process.env.VITE_TEST_API, command === 'serve')),
     // The level server the client opens when it is not told otherwise.
     __CATALOG_URL__: JSON.stringify(readCatalogUrl()),
-    // Where the game files are served from: the folder the builder writes,
-    // next to the page, unless the build says otherwise.
-    __DUMP_URL__: JSON.stringify(process.env.VITE_DUMP_URL ?? '/dump/'),
   },
 
   plugins: [

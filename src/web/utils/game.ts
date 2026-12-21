@@ -7,33 +7,35 @@
  * system of the platform — `node:fs` on a server, the origin private file
  * system in a tab — and only half of that pair can be in the initial bundle.
  *
- * ```ts
- * const game = await openGame();
- *
- * applyCursors(await game.cursors(), { root: game.root });
- * ```
- *
  * @module web/utils/game
  */
 
 import type { Game } from '#api/Game.js';
 
-/**
- * Where the dump is served from.
- *
- * `VITE_DUMP_URL` at build time, `/dump/` otherwise. In a tab it is a folder
- * of the origin private file system: copy the output of `npm run build` there
- * once and the client reads it like any other.
- */
-export const DUMP_URL = __DUMP_URL__;
+import { readDesktopDump } from '#web/utils/dump.js';
+import { isTauri } from '#web/utils/environment.js';
 
 /**
- * Loads the game the page was served with.
+ * Opens the game.
  *
- * @param path Root of the dump, a folder or an archive.
+ * The desktop window hands the archive over as bytes (Rust is the only one
+ * that may read the disk); everywhere else the path is opened by the API,
+ * which knows whether it is a folder or an archive.
+ *
+ * @param path Path of the archive, as `locateDump()` found it.
  * @returns The game, ready to be asked for its model.
  */
-export async function openGame(path: string = DUMP_URL): Promise<Game> {
+export async function openGame(path: string): Promise<Game> {
+  if (isTauri()) {
+    const [{ Game: GameClass }, { Dump }, { ArchiveSource }] = await Promise.all([
+      import('#api/Game.js'),
+      import('#api/Dump.js'),
+      import('#api/source.js'),
+    ]);
+
+    return new GameClass(new Dump(new ArchiveSource(path, await readDesktopDump())));
+  }
+
   const { load } = await import('#api/index.js');
 
   return load(path);
