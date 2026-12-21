@@ -245,13 +245,20 @@ export async function run() {
     if (middle.x !== 400 || middle.y !== 300) throw new Error(JSON.stringify(middle));
   });
 
-  test('F11 and F12 are the only keys the client takes', async () => {
-    const { shortcutOf } = await load(shortcuts.file);
+  test('F5, F11 and F12 are the only keys the client takes', async () => {
+    const { isShortcutEnabled, shortcutOf } = await load(shortcuts.file);
 
+    if (shortcutOf({ key: 'F5' }) !== 'reload') throw new Error('F5');
     if (shortcutOf({ key: 'F11' }) !== 'fullscreen') throw new Error('F11');
     if (shortcutOf({ key: 'F12' }) !== 'devtools') throw new Error('F12');
     if (shortcutOf({ key: 'F10' }) !== undefined) throw new Error('F10');
     if (shortcutOf({ key: 'a' }) !== undefined) throw new Error('a');
+
+    // The reload is the developer's, and a release leaves the key alone.
+    if (!isShortcutEnabled('reload', true)) throw new Error('no reload while developing');
+    if (isShortcutEnabled('reload', false)) throw new Error('a release took F5');
+    if (!isShortcutEnabled('fullscreen', false)) throw new Error('a release lost F11');
+    if (!isShortcutEnabled('devtools', false)) throw new Error('a release lost F12');
   });
 
   test('a cursor is a custom property the stylesheet can read', async () => {
