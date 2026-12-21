@@ -7,7 +7,7 @@
     "mime": "application/pdf",
     "blob": [
       0,
-      3909903
+      3909844
     ]
   },
   "document": {
@@ -45,6 +45,7 @@
             {
               "id": 3,
               "name": "Background",
+              "visible": false,
               "locked": true,
               "kind": {
                 "type": "layer",
@@ -529,70 +530,70 @@
                             "anchors": [
                               {
                                 "p": [
-                                  479.4446338611721,
+                                  406.4942935175797,
                                   600.0
                                 ],
                                 "out": [
-                                  479.4446338611721,
+                                  406.4942935175797,
                                   849.8887067657265
                                 ],
                                 "kind": "Smooth"
                               },
                               {
                                 "p": [
-                                  847.5792137572464,
+                                  774.628873413654,
                                   831.7144371408765
                                 ],
                                 "in": [
-                                  600.0,
+                                  527.0496596564076,
                                   831.7144371408765
                                 ],
                                 "out": [
-                                  858.6269461041429,
+                                  785.6766057605505,
                                   831.7213989291259
                                 ]
                               },
                               {
                                 "p": [
-                                  867.5792124052336,
+                                  794.6288720616412,
                                   851.7185778933799
                                 ],
                                 "in": [
-                                  867.5792124052336,
+                                  794.6288720616412,
                                   840.6755192914759
                                 ]
                               },
                               {
                                 "p": [
-                                  867.5792124052336,
+                                  794.6288720616412,
                                   952.3794974336095
                                 ],
                                 "out": [
-                                  867.5792124052336,
+                                  794.6288720616412,
                                   963.4289994896388
                                 ]
                               },
                               {
                                 "p": [
-                                  847.5792140618631,
+                                  774.6288737182707,
                                   972.3733497788447
                                 ],
                                 "in": [
-                                  858.6219223068514,
+                                  785.671581963259,
                                   972.383537013381
                                 ],
                                 "out": [
-                                  600.0,
+                                  527.0496596564076,
                                   966.4922430710852
                                 ]
                               },
                               {
                                 "p": [
-                                  326.43098443588474,
+                                  253.48064409229232,
                                   600.0
                                 ],
                                 "in": [
-                                  326.43098443588474,
+                                  253.48064409229232,
                                   987.1342260574306
                                 ],
                                 "kind": "Smooth"
@@ -646,70 +647,70 @@
                             "anchors": [
                               {
                                 "p": [
-                                  479.389240348535,
+                                  406.4389000049426,
                                   599.9388122600609
                                 ],
                                 "out": [
-                                  479.52830886614714,
+                                  406.5779685225547,
                                   350.0501441916694
                                 ],
                                 "kind": "Smooth"
                               },
                               {
                                 "p": [
-                                  847.5193075775235,
+                                  774.5689672339311,
                                   368.4292116826121
                                 ],
                                 "in": [
-                                  600.0298534054159,
+                                  527.0795130618235,
                                   368.2914783800884
                                 ],
                                 "out": [
-                                  858.5630384549931,
+                                  785.6126981114007,
                                   368.4283959714318
                                 ]
                               },
                               {
                                 "p": [
-                                  867.5231879877049,
+                                  794.5728476441125,
                                   348.4362004299364
                                 ],
                                 "in": [
-                                  867.5170422846456,
+                                  794.5667019410532,
                                   359.4792573217313
                                 ]
                               },
                               {
                                 "p": [
-                                  867.5792079857397,
+                                  794.6288676421473,
                                   247.77529647788361
                                 ],
                                 "out": [
-                                  867.5853572747219,
+                                  794.6350169311295,
                                   236.72579613296108
                                 ]
                               },
                               {
                                 "p": [
-                                  847.5975876359353,
+                                  774.6472472923429,
                                   227.77032082701058
                                 ],
                                 "in": [
-                                  858.6362980280114,
+                                  785.685957684419,
                                   227.7662768750338
                                 ],
                                 "out": [
-                                  600.1048601951197,
+                                  527.1545198515273,
                                   233.51369332133876
                                 ]
                               },
                               {
                                 "p": [
-                                  326.43106586189293,
+                                  253.48072551830052,
                                   599.8536876853976
                                 ],
                                 "in": [
-                                  326.64651450553714,
+                                  253.69617416194473,
                                   212.71952157890695
                                 ],
                                 "kind": "Smooth"
@@ -1741,15 +1742,15 @@
       "copyrightNotice": "",
       "copyrightUrl": "",
       "created": 1797855362,
-      "modified": 1797867528
+      "modified": 1797868178
     },
     "last_view": {
       "name": "",
       "center": {
-        "x": 590.1931265025969,
-        "y": 676.296513623622
+        "x": 543.0774006414442,
+        "y": 678.3977474103039
       },
-      "zoom": 0.4902329075882834,
+      "zoom": 0.539256198347112,
       "rotation": 0.0
     },
     "layers_open": [
@@ -1772,10 +1773,10 @@ endobj
 <</Type/Page/Resources 2 0 R/MediaBox[0 0 1200 1200]/BleedBox[0 0 1200 1200]/TrimBox[0 0 1200 1200]/Parent 1 0 R/Contents 4 0 R>>
 endobj
 4 0 obj
-<</Length 141/Filter/FlateDecode>>
+<</Length 83/Filter/FlateDecode>>
 stream
-xúÖèA
-√0Ô~≈~ ™V∂lÂûÙÅRhB…≠œ/µ/•™Éª´Å=@(”Á–T±Ó]PL*˙=çÍ≈Z¡èn’ô±∆âª∑ØÌú˝œ?£ß{∫•k:@ñêà—ÇÕEÛ<√\™9híùú+÷˝ÚR,œ˛„m¥n5§2M"¨å.ÆÆ≠ÁŸÛojØ=`
+xú ±Ä0¿û)~„∑„8ÓYÄ®J«¯à\}d2
+2C‘´`!›4Ò ´„∫˜Wq<€πMD˛[ë}HÃK ç∆ê––\üÎÚ}ø
 endstream
 endobj
 5 0 obj
@@ -14002,12 +14003,12 @@ ZìNGâ’π≠Ω+À2àÙ∫x7∑Oå˜yIı      >8k\(Ó˜˚n\7åÓnº¡_ÄT      ∂N™      ['’     Ä≠
 endstream
 endobj
 9 0 obj
-<</Title(Untitled-1)/Creator(VectorCraft)/Producer(VectorCraft)/ModDate(D:20261221153848Z)/CreationDate(D:20261221121602Z)>>
+<</Title(Untitled-1)/Creator(VectorCraft)/Producer(VectorCraft)/ModDate(D:20261221154938Z)/CreationDate(D:20261221121602Z)>>
 endobj
 10 0 obj
 <</Length 1128/Type/Metadata/Subtype/XML>>
 stream
-<?xpacket begin="Ôªø" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="xmp-writer"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/"  xmlns:xmp="http://ns.adobe.com/xap/1.0/"  xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/"  xmlns:xmpTPg="http://ns.adobe.com/xap/1.0/t/pg/"  xmlns:pdf="http://ns.adobe.com/pdf/1.3/" ><dc:title><rdf:Alt><rdf:li xml:lang="x-default">Untitled-1</rdf:li></rdf:Alt></dc:title><xmp:CreatorTool>VectorCraft</xmp:CreatorTool><pdf:Producer>VectorCraft</pdf:Producer><dc:language><rdf:Bag><rdf:li>en-US</rdf:li></rdf:Bag></dc:language><xmp:ModifyDate>2026-12-21T15:38:48+00:00</xmp:ModifyDate><xmp:CreateDate>2026-12-21T12:16:02+00:00</xmp:CreateDate><xmpTPg:NPages>1</xmpTPg:NPages><dc:format>application/pdf</dc:format><xmpMM:InstanceID>zo3AjN2yt9XMsGDaP7xd7w==</xmpMM:InstanceID><xmpMM:DocumentID>zo3AjN2yt9XMsGDaP7xd7w==</xmpMM:DocumentID><xmpMM:RenditionClass>default</xmpMM:RenditionClass><pdf:PDFVersion>1.7</pdf:PDFVersion></rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="r"?>
+<?xpacket begin="Ôªø" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="xmp-writer"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/"  xmlns:xmp="http://ns.adobe.com/xap/1.0/"  xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/"  xmlns:xmpTPg="http://ns.adobe.com/xap/1.0/t/pg/"  xmlns:pdf="http://ns.adobe.com/pdf/1.3/" ><dc:title><rdf:Alt><rdf:li xml:lang="x-default">Untitled-1</rdf:li></rdf:Alt></dc:title><xmp:CreatorTool>VectorCraft</xmp:CreatorTool><pdf:Producer>VectorCraft</pdf:Producer><dc:language><rdf:Bag><rdf:li>en-US</rdf:li></rdf:Bag></dc:language><xmp:ModifyDate>2026-12-21T15:49:38+00:00</xmp:ModifyDate><xmp:CreateDate>2026-12-21T12:16:02+00:00</xmp:CreateDate><xmpTPg:NPages>1</xmpTPg:NPages><dc:format>application/pdf</dc:format><xmpMM:InstanceID>h/NrYLpcUCKk51PPM5IT9A==</xmpMM:InstanceID><xmpMM:DocumentID>h/NrYLpcUCKk51PPM5IT9A==</xmpMM:DocumentID><xmpMM:RenditionClass>default</xmpMM:RenditionClass><pdf:PDFVersion>1.7</pdf:PDFVersion></rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="r"?>
 endstream
 endobj
 11 0 obj
@@ -14020,15 +14021,15 @@ xref
 0000000067 00000 n
 0000000150 00000 n
 0000000295 00000 n
-0000000504 00000 n
-0000118832 00000 n
-0003408130 00000 n
-0003433175 00000 n
-0003908110 00000 n
-0003908250 00000 n
-0003909455 00000 n
+0000000445 00000 n
+0000118773 00000 n
+0003408071 00000 n
+0003433116 00000 n
+0003908051 00000 n
+0003908191 00000 n
+0003909396 00000 n
 trailer
-<</Size 12/Root 11 0 R/Info 9 0 R/ID[(zo3AjN2yt9XMsGDaP7xd7w==)(zo3AjN2yt9XMsGDaP7xd7w==)]>>
+<</Size 12/Root 11 0 R/Info 9 0 R/ID[(h/NrYLpcUCKk51PPM5IT9A==)(h/NrYLpcUCKk51PPM5IT9A==)]>>
 startxref
-3909529
+3909470
 %%EOF
