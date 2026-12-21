@@ -31,6 +31,7 @@ import { Brick, isBrick } from '../src/data/Brick.js';
 import { BrickLayout } from '../src/data/BrickLayout.js';
 import { BrickStyle } from '../src/data/BrickStyle.js';
 import { Catalog, Rating } from '../src/data/Catalog.js';
+import { Cursor, CursorCatalogue, CURSOR_PREFIX } from '../src/data/Cursor.js';
 import { DEFAULT_LEVEL, Difficulty, LEVELS } from '../src/data/Difficulty.js';
 import { LevelBuilder, ScrapBook, Selection } from '../src/data/Editor.js';
 import { Events, GAME_EVENTS } from '../src/data/Events.js';
@@ -98,6 +99,7 @@ export const VALIDATED = {
   'src/data/BrickPlugIn.js': false,
   'src/data/BrickStyle.js': false,
   'src/data/Catalog.js': false,
+  'src/data/Cursor.js': false,
   'src/data/Difficulty.js': false,
   'src/data/Editor.js': false,
   'src/data/Events.js': false,
@@ -434,6 +436,53 @@ function validateBall(game) {
   }
 
   assert(Ball.from('Not/A/Ball') === undefined, 'a stranger was read as a ball');
+}
+
+/**
+ * @param {ReturnType<typeof loadGame>} game The game files.
+ * @returns {void}
+ */
+function validateCursor(game) {
+  const index = manifest('sprites');
+  const catalogue = CursorCatalogue.from(Object.keys(index));
+
+  assert(catalogue.size > 0, 'the sprite manifest has no cursor');
+  assert(catalogue.default !== undefined, 'the default cursor is missing');
+
+  let animated = 0;
+
+  for (const cursor of catalogue.all) {
+    assert(cursor.sprite.startsWith(CURSOR_PREFIX) || cursor === catalogue.default, cursor.name);
+    assert(game.set.has(`Cache/Resources/${cursor.sprite}.Sequence`), `${cursor.name}: no sprite`);
+
+    const sequence = entry('sprites', index[cursor.sprite]);
+    const read = new Cursor(cursor.name, { sprite: cursor.sprite, sequence });
+    const { width, height } = read.size;
+    const hotspot = read.hotspot;
+
+    assert(width > 0 && height > 0, `${read.name}: no frame`);
+    assert(read.frames.length >= 1, `${read.name}: no frames`);
+    assert(read.fps > 0, `${read.name}: no speed`);
+    assert(hotspot.x >= 0 && hotspot.x <= width, `${read.name}: the hot spot is outside`);
+    assert(hotspot.y >= 0 && hotspot.y <= height, `${read.name}: the hot spot is outside`);
+    assert(read.frameAt(0) === 0, `${read.name}: does not start on the first frame`);
+    assert(read.frameAt(1) < read.frames.length, `${read.name}: frameAt is out of range`);
+
+    if (read.animated) {
+      assert(read.frames.length > 1, `${read.name}: an animation of one frame`);
+      animated += 1;
+    } else {
+      assert(read.frameAt(10) === 0, `${read.name}: a still cursor moved`);
+    }
+
+    const reread = Cursor.from(cursor.sprite);
+
+    assert(reread?.name === cursor.name, `${cursor.name}: the reader lost its name`);
+  }
+
+  assert(animated > 0, 'the game has no animated cursor');
+  assert(Cursor.from('Not/A/Cursor') === undefined, 'a stranger was read as a cursor');
+  assert(Cursor.from('Interface/Mouse Cursors') === undefined, 'the folder was read as a cursor');
 }
 
 /**
@@ -1066,6 +1115,7 @@ const VALIDATORS = {
   'src/data/BrickPlugIn.js': validateBrickPlugIn,
   'src/data/BrickStyle.js': validateBrickStyle,
   'src/data/Catalog.js': validateCatalog,
+  'src/data/Cursor.js': validateCursor,
   'src/data/Difficulty.js': validateDifficulty,
   'src/data/Editor.js': validateEditor,
   'src/data/Events.js': validateEvents,

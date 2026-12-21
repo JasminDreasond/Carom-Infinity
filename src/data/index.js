@@ -45,6 +45,7 @@
  * | `Mascot`          | What does the mascot say, and which tutorial page?   |
  * | `Achievement`     | Which badge did the player earn?                     |
  * | `Catalog`         | Which level sets does the server list?               |
+ * | `Cursor`          | What does the mouse look like, and where is its tip? |
  * | `Frame`           | How is an image drawn?                               |
  * | `Editor`          | What does the level editor let a designer do?        |
  * | `Events`          | What happened during the round?                      |
@@ -62,6 +63,7 @@ export { BrickStyle } from '#data/BrickStyle.js';
 export { BrickLayout } from '#data/BrickLayout.js';
 export { BrickPlugIn } from '#data/BrickPlugIn.js';
 export { Catalog, Rating } from '#data/Catalog.js';
+export { Cursor, CursorCatalogue, CURSOR_PREFIX } from '#data/Cursor.js';
 export { LevelBuilder, ScrapBook, Selection } from '#data/Editor.js';
 export { Events, GAME_EVENTS } from '#data/Events.js';
 export {

@@ -52,6 +52,7 @@ import { faceAngle, legDuration, orbitAngle, scaleOf } from '../../src/data/Stra
 import { BOARD_SIZE, BOARD, Vector } from '../../src/data/Vector.js';
 import { Rating, Catalog } from '../../src/data/Catalog.js';
 import { CatalogService } from '../../src/api/Catalog.js';
+import { CURSOR_PREFIX } from '../../src/data/Cursor.js';
 import { load } from '../../src/api/index.js';
 import { Dump, MANIFESTS } from '../../src/api/Dump.js';
 import { Game } from '../../src/api/Game.js';
@@ -215,6 +216,7 @@ export const DATA_TRANSITIVE = Object.freeze({
 export const DATA_NOT_CONSUMED = Object.freeze({
   AudioNode: 'the caller plays a sound; the API only lists the audio files',
   BALL_PREFIX: 'the API hands out Ball instances, not manifest keys',
+  CURSOR_PREFIX: 'the API hands out Cursor instances, not manifest keys',
   BOARD_SIZE: 'BOARD is the contract; the Vector form is a convenience',
   DEFAULT_LEVEL: 'Difficulty is the contract; the table is an implementation detail',
   FILTER: 'the API does not render',
@@ -273,6 +275,10 @@ export const DATA_CHECKS = Object.freeze({
 
   BALL_PREFIX() {
     assert(BALL_PREFIX === 'Ball/Selectable Player Balls/', BALL_PREFIX);
+  },
+
+  CURSOR_PREFIX() {
+    assert(CURSOR_PREFIX === 'Interface/Mouse Cursors/', CURSOR_PREFIX);
   },
 
   Ball() {
@@ -1239,6 +1245,7 @@ export const API_VALIDATORS = {
     assert((await game.achievements()).size > 0, 'achievements');
     assert((await game.huds()).size > 0, 'huds');
     assert((await game.balls()).size > 0, 'balls');
+    assert((await game.cursors()).size > 0, 'cursors');
     // The profile is the one document a dump may legitimately not have: an
     // installation that was never played has no `Stats.dat`, and everything
     // read out of the save file is empty instead of missing.

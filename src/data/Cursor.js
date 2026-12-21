@@ -1,0 +1,260 @@
+/**
+ * The mouse cursor.
+ *
+ * A cursor has no document of its own: it is a sprite sequence under
+ * `Interface/Mouse Cursors/`, so the sprite manifest is what says which ones
+ * exist and the sequence is what says where the tip of the arrow is. The
+ * default arrow is the one sequence outside the folder (`Interface/MouseCursor`),
+ * and a game type points at one of the others by its path.
+ *
+ * ```js
+ * const cursors = await game.cursors();
+ *
+ * cursors.get('Pointer').hotspot;  // { x: 6, y: 0 }
+ * cursors.default.name;            // 'MouseCursor'
+ * ```
+ *
+ * @module game/Cursor
+ */
+
+/**
+ * The prefix the sprite manifest puts in front of a cursor.
+ *
+ * @type {string}
+ */
+export const CURSOR_PREFIX = 'Interface/Mouse Cursors/';
+
+/**
+ * The arrow the game falls back to, which is the one sequence outside
+ * {@link CURSOR_PREFIX}.
+ *
+ * @type {string}
+ */
+const DEFAULT_CURSOR = 'Interface/MouseCursor';
+
+/**
+ * One cursor.
+ */
+export class Cursor {
+  /**
+   * @param {string} name Name the game shows, without the folder.
+   * @param {object} [options] Cursor options.
+   * @param {string} [options.sprite] Key of the sequence in the sprite manifest.
+   * @param {Record<string, any>} [options.sequence] Parsed `.Sequence` document.
+   */
+  constructor(name, options = {}) {
+    /** Name the game shows. */
+    this.name = name;
+    /** Key of the sequence in the sprite manifest. */
+    this.sprite = options.sprite ?? `${CURSOR_PREFIX}${name}`;
+    /** Parsed sequence, when the caller had the document at hand. */
+    this.sequence = options.sequence;
+  }
+
+  /**
+   * Reads a cursor from the key of the sprite manifest.
+   *
+   * @param {unknown} key Key as it appears in the sprite manifest.
+   * @param {Record<string, any>} [sequence] Parsed `.Sequence` document.
+   * @returns {Cursor | undefined} The cursor, when the key is one.
+   */
+  static from(key, sequence) {
+    if (typeof key !== 'string') return undefined;
+
+    if (key === DEFAULT_CURSOR) {
+      return new Cursor('MouseCursor', { sprite: key, sequence });
+    }
+
+    if (!key.startsWith(CURSOR_PREFIX)) return undefined;
+
+    const name = key.slice(CURSOR_PREFIX.length).trim();
+
+    // A cursor is one level deep: a nested key is another folder that happens
+    // to live under the cursors, not a cursor with a slash in its name.
+    if (name.length === 0 || name.includes('/')) return undefined;
+
+    return new Cursor(name, { sprite: key, sequence });
+  }
+
+  /**
+   * The frames of the sequence, in sheet order.
+   *
+   * @returns {Array<{ x: number; y: number; width: number; height: number; offsetX: number; offsetY: number }>}
+   *   The source rectangle of each frame and where its upper-left corner sits
+   *   relative to the hot spot.
+   */
+  get frames() {
+    const list = this.sequence?.metadata?.CSequenceFrameInfoList?.['Frame Infos']?.['Frame Info'];
+
+    if (list === undefined || list === null) return [];
+
+    return (Array.isArray(list) ? list : [list]).map((frame) => {
+      const left = Number(frame.Left ?? 0);
+      const top = Number(frame.Top ?? 0);
+
+      return {
+        x: left,
+        y: top,
+        width: Number(frame.Right ?? 0) - left,
+        height: Number(frame.Bottom ?? 0) - top,
+        offsetX: Number(frame.UpperLeftXOffset ?? 0),
+        offsetY: Number(frame.UpperLeftYOffset ?? 0),
+      };
+    });
+  }
+
+  /**
+   * Size of one frame, in pixels.
+   *
+   * @returns {{ width: number; height: number }} The size, zeroed when the
+   *   sequence was not read.
+   */
+  get size() {
+    const [frame] = this.frames;
+
+    return frame === undefined
+      ? { width: 0, height: 0 }
+      : { width: frame.width, height: frame.height };
+  }
+
+  /**
+   * The point of the image the pointer is, relative to its upper-left corner.
+   *
+   * The sequence stores it the other way around: the offset of the upper-left
+   * corner from the hot spot, which is why a pointer is `{ x: 6, y: 0 }` and
+   * not `{ x: -6, y: 0 }`.
+   *
+   * @returns {{ x: number; y: number }} The hot spot, in pixels.
+   */
+  get hotspot() {
+    const [frame] = this.frames;
+
+    if (frame === undefined) return { x: 0, y: 0 };
+
+    // `0 - x` and not `-x`: a hot spot of `-0` is not `0` to `Object.is`,
+    // and it is printed as `-0` by every console.
+    return { x: 0 - frame.offsetX, y: 0 - frame.offsetY };
+  }
+
+  /**
+   * Frames per second the sequence plays at.
+   *
+   * @returns {number} The speed, or `0` when the sequence was not read.
+   */
+  get fps() {
+    return Number(this.sequence?.metadata?.CSequence?.['Frames Per Second'] ?? 0);
+  }
+
+  /**
+   * Whether the cursor animates.
+   *
+   * @returns {boolean} `true` when the sequence has more than one frame.
+   */
+  get animated() {
+    return this.frames.length > 1;
+  }
+
+  /**
+   * The frame the cursor shows after `elapsed` seconds.
+   *
+   * @param {number} elapsed Seconds since the cursor appeared.
+   * @returns {number} The index of the frame, which loops.
+   */
+  frameAt(elapsed) {
+    const count = this.frames.length;
+
+    if (count < 2 || this.fps <= 0) return 0;
+
+    return Math.floor(Math.max(0, elapsed) * this.fps) % count;
+  }
+
+  /**
+   * @returns {string} A short description, for logs.
+   */
+  toString() {
+    return `Cursor(${this.name})`;
+  }
+}
+
+/**
+ * Every cursor the dump holds.
+ */
+export class CursorCatalogue {
+  /**
+   * @param {Iterable<Cursor>} [cursors] Cursors to start with.
+   */
+  constructor(cursors = []) {
+    /** Cursors, keyed by name. */
+    this.byName = new Map();
+
+    for (const cursor of cursors) this.add(cursor);
+  }
+
+  /**
+   * Reads the catalogue out of the sprite manifest.
+   *
+   * @param {Iterable<string>} keys Keys of the sprite manifest.
+   * @param {Map<string, Record<string, any>>} [sequences] Parsed sequence
+   *   documents, keyed like the manifest, for the callers that read them.
+   * @returns {CursorCatalogue} The catalogue.
+   */
+  static from(keys, sequences = new Map()) {
+    const catalogue = new CursorCatalogue();
+
+    for (const key of keys) {
+      const cursor = Cursor.from(key, sequences.get(key));
+      if (cursor !== undefined) catalogue.add(cursor);
+    }
+
+    return catalogue;
+  }
+
+  /**
+   * Adds a cursor.
+   *
+   * @param {Cursor} cursor Cursor to add.
+   * @returns {this} The catalogue, for chaining.
+   */
+  add(cursor) {
+    this.byName.set(cursor.name, cursor);
+
+    return this;
+  }
+
+  /**
+   * Looks a cursor up.
+   *
+   * @param {string} name Name the game shows, or its key in the sprite manifest.
+   * @returns {Cursor | undefined} The cursor, when it exists.
+   */
+  get(name) {
+    return this.byName.get(name) ?? this.all.find((cursor) => cursor.sprite === name);
+  }
+
+  /**
+   * How many cursors the dump holds.
+   *
+   * @returns {number} The count.
+   */
+  get size() {
+    return this.byName.size;
+  }
+
+  /**
+   * Every cursor, sorted by name.
+   *
+   * @returns {Cursor[]} The cursors.
+   */
+  get all() {
+    return [...this.byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /**
+   * The arrow the game falls back to.
+   *
+   * @returns {Cursor | undefined} The default cursor, when the dump has one.
+   */
+  get default() {
+    return this.get('MouseCursor');
+  }
+}

@@ -10,6 +10,7 @@ import { PowerUpCatalogue } from '#data/PowerUp.js';
 import { Quest } from '#data/Quest.js';
 import { Ship } from '#data/Ship.js';
 import { BallCatalogue } from '#data/Ball.js';
+import { Cursor, CursorCatalogue } from '#data/Cursor.js';
 import { Difficulty } from '#data/Difficulty.js';
 import { LevelBuilder } from '#data/Editor.js';
 import { Party } from '#api/Party.js';
@@ -81,6 +82,11 @@ export class Game {
      * @type {BallCatalogue | undefined}
      */
     this.ballCache = undefined;
+    /** Cursor catalogue, or `undefined` until it is asked for.
+     *
+     * @type {CursorCatalogue | undefined}
+     */
+    this.cursorCache = undefined;
     /** The rank table, empty until it is read.
      *
      * @type {Array<{ name: string; experience: number; ship?: string; ball?: string }>}
@@ -481,6 +487,31 @@ export class Game {
   }
 
   /**
+   * The cursors the dump holds.
+   *
+   * A cursor has no document of its own either: it is a sequence under
+   * `Interface/Mouse Cursors/` (plus the default arrow), so the sprite
+   * manifest says which ones exist and the sequence says where the tip is.
+   *
+   * @returns {Promise<CursorCatalogue>} The catalogue.
+   */
+  async cursors() {
+    if (this.cursorCache === undefined) {
+      const sequences = new Map();
+
+      for (const key of await this.dump.keys('sprites')) {
+        if (Cursor.from(key) === undefined) continue;
+
+        sequences.set(key, await this.dump.entry('sprites', key));
+      }
+
+      this.cursorCache = CursorCatalogue.from(sequences.keys(), sequences);
+    }
+
+    return this.cursorCache;
+  }
+
+  /**
    * The ships and the balls, with what the profile unlocked.
    *
    * @returns {Promise<Selectables>} The two lists.
@@ -734,6 +765,7 @@ export class Game {
     this.backgroundsCache.clear();
     this.shipCache.clear();
     this.ballCache = undefined;
+    this.cursorCache = undefined;
     this.profileCache = undefined;
     this.powerUps = undefined;
     this.questCache.clear();

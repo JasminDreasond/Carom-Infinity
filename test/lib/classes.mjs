@@ -24,6 +24,7 @@ import { BrickLayout } from '../../src/data/BrickLayout.js';
 import { BrickPlugIn } from '../../src/data/BrickPlugIn.js';
 import { BrickStyle } from '../../src/data/BrickStyle.js';
 import { Catalog, Rating } from '../../src/data/Catalog.js';
+import { Cursor, CursorCatalogue, CURSOR_PREFIX } from '../../src/data/Cursor.js';
 import { DEFAULT_LEVEL, Difficulty, LEVELS } from '../../src/data/Difficulty.js';
 import { LevelBuilder, ScrapBook, Selection } from '../../src/data/Editor.js';
 import { Events, GAME_EVENTS } from '../../src/data/Events.js';
@@ -94,6 +95,8 @@ export const CLASS_NAMES = Object.freeze([
   'BrickStyle',
   'Catalog',
   'Rating',
+  'Cursor',
+  'CursorCatalogue',
   'Difficulty',
   'Selection',
   'LevelBuilder',
@@ -186,6 +189,15 @@ export function buildFixtures({ packs, graph, manifest, entry, firstRound }) {
   const gameTypes = Object.values(manifest('game_types')).map((file) =>
     GameType.from(entry('game_types', file)),
   );
+  const spriteIndex = manifest('sprites');
+  const cursors = CursorCatalogue.from(
+    Object.keys(spriteIndex),
+    new Map(
+      Object.keys(spriteIndex)
+        .filter((key) => Cursor.from(key) !== undefined)
+        .map((key) => [key, entry('sprites', spriteIndex[key])]),
+    ),
+  );
   // An installation that was never played has no `Stats.dat`, and the API
   // starts from a blank profile: the fixtures do too.
   const profile = manifest('profile');
@@ -214,6 +226,7 @@ export function buildFixtures({ packs, graph, manifest, entry, firstRound }) {
     clips,
     quests,
     gameTypes,
+    cursors,
     stats,
     ranks,
     catalog,
@@ -422,6 +435,43 @@ export const CLASS_VALIDATORS = {
     assert(first.image.startsWith('http'), 'image');
     assert(Array.isArray(first.tags), 'tags');
     assert(Catalog.entry({ Name: 'X', gameversion: '2' }).file === 'X.RicochetLW', 'entry');
+  },
+
+  Cursor(fixtures) {
+    const cursor = fixtures.cursors.default;
+
+    assert(cursor instanceof Cursor, 'default');
+    assert(cursor.name === 'MouseCursor', 'name');
+    assert(cursor.sprite === 'Interface/MouseCursor', 'sprite');
+    assert(cursor.frames.length === 1, 'frames');
+    assert(cursor.size.width > 0 && cursor.size.height > 0, 'size');
+    assert(cursor.hotspot.x >= 0 && cursor.hotspot.y >= 0, 'hotspot');
+    assert(cursor.fps > 0, 'fps');
+    assert(cursor.animated === false, 'animated');
+    assert(cursor.frameAt(1) === 0, 'frameAt');
+    assert(cursor.toString() === 'Cursor(MouseCursor)', 'toString');
+    assert(Cursor.from(cursor.sprite)?.name === cursor.name, 'from');
+    assert(Cursor.from('nope') === undefined, 'from(stranger)');
+
+    const animated = fixtures.cursors.all.find((candidate) => candidate.animated);
+
+    assert(animated !== undefined, 'the game has no animated cursor');
+    assert(animated.frames.length > 1, 'frames(animated)');
+    assert(animated.frameAt(1 / animated.fps) === 1, 'frameAt(second)');
+  },
+
+  CursorCatalogue(fixtures) {
+    const catalogue = new CursorCatalogue([new Cursor('B'), new Cursor('A')]);
+
+    assert(catalogue.size === 2, 'size');
+    assert(catalogue.get('A')?.name === 'A', 'get(name)');
+    assert(catalogue.get(`${CURSOR_PREFIX}A`)?.name === 'A', 'get(sprite)');
+    assert(catalogue.get('nope') === undefined, 'get(stranger)');
+    assert(catalogue.all[0].name === 'A', 'all');
+    assert(catalogue.add(new Cursor('C')) === catalogue, 'add');
+    assert(catalogue.size === 3, 'add(size)');
+    assert(fixtures.cursors.size > 0, 'the dump has no cursor');
+    assert(fixtures.cursors.default?.name === 'MouseCursor', 'default');
   },
 
   Rating() {
