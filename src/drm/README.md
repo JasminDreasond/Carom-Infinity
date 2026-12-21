@@ -114,9 +114,9 @@ claim inside the folder, and the company's name on the commit.
 There is no third state. Until that pull request lands, a folder is the project
 reading public records on the player's own machine, and nothing else.
 
-For the same reason, a store is only added to this folder by the repository owner 
+For the same reason, a store is only added to this folder by the repository owner
 or a shop owner. The folder is created unilaterally and does not imply that the
-store has endorsed, approved, or taken part in it. A store obtains the rights to 
+store has endorsed, approved, or taken part in it. A store obtains the rights to
 its folder by claiming it, through a pull request from the store itself. Until a
 folder is claimed, it is maintained by the repository owner alone. A folder that
 a store does not want here is removed as soon as the store asks. See
