@@ -32,10 +32,12 @@ src/web/
   sass/_cursors.scss      The pointer, in the game's own art.
   sass/_variables.scss    The palette, the type and the board size.
   utils/cursors.ts        Publishes `Game#cursors()` as `--cursor-*`.
+  utils/builder.ts        Runs the builder, and picks the folder it runs on.
   utils/dump.ts           Where `r-dump.dat` is, on both platforms.
   utils/environment.ts    `isTauri()` and `isTestEnvironment()`.
   utils/game.ts           Opens the game from a path (`openGame()`).
   ui/dump-prompt.ts       The panel a client with no game shows.
+  ui/build-panel.ts       The "build it for me" console of the desktop window.
   ui/sound.ts             The few sounds the client itself plays.
   input/context-menu.ts   The right button, which belongs to the board.
   input/shortcuts.ts      F11 and F12.
@@ -125,6 +127,12 @@ finding it is the first thing `main.ts` does.
 answer is "nowhere", and `utils/game.ts` opens it — as bytes through the Rust
 side of the window, or as a path through `#api/`, which is the only layer that
 knows what a dump looks like.
+
+The desktop window goes one step further: `ui/build-panel.ts` asks for the
+folder the game is installed in and runs `src/builders/index.js` on it
+(`utils/builder.ts`, and the `build_dump` command), streaming every line of the
+CLI into the panel. A build that works presses the "try again" of the page; one
+that does not says so and plays the error sound.
 
 The import of `#api/` is dynamic on purpose: it reads the dump through the
 platform file system, and a static import would drag the server half into the

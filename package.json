@@ -68,6 +68,7 @@
   "dependencies": {
     "@tauri-apps/api": "^2",
     "@tauri-apps/cli": "^2",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-http": "^2.10.0",
     "@tauri-apps/plugin-opener": "^2",
     "@types/lodash": "^4.17.16",

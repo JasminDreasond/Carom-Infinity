@@ -422,6 +422,13 @@
     "@tauri-apps/cli-win32-ia32-msvc" "2.13.1"
     "@tauri-apps/cli-win32-x64-msvc" "2.13.1"
 
+"@tauri-apps/plugin-dialog@^2.9.0":
+  version "2.9.0"
+  resolved "https://registry.yarnpkg.com/@tauri-apps/plugin-dialog/-/plugin-dialog-2.9.0.tgz#455f77ec2dde74f02948635dae40b43105891b2d"
+  integrity sha512-2IMHbcnBGurmEEe88uPd3/okUZdL9RgAkQem7N1lNWDnegsnQufHyeu79sIm+A20GeN34jZlxj5KEckAQIWk6w==
+  dependencies:
+    "@tauri-apps/api" "^2.13.0"
+
 "@tauri-apps/plugin-http@^2.10.0":
   version "2.10.0"
   resolved "https://registry.yarnpkg.com/@tauri-apps/plugin-http/-/plugin-http-2.10.0.tgz"

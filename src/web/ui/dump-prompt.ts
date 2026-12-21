@@ -4,8 +4,8 @@
  * The client ships no assets, so the first run of a fresh installation has
  * nothing to open. The two platforms answer that differently, because they can:
  *
- * - the **desktop window** asks the player to put `r-dump.dat` next to the
- *   executable, and offers to look again;
+ * - the **desktop window** offers to build `r-dump.dat` from the folder the
+ *   game is installed in, and to look again;
  * - a **tab** cannot read the disk at all, so it asks for the file once,
  *   stores it in the origin private file system and never asks again.
  *
@@ -15,6 +15,7 @@
  * @module web/ui/dump-prompt
  */
 
+import { mountBuildPanel } from '#web/ui/build-panel.js';
 import { playError } from '#web/ui/sound.js';
 import { DUMP_FILE, installDump, locateDump } from '#web/utils/dump.js';
 import { isTauri } from '#web/utils/environment.js';
@@ -27,12 +28,17 @@ const DESKTOP_PANEL = `
     your own copy of the game produced.
   </p>
   <p class="dump__text">
-    Put <code>${DUMP_FILE}</code> in the folder of the game and try again.
+    Point the client at the folder the game is installed in and it will build
+    the archive for you, or put a <code>${DUMP_FILE}</code> next to the
+    executable and try again.
   </p>
   <p class="dump__text dump__text--hint" data-hint></p>
   <div class="dump__actions">
-    <button type="button" class="dump__button" data-retry>Try again</button>
+    <button type="button" class="dump__button dump__button--ghost" data-retry>Try again</button>
+    <button type="button" class="dump__button" data-build>Build from the game folder…</button>
   </div>
+  <pre class="dump__console selectable" data-console hidden></pre>
+  <p class="dump__text dump__text--error selectable" data-error hidden></p>
 `;
 
 /** Text of the panel a tab shows, which can take the file itself. */
@@ -69,6 +75,14 @@ export async function promptForDump(): Promise<string> {
 
   // A window with no game in it is a failure, and it sounds like one.
   void playError();
+
+  // Only the desktop window can read a folder, and only the desktop window
+  // has a builder to run.
+  if (isTauri()) {
+    mountBuildPanel(dialog, () => {
+      dialog.querySelector<HTMLButtonElement>('[data-retry]')?.click();
+    });
+  }
 
   try {
     return isTauri() ? await askOnDesktop(dialog) : await askInBrowser(dialog);
