@@ -51,7 +51,7 @@ canvas {
   -webkit-user-drag: none;
 }
 
-:selection {
+::selection {
   background-color: $accent;
 }
 
