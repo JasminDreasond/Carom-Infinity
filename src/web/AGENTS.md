@@ -51,6 +51,14 @@ src/web/
 | The Tauri bridge (`@tauri-apps/api`)          | Saving, the window, the updater.                         |
 | Which engine `src/canvas/` to use             | One import, in one place.                                |
 
+## The page is not a document
+
+A game has no text to select, so `_base.scss` turns selection off on the root
+and gives it back to the two things that need it: a field (`input`, `textarea`,
+`[contenteditable]`) and anything marked `.selectable`. Without the first rule
+every drag across the board paints a selection, and the page looks like a
+spreadsheet the first time someone misses a brick.
+
 ## The pointer is part of the game
 
 The browser draws the cursor, so the only way to wear the game's art is

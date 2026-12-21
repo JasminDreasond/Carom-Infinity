@@ -24,6 +24,31 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-text-size-adjust: 100%;
+
+  // A game is not a document: the pointer drags, it does not select. Without
+  // this, every drag across the board paints a selection and leaves the page
+  // looking like a spreadsheet.
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+// The one place a selection means something: what the player is typing.
+// `user-select` is not inherited, but `auto` resolves to the used value of the
+// parent, so a field inside a `none` root has to say it back.
+input,
+textarea,
+[contenteditable='true'],
+.selectable {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+// Dragging a canvas or an image out of the page is a browser behaviour too,
+// and the board is the one thing that must never be dragged anywhere.
+img,
+canvas {
+  -webkit-user-drag: none;
 }
 
 :selection {

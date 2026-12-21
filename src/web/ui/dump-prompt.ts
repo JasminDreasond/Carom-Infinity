@@ -49,7 +49,7 @@ const BROWSER_PANEL = `
     The file is stored on your computer, in this browser. Nothing is uploaded:
     the game never leaves your machine.
   </p>
-  <p class="dump__text dump__text--error" data-error hidden></p>
+  <p class="dump__text dump__text--error selectable" data-error hidden></p>
 `;
 
 /**
