@@ -27,7 +27,10 @@ tauri-build = { version = "2", features = [] }
 # The minor is pinned to the one `package.json` asks for. `tauri` refuses to
 # build when a crate and its npm package drift apart, and a bare `"2"` lets
 # `cargo update` resolve an older minor than the one `npm install` picked.
-tauri = { version = "2.13", features = [] }
+#
+# `devtools` is what makes F12 work in a release build; without it the
+# developer tools only exist while `tauri dev` is running.
+tauri = { version = "2.13", features = ["devtools"] }
 tauri-plugin-opener = "2.7"
 tauri-plugin-http = "2.10"
 serde = { version = "1", features = ["derive"] }

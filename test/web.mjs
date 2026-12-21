@@ -128,6 +128,8 @@ export async function run() {
   });
   const cursors = await bundle('src/web/utils/cursors.ts', { testApi: false });
   const dump = await bundle('src/web/utils/dump.ts', { testApi: false });
+  const contextMenu = await bundle('src/web/input/context-menu.ts', { testApi: false });
+  const shortcuts = await bundle('src/web/input/shortcuts.ts', { testApi: false });
 
   /** @type {Array<[string, () => Promise<void> | void]>} */
   const assertions = [];
@@ -198,6 +200,58 @@ export async function run() {
 
     if (DUMP_FILE !== 'r-dump.dat') throw new Error(DUMP_FILE);
     if (DUMP_PATH !== '/r-dump.dat') throw new Error(DUMP_PATH);
+  });
+
+  test('the right button belongs to the board, except in a field', async () => {
+    const { isSelectable, SELECTABLE } = await load(contextMenu.file);
+
+    /** A stand-in for the element a click lands on. */
+    class FakeElement {
+      constructor(selectable) {
+        this.selectable = selectable;
+      }
+
+      closest() {
+        return this.selectable ? this : null;
+      }
+    }
+
+    const { Element } = globalThis;
+
+    globalThis.Element = FakeElement;
+
+    try {
+      if (!isSelectable(new FakeElement(true))) throw new Error('a field lost its menu');
+      if (isSelectable(new FakeElement(false))) throw new Error('the page kept its menu');
+      if (isSelectable(null)) throw new Error('a missing target kept its menu');
+      if (!SELECTABLE.includes('input')) throw new Error(SELECTABLE);
+    } finally {
+      globalThis.Element = Element;
+    }
+  });
+
+  test('a right click is measured on the board, not on the screen', async () => {
+    const { boardPosition } = await load(contextMenu.file);
+    const canvas = {
+      width: 800,
+      height: 600,
+      getBoundingClientRect: () => ({ left: 10, top: 20, width: 400, height: 300 }),
+    };
+
+    const corner = boardPosition(canvas, { clientX: 10, clientY: 20 });
+    const middle = boardPosition(canvas, { clientX: 210, clientY: 170 });
+
+    if (corner.x !== 0 || corner.y !== 0) throw new Error(JSON.stringify(corner));
+    if (middle.x !== 400 || middle.y !== 300) throw new Error(JSON.stringify(middle));
+  });
+
+  test('F11 and F12 are the only keys the client takes', async () => {
+    const { shortcutOf } = await load(shortcuts.file);
+
+    if (shortcutOf({ key: 'F11' }) !== 'fullscreen') throw new Error('F11');
+    if (shortcutOf({ key: 'F12' }) !== 'devtools') throw new Error('F12');
+    if (shortcutOf({ key: 'F10' }) !== undefined) throw new Error('F10');
+    if (shortcutOf({ key: 'a' }) !== undefined) throw new Error('a');
   });
 
   test('a cursor is a custom property the stylesheet can read', async () => {

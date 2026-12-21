@@ -36,6 +36,8 @@ src/web/
   utils/environment.ts    `isTauri()` and `isTestEnvironment()`.
   utils/game.ts           Opens the game from a path (`openGame()`).
   ui/dump-prompt.ts       The panel a client with no game shows.
+  input/context-menu.ts   The right button, which belongs to the board.
+  input/shortcuts.ts      F11 and F12.
   test/test-api.ts        `window.carom`, the hooks a test drives.
   favicon*.png, icon-*.png, favicon.ico, apple-touch-icon.png
                           Rendered from `vector/logo.png` by `npm run icons`.
@@ -58,6 +60,21 @@ and gives it back to the two things that need it: a field (`input`, `textarea`,
 `[contenteditable]`) and anything marked `.selectable`. Without the first rule
 every drag across the board paints a selection, and the page looks like a
 spreadsheet the first time someone misses a brick.
+
+## The browser is not
+
+A game owns its input, so the two things the browser does with the mouse and
+the keyboard are taken away from it:
+
+|                | where it goes                                             |
+| :------------- | :-------------------------------------------------------- |
+| right click    | an event on the canvas (`carom:contextmenu`), and no menu |
+| <kbd>F11</kbd> | full screen, through the window or the Fullscreen API     |
+| <kbd>F12</kbd> | the developer tools of the desktop window                 |
+
+The one exception is a field: the menu of an `<input>` is how a player copies
+and pastes, so `context-menu.ts` lets it through. That is the same list as the
+`user-select` rule in `_base.scss`, on purpose.
 
 ## The pointer is part of the game
 

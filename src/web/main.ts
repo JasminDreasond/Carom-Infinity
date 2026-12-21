@@ -15,6 +15,8 @@ import 'tiny-essentials/css/TinyNotify.min.css';
 
 import { setDefaultCatalogUrl } from '#api/Catalog.js';
 
+import { installContextMenu } from '#web/input/context-menu.js';
+import { installShortcuts } from '#web/input/shortcuts.js';
 import { promptForDump } from '#web/ui/dump-prompt.js';
 import { applyCursors } from '#web/utils/cursors.js';
 import { locateDump } from '#web/utils/dump.js';
@@ -43,6 +45,11 @@ if (canvas === null) {
 // The level server is the one thing the build knows and the page does not: it
 // comes from `ricochet.config.json`, through `vite.config.ts`.
 setDefaultCatalogUrl(__CATALOG_URL__);
+
+// The page is the game: the right button belongs to the board, and the two
+// keys the browser keeps for itself are the two a game needs.
+installContextMenu(canvas);
+installShortcuts();
 
 // `__TEST_API__` is the constant `vite.config.ts` injects, and it is read
 // directly (instead of through a helper) on purpose: a release build has to be
