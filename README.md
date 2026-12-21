@@ -1,10 +1,33 @@
-# Carom-Infinity
+<div align="center">
 
-Asset & level extractor for **Ricochet Infinity**: it unpacks the game
+<img src="vector/logo.png" alt="" width="150" height="150" />
+
+# Carom Infinity
+
+**Asset & level extractor for Ricochet Infinity** — it unpacks the game
 installation, decodes every proprietary texture and dumps the result as PNGs
-plus JSON manifests. By default a production run packs everything into a single
-standard ZIP archive (`r-dump.dat`); a development run keeps the `dump/` folder
-on disk for inspection.
+plus JSON manifests.
+
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+[![Node.js](https://img.shields.io/badge/node-%E2%89%A5%2020-339933?logo=node.js&logoColor=white)](package.json)
+[![Platform](https://img.shields.io/badge/platform-linux%20%7C%20macOS%20%7C%20windows-lightgrey)](docs/build.md)
+[![Client](https://img.shields.io/badge/client-vite%20%2B%20tauri-646cff)](docs/web.md)
+
+</div>
+
+By default a production run packs everything into a single standard ZIP archive
+(`r-dump.dat`); a development run keeps the `dump/` folder on disk for
+inspection.
+
+## ✨ Running it
+
+```sh
+npm install
+npm run build -- --game "/path/to/Ricochet Infinity"   # writes r-dump.dat
+```
+
+`npm run build -- --development` keeps `dump/` on disk instead of packing it.
+See the [builder guide](docs/build.md) for every flag.
 
 ## 💖 Developer Motivation
 
@@ -15,7 +38,7 @@ This is my first, and likely my last, game preservation project I will dedicate 
 > **This repository contains no game assets.** You must own a legitimately
 > obtained copy of Ricochet Infinity. See [NOTICE.md](NOTICE.md).
 
-## Documentation
+## 📚 Documentation
 
 | Guide                                  | What is inside                                                                 |
 | :------------------------------------- | :----------------------------------------------------------------------------- |
@@ -24,13 +47,13 @@ This is my first, and likely my last, game preservation project I will dedicate 
 | [Configuration](docs/configuration.md) | Every `ricochet.config.json` key, build mode and environment variable.         |
 | [Managing mods](docs/mods.md)          | List, extract and repack `.red` mods.                                          |
 
-## Community guidelines
+## 🤝 Community guidelines
 
 Be excellent to each other and to the people who made the game and its mods.
 Read [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) before opening an issue, a pull
 request or a discussion.
 
-## License & legal
+## ⚖️ License & legal
 
 **You must own a legitimately obtained copy of Ricochet Infinity to run a build
 against it.** This tool does not include, ship, bundle, download or distribute
