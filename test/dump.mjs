@@ -182,6 +182,21 @@ function entry(name, file) {
 }
 
 /**
+ * Reads the player profile.
+ *
+ * `Stats.dat` is the only save the game has, and an installation that was
+ * never played has none: the dump ships an empty manifest and the API starts
+ * from a blank profile, so the checks below run against one too.
+ *
+ * @returns {any} The profile, or an empty document.
+ */
+function profileStats() {
+  const profile = manifest('profile');
+
+  return profile.Stats === undefined ? {} : entry('profile', profile.Stats);
+}
+
+/**
  * The list of game files the builder read, from `dump/hash.json`.
  *
  * @returns {{ hash: any, files: string[], set: Set<string>, match: (pattern: RegExp) => string[] }}
@@ -537,8 +552,7 @@ function validateCatalog() {
  * @returns {void}
  */
 function validateDifficulty() {
-  const profile = manifest('profile');
-  const stats = entry('profile', profile.Stats);
+  const stats = profileStats();
   const player = Array.isArray(stats?.Players?.Player)
     ? stats.Players.Player[0]
     : stats?.Players?.Player;
@@ -858,13 +872,11 @@ function validatePowerUp(game) {
  * @returns {void}
  */
 function validateProgression(game) {
-  const profile = manifest('profile');
   const options = manifest('ui_options');
+  const stats = profileStats();
 
-  assert(profile.Stats !== undefined, 'the profile manifest has no Stats');
   assert(options['Ranks/Ranks'] !== undefined, 'the options manifest has no Ranks/Ranks');
 
-  const stats = entry('profile', profile.Stats);
   const ranks = Progression.readRanks(entry('ui_options', options['Ranks/Ranks']));
   const progress = new Progression(ranks, Progression.readExperience(stats));
 

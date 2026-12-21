@@ -186,7 +186,10 @@ export function buildFixtures({ packs, graph, manifest, entry, firstRound }) {
   const gameTypes = Object.values(manifest('game_types')).map((file) =>
     GameType.from(entry('game_types', file)),
   );
-  const stats = entry('profile', manifest('profile').Stats);
+  // An installation that was never played has no `Stats.dat`, and the API
+  // starts from a blank profile: the fixtures do too.
+  const profile = manifest('profile');
+  const stats = profile.Stats === undefined ? {} : entry('profile', profile.Stats);
   const ranks = Progression.readRanks(entry('ui_options', manifest('ui_options')['Ranks/Ranks']));
   const session = readJson('.cache/catalog-session.json');
   const [capture] = Object.values(session.sessions ?? {});

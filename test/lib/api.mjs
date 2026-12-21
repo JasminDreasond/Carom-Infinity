@@ -804,7 +804,13 @@ export async function checkHashCoverage(dump, report) {
       if (key.startsWith('_')) continue;
 
       const clean = file.replace(/\.json$/, '');
+
       index.set(basename(clean).toLowerCase(), { name, key });
+
+      // A builder may write `<key><extension>.json` (`scc` does), so the game
+      // file is also found under its own name and not only under the file the
+      // document was written to.
+      index.set(basename(key).toLowerCase(), { name, key });
     }
   }
 
@@ -1227,10 +1233,15 @@ export const API_VALIDATORS = {
     assert((await game.achievements()).size > 0, 'achievements');
     assert((await game.huds()).size > 0, 'huds');
     assert((await game.balls()).size > 0, 'balls');
-    assert((await game.profile()).exists, 'profile');
+    // The profile is the one document a dump may legitimately not have: an
+    // installation that was never played has no `Stats.dat`, and everything
+    // read out of the save file is empty instead of missing.
+    const hasProfile = (await game.dump.index('profile')).Stats !== undefined;
+
+    assert((await game.profile()).exists === hasProfile, 'profile');
     assert((await game.progressionRanks()).length > 0, 'progressionRanks');
     assert((await game.rings()).total >= 0, 'rings');
-    assert((await game.statistics()).size > 0, 'statistics');
+    assert((await game.statistics()).size > 0 === hasProfile, 'statistics');
     assert((await game.settings()) instanceof Settings, 'settings');
     assert((await game.campaign()).length > 0, 'campaign');
     assert((await game.difficulty('Insane')).name === 'Insane', 'difficulty');
