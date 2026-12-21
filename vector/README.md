@@ -63,3 +63,20 @@ application is called.
 Nothing below `vector/` is tracked: every icon is a build artefact, and
 `.gitignore` keeps it that way. `npm run dev` and `npm run build:vite` run the
 generator for you when the output is missing, so a fresh clone just works.
+
+### If the PNG export comes out wrong
+
+Some exporters flatten the transparency, crop the artwork or shift the colours on
+the way to PNG. When that happens, export a **PDF 1.7** first and let
+[`pdftocairo`](https://poppler.freedesktop.org/) do the rasterising — it ships
+with Poppler (`poppler-utils` on Debian and friends, `poppler` on Homebrew):
+
+```sh
+pdftocairo -png -transp -r 300 logo.pdf logo.png
+```
+
+- `-transp` keeps the background transparent. Without it you get a white square
+  where the logo should be.
+- `-r` is the resolution of the PDF in DPI, not the size in pixels. The
+  artboard is 1200 pt, so `-r 72` gives back a 1200 × 1200 PNG; raise it only
+  if you want a larger master.
