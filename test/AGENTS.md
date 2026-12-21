@@ -62,6 +62,7 @@ test/
   build.mjs               CLI dispatch, asset validator, mod type checker (no game data).
   catalog-client.mjs      Level-server client and session cache (local HTTP server).
   catalog-command.mjs     The 12 `catalog` sub-commands (local HTTP server).
+catalog-dates.mjs       Publication-date filters of the catalog (no game data).
   mods-command.mjs        mods list/extract/pack/check (no game data).
   logger.mjs              Console formatting (no game data).
   schemas.mjs             The two JSON Schemas in the repository root.

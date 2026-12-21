@@ -77,9 +77,22 @@ Catalog options:
   --query <text>      Filter the list by name, author or tag.
   --limit <n>         Maximum number of entries to print.
   --timeout <ms>      Per-request timeout (default: 30000).
+  --date <expr>       Publication-date filter (see below).
+  --from <date>       Published on or after <date>.
+  --to <date>         Published on or before <date>.
+  --after <date>      Published after <date>.
+  --before <date>     Published before <date>.
+  --on <date>         Published on <date> (a day, a month or a year).
+  --year <n>          Published in year <n>.
+  --month <n>         Published in month <n> (1-12).
+  --day <n>           Published on day <n> of the month.
   --force             Re-download the catalog instead of using the cache.
   --json              Print machine-readable JSON instead of a table.
   --strict            Treat schema warnings as errors (validate/fetch).
+
+  <date> is YYYY, YYYY-MM or YYYY-MM-DD. <expr> also accepts ranges
+  (2020..2021, 2020-05..2020-06), open ends (2020-05-01.., ..2020-12-31),
+  comparisons (>=2020-05, <2021) and a comma-separated union (2020,2022).
 
 Catalog sub-commands:
   fetch               Download the catalog and refresh the cached session.
@@ -234,6 +247,15 @@ const CATALOG_OPTIONS = {
   query: { type: 'string' },
   limit: { type: 'string' },
   timeout: { type: 'string' },
+  date: { type: 'string' },
+  from: { type: 'string' },
+  to: { type: 'string' },
+  after: { type: 'string' },
+  before: { type: 'string' },
+  on: { type: 'string' },
+  year: { type: 'string' },
+  month: { type: 'string' },
+  day: { type: 'string' },
   force: { type: 'boolean', default: false },
   strict: { type: 'boolean', default: false },
   color: { type: 'boolean' },
@@ -272,6 +294,15 @@ const CATALOG_OPTIONS = {
  * @property {string | undefined} [query] Free-text filter for `catalog list`.
  * @property {number | undefined} [limit] Maximum number of rows to print.
  * @property {number | undefined} [timeout] Per-request timeout in milliseconds.
+ * @property {string | undefined} [date] Publication-date expression (`--date`).
+ * @property {string | undefined} [from] First publication day, inclusive (`--from`).
+ * @property {string | undefined} [to] Last publication day, inclusive (`--to`).
+ * @property {string | undefined} [after] First publication day, exclusive (`--after`).
+ * @property {string | undefined} [before] Last publication day, exclusive (`--before`).
+ * @property {string | undefined} [on] Publication day, month or year (`--on`).
+ * @property {string | undefined} [year] Publication year (`--year`).
+ * @property {string | undefined} [month] Publication month, 1-12 (`--month`).
+ * @property {string | undefined} [day] Publication day of the month (`--day`).
  * @property {boolean} [strict] Treat catalog schema warnings as errors.
  */
 
@@ -607,5 +638,14 @@ function parseCatalogCommand(argv) {
     query: values.query,
     limit: values.limit === undefined ? undefined : Number.parseInt(values.limit, 10),
     timeout: values.timeout === undefined ? undefined : Number.parseInt(values.timeout, 10),
+    date: values.date,
+    from: values.from,
+    to: values.to,
+    after: values.after,
+    before: values.before,
+    on: values.on,
+    year: values.year,
+    month: values.month,
+    day: values.day,
   };
 }

@@ -278,6 +278,53 @@ export async function run() {
       assert(output.includes('1 of 2 level set(s)'), output);
     });
 
+    test('list filters by publication date', async () => {
+      const year = await exec({ action: 'list', date: '2020' });
+      assert(year.includes('Alpha Pack'), year);
+      assert(!year.includes('Beta Pack'), year);
+
+      const month = await exec({ action: 'list', date: '2021-02' });
+      assert(month.includes('Beta Pack'), month);
+      assert(!month.includes('Alpha Pack'), month);
+
+      const day = await exec({ action: 'list', date: '2020-01-02' });
+      assert(day.includes('Alpha Pack'), day);
+      assert(!day.includes('Beta Pack'), day);
+
+      const union = await exec({ action: 'list', date: '2020, 2021' });
+      assert(union.includes('2 of 2 level set(s)'), union);
+    });
+
+    test('list combines the date flags', async () => {
+      const from = await exec({ action: 'list', from: '2021-01-01' });
+      assert(from.includes('Beta Pack'), from);
+      assert(!from.includes('Alpha Pack'), from);
+
+      const to = await exec({ action: 'list', to: '2020-12-31' });
+      assert(to.includes('Alpha Pack'), to);
+      assert(!to.includes('Beta Pack'), to);
+
+      const after = await exec({ action: 'list', after: '2021-01-01' });
+      assert(after.includes('Beta Pack'), after);
+      assert(!after.includes('Alpha Pack'), after);
+
+      const before = await exec({ action: 'list', before: '2020-02-01' });
+      assert(before.includes('Alpha Pack'), before);
+      assert(!before.includes('Beta Pack'), before);
+
+      const on = await exec({ action: 'list', on: '2021-02-03' });
+      assert(on.includes('Beta Pack'), on);
+      assert(!on.includes('Alpha Pack'), on);
+
+      const components = await exec({ action: 'list', year: '2021', month: '2', day: '3' });
+      assert(components.includes('Beta Pack'), components);
+      assert(!components.includes('Alpha Pack'), components);
+    });
+
+    test('list rejects an invalid date', async () => {
+      await rejects(() => exec({ action: 'list', date: 'nope' }), 'is not a date');
+    });
+
     test('list --json prints the summary', async () => {
       const output = await exec({ action: 'list', json: true });
       const payload = JSON.parse(output.slice(output.indexOf('[')));
@@ -349,6 +396,18 @@ export async function run() {
       const payload = JSON.parse(output.slice(output.indexOf('[')));
       assert(payload.length === 1, 'wrong length');
       assert(payload[0].bytes === 'level-bytes'.length, 'wrong size');
+    });
+
+    test('download accepts a date filter instead of a query', async () => {
+      const output = await exec({
+        action: 'download',
+        date: '2020',
+        out: 'downloads-filtered',
+        json: true,
+      });
+      const payload = JSON.parse(output.slice(output.indexOf('[')));
+      assert(payload.length === 1, 'wrong length');
+      assert(payload[0].name === 'Alpha Pack', payload[0].name);
     });
 
     test('download without a query fails', async () => {

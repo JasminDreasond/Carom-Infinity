@@ -59,6 +59,7 @@ entry to `BUILDERS`. The tree writer and the validator pick it up automatically.
 | `catalog/client.js`   | The gateway requests, with no runtime of its own.                                             |
 | `catalog/transport.*` | `send()` over `node:https` or `fetch`; `package.json` picks one.                              |
 | `catalog/schema.js`   | Schema of the catalog (header + columns) and the validator built on it.                       |
+| `catalog/dates.js`    | Publication-date filters (`--date`, `--from`, `--year`, …) shared by `list` and `download`.   |
 
 ## Config resolution (`config.js`)
 

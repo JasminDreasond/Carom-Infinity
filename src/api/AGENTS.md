@@ -127,8 +127,17 @@ import { CatalogService } from '#api/index.js';
 const service = await CatalogService.open('https://<URL>/gateway/catalog.php');
 
 service.search('space').map((entry) => entry.name);
+service.filter({ query: 'classic', year: 2020 }).map((entry) => entry.name);
+service.byDate('2020-05').map((entry) => entry.name);
 await service.download(service.find('Reflexive B Sides'));
 ```
+
+`filter(criteria)` is the same search the `catalog list` command runs:
+`query` matches the name, the author, the description and the tags, and
+`date`/`from`/`to`/`after`/`before`/`on`/`year`/`month`/`day` are the
+publication-date filters of
+[`builders/catalog/dates.js`](../builders/catalog/dates.js). `byDate(expr)`
+is the shorthand for `filter({ date: expr })`.
 
 The parsed document is wrapped in the [`Catalog`](../data/Catalog.js) model, so
 an entry already carries the absolute `url` and `image`, the `file` name of the

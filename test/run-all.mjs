@@ -20,6 +20,7 @@ import { run as runApi } from './api.mjs';
 import { run as runBuild } from './build.mjs';
 import { run as runBuildFresh } from './build-fresh.mjs';
 import { run as runCatalogCommand } from './catalog-command.mjs';
+import { run as runCatalogDates } from './catalog-dates.mjs';
 import { run as runCatalogClient } from './catalog-client.mjs';
 import { run as runCatalogSchema } from './catalog-schema.mjs';
 import { run as runCli } from './cli.mjs';
@@ -55,6 +56,7 @@ const CHECKS = [
   runBuild,
   runCatalogClient,
   runCatalogCommand,
+  runCatalogDates,
   runModsCommand,
   runCatalogSchema,
   runSchema,

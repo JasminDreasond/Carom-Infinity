@@ -1145,8 +1145,8 @@ export const API_VALIDATORS = {
       '  Image URL=https://example.test/images/',
       '  Rate URL=https://example.test/rate.php',
       '}',
-      'id,name,rounds,author,gameversion,imageurl,rating,downloads,description,tags',
-      '1,Space Pack,26,Reflexive,2,space.jpg,4.1,40,Space rounds,Space;Classic',
+      'id,name,rounds,author,date,gameversion,imageurl,rating,downloads,description,tags',
+      '1,Space Pack,26,Reflexive,2020-05-17,2,space.jpg,4.1,40,Space rounds,Space;Classic',
       '',
     ].join('\r\n');
 
@@ -1158,6 +1158,12 @@ export const API_VALIDATORS = {
     assert(service.header['Rate URL'] === 'https://example.test/rate.php', 'header');
     assert(service.entries.length === 1, 'entries');
     assert(service.search('space').length === 1, 'search');
+    assert(service.filter({ query: 'space' }).length === 1, 'filter(query)');
+    assert(service.filter({ year: 2020 }).length === 1, 'filter(year)');
+    assert(service.filter({ year: 2021 }).length === 0, 'filter(miss)');
+    assert(service.filter({ from: '2020-01-01', to: '2020-12-31' }).length === 1, 'filter(range)');
+    assert(service.byDate('2020-05').length === 1, 'byDate');
+    assert(service.byDate('2021').length === 0, 'byDate(miss)');
     assert(service.sort('name')[0].name === 'Space Pack', 'sort');
     assert(service.find('Space Pack')?.id === '1', 'find');
     assert(service.find('nope') === undefined, 'find(missing)');

@@ -110,6 +110,59 @@ carom-infinity-builder catalog list --query "classic" --limit 20
 
 Pass `--force` to re-download the catalog first.
 
+#### Filtering by publication date
+
+Every level set has a `date` column, and the same flags are accepted by
+`catalog download`:
+
+| Flag              | Keeps the level sets published…        |
+| :---------------- | :------------------------------------- |
+| `--on <date>`     | on `<date>` (a day, a month or a year) |
+| `--from <date>`   | on or after the first day of `<date>`  |
+| `--to <date>`     | on or before the last day of `<date>`  |
+| `--after <date>`  | after the last day of `<date>`         |
+| `--before <date>` | before the first day of `<date>`       |
+| `--year <n>`      | in year `n`                            |
+| `--month <n>`     | in month `n` (`1`-`12`), any year      |
+| `--day <n>`       | on day `n` of the month, any month     |
+| `--date <expr>`   | whatever `<expr>` says (see below)     |
+
+`<date>` is `YYYY`, `YYYY-MM` or `YYYY-MM-DD` (slashes work too, and a full
+ISO timestamp keeps its date). `--date` accepts a small expression language:
+
+| Expression         | Matches                                  |
+| :----------------- | :--------------------------------------- |
+| `2020`             | the whole year 2020                      |
+| `2020-05`          | May 2020                                 |
+| `2020-05-17`       | that day                                 |
+| `2020..2021`       | 2020-01-01 through 2021-12-31, inclusive |
+| `2020-05..2020-06` | May and June 2020                        |
+| `2020-05-01..`     | from 2020-05-01 onwards                  |
+| `..2020-05-31`     | up to 2020-05-31                         |
+| `>=2020-05`        | 2020-05-01 onwards                       |
+| `>2020-05`         | 2020-06-01 onwards                       |
+| `<=2020-05`        | up to 2020-05-31                         |
+| `<2020-05`         | up to 2020-04-30                         |
+| `2020, 2022`       | 2020 or 2022                             |
+
+The flags compose, so `--year 2020 --month 5` is "May 2020" and
+`--from 2020-01-01 --to 2020-06-30` is the first half of 2020. An entry
+without a date only matches when no date filter is given.
+
+```sh
+# Everything published in 2020
+carom-infinity-builder catalog list --date 2020
+
+# May 2020
+carom-infinity-builder catalog list --year 2020 --month 5
+
+# Anything but 2021
+carom-infinity-builder catalog list --date '..2020, 2022..'
+
+# Download everything from 2020 in one go
+carom-infinity-builder catalog download --date 2020 -o levels/
+```
+
 ### `catalog show <id|name>`
 
 Prints every column of one level set, plus the absolute image URL.
@@ -136,6 +189,13 @@ from the catalog (`<name>.RicochetI` or `<name>.RicochetLW`, depending on the
 ```sh
 carom-infinity-builder catalog download 2 -o levels/
 carom-infinity-builder catalog download "Auto Mania" "Reflexive B Sides" -o levels/
+```
+
+Instead of ids or names, it also accepts the [`--query` and date
+filters](#filtering-by-publication-date), which download every match:
+
+```sh
+carom-infinity-builder catalog download --query "classic" --date 2020 -o levels/
 ```
 
 ### `catalog submit <file.RicochetI>`
@@ -300,6 +360,11 @@ const service = await CatalogService.open();
 service.size; // 4769
 service.sessionId; // '343882'
 service.search('space').map((entry) => entry.name);
+
+// The same date filters the CLI has, with the same expression language.
+service.filter({ query: 'classic', year: 2020 });
+service.filter({ from: '2020-01-01', to: '2020-06-30' });
+service.byDate('2020-05, 2022');
 
 const entry = service.find('Reflexive B Sides');
 const { data } = await service.download(entry); // Uint8Array

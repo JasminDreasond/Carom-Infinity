@@ -35,6 +35,14 @@ import {
   writeSession,
 } from '#builders/catalog/session.js';
 import {
+  createDateFilter,
+  describeDateFilter,
+  intersectDateFilters,
+  isDateFilterEmpty,
+  matchesDateFilter,
+  parseDateFilter,
+} from '#builders/catalog/dates.js';
+import {
   assertValidCatalog,
   describeSchema,
   formatIssues,
@@ -182,6 +190,82 @@ function summarize(catalog, entry) {
 }
 
 /**
+ * Builds the publication-date filter described by the command line.
+ *
+ * Every flag is parsed on its own and the results are intersected, so the
+ * pieces compose: `--year 2020 --month 5` is "May 2020" and
+ * `--date '2020, 2022'` is "2020 or 2022". The heavy lifting lives in
+ * [`dates.js`](../dates.js); this function only maps flags onto it.
+ *
+ * @param {CliOptions} cli The parsed command line.
+ * @returns {import('#builders/catalog/dates.js').DateFilter} The filter.
+ * @throws {Error} When one of the values is not a date.
+ */
+function buildDateFilter(cli) {
+  /** @type {import('#builders/catalog/dates.js').DateFilter[]} */
+  const filters = [];
+
+  /**
+   * Adds a date expression, ignoring the empty ones.
+   *
+   * @param {string | undefined} expression Expression to parse.
+   * @returns {void}
+   */
+  const add = (expression) => {
+    if (expression === undefined) return;
+
+    const text = String(expression).trim();
+    if (text.length > 0) filters.push(parseDateFilter(text));
+  };
+
+  add(cli.date);
+  add(cli.from === undefined ? undefined : `>=${cli.from}`);
+  add(cli.to === undefined ? undefined : `<=${cli.to}`);
+  add(cli.after === undefined ? undefined : `>${cli.after}`);
+  add(cli.before === undefined ? undefined : `<${cli.before}`);
+  add(cli.on);
+
+  if (cli.year !== undefined || cli.month !== undefined || cli.day !== undefined) {
+    filters.push(createDateFilter({ year: cli.year, month: cli.month, day: cli.day }));
+  }
+
+  return filters.reduce(intersectDateFilters, createDateFilter());
+}
+
+/**
+ * Answers whether an entry matches the free-text filter.
+ *
+ * @param {CatalogEntry} entry Entry to test.
+ * @param {string} needle Lower-case text to look for.
+ * @returns {boolean} `true` when the entry matches.
+ */
+function matchesQuery(entry, needle) {
+  if (needle.length === 0) return true;
+
+  return (
+    (entry.name ?? '').toLowerCase().includes(needle) ||
+    (entry.author ?? '').toLowerCase().includes(needle) ||
+    (entry.tags ?? '').toLowerCase().includes(needle)
+  );
+}
+
+/**
+ * Applies `--query` and the date flags to the catalog.
+ *
+ * @param {Catalog} catalog Catalog to filter.
+ * @param {CliOptions} cli The parsed command line.
+ * @param {import('#builders/catalog/dates.js').DateFilter} [dateFilter] Pre-built date filter.
+ * @returns {CatalogEntry[]} The matching entries, in server order.
+ */
+function selectEntries(catalog, cli, dateFilter = buildDateFilter(cli)) {
+  const needle = cli.query?.toLowerCase() ?? '';
+
+  return catalog.entries.filter(
+    (entry) => matchesDateFilter(entry.date ?? '', dateFilter) && matchesQuery(entry, needle),
+  );
+}
+
+/**
  * `catalog fetch` — downloads the catalog, caches the session and writes the
  * document (raw and/or JSON) to disk.
  *
@@ -244,17 +328,8 @@ async function sessionCommand(cli) {
  */
 async function listCommand(cli) {
   const { catalog } = await loadCachedCatalog(cli, requireCatalogUrl(cli));
-  const needle = cli.query?.toLowerCase() ?? '';
-
-  const entries = catalog.entries.filter((entry) => {
-    if (needle.length === 0) return true;
-    return (
-      (entry.name ?? '').toLowerCase().includes(needle) ||
-      (entry.author ?? '').toLowerCase().includes(needle) ||
-      (entry.tags ?? '').toLowerCase().includes(needle)
-    );
-  });
-
+  const dateFilter = buildDateFilter(cli);
+  const entries = selectEntries(catalog, cli, dateFilter);
   const limited = cli.limit === undefined ? entries : entries.slice(0, cli.limit);
 
   if (cli.json) {
@@ -275,8 +350,10 @@ async function listCommand(cli) {
     align: { id: 'right', rounds: 'right', rating: 'right', downloads: 'right' },
   });
 
+  const suffix = isDateFilterEmpty(dateFilter) ? '' : ` (${describeDateFilter(dateFilter)})`;
+
   logCatalogSuccess(
-    `${style.bold(String(limited.length))} of ${catalog.entries.length} level set(s).`,
+    `${style.bold(String(limited.length))} of ${catalog.entries.length} level set(s)${suffix}.`,
   );
 }
 
@@ -323,10 +400,27 @@ async function downloadCommand(cli) {
     throw new Error('The catalog does not advertise a "Download URL".');
   }
 
-  const queries = cli.positionals.length > 0 ? cli.positionals : [];
-  if (queries.length === 0) {
-    throw new Error('catalog download requires at least one level set id or name.');
+  const queries = cli.positionals;
+  const filtered = queries.length === 0;
+  const dateFilter = buildDateFilter(cli);
+
+  if (filtered && cli.query === undefined && isDateFilterEmpty(dateFilter)) {
+    throw new Error(
+      'catalog download requires at least one level set id or name, or a --query/date filter.',
+    );
   }
+
+  const selected = filtered
+    ? selectEntries(catalog, cli)
+    : queries.map((query) => {
+        const entry = findEntry(catalog, query);
+
+        if (entry === undefined) {
+          throw new Error(`No level set matches ${JSON.stringify(query)}.`);
+        }
+
+        return entry;
+      });
 
   const outDir = resolve(cli.root ?? process.cwd(), cli.out ?? '.');
   await mkdir(outDir, { recursive: true });
@@ -338,13 +432,7 @@ async function downloadCommand(cli) {
    */
   const results = [];
 
-  for (const query of queries) {
-    const entry = findEntry(catalog, query);
-
-    if (entry === undefined) {
-      throw new Error(`No level set matches ${JSON.stringify(query)}.`);
-    }
-
+  for (const entry of selected) {
     const fileName = entryFileName(entry);
     const { data } = await downloadLevelSet(downloadUrl, fileName, { timeout: cli.timeout });
     const destination = resolve(outDir, fileName);

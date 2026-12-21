@@ -1,12 +1,96 @@
 import { Catalog, Rating } from '#data/Catalog.js';
 import { decodeCatalogText, parseCatalog } from '#builders/utils/catalog.js';
 import {
+  createDateFilter,
+  intersectDateFilters,
+  matchesDateFilter,
+  parseDateFilter,
+} from '#builders/catalog/dates.js';
+import {
   DEFAULT_TIMEOUT,
   downloadLevelSet,
   fetchCatalog,
   submitLevelSet,
   syncRatings,
 } from '#builders/catalog/client.js';
+
+/**
+ * Criteria accepted by {@link CatalogService.filter}.
+ *
+ * `query` is matched against the name, the author, the description and the
+ * tags. The date fields are the same ones the `catalog list` command accepts,
+ * and they compose: `{ year: 2020, month: 5 }` is "May 2020".
+ *
+ * @typedef {object} CatalogFilter
+ * @property {string} [query] Text to look for, case insensitive.
+ * @property {string} [date] Date expression (`2020`, `2020-05`, `2020..2021`, …).
+ * @property {string} [from] First publication day, inclusive.
+ * @property {string} [to] Last publication day, inclusive.
+ * @property {string} [after] First publication day, exclusive.
+ * @property {string} [before] Last publication day, exclusive.
+ * @property {string} [on] A specific day, month or year.
+ * @property {number | string} [year] Publication year.
+ * @property {number | string} [month] Publication month (`1`-`12`).
+ * @property {number | string} [day] Day of the month.
+ */
+
+/**
+ * Builds the date filter described by a {@link CatalogFilter}.
+ *
+ * @param {CatalogFilter} criteria Criteria to read.
+ * @returns {import('#builders/catalog/dates.js').DateFilter} The filter.
+ */
+function toDateFilter(criteria) {
+  /** @type {import('#builders/catalog/dates.js').DateFilter[]} */
+  const filters = [];
+
+  /**
+   * Adds an expression, ignoring the empty ones.
+   *
+   * @param {string | undefined} expression Expression to parse.
+   * @returns {void}
+   */
+  const add = (expression) => {
+    if (expression === undefined) return;
+
+    const text = String(expression).trim();
+    if (text.length > 0) filters.push(parseDateFilter(text));
+  };
+
+  add(criteria.date);
+  add(criteria.from === undefined ? undefined : `>=${criteria.from}`);
+  add(criteria.to === undefined ? undefined : `<=${criteria.to}`);
+  add(criteria.after === undefined ? undefined : `>${criteria.after}`);
+  add(criteria.before === undefined ? undefined : `<${criteria.before}`);
+  add(criteria.on);
+
+  if (criteria.year !== undefined || criteria.month !== undefined || criteria.day !== undefined) {
+    filters.push(
+      createDateFilter({
+        year: criteria.year,
+        month: criteria.month,
+        day: criteria.day,
+      }),
+    );
+  }
+
+  return filters.reduce(intersectDateFilters, createDateFilter());
+}
+
+/**
+ * Answers whether an entry matches the free-text part of a filter.
+ *
+ * @param {import('#data/Catalog.js').CatalogEntry} entry Entry to test.
+ * @param {string} needle Lower-case text to look for.
+ * @returns {boolean} `true` when the entry matches.
+ */
+function matchesText(entry, needle) {
+  if (needle.length === 0) return true;
+
+  return `${entry.name}\n${entry.author}\n${entry.description}\n${entry.tags.join('\n')}`
+    .toLowerCase()
+    .includes(needle);
+}
 
 /**
  * Catalog `open()` falls back to when the caller does not name one.
@@ -166,6 +250,46 @@ export class CatalogService {
    */
   search(query) {
     return this.catalog.search(query);
+  }
+
+  /**
+   * Filters the catalog by text and/or publication date.
+   *
+   * The criteria are the same the `catalog list` command accepts, so a level
+   * browser and the CLI answer the same question the same way:
+   *
+   * ```js
+   * service.filter({ query: 'classic', year: 2020 });
+   * service.filter({ from: '2020-01-01', to: '2020-06-30' });
+   * service.filter({ date: '2020-05, 2022' });
+   * service.filter({ after: '2020', before: '2023' });
+   * ```
+   *
+   * @param {CatalogFilter} [criteria] What to keep.
+   * @returns {import('#data/Catalog.js').CatalogEntry[]} The entries that match.
+   * @throws {Error} When a date expression is not valid.
+   */
+  filter(criteria = {}) {
+    const needle = (criteria.query ?? '').trim().toLowerCase();
+    const dateFilter = toDateFilter(criteria);
+
+    return this.catalog.entries.filter(
+      (entry) => matchesDateFilter(entry.date, dateFilter) && matchesText(entry, needle),
+    );
+  }
+
+  /**
+   * Filters the catalog by publication date.
+   *
+   * Shorthand for `filter({ date })`; see
+   * [`dates.js`](../builders/catalog/dates.js) for the expression language.
+   *
+   * @param {string} expression Date expression (`2020`, `2020-05`, `2020..2021`, …).
+   * @returns {import('#data/Catalog.js').CatalogEntry[]} The entries that match.
+   * @throws {Error} When the expression is not valid.
+   */
+  byDate(expression) {
+    return this.filter({ date: expression });
   }
 
   /**
