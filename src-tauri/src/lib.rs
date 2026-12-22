@@ -345,6 +345,19 @@ pub fn run() {
         // so `src/builders/catalog/transport.browser.js` gets its
         // `User-Agent` back (and, unlike `fetch`, is not subject to CORS).
         .plugin(tauri_plugin_http::init())
+        // The window starts hidden (`visible: false` in `tauri.conf.json`) so
+        // the player never sees a blank frame while the webview loads the
+        // root document. Show it as soon as the page finishes loading.
+        .on_page_load(|webview, payload| {
+            if !matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
+                return;
+            }
+
+            if let Some(window) = webview.app_handle().get_webview_window(webview.label()) {
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             build_dump,
             dump_directory,
