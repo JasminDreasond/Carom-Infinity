@@ -5,6 +5,15 @@
  * files that belong to the client itself, live in `src/audio/` and are
  * committed with it.
  *
+ * ## Why the sound is fetched first
+ *
+ * `new Audio('/assets/error.wav')` only works while the page is served over
+ * `http(s)`, which is what `npm run dev` does. The desktop window serves the
+ * same bundle from a custom protocol (`tauri://`), and the media stack of the
+ * webview cannot open one: the element fails, and GStreamer complains about
+ * every plugin it could not build a pipeline with. Reading the file ourselves
+ * and handing the element a `blob:` URL is the one form both of them take.
+ *
  * @module web/ui/sound
  */
 
@@ -14,21 +23,30 @@ import errorSound from '../../audio/344687__korground__error-sound.wav';
 const VOLUME = 0.5;
 
 /**
- * Whether the platform can play a sound, once it has told us.
+ * Whether the platform can play a sound.
  *
- * A webview without an audio device, and a Linux box without the GStreamer
- * plugins WebKit decodes with, both fail the same way: the first `play()`
- * rejects. There is nothing to retry, and every attempt asks the media stack
- * to come up again, so one failure is the answer for the session.
+ * `undefined` until the platform says something, which is the only moment the
+ * media stack is worth starting.
  */
 let enabled: boolean | undefined;
 
 /**
- * Plays a sound once.
+ * Reads a sound into a URL the media element can open.
  *
- * A browser only allows a sound after the player has interacted with the page,
- * so a rejected promise is the normal answer on a cold load and not something
- * the caller has to handle: the panel that called it works with or without it.
+ * @param source URL of the sound, as the bundler wrote it.
+ * @returns A `blob:` URL with the bytes of the sound.
+ * @throws {Error} When the file cannot be read.
+ */
+async function load(source: string): Promise<string> {
+  const response = await fetch(source);
+
+  if (!response.ok) throw new Error(`${source}: ${response.status}`);
+
+  return URL.createObjectURL(await response.blob());
+}
+
+/**
+ * Plays a sound once.
  *
  * @param source URL of the sound.
  * @returns Resolves once the sound was handed to the output.
@@ -41,15 +59,31 @@ export async function play(source: string): Promise<void> {
     return;
   }
 
-  const audio = new Audio(source);
+  const url = await load(source);
+  const audio = new Audio(url);
 
   audio.volume = VOLUME;
+
+  // A blob URL lives until the document does: the sound is played once and
+  // the bytes are a copy nobody else has a handle on.
+  audio.addEventListener('ended', () => URL.revokeObjectURL(url), { once: true });
 
   try {
     await audio.play();
     enabled = true;
   } catch (error) {
+    URL.revokeObjectURL(url);
+
+    // A policy block is about this page load, not about the machine: the
+    // player has not clicked anything yet, and the next sound may play.
+    if (error instanceof DOMException && error.name === 'NotAllowedError') throw error;
+
     enabled = false;
+
+    // The console is the only place that can say *why* the client is silent:
+    // the page itself only sees a rejected promise.
+    // eslint-disable-next-line no-console
+    console.warn('[carom] no sound from this client:', error);
 
     throw error;
   }
@@ -62,7 +96,6 @@ export async function play(source: string): Promise<void> {
  */
 export async function playError(): Promise<void> {
   await play(errorSound).catch(() => {
-    // A tab that was never clicked on is not allowed to make a sound, and the
-    // panel says the same thing without it.
+    // A silent client is a client, and the panel says the same thing.
   });
 }
