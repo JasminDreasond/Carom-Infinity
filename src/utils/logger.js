@@ -1,4 +1,4 @@
-import TinyDebugger from 'tiny-essentials/libs/tools/TinyDebugger';
+import TinyDebugger from 'tiny-essentials/libs/tools/TinyDebugger.js';
 
 /**
  * Console wrappers used by the CLI.
