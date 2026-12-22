@@ -81,11 +81,13 @@ export function mountBuildPanel(dialog: HTMLDialogElement, onBuilt: () => void):
     setBusy(true);
     write(`> ${game}`);
 
+    let built = false;
+
     try {
       await buildDump(game, (line) => write(line.line, line.error));
 
       write('> done');
-      onBuilt();
+      built = true;
     } catch (reason) {
       write(String(reason), true);
 
@@ -98,6 +100,10 @@ export function mountBuildPanel(dialog: HTMLDialogElement, onBuilt: () => void):
     } finally {
       setBusy(false);
     }
+
+    // The retry is disabled while the build runs, and a click on a disabled
+    // button goes nowhere: it only happens once the panel is ours again.
+    if (built) onBuilt();
   };
 
   build.addEventListener('click', () => {
