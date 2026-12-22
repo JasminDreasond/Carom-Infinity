@@ -38,6 +38,7 @@ src/web/
   utils/game.ts           Opens the game from a path (`openGame()`).
   ui/dump-prompt.ts       The panel a client with no game shows.
   ui/build-panel.ts       The "build it for me" console of the desktop window.
+  ui/error-screen.ts      The screen of last resort, and the global handlers.
   ui/sound.ts             The few sounds the client itself plays.
   input/context-menu.ts   The right button, which belongs to the board.
   input/shortcuts.ts      F11 and F12.
@@ -55,6 +56,17 @@ src/web/
 | Input (keyboard, pointer, gamepad)            | Translated into calls on the `src/api/` model.           |
 | The Tauri bridge (`@tauri-apps/api`)          | Saving, the window, the updater.                         |
 | Which engine `src/canvas/` to use             | One import, in one place.                                |
+
+## When the client breaks
+
+`main.ts` installs `ui/error-screen.ts` before it does anything else, so a
+failure anywhere below it is a panel and not a black window: the error, its
+stack, the browser and the URL, in a block the player can copy. The game is
+over at that point — the panel is the only thing left on the page.
+
+The dump prompt is the one failure that is not one: a client with no game
+offers to build one (desktop) or to take the archive (tab), and only a
+failure to do either ends up on the error screen.
 
 ## The page is not a document
 

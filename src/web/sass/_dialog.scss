@@ -136,3 +136,112 @@
   opacity: 0.5;
   cursor: progress;
 }
+
+// The screen of last resort: what the client shows when it cannot be a game.
+.crash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  overflow: auto;
+  background-color: rgba($background, 0.97);
+  color: $foreground;
+  font-family: $font-family;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.crash__panel {
+  width: min(60rem, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 2rem;
+  border: 1px solid rgba($danger, 0.5);
+  border-radius: 0.75rem;
+  background-color: #140b0b;
+}
+
+.crash__title {
+  margin: 0 0 1rem;
+  color: $danger;
+  font-size: 1.5rem;
+  font-weight: 600;
+
+  &::before {
+    content: '⚠ ';
+  }
+}
+
+.crash__text {
+  margin: 0 0 0.75rem;
+}
+
+.crash__text--hint {
+  color: rgba($foreground, 0.7);
+  font-size: 0.9rem;
+}
+
+.crash__log {
+  flex: 1;
+  min-height: 12rem;
+  max-height: 50vh;
+  margin: 0 0 1rem;
+  padding: 1rem;
+  overflow: auto;
+  border: 1px solid rgba($danger, 0.25);
+  border-radius: 0.375rem;
+  background-color: rgba($background, 0.8);
+  color: #ffb4ab;
+  font-family: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', monospace;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+}
+
+.crash__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.crash__button {
+  padding: 0.5rem 1rem;
+  border: 1px solid $danger;
+  border-radius: 0.375rem;
+  background-color: transparent;
+  color: $foreground;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    background-color: rgba($danger, 0.2);
+  }
+}
+
+.crash__button--ghost {
+  border-color: rgba($foreground, 0.25);
+
+  &:hover {
+    background-color: rgba($foreground, 0.1);
+  }
+}
+
+// The panel lights up while a file is over it: the only hint that the whole
+// window is a target and not just the box with the text.
+.dump--over .dump__drop {
+  border-color: $accent;
+  background-color: rgba($accent, 0.1);
+}
+
+.dump__drop-hint {
+  display: block;
+  margin-top: 0.25rem;
+  color: rgba($foreground, 0.6);
+  font-size: 0.85rem;
+}

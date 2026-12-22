@@ -18,9 +18,14 @@ import { setDefaultCatalogUrl } from '#api/Catalog.js';
 import { installContextMenu } from '#web/input/context-menu.js';
 import { installShortcuts } from '#web/input/shortcuts.js';
 import { promptForDump } from '#web/ui/dump-prompt.js';
+import { installErrorScreen } from '#web/ui/error-screen.js';
 import { applyCursors } from '#web/utils/cursors.js';
 import { locateDump } from '#web/utils/dump.js';
 import { openGame } from '#web/utils/game.js';
+
+// Before anything else: from here on, a failure the client cannot recover from
+// is a screen that says so, and not a black window.
+const fail = installErrorScreen();
 
 /**
  * Where the client says what it is doing.
@@ -71,26 +76,22 @@ if (__TEST_API__) {
 async function boot(screen: HTMLCanvasElement): Promise<void> {
   const { width, height } = screen;
 
-  try {
-    // The archive is the game: without it there is nothing to open, so the
-    // shell asks for it before anything else and only once.
-    const path = (await locateDump()) ?? (await promptForDump());
-    const game = await openGame(path);
+  // The archive is the game: without it there is nothing to open, so the
+  // shell asks for it before anything else and only once.
+  const path = (await locateDump()) ?? (await promptForDump());
+  const game = await openGame(path);
 
-    // The stylesheet cannot find the images on its own: they are in the dump,
-    // which is not part of the repository. Handing them over is the whole
-    // contract between the game and `sass/_cursors.scss`.
-    //
-    // A cursor is a URL, and an archive has none: until the sprites are served
-    // as blobs, the theme is only for a dump that is a folder.
-    if (!game.dump.isArchive) applyCursors(await game.cursors(), { root: game.root });
+  // The stylesheet cannot find the images on its own: they are in the dump,
+  // which is not part of the repository. Handing them over is the whole
+  // contract between the game and `sass/_cursors.scss`.
+  //
+  // A cursor is a URL, and an archive has none: until the sprites are served
+  // as blobs, the theme is only for a dump that is a folder.
+  if (!game.dump.isArchive) applyCursors(await game.cursors(), { root: game.root });
 
-    notify.show(`Ready — ${width}x${height}.`);
-  } catch (error) {
-    notify.show(`The game could not be loaded: ${String(error)}`);
-
-    throw error;
-  }
+  notify.show(`Ready — ${width}x${height}.`);
 }
 
-void boot(canvas);
+boot(canvas).catch((error: unknown) => {
+  fail(error, 'The game could not be loaded');
+});

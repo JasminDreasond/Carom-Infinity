@@ -48,9 +48,10 @@ const BROWSER_PANEL = `
     Carom Infinity ships no game assets. Choose the <code>${DUMP_FILE}</code>
     your own copy of the game produced.
   </p>
-  <label class="dump__drop">
+  <label class="dump__drop" data-drop>
     <input type="file" accept=".dat,application/octet-stream" data-file />
     <span class="dump__drop-label">Choose ${DUMP_FILE}</span>
+    <span class="dump__drop-hint">or drop it here</span>
   </label>
   <p class="dump__text dump__text--hint">
     The file is stored on your computer, in this browser. Nothing is uploaded:
@@ -127,8 +128,13 @@ function askInBrowser(dialog: HTMLDialogElement): Promise<string> {
   const error = dialog.querySelector<HTMLElement>('[data-error]');
 
   return new Promise((resolve) => {
-    input?.addEventListener('change', () => {
-      const [file] = input.files ?? [];
+    /**
+     * Stores the file and opens the game with it.
+     *
+     * @param file The archive the player chose, by picking it or dropping it.
+     * @returns Nothing.
+     */
+    const accept = (file: File | undefined): void => {
       if (file === undefined) return;
 
       if (error !== null) error.hidden = true;
@@ -139,6 +145,49 @@ function askInBrowser(dialog: HTMLDialogElement): Promise<string> {
         error.hidden = false;
         error.textContent = reason instanceof Error ? reason.message : String(reason);
       });
-    });
+    };
+
+    input?.addEventListener('change', () => accept(input.files?.[0]));
+    acceptDrop(dialog, accept);
+  });
+}
+
+/**
+ * Accepts the archive dropped anywhere on the panel.
+ *
+ * The default of the browser for a file dropped on a page is to open it, which
+ * would replace the game with a download, so every one of the four events says
+ * no and the panel lights up while the file is over it.
+ *
+ * @param dialog The open panel.
+ * @param onFile Called with the file that was dropped.
+ * @returns Nothing.
+ */
+function acceptDrop(dialog: HTMLDialogElement, onFile: (file: File | undefined) => void): void {
+  /**
+   * @param {DragEvent} event The drag event.
+   * @returns {void}
+   */
+  const over = (event: DragEvent): void => {
+    event.preventDefault();
+
+    if (event.dataTransfer !== null) event.dataTransfer.dropEffect = 'copy';
+
+    dialog.classList.add('dump--over');
+  };
+
+  window.addEventListener('dragenter', over);
+  window.addEventListener('dragover', over);
+
+  window.addEventListener('dragleave', (event) => {
+    // `relatedTarget` is only null when the pointer left the window: every
+    // child the pointer crosses fires its own `dragleave`.
+    if (event.relatedTarget === null) dialog.classList.remove('dump--over');
+  });
+
+  window.addEventListener('drop', (event) => {
+    event.preventDefault();
+    dialog.classList.remove('dump--over');
+    onFile(event.dataTransfer?.files[0]);
   });
 }
