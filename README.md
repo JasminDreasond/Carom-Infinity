@@ -119,7 +119,7 @@ It does **not** grant you any rights over Ricochet Infinity or its assets.
 ---
 
 <div align="center">
-<a href="./repo-assets/ai/"><img src="./repo-assets/ai/5ec92aff-7a9d-4b86-bcc3-fe715def537a.png" height="300" /></a>
+<a href="./repo-assets/ai/"><img src="./images/ai/5ec92aff-7a9d-4b86-bcc3-fe715def537a.png" height="300" /></a>
 <br/>
 Made with tiny love!
 </div>
