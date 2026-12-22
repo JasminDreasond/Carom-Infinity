@@ -18,7 +18,7 @@
 import { mountBuildPanel } from '#web/ui/build-panel.js';
 import { playError } from '#web/ui/sound.js';
 import { DUMP_FILE, dumpDirectory, installDump, locateDump } from '#web/utils/dump.js';
-import { isTauri } from '#web/utils/environment.js';
+import { isTauri, notifyReady } from '#web/utils/environment.js';
 
 /** Text of the panel the desktop window shows. */
 const DESKTOP_PANEL = `
@@ -90,6 +90,7 @@ export async function promptForDump(): Promise<string> {
   }
 
   try {
+    notifyReady();
     return isTauri() ? await askOnDesktop(dialog) : await askInBrowser(dialog);
   } finally {
     dialog.close();

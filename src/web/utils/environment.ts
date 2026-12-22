@@ -1,4 +1,4 @@
-import { isTauri as isTauriCore } from '@tauri-apps/api/core';
+import { isTauri as isTauriCore, invoke } from '@tauri-apps/api/core';
 
 /**
  * The two questions the client asks about the environment it is running in.
@@ -38,4 +38,20 @@ export function isTauri(): boolean {
  */
 export function isTestEnvironment(): boolean {
   return __TEST_API__;
+}
+
+/**
+ * Tells the desktop window it can show itself.
+ *
+ * The window starts hidden (`visible: false` in `tauri.conf.json`) so the
+ * player never sees a frozen frame while `boot` runs `locateDump` and
+ * `openGame`.
+ */
+export function notifyReady(): void {
+  if (!isTauri()) return;
+
+  void invoke('app_ready').catch(() => {
+    // Showing the window is the last step of the boot; a failure here has
+    // nothing left to show and must not replace the game with an error screen.
+  });
 }
