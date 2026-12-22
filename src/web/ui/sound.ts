@@ -17,10 +17,17 @@
  * @module web/ui/sound
  */
 
+import TinyUserActivationDetector from 'tiny-essentials/libs/utils/TinyUserActivationDetector.js';
+
+import { isTauri } from '#web/utils/environment.js';
+
 import errorSound from '../../audio/344687__korground__error-sound.wav';
 
 /** How loud the client is, from `0` to `1`. */
 const VOLUME = 0.5;
+
+/** Waits for the first gesture of a browser tab before playing. */
+const activation = new TinyUserActivationDetector();
 
 /**
  * Whether the platform can play a sound.
@@ -46,19 +53,12 @@ async function load(source: string): Promise<string> {
 }
 
 /**
- * Plays a sound once.
+ * Plays a sound right now, without waiting for a user gesture.
  *
  * @param source URL of the sound.
  * @returns Resolves once the sound was handed to the output.
  */
-export async function play(source: string): Promise<void> {
-  if (enabled === false) return;
-
-  if (typeof Audio === 'undefined') {
-    enabled = false;
-    return;
-  }
-
+async function playNow(source: string): Promise<void> {
   const url = await load(source);
   const audio = new Audio(url);
 
@@ -87,6 +87,39 @@ export async function play(source: string): Promise<void> {
 
     throw error;
   }
+}
+
+/**
+ * Plays a sound once.
+ *
+ * In a browser tab the autoplay policy only allows playback after a user
+ * gesture, so the sound waits for the first interaction instead of being
+ * rejected. The desktop window has no such restriction.
+ *
+ * @param source URL of the sound.
+ * @returns Resolves once the sound was handed to the output.
+ */
+export async function play(source: string): Promise<void> {
+  if (enabled === false) return;
+
+  if (typeof Audio === 'undefined') {
+    enabled = false;
+    return;
+  }
+
+  const needsActivation =
+    !isTauri() && typeof navigator !== 'undefined' && 'userActivation' in navigator;
+
+  if (needsActivation) {
+    await new Promise<void>((resolve, reject) => {
+      activation.whenReady(() => {
+        void playNow(source).then(resolve).catch(reject);
+      });
+    });
+    return;
+  }
+
+  await playNow(source);
 }
 
 /**
