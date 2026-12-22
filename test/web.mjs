@@ -202,6 +202,31 @@ export async function run() {
     if (DUMP_PATH !== '/r-dump.dat') throw new Error(DUMP_PATH);
   });
 
+  test('a file that is not an archive never reaches the storage', async () => {
+    const { assertDump } = await load(dump.file);
+    const zip = new Uint8Array(32);
+
+    zip.set([0x50, 0x4b, 0x03, 0x04]);
+
+    const rejects = (name, bytes) => {
+      try {
+        assertDump('file.dat', bytes);
+      } catch {
+        return true;
+      }
+
+      throw new Error(`${name} was accepted`);
+    };
+
+    if (!rejects('empty', new Uint8Array())) throw new Error('empty');
+    if (!rejects('text', new TextEncoder().encode('not an archive at all, no'))) {
+      throw new Error('text');
+    }
+
+    // A real archive passes, and so does the one the builder writes.
+    assertDump('r-dump.dat', zip);
+  });
+
   test('the right button belongs to the board, except in a field', async () => {
     const { isSelectable, SELECTABLE } = await load(contextMenu.file);
 

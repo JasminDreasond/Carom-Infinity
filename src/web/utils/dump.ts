@@ -8,7 +8,7 @@
  * | :-- | :-- | :-- |
  * | where | next to the executable | the origin private file system |
  * | found by | a command of the window (`dump_file`) | `stat` on the OPFS |
- * | missing | the folder to drop the file in | a picker, once |
+ * | missing | the folder to build it from | a picker, once |
  *
  * The game is opened the same way in both, so nothing above this module knows
  * which of the two it got.
@@ -18,7 +18,7 @@
 
 import { invoke } from '@tauri-apps/api/core';
 
-import { fs, writeFile } from '#api/source.platform';
+import { fs, removeFile, writeFile } from '#api/source.platform';
 import { isTauri } from '#web/utils/environment.js';
 
 /** Name of the archive, which is the one the builder writes. */
@@ -26,6 +26,12 @@ export const DUMP_FILE = 'r-dump.dat';
 
 /** Where the archive lives, in the origin private file system. */
 export const DUMP_PATH = `/${DUMP_FILE}`;
+
+/** Smallest thing that can be a ZIP: an empty one is 22 bytes. */
+const ZIP_MIN_SIZE = 22;
+
+/** What every ZIP file starts with. */
+const ZIP_SIGNATURE = [0x50, 0x4b];
 
 /**
  * The archive next to the executable, when this is the desktop window.
@@ -51,6 +57,28 @@ async function browserDump(): Promise<string | undefined> {
     return DUMP_PATH;
   } catch {
     return undefined;
+  }
+}
+
+/**
+ * Refuses anything that cannot be the archive of the game.
+ *
+ * The client only ever reads one file it did not write, and a file of the
+ * wrong kind has to be caught here: stored as it is, it would be read again on
+ * every boot, and the only way out for the player would be to clear the
+ * storage of the page.
+ *
+ * @param name Name of the file the player picked.
+ * @param bytes Contents of the file.
+ * @throws {Error} When the file is not a ZIP archive.
+ */
+export function assertDump(name: string, bytes: Uint8Array): void {
+  if (bytes.length < ZIP_MIN_SIZE) {
+    throw new Error(`${name} is empty. Pick the ${DUMP_FILE} the builder wrote.`);
+  }
+
+  if (!ZIP_SIGNATURE.every((byte, index) => bytes[index] === byte)) {
+    throw new Error(`${name} is not a ${DUMP_FILE}. Pick the one the builder wrote.`);
   }
 }
 
@@ -81,15 +109,27 @@ export async function readDesktopDump(): Promise<Uint8Array> {
  *
  * @param file The file the player chose.
  * @returns The path to open the game with.
+ * @throws {Error} When the file is not an archive of the game.
  */
 export async function installDump(file: File): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
 
-  // An empty file is the one mistake worth catching here: it is what an
-  // interrupted copy leaves behind, and the ZIP reader would blame the format.
-  if (bytes.length === 0) throw new Error(`${file.name} is empty.`);
+  assertDump(file.name, bytes);
 
   await writeFile(DUMP_PATH, bytes);
 
   return DUMP_PATH;
+}
+
+/**
+ * Forgets the archive, so the next boot asks for one again.
+ *
+ * @returns Resolves once the archive is gone.
+ */
+export async function forgetDump(): Promise<void> {
+  if (isTauri()) return;
+
+  await removeFile(DUMP_PATH).catch(() => {
+    // There was nothing to forget, which is the state we wanted anyway.
+  });
 }

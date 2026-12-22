@@ -105,16 +105,37 @@ function askOnDesktop(dialog: HTMLDialogElement): Promise<string> {
 
   return new Promise((resolve) => {
     retry?.addEventListener('click', () => {
-      void locateDump().then((found) => {
-        if (found !== undefined) {
-          resolve(found);
-          return;
-        }
+      void locateDump().then(
+        (found) => {
+          if (found !== undefined) {
+            resolve(found);
+            return;
+          }
 
-        if (hint !== null) hint.textContent = `Still no ${DUMP_FILE} there.`;
-      });
+          // The folder is not there, or the build did not leave anything
+          // behind: the panel stays where it was, says why, and the player
+          // starts over.
+          showProblem(hint, `Still no ${DUMP_FILE} there.`);
+        },
+        (reason: unknown) => {
+          showProblem(hint, reason instanceof Error ? reason.message : String(reason));
+        },
+      );
     });
   });
+}
+
+/**
+ * Reports a problem in the panel, and sounds like one.
+ *
+ * @param hint Line that carries the message, when the panel has one.
+ * @param message What to say.
+ * @returns Nothing.
+ */
+function showProblem(hint: HTMLElement | null, message: string): void {
+  if (hint !== null) hint.textContent = message;
+
+  void playError();
 }
 
 /**
@@ -140,10 +161,18 @@ function askInBrowser(dialog: HTMLDialogElement): Promise<string> {
       if (error !== null) error.hidden = true;
 
       installDump(file).then(resolve, (reason: unknown) => {
-        if (error === null) return;
+        // A file that is not the archive is not a dead end: the panel goes
+        // back to the start, with the reason, and the player picks again.
+        if (error !== null) {
+          error.hidden = false;
+          error.textContent = reason instanceof Error ? reason.message : String(reason);
+        }
 
-        error.hidden = false;
-        error.textContent = reason instanceof Error ? reason.message : String(reason);
+        // The input keeps the file it was given, and picking it again would
+        // not fire `change` a second time.
+        if (input !== null) input.value = '';
+
+        void playError();
       });
     };
 

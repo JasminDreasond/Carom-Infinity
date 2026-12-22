@@ -91,6 +91,13 @@ function buildPanel(report: string): HTMLElement {
  */
 export function showError(error: unknown, title: string = TITLE): HTMLElement {
   const report = formatError(error, title);
+
+  // The panel is for the player, and it flattens the error into text. The
+  // console gets the object itself, unflattened, because that is what a
+  // developer needs to see the frame that actually broke.
+  // eslint-disable-next-line no-console
+  console.error(`[carom] ${title}`, error);
+
   const existing = document.querySelector<HTMLElement>('.crash');
 
   // A failure that happens while the panel is up is a detail of the first

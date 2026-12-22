@@ -20,7 +20,7 @@ import { installShortcuts } from '#web/input/shortcuts.js';
 import { promptForDump } from '#web/ui/dump-prompt.js';
 import { installErrorScreen } from '#web/ui/error-screen.js';
 import { applyCursors } from '#web/utils/cursors.js';
-import { locateDump } from '#web/utils/dump.js';
+import { forgetDump, locateDump } from '#web/utils/dump.js';
 import { openGame } from '#web/utils/game.js';
 
 // Before anything else: from here on, a failure the client cannot recover from
@@ -79,7 +79,13 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
   // The archive is the game: without it there is nothing to open, so the
   // shell asks for it before anything else and only once.
   const path = (await locateDump()) ?? (await promptForDump());
-  const game = await openGame(path);
+  const game = await openGame(path).catch(async (error: unknown) => {
+    // An archive the client cannot open is not the game, and keeping it would
+    // fail the same way on every boot: the panel asks for another one.
+    await forgetDump();
+
+    throw error;
+  });
 
   // The stylesheet cannot find the images on its own: they are in the dump,
   // which is not part of the repository. Handing them over is the whole

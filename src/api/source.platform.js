@@ -12,7 +12,7 @@
  * @module api/source.platform
  */
 
-import { readFile, readdir, stat, writeFile as write } from 'node:fs/promises';
+import { readFile, readdir, rm, stat, writeFile as write } from 'node:fs/promises';
 
 /** The file system of the running platform. */
 export const fs = { readFile, readdir, stat };
@@ -32,4 +32,14 @@ export const isNode = true;
  */
 export async function writeFile(path, bytes) {
   await write(path, bytes);
+}
+
+/**
+ * Deletes a file the player picked.
+ *
+ * @param {string} path File to delete.
+ * @returns {Promise<void>} Resolves once the file is gone.
+ */
+export async function removeFile(path) {
+  await rm(path, { force: true });
 }

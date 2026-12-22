@@ -31,3 +31,13 @@ export const isNode = false;
 export async function writeFile(path, bytes) {
   await fs.writeFile(path, bytes);
 }
+
+/**
+ * Deletes a file the player picked.
+ *
+ * @param {string} path File to delete.
+ * @returns {Promise<void>} Resolves once the file is gone.
+ */
+export async function removeFile(path) {
+  await fs.rm(path, { force: true });
+}
