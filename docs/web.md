@@ -113,8 +113,10 @@ is the quickest way to make sure a build is not being served a stale bundle.
 
 The favicons in [`src/web/`](../src/web/AGENTS.md) and the icons in
 [`src-tauri/icons/`](../src-tauri/icons) are generated from
-[`images/logo.png`](../images/logo.png) — the logo is human work by
-JasminDreasond, and that file is the only copy of it in the repository. Both
+[`images/logo.png`](../images/logo.png) — see
+[`vector/README.md`](../vector/README.md) for the logo credits (the 3D letter
+"C" is by JasminDreasond, the 3D character is an AI image generated with Google
+Gemini from an edited "Tiny Wag" image, and the original 2D artwork is by artist Blujetink). That file is the only copy of the raster in the repository. Both
 folders are git-ignored: `npm run dev` and `npm run build:vite` render them on
 demand, so a fresh clone needs no extra step.
 
