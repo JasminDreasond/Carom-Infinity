@@ -294,7 +294,15 @@ export class ArchiveSource extends Source {
     // The desktop window hands the archive over as a `Uint8Array`, and a
     // browser has no `Buffer`: the ZIP reader works on one, so it is built
     // here and never leaks past this line.
-    const bytes = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer);
+    //
+    // A view over the same bytes, not a copy: the archive is hundreds of
+    // megabytes, and `Buffer.from(uint8Array)` copies all of it on the main
+    // thread (and freezes the window while it does).
+    const bytes = Buffer.isBuffer(buffer)
+      ? buffer
+      : buffer instanceof ArrayBuffer
+        ? Buffer.from(buffer)
+        : Buffer.from(buffer.buffer, buffer.byteOffset, buffer.byteLength);
 
     /** Archive bytes. */
     this.buffer = bytes;

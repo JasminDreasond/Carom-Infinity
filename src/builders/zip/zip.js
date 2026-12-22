@@ -147,7 +147,10 @@ export async function readZipEntry(buffer, entry) {
 
   const payload = buffer.subarray(start, end);
 
-  if (entry.method === 0) return Buffer.from(payload);
+  if (entry.method === 0) {
+    return Buffer.from(payload.buffer, payload.byteOffset, payload.byteLength);
+  }
+
   if (entry.method === 8) return Buffer.from(await inflateRaw(payload));
 
   throw new RangeError(`Unsupported ZIP compression method ${entry.method} for "${entry.name}".`);

@@ -73,10 +73,18 @@ fn dump_file() -> Option<String> {
 ///
 /// The bytes go back as a binary IPC response and never as JSON: the archive is
 /// hundreds of megabytes, and the client only ever hands it to the ZIP reader.
+///
+/// The read happens on the blocking pool: reading hundreds of megabytes on the
+/// main thread freezes the window until the file is in memory.
 #[tauri::command]
-fn read_dump() -> Result<tauri::ipc::Response, String> {
+async fn read_dump() -> Result<tauri::ipc::Response, String> {
     let path = dump_path().ok_or_else(|| format!("{DUMP_FILE} was not found next to the game."))?;
-    let bytes = std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+
+    let bytes = tauri::async_runtime::spawn_blocking(move || {
+        std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))
+    })
+    .await
+    .map_err(|error| error.to_string())??;
 
     Ok(tauri::ipc::Response::new(bytes))
 }
