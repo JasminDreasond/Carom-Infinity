@@ -14,6 +14,16 @@ import errorSound from '../../audio/344687__korground__error-sound.wav';
 const VOLUME = 0.5;
 
 /**
+ * Whether the platform can play a sound, once it has told us.
+ *
+ * A webview without an audio device, and a Linux box without the GStreamer
+ * plugins WebKit decodes with, both fail the same way: the first `play()`
+ * rejects. There is nothing to retry, and every attempt asks the media stack
+ * to come up again, so one failure is the answer for the session.
+ */
+let enabled: boolean | undefined;
+
+/**
  * Plays a sound once.
  *
  * A browser only allows a sound after the player has interacted with the page,
@@ -24,11 +34,25 @@ const VOLUME = 0.5;
  * @returns Resolves once the sound was handed to the output.
  */
 export async function play(source: string): Promise<void> {
+  if (enabled === false) return;
+
+  if (typeof Audio === 'undefined') {
+    enabled = false;
+    return;
+  }
+
   const audio = new Audio(source);
 
   audio.volume = VOLUME;
 
-  await audio.play();
+  try {
+    await audio.play();
+    enabled = true;
+  } catch (error) {
+    enabled = false;
+
+    throw error;
+  }
 }
 
 /**

@@ -32,6 +32,7 @@ const DOCUMENTS = [
   'docs/build.md',
   'docs/catalog.md',
   'docs/configuration.md',
+  'docs/desktop.md',
   'docs/mods.md',
   'docs/web.md',
   'src/AGENTS.md',
