@@ -43,15 +43,22 @@ came from it is fine; a binary copied by hand, or an AppImage, is not.
 
 ## Commands
 
-The window answers the same questions a browser does, plus two commands the
-webview cannot implement itself, both in [`src/lib.rs`](../src-tauri/src/lib.rs):
+The window answers the same questions a browser does, plus a few commands the
+webview cannot implement itself, all in [`src/lib.rs`](../src-tauri/src/lib.rs):
 
-| Command      | Answers                                                  |
-| :----------- | :------------------------------------------------------- |
-| `dump_file`  | Where the archive of the game is, if it is anywhere.     |
-| `read_dump`  | The archive, as bytes.                                   |
-| `build_dump` | Runs the builder on a folder, streaming its output back. |
+| Command          | Answers                                                     |
+| :--------------- | ----------------------------------------------------------- |
+| `dump_file`      | Where the archive of the game is, if it is anywhere.        |
+| `dump_directory` | The folder the archive is read from, whether it exists yet. |
+| `read_dump`      | The archive, as bytes.                                      |
+| `build_dump`     | Runs the builder on a folder, streaming its output back.    |
+
+The archive is looked up in the folder of the `.AppImage` when the app runs
+from one (`$APPIMAGE`), and in the per-user configuration folder of the
+application otherwise (`~/.config/com.jasmindreasond.carom-infinity` on Linux).
+The "Game data not found" panel shows the folder it is looking in.
 
 `build_dump` is what the "Game data not found" panel calls: it spawns
-`node src/builders/index.js --game <folder> --mode production` and forwards
-every line to the window as a `dump://line` event.
+`node src/builders/index.js --game <folder> --zip <archive> --mode production`
+and forwards every line to the window as a `dump://line` event. The archive is
+written straight to the folder the client reads it from.

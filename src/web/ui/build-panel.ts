@@ -67,7 +67,19 @@ export function mountBuildPanel(dialog: HTMLDialogElement, onBuilt: () => void):
    * @returns Resolves when the build is over.
    */
   const run = async (): Promise<void> => {
-    const game = await pickGameFolder();
+    let game: string | undefined;
+
+    try {
+      game = await pickGameFolder();
+    } catch (reason) {
+      if (error !== null) {
+        error.hidden = false;
+        error.textContent = reason instanceof Error ? reason.message : String(reason);
+      }
+
+      void playError();
+      return;
+    }
 
     // The picker was closed: not an error, and not a reason to lose the
     // output of the build that is already on the screen.

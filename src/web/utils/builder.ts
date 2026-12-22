@@ -69,5 +69,9 @@ export async function pickGameFolder(): Promise<string | undefined> {
     title: 'Where is Ricochet Infinity installed?',
   });
 
-  return folder ?? undefined;
+  // `multiple: false` gives a single path, but accept a one-element list too so
+  // a platform that ignores the option cannot break the build.
+  const selected = Array.isArray(folder) ? folder[0] : folder;
+
+  return typeof selected === 'string' && selected.length > 0 ? selected : undefined;
 }

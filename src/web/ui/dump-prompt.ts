@@ -17,7 +17,7 @@
 
 import { mountBuildPanel } from '#web/ui/build-panel.js';
 import { playError } from '#web/ui/sound.js';
-import { DUMP_FILE, installDump, locateDump } from '#web/utils/dump.js';
+import { DUMP_FILE, dumpDirectory, installDump, locateDump } from '#web/utils/dump.js';
 import { isTauri } from '#web/utils/environment.js';
 
 /** Text of the panel the desktop window shows. */
@@ -29,8 +29,10 @@ const DESKTOP_PANEL = `
   </p>
   <p class="dump__text">
     Point the client at the folder the game is installed in and it will build
-    the archive for you, or put a <code>${DUMP_FILE}</code> next to the
-    executable and try again.
+    the archive for you, or put a <code>${DUMP_FILE}</code> in:
+  </p>
+  <p class="dump__text">
+    <code class="selectable" data-dump-directory>…</code>
   </p>
   <p class="dump__text dump__text--hint" data-hint></p>
   <div class="dump__actions">
@@ -83,6 +85,8 @@ export async function promptForDump(): Promise<string> {
     mountBuildPanel(dialog, () => {
       dialog.querySelector<HTMLButtonElement>('[data-retry]')?.click();
     });
+
+    void showDumpDirectory(dialog);
   }
 
   try {
@@ -90,6 +94,24 @@ export async function promptForDump(): Promise<string> {
   } finally {
     dialog.close();
     dialog.remove();
+  }
+}
+
+/**
+ * Writes the folder the archive is read from into the panel.
+ *
+ * @param dialog The open panel.
+ * @returns Resolves once the path has been filled in, when it can be.
+ */
+async function showDumpDirectory(dialog: HTMLDialogElement): Promise<void> {
+  const target = dialog.querySelector<HTMLElement>('[data-dump-directory]');
+
+  if (target === null) return;
+
+  try {
+    target.textContent = (await dumpDirectory()) ?? '…';
+  } catch (reason) {
+    target.textContent = reason instanceof Error ? reason.message : String(reason);
   }
 }
 

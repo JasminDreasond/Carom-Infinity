@@ -46,6 +46,20 @@ async function desktopDump(): Promise<string | undefined> {
 }
 
 /**
+ * Folder the desktop window reads the archive from.
+ *
+ * It exists even before the archive does, which is what the "Game data not
+ * found" panel shows so the player knows where to put the file.
+ *
+ * @returns Its path, or `undefined` when the client is not the desktop window.
+ */
+export async function dumpDirectory(): Promise<string | undefined> {
+  if (!isTauri()) return undefined;
+
+  return (await invoke<string | null>('dump_directory')) ?? undefined;
+}
+
+/**
  * The archive of the origin private file system, when it is there.
  *
  * @returns Its path, or `undefined` when the player never picked one.

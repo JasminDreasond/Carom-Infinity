@@ -8,12 +8,13 @@ use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 /// Name of the archive the client plays.
 ///
-/// The builder writes it (`npm run build`); the player drops it next to the
-/// executable, which is the one folder a portable install can count on.
+/// The builder writes it (`npm run build`). An AppImage keeps it next to the
+/// `.AppImage` file; every other installation keeps it in the per-user
+/// configuration folder of the application.
 const DUMP_FILE: &str = "r-dump.dat";
 
 /// Event the build writes a line of its output to.
@@ -31,24 +32,40 @@ fn project_root() -> Option<PathBuf> {
     root.join("src/builders/index.js").is_file().then_some(root)
 }
 
-/// The archive of this installation, wherever it is allowed to be.
-fn dump_path() -> Option<PathBuf> {
-    let mut folders = Vec::new();
+/// Folder that holds the archive of this installation.
+///
+/// - **AppImage**: the folder the `.AppImage` file lives in (`$APPIMAGE`).
+/// - **Anything else**: the per-user configuration folder of the application
+///   (`~/.config/com.jasmindreasond.carom-infinity` on Linux).
+fn dump_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    if let Some(appimage) = std::env::var_os("APPIMAGE") {
+        if !appimage.is_empty() {
+            let path = PathBuf::from(appimage);
+            let path = if path.is_absolute() {
+                path
+            } else {
+                std::env::current_dir()
+                    .map_err(|error| format!("Could not resolve the current directory: {error}"))?
+                    .join(path)
+            };
 
-    if let Some(root) = project_root() {
-        folders.push(root);
-    }
-
-    if let Ok(executable) = std::env::current_exe() {
-        if let Some(folder) = executable.parent() {
-            folders.push(folder.to_path_buf());
+            return Ok(match path.parent() {
+                Some(parent) if !parent.as_os_str().is_empty() => parent.to_path_buf(),
+                _ => PathBuf::from("."),
+            });
         }
     }
 
-    folders
-        .into_iter()
-        .map(|folder| folder.join(DUMP_FILE))
-        .find(|path| path.is_file())
+    app.path()
+        .app_config_dir()
+        .map_err(|error| format!("Could not resolve the configuration directory: {error}"))
+}
+
+/// The archive of this installation, when it is already on disk.
+fn dump_path(app: &AppHandle) -> Option<PathBuf> {
+    let path = dump_dir(app).ok()?.join(DUMP_FILE);
+
+    path.is_file().then_some(path)
 }
 
 /// One line of the build, as the client prints it.
@@ -62,11 +79,19 @@ struct BuildLine {
 
 /// Answers the path of the archive, so the client can show it.
 ///
-/// `None` means "put `r-dump.dat` next to the executable": the client says so
-/// instead of failing to boot for no reason.
+/// `None` means the archive has not been built yet.
 #[tauri::command]
-fn dump_file() -> Option<String> {
-    Some(dump_path()?.to_string_lossy().into_owned())
+fn dump_file(app: AppHandle) -> Option<String> {
+    Some(dump_path(&app)?.to_string_lossy().into_owned())
+}
+
+/// Answers the folder the archive is read from, whether it exists or not.
+///
+/// The "Game data not found" panel shows it so the player knows where to put
+/// `r-dump.dat` (or where the build will write it).
+#[tauri::command]
+fn dump_directory(app: AppHandle) -> Result<String, String> {
+    Ok(dump_dir(&app)?.to_string_lossy().into_owned())
 }
 
 /// Reads the archive.
@@ -77,8 +102,11 @@ fn dump_file() -> Option<String> {
 /// The read happens on the blocking pool: reading hundreds of megabytes on the
 /// main thread freezes the window until the file is in memory.
 #[tauri::command]
-async fn read_dump() -> Result<tauri::ipc::Response, String> {
-    let path = dump_path().ok_or_else(|| format!("{DUMP_FILE} was not found next to the game."))?;
+async fn read_dump(app: AppHandle) -> Result<tauri::ipc::Response, String> {
+    let path = dump_path(&app).ok_or_else(|| match dump_dir(&app) {
+        Ok(folder) => format!("{DUMP_FILE} was not found in {}.", folder.display()),
+        Err(_) => format!("{DUMP_FILE} was not found."),
+    })?;
 
     let bytes = tauri::async_runtime::spawn_blocking(move || {
         std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))
@@ -101,6 +129,128 @@ async fn build_dump(app: AppHandle, game: String) -> Result<(), String> {
         .map_err(|error| error.to_string())?
 }
 
+/// Name of the Node.js executable on this platform.
+#[cfg(target_os = "windows")]
+const NODE_BINARY: &str = "node.exe";
+
+/// Name of the Node.js executable on this platform.
+#[cfg(not(target_os = "windows"))]
+const NODE_BINARY: &str = "node";
+
+/// Finds a file in `PATH`, the way the shell would.
+fn find_in_path(name: &str) -> Option<PathBuf> {
+    let paths = std::env::var_os("PATH")?;
+
+    std::env::split_paths(&paths)
+        .map(|folder| folder.join(name))
+        .find(|candidate| candidate.is_file())
+}
+
+/// Asks the login shell where `node` is.
+///
+/// A window opened from the desktop does not load the shell profile, so a
+/// version manager (`nvm`, `fnm`, `volta`, ...) that only edited `PATH` in
+/// `~/.bashrc` or `~/.zshrc` is invisible to it.
+#[cfg(not(target_os = "windows"))]
+fn find_node_in_shell() -> Option<PathBuf> {
+    let shell = std::env::var_os("SHELL").unwrap_or_else(|| "/bin/sh".into());
+
+    // `-l` loads the profile and `-i` loads the rc file (`nvm` and friends
+    // usually live in one of the two), so try both.
+    for flag in ["-lc", "-ic"] {
+        let Ok(output) = Command::new(&shell)
+            .args([flag, "command -v node"])
+            .output()
+        else {
+            continue;
+        };
+
+        if !output.status.success() {
+            continue;
+        }
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        if let Some(path) = stdout
+            .lines()
+            .rev()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .map(PathBuf::from)
+            .find(|path| path.is_file())
+        {
+            return Some(path);
+        }
+    }
+
+    None
+}
+
+/// Looks for `node` in the folders version managers install it into.
+fn find_node_in_common_locations() -> Option<PathBuf> {
+    let mut candidates = Vec::new();
+
+    if let Some(home) = std::env::var_os("HOME") {
+        let home = PathBuf::from(home);
+
+        // nvm keeps every version in its own folder; pick the newest one.
+        let nvm = home.join(".nvm/versions/node");
+        if let Ok(entries) = std::fs::read_dir(&nvm) {
+            let mut versions: Vec<PathBuf> = entries
+                .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+                .collect();
+            versions.sort();
+            versions.reverse();
+
+            for version in versions {
+                candidates.push(version.join("bin/node"));
+            }
+        }
+
+        candidates.push(home.join(".volta/bin/node"));
+        candidates.push(home.join(".local/share/fnm/aliases/default/bin/node"));
+        candidates.push(home.join(".asdf/shims/node"));
+        candidates.push(home.join(".local/bin/node"));
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(program_files) = std::env::var_os("ProgramFiles") {
+            candidates.push(PathBuf::from(program_files).join("nodejs/node.exe"));
+        }
+        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+            candidates.push(PathBuf::from(local).join("Programs/nodejs/node.exe"));
+        }
+    }
+
+    candidates.push(PathBuf::from("/usr/local/bin/node"));
+    candidates.push(PathBuf::from("/usr/bin/node"));
+
+    candidates.into_iter().find(|path| path.is_file())
+}
+
+/// Resolves the Node.js executable used to run the builder.
+fn find_node() -> Option<PathBuf> {
+    for key in ["CAROM_NODE", "NODE"] {
+        if let Some(value) = std::env::var_os(key) {
+            let candidate = PathBuf::from(value);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+
+    if let Some(path) = find_in_path(NODE_BINARY) {
+        return Some(path);
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    if let Some(path) = find_node_in_shell() {
+        return Some(path);
+    }
+
+    find_node_in_common_locations()
+}
+
 /// Runs the builder and waits for it.
 ///
 /// @param app Window to stream the output to.
@@ -111,18 +261,37 @@ fn run_build(app: &AppHandle, game: &Path) -> Result<(), String> {
         "This copy of the client has no builder. Run `npm run build -- --game <folder>` and put the archive next to the game.".to_string()
     })?;
 
-    let mut child = Command::new("node")
+    if !game.is_dir() {
+        return Err(format!(
+            "The game folder does not exist or is not a directory: {}",
+            game.display()
+        ));
+    }
+
+    let node = find_node().ok_or_else(|| {
+        "Node.js was not found. Install Node.js or set CAROM_NODE to the node executable."
+            .to_string()
+    })?;
+
+    let folder = dump_dir(app)?;
+    std::fs::create_dir_all(&folder).map_err(|error| format!("{}: {error}", folder.display()))?;
+
+    let archive = folder.join(DUMP_FILE);
+
+    let mut child = Command::new(&node)
         .current_dir(&root)
         .arg("src/builders/index.js")
         .arg("--game")
         .arg(game)
+        .arg("--zip")
+        .arg(&archive)
         .arg("--mode")
         .arg("production")
         .arg("--no-color")
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|error| format!("node: {error}"))?;
+        .map_err(|error| format!("{}: {error}", node.display()))?;
 
     // The two streams are read at the same time on purpose: a builder that
     // fills the pipe of one while we read the other would deadlock.
@@ -177,7 +346,10 @@ pub fn run() {
         // `User-Agent` back (and, unlike `fetch`, is not subject to CORS).
         .plugin(tauri_plugin_http::init())
         .invoke_handler(tauri::generate_handler![
-            build_dump, dump_file, read_dump
+            build_dump,
+            dump_directory,
+            dump_file,
+            read_dump
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
