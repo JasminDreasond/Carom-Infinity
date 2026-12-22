@@ -9,6 +9,7 @@
  * @module web/main
  */
 
+import { invoke } from '@tauri-apps/api/core';
 import TinyToastNotify from 'tiny-essentials/libs/html/notification/TinyToastNotify.js';
 
 import 'tiny-essentials/css/TinyNotify.min.css';
@@ -21,6 +22,7 @@ import { promptForDump } from '#web/ui/dump-prompt.js';
 import { installErrorScreen } from '#web/ui/error-screen.js';
 import { applyCursors } from '#web/utils/cursors.js';
 import { forgetDump, locateDump } from '#web/utils/dump.js';
+import { isTauri } from '#web/utils/environment.js';
 import { openGame } from '#web/utils/game.js';
 
 // Before anything else: from here on, a failure the client cannot recover from
@@ -78,7 +80,13 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
 
   // The archive is the game: without it there is nothing to open, so the
   // shell asks for it before anything else and only once.
-  const path = (await locateDump()) ?? (await promptForDump());
+  const located = await locateDump();
+
+  // Nothing to open yet: the prompt is the first thing the player has to
+  // see, so show the window before waiting for an answer.
+  if (located === undefined) notifyReady();
+
+  const path = located ?? (await promptForDump());
   const game = await openGame(path).catch(async (error: unknown) => {
     // An archive the client cannot open is not the game, and keeping it would
     // fail the same way on every boot: the panel asks for another one.
@@ -98,6 +106,24 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
   notify.show(`Ready — ${width}x${height}.`);
 }
 
-boot(canvas).catch((error: unknown) => {
-  fail(error, 'The game could not be loaded');
-});
+/**
+ * Tells the desktop window it can show itself.
+ *
+ * The window starts hidden (`visible: false` in `tauri.conf.json`) so the
+ * player never sees a frozen frame while `boot` runs `locateDump` and
+ * `openGame`.
+ */
+function notifyReady(): void {
+  if (!isTauri()) return;
+
+  void invoke('app_ready').catch(() => {
+    // Showing the window is the last step of the boot; a failure here has
+    // nothing left to show and must not replace the game with an error screen.
+  });
+}
+
+boot(canvas)
+  .catch((error: unknown) => {
+    fail(error, 'The game could not be loaded');
+  })
+  .finally(notifyReady);

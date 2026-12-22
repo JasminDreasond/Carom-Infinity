@@ -7,6 +7,7 @@
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -332,6 +333,31 @@ fn stream<R: Read>(source: R, app: &AppHandle, error: bool) {
     }
 }
 
+/// Whether the main window has already been shown.
+static WINDOW_SHOWN: AtomicBool = AtomicBool::new(false);
+
+/// Shows the main window and gives it focus, once.
+fn show_main_window(window: &tauri::WebviewWindow) {
+    if WINDOW_SHOWN.swap(true, Ordering::SeqCst) {
+        return;
+    }
+
+    let _ = window.show();
+    let _ = window.set_focus();
+}
+
+/// Shows the main window once the client finished loading the game.
+///
+/// The window starts hidden (`visible: false` in `tauri.conf.json`) so the
+/// player never sees a frozen frame while `boot` runs `locateDump` and
+/// `openGame`.
+#[tauri::command]
+fn app_ready(app: AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        show_main_window(&window);
+    }
+}
+
 /// Runs the application.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -345,20 +371,8 @@ pub fn run() {
         // so `src/builders/catalog/transport.browser.js` gets its
         // `User-Agent` back (and, unlike `fetch`, is not subject to CORS).
         .plugin(tauri_plugin_http::init())
-        // The window starts hidden (`visible: false` in `tauri.conf.json`) so
-        // the player never sees a blank frame while the webview loads the
-        // root document. Show it as soon as the page finishes loading.
-        .on_page_load(|webview, payload| {
-            if !matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
-                return;
-            }
-
-            if let Some(window) = webview.app_handle().get_webview_window(webview.label()) {
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
-        })
         .invoke_handler(tauri::generate_handler![
+            app_ready,
             build_dump,
             dump_directory,
             dump_file,
