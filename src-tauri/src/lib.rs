@@ -81,18 +81,31 @@ struct BuildLine {
 /// Answers the path of the archive, so the client can show it.
 ///
 /// `None` means the archive has not been built yet.
+///
+/// Resolving the path touches the file system, so it runs on the blocking pool
+/// instead of stalling the window while the answer is on its way.
 #[tauri::command]
-fn dump_file(app: AppHandle) -> Option<String> {
-    Some(dump_path(&app)?.to_string_lossy().into_owned())
+async fn dump_file(app: AppHandle) -> Option<String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        Some(dump_path(&app)?.to_string_lossy().into_owned())
+    })
+    .await
+    .ok()
+    .flatten()
 }
 
 /// Answers the folder the archive is read from, whether it exists or not.
 ///
 /// The "Game data not found" panel shows it so the player knows where to put
 /// `r-dump.dat` (or where the build will write it).
+///
+/// Resolving the folder can touch the file system, so it runs on the blocking
+/// pool instead of stalling the window while the answer is on its way.
 #[tauri::command]
-fn dump_directory(app: AppHandle) -> Result<String, String> {
-    Ok(dump_dir(&app)?.to_string_lossy().into_owned())
+async fn dump_directory(app: AppHandle) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || Ok(dump_dir(&app)?.to_string_lossy().into_owned()))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 /// Reads the archive.
@@ -104,12 +117,12 @@ fn dump_directory(app: AppHandle) -> Result<String, String> {
 /// main thread freezes the window until the file is in memory.
 #[tauri::command]
 async fn read_dump(app: AppHandle) -> Result<tauri::ipc::Response, String> {
-    let path = dump_path(&app).ok_or_else(|| match dump_dir(&app) {
-        Ok(folder) => format!("{DUMP_FILE} was not found in {}.", folder.display()),
-        Err(_) => format!("{DUMP_FILE} was not found."),
-    })?;
-
     let bytes = tauri::async_runtime::spawn_blocking(move || {
+        let path = dump_path(&app).ok_or_else(|| match dump_dir(&app) {
+            Ok(folder) => format!("{DUMP_FILE} was not found in {}.", folder.display()),
+            Err(_) => format!("{DUMP_FILE} was not found."),
+        })?;
+
         std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))
     })
     .await

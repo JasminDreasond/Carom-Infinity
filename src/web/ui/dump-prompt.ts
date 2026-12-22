@@ -68,6 +68,19 @@ const BROWSER_PANEL = `
  * @returns The path to open the game with.
  */
 export async function promptForDump(): Promise<string> {
+  // Show the window before building the panel: on WebKitGTK an open modal
+  // dialog on a still-hidden window freezes the window until the first IPC
+  // round-trip finishes.
+  await notifyReady();
+  await new Promise<void>((resolve) => {
+    const fallback = window.setTimeout(resolve, 50);
+
+    window.requestAnimationFrame(() => {
+      window.clearTimeout(fallback);
+      resolve();
+    });
+  });
+
   const dialog = document.createElement('dialog');
 
   dialog.className = 'dump';
@@ -76,21 +89,26 @@ export async function promptForDump(): Promise<string> {
   document.body.append(dialog);
   dialog.showModal();
 
-  // A window with no game in it is a failure, and it sounds like one.
-  void playError();
-
   // Only the desktop window can read a folder, and only the desktop window
   // has a builder to run.
+  let ready: Promise<void> = Promise.resolve();
+
   if (isTauri()) {
     mountBuildPanel(dialog, () => {
       dialog.querySelector<HTMLButtonElement>('[data-retry]')?.click();
     });
 
-    void showDumpDirectory(dialog);
+    ready = showDumpDirectory(dialog);
   }
 
+  // A window with no game in it is a failure, and it sounds like one. Wait for
+  // the panel to show its directory and paint it before starting the audio
+  // backend, which can be slow (or hang) while it probes the devices.
+  void ready.finally(() => {
+    window.requestAnimationFrame(() => void playError());
+  });
+
   try {
-    notifyReady();
     return isTauri() ? await askOnDesktop(dialog) : await askInBrowser(dialog);
   } finally {
     dialog.close();

@@ -47,10 +47,10 @@ export function isTestEnvironment(): boolean {
  * player never sees a frozen frame while `boot` runs `locateDump` and
  * `openGame`.
  */
-export function notifyReady(): void {
+export async function notifyReady(): Promise<void> {
   if (!isTauri()) return;
 
-  void invoke('app_ready').catch(() => {
+  await invoke('app_ready').catch(() => {
     // Showing the window is the last step of the boot; a failure here has
     // nothing left to show and must not replace the game with an error screen.
   });
