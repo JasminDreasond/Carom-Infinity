@@ -44,7 +44,7 @@ src/web/
   input/shortcuts.ts      F11 and F12.
   test/test-api.ts        `window.carom`, the hooks a test drives.
   favicon*.png, icon-*.png, favicon.ico, apple-touch-icon.png
-                          Rendered from `vector/logo.png` by `npm run icons`.
+                          Rendered from `images/logo.png` by `npm run icons`.
 ```
 
 ## What belongs here

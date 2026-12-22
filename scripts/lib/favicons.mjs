@@ -2,7 +2,7 @@
  * The favicon set the website ships.
  *
  * One list, two readers: [`scripts/icons.mjs`](../icons.mjs) renders every entry
- * from `vector/logo.png`, and [`scripts/manifest.mjs`](../manifest.mjs) turns the
+ * from `images/logo.png`, and [`scripts/manifest.mjs`](../manifest.mjs) turns the
  * same entries into the `icons` array of the web app manifest. A size is added
  * (or removed) here and nowhere else.
  *

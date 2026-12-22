@@ -9,13 +9,22 @@ The artwork Carom Infinity is shipped with.
 
 ## What is here
 
-| File               | What it is                                                                   |
-| :----------------- | :--------------------------------------------------------------------------- |
-| `logo.png`         | The master raster, 1200 × 1200, transparent. Every icon is rendered from it. |
-| `logo.vectorcraft` | The editable source, in the `.vectorcraft` format.                           |
+| File               | What it is                                         |
+| :----------------- | :------------------------------------------------- |
+| `logo.vectorcraft` | The editable source, in the `.vectorcraft` format. |
 
-`logo.png` is the only file the build reads. Everything else in the repository
-is derived from it and can be regenerated at any time:
+The master raster is **not** in this folder: it is always saved as
+[`images/logo.png`](../images/logo.png), 1200 × 1200, transparent. Every icon
+is rendered from it.
+
+## What is in `images/`
+
+| File       | What it is                                                                   |
+| :--------- | ---------------------------------------------------------------------------- |
+| `logo.png` | The master raster, 1200 × 1200, transparent. Every icon is rendered from it. |
+
+`images/logo.png` is the only file the build reads. Everything else in the
+repository is derived from it and can be regenerated at any time:
 
 ```sh
 npm run icons
@@ -24,8 +33,8 @@ npm run icons
 ## Where it ends up
 
 The command above fans the master out to the two places that need a raster
-icon. Both are **generated, never committed** — `vector/` is the only copy of
-the artwork in the repository, and `.gitignore` enforces it.
+icon. Both are **generated, never committed** — `images/logo.png` is the only
+copy of the raster artwork in the repository, and `.gitignore` enforces it.
 
 ### The desktop bundle — `src-tauri/icons/`
 
@@ -59,13 +68,16 @@ application is called.
 You need [VectorCraft](https://getartcraft.com/) to touch
 `logo.vectorcraft`.
 
-1. Replace [`logo.png`](logo.png) (keep it square and transparent).
+1. Replace [`images/logo.png`](../images/logo.png) (keep it square and
+   transparent). The raster must always be saved in `images/`, never next to
+   `logo.vectorcraft`.
 2. Run `npm run icons`.
-3. Commit **only** `vector/`.
+3. Commit **only** `vector/` and `images/logo.png`.
 
-Nothing below `vector/` is tracked: every icon is a build artefact, and
-`.gitignore` keeps it that way. `npm run dev` and `npm run build:vite` run the
-generator for you when the output is missing, so a fresh clone just works.
+Nothing below `src-tauri/icons/` or the generated favicons in `src/web/` is
+tracked: every icon is a build artefact, and `.gitignore` keeps it that way.
+`npm run dev` and `npm run build:vite` run the generator for you when the
+output is missing, so a fresh clone just works.
 
 ### If the PNG export comes out wrong
 
@@ -75,7 +87,7 @@ the way to PNG. When that happens, export a **PDF 1.7** first and let
 with Poppler (`poppler-utils` on Debian and friends, `poppler` on Homebrew):
 
 ```sh
-pdftocairo -png -transp -r 300 logo.pdf logo.png
+pdftocairo -png -transp -r 300 logo.pdf images/logo.png
 ```
 
 - `-transp` keeps the background transparent. Without it you get a white square

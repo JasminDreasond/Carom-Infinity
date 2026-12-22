@@ -35,8 +35,8 @@ temp/
 hashes.json
 hashes.scc.json
 
-# Generated icons. `vector/` is the source of truth: `npm run icons` renders
-# every file below from `vector/logo.png`, so only the source is committed.
+# Generated icons. `images/logo.png` is the source of truth: `npm run icons`
+# renders every file below from it, so only the source is committed.
 src-tauri/icons/
 src/web/favicon.ico
 src/web/favicon-*.png

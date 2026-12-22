@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="vector/logo.png" alt="" width="150" height="150" />
+<img src="images/logo.png" alt="" width="150" height="150" />
 
 # Carom Infinity
 

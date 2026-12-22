@@ -2,7 +2,7 @@
 /**
  * Renders every icon the project ships from a single source image.
  *
- * The source of truth is [`vector/logo.png`](../vector/README.md); this command
+ * The source of truth is [`images/logo.png`](../images/logo.png); this command
  * fans it out to the two places that need a raster icon:
  *
  * - **`src-tauri/icons/`** — the desktop bundle. Every name Tauri's
@@ -32,7 +32,7 @@ import { FAVICON_ICO, FAVICON_ICO_SIZES, FAVICONS } from './lib/favicons.mjs';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 /** Where the source artwork lives. */
-const DEFAULT_SOURCE = join(ROOT, 'vector', 'logo.png');
+const DEFAULT_SOURCE = join(ROOT, 'images', 'logo.png');
 
 /** Where the desktop bundle reads its icons from (`tauri.conf.json#bundle.icon`). */
 const TAURI_DIR = join(ROOT, 'src-tauri', 'icons');
@@ -95,12 +95,12 @@ const ICNS_TYPES = [
 const USAGE = `Usage: npm run icons -- [options]
 
 Options:
-  -s, --source <path>  Source image (default: vector/logo.png).
+  -s, --source <path>  Source image (default: images/logo.png).
   --if-missing         Do nothing when every icon is already there.
   -h, --help           Show this message.
 
 Rewrites src-tauri/icons/ and the favicons in src/web/ from the source image.
-The output is not committed: vector/logo.png is the only copy that is.`;
+The output is not committed: images/logo.png is the only copy that is.`;
 
 /**
  * @param {string[]} argv
