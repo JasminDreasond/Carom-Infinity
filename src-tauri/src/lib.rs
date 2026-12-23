@@ -371,9 +371,72 @@ fn app_ready(app: AppHandle) {
     }
 }
 
+/// Keeps GStreamer from rescanning every plugin on each AppImage launch.
+///
+/// The AppImage is mounted at a random `/tmp/.mount_*` directory every time,
+/// so the plugin paths stored in the GStreamer registry never match and the
+/// webview rescans all ~260 plugins on its UI thread the first time it plays a
+/// sound, freezing the window for several seconds. Pointing GStreamer at a
+/// stable symlink and registry file makes the cache survive between runs.
+#[cfg(target_os = "linux")]
+fn stabilize_gstreamer_registry() {
+    use std::os::unix::fs::symlink;
+
+    if std::env::var_os("APPIMAGE").is_none() {
+        return;
+    }
+
+    let Ok(executable) = std::env::current_exe() else {
+        return;
+    };
+
+    let Some(root) = executable
+        .parent()
+        .and_then(Path::parent)
+        .and_then(Path::parent)
+    else {
+        return;
+    };
+
+    let plugins = root.join("usr/lib/gstreamer-1.0");
+    if !plugins.is_dir() {
+        return;
+    }
+
+    let cache = std::env::var_os("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".cache")))
+        .unwrap_or_else(std::env::temp_dir)
+        .join("carom-infinity");
+
+    if std::fs::create_dir_all(&cache).is_err() {
+        return;
+    }
+
+    let stable = cache.join("gstreamer-1.0");
+    let _ = std::fs::remove_file(&stable);
+
+    if symlink(&plugins, &stable).is_err() {
+        return;
+    }
+
+    let registry = cache.join("gstreamer-registry.bin");
+
+    // SAFETY: called at the very start of `run`, before any thread is spawned.
+    unsafe {
+        std::env::set_var("GST_REGISTRY", &registry);
+        std::env::set_var("GST_REGISTRY_1_0", &registry);
+        std::env::set_var("GST_PLUGIN_SYSTEM_PATH_1_0", &stable);
+        std::env::set_var("GST_PLUGIN_PATH_1_0", &stable);
+    }
+}
+
 /// Runs the application.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    stabilize_gstreamer_registry();
+
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         // The folder picker of the "build the game" panel: a webview cannot
