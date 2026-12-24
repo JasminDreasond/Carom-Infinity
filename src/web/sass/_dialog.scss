@@ -90,7 +90,7 @@
   background-color: transparent;
   color: $foreground;
   font: inherit;
-  cursor: var(--cursor-pointer), pointer;
+  cursor: var(--cursor-mouse-cursor), default;
 
   &:hover {
     background-color: $accent;
@@ -217,7 +217,7 @@
   background-color: transparent;
   color: $foreground;
   font: inherit;
-  cursor: var(--cursor-pointer), pointer;
+  cursor: var(--cursor-mouse-cursor), default;
 
   &:hover {
     background-color: rgba($danger, 0.2);

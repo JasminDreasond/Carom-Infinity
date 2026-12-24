@@ -53,13 +53,15 @@ body.cursor-hidden * {
 
 // -- Defaults by element ----------------------------------------------------
 
-a,
+a {
+  cursor: var(--cursor-pointer), pointer;
+}
+
 button,
-label,
 select,
 summary,
 [role='button'] {
-  cursor: var(--cursor-pointer), pointer;
+  cursor: var(--cursor-mouse-cursor), default;
 }
 
 input:not([type='checkbox']):not([type='radio']),

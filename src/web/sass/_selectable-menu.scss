@@ -66,7 +66,7 @@
   border-radius: 0.5rem;
   background: linear-gradient(180deg, rgba(8, 32, 46, 0.85), rgba(2, 10, 16, 0.92));
   color: inherit;
-  cursor: var(--cursor-pointer), pointer;
+  cursor: var(--cursor-mouse-cursor), default;
   font: inherit;
   transition:
     border-color 120ms ease,
@@ -154,7 +154,7 @@
   border-radius: 0.4rem;
   background: linear-gradient(180deg, rgba(8, 52, 72, 0.95), rgba(2, 16, 26, 0.95));
   color: #ffffff;
-  cursor: var(--cursor-pointer), pointer;
+  cursor: var(--cursor-mouse-cursor), default;
   font: inherit;
   font-size: 0.85rem;
   font-weight: 700;
