@@ -39,7 +39,9 @@
 //   --cursor-delete                  crossed out
 //   --cursor-tailgunner-cursor       animated
 
-html {
+html,
+body,
+canvas {
   cursor: var(--cursor-mouse-cursor), auto;
 }
 

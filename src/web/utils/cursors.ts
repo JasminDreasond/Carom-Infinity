@@ -84,30 +84,87 @@ export function cursorValue(cursor: Cursor, root: string): string {
 /**
  * Publishes every cursor of the game as a custom property.
  *
- * The properties land on the document element by default, which is where
- * `:root` reads them from, and are inherited from there: a caller that passes
- * its own `target` gets the same set on that subtree instead.
+ * The properties land in a `<style id="carom-cursors">` in the document head,
+ * under `:root`, so the element itself is never touched.
  *
  * @param {CursorCatalogue} cursors The catalogue, from `Game#cursors()`.
  * @param {object} options Where the images are.
  * @param {string} options.root Root of the dump, from `Game#root`.
- * @param {HTMLElement} [options.target] Element to write the properties on.
  * @returns {Map<string, string>} The properties written, keyed by name.
  */
 export function applyCursors(
   cursors: CursorCatalogue,
-  { root, target }: { root: string; target?: HTMLElement },
+  { root }: { root: string },
 ): Map<string, string> {
-  const style = (target ?? document.documentElement).style;
   const applied = new Map<string, string>();
 
   for (const cursor of cursors.all) {
     const property = cursorProperty(cursor.name);
     const value = cursorValue(cursor, root);
 
-    style.setProperty(property, value);
     applied.set(property, value);
   }
+
+  publishCursorStyle(applied);
+
+  return applied;
+}
+
+/** Id of the `<style>` that carries the cursor custom properties. */
+const CURSOR_STYLE = 'carom-cursors';
+
+/**
+ * Writes the cursor custom properties into a stylesheet in the document head.
+ *
+ * @param properties Properties to publish, keyed by custom property name.
+ * @returns Nothing.
+ */
+function publishCursorStyle(properties: Map<string, string>): void {
+  let style = document.querySelector<HTMLStyleElement>(`#${CURSOR_STYLE}`);
+
+  if (style === null) {
+    style = document.createElement('style');
+    style.id = CURSOR_STYLE;
+    document.head.append(style);
+  }
+
+  const rules = [...properties].map(([property, value]) => `  ${property}: ${value};`).join('\n');
+
+  style.textContent = `:root {\n${rules}\n}\n`;
+}
+
+/**
+ * Publishes the game's cursors using the sprite bytes of the dump.
+ *
+ * Unlike {@link applyCursors}, this works for an archive too: each PNG is read
+ * through `Game#sprite()` and handed to the stylesheet as a `blob:` URL, so
+ * the browser never needs a URL that points at the disk.
+ *
+ * @param game Game whose cursor sprites are published.
+ * @returns {Promise<Map<string, string>>} The properties written, keyed by name.
+ */
+export async function loadCursors(game: {
+  cursors(): Promise<CursorCatalogue>;
+  sprite(key: string): Promise<Uint8Array>;
+}): Promise<Map<string, string>> {
+  const applied = new Map<string, string>();
+  const catalogue = await game.cursors();
+
+  for (const cursor of catalogue.all) {
+    try {
+      const bytes = await game.sprite(cursor.sprite);
+      const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'image/png' }));
+      const { x, y } = cursor.hotspot;
+      const property = cursorProperty(cursor.name);
+      const value = `url("${url}") ${x} ${y}`;
+
+      applied.set(property, value);
+    } catch {
+      // A cursor the dump cannot decode must not take the whole theme down.
+    }
+  }
+
+  publishCursorStyle(applied);
 
   return applied;
 }

@@ -133,21 +133,26 @@ export async function loadFonts(game: Game): Promise<GameFont[]> {
     }),
   );
 
-  const root = document.documentElement;
-
-  for (const { family } of fonts) {
+  const variables = fonts.map(({ family }) => {
     const slug =
       family
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '') || 'font';
 
-    root.style.setProperty(`--font-${slug}`, `"${family}", sans-serif`);
-  }
+    return `  --font-${slug}: ${JSON.stringify(family)}, sans-serif;`;
+  });
 
   if (fonts[0] !== undefined) {
-    root.style.setProperty('--font-game', `"${fonts[0].family}", sans-serif`);
+    variables.push(`  --font-game: ${JSON.stringify(fonts[0].family)}, sans-serif;`);
   }
+
+  document.querySelector('#carom-font-variables')?.remove();
+
+  const variablesStyle = document.createElement('style');
+  variablesStyle.id = 'carom-font-variables';
+  variablesStyle.textContent = `:root {\n${variables.join('\n')}\n}\n`;
+  document.head.append(variablesStyle);
 
   return fonts;
 }

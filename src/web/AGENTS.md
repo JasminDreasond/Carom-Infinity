@@ -22,6 +22,44 @@ requestAnimationFrame(function frame() {
 The same file runs in a tab (`npm run dev`) and inside the desktop window
 (`npm run tauri -- dev`); the only difference is who serves the page.
 
+## Boot and file loading order
+
+This is the contract of the client: the order below is the order the player
+sees, and every step reads the dump through `#api/`, never from disk. Keep this
+list and `main.ts` in sync.
+
+1. **Open the dump** — `locateDump()` / `promptForDump()` and `openGame()`
+   resolve the archive or folder into a `Game`.
+2. **Opening movie** — `ui/intro-movie.ts` plays `Movies/*.mp4` before anything
+   else is decoded. Any key or click skips it.
+3. **Cursors** — `utils/cursors.ts` (`loadCursors()`) publishes the game's
+   cursors as `--cursor-*` in a `<style id="carom-cursors">` in the head. This
+   happens immediately after the movie, before any screen is shown.
+4. **Fonts** — `utils/fonts.ts` loads every official family from the dump into
+   `@font-face` rules (`<style id="carom-fonts">`) and exposes them as
+   `--font-*` / `--font-game` (`<style id="carom-font-variables">`).
+5. **Splash** — `ui/splash-screen.ts` fades in the Reflexive logo, starts
+   `Music/Theme` through `audio/music.ts` and fades the logo out.
+6. **Loading screen** — `ui/loading-screen.ts` shows `Splash Screens/Splash`
+   with `Ball/Selectable Player Balls/Ball` animated over the board, the text
+   `Loading...` and the current status underneath.
+7. **Preload** — `utils/preload.ts` decodes every cursor and menu sprite into
+   memory, reporting progress to the loading screen.
+8. **Ready** — the loading screen fades out, the live `Game` is published to
+   `window.carom.game` in development, and the shell reports ready.
+
+Rules that keep this predictable:
+
+- **One module per concern.** Movie, cursors, fonts, splash, loading screen,
+  music and preload each own their own DOM, `<style>` and cleanup; `main.ts`
+  only sequences them.
+- **No inline style on `<html>`.** Cursor variables, `@font-face` and font
+  variables each live in their own `<style>` in the document head.
+- **Everything comes from the dump.** Sprites, audio, movies and fonts are read
+  through `Game`/`Dump` (bytes or blob URLs) so folder and `r-dump.dat` behave
+  the same.
+- **Every load step is logged** through `utils/log.ts`.
+
 ## Layout
 
 ```text
@@ -57,6 +95,34 @@ src/web/
   favicon*.png, icon-*.png, favicon.ico, apple-touch-icon.png
                           Rendered from `images/logo.png` by `npm run icons`.
 ```
+
+## UI patterns
+
+- **Loading screens always go through [`ui/loading-screen.ts`](ui/loading-screen.ts).**
+  When the game needs to wait for something (boot, a level, a transition,
+  a rebuild), call `createLoadingScreen(game)`, drive it with `update(label,
+loaded, total)` and finish with `await done()`. Never build a second loading
+  overlay in a feature: extend the shared screen instead so the splash art,
+  the animated ball, the fonts and the fade out stay identical everywhere.
+- **Screens are modules under `ui/`.** Each one owns its DOM, its stylesheet
+  partial (`sass/_<name>.scss`, imported from `main.scss`) and its cleanup.
+  A screen never reaches into another screen's elements.
+- **One concern per utility.** Dump lookups and decoding belong in `utils/`:
+  `sprites.ts` for images, `fonts.ts` for `@font-face`, `cursors.ts` for the
+  pointer, `music.ts` (under `audio/`) for music, `preload.ts` for the boot
+  assets. Do not duplicate a lookup that already exists there.
+- **No inline style on `<html>`.** Dynamic CSS variables live in their own
+  `<style>` in the document head, named after the concern
+  (`carom-cursors`, `carom-fonts`, `carom-font-variables`).
+- **Every load step is logged** through `utils/log.ts` (`logLoad()`).
+
+## Keeping this guide in sync
+
+When you add, rename or change a standard feature in this folder — a boot
+step, a screen, a utility, a style partial, an asset loading rule or a new
+convention — update this `AGENTS.md` in the same change. If the change makes
+an instruction here stale, fixing the code is not finished until this file
+matches it.
 
 ## What belongs here
 
@@ -111,7 +177,7 @@ property per cursor, and [`utils/cursors.ts`](utils/cursors.ts) fills them in
 from the model, once `Game#cursors()` has read the dump.
 
 ```ts
-applyCursors(await game.cursors(), { root: game.root });
+await loadCursors(game);
 ```
 
 The property of a cursor is its name, kebab-cased and prefixed with
@@ -126,14 +192,15 @@ stores, so a rule never repeats a coordinate:
 
 A build without a dump sets no property at all, every rule is invalid and the
 browser keeps the system cursor — which is why the whole theme is one
-`applyCursors()` call in `main.ts` and not a required step.
+`loadCursors()` call in `main.ts`, right after the opening movie.
 
 ## SASS
 
 `index.html` links one file, `sass/main.scss`, and the partials under it are an
 implementation detail: `_variables` holds what the others are allowed to name (a
-colour, a font, the size of the board), and `_base` and `_cursors` are the
-rules. A partial starts with an underscore and is never linked.
+colour, a font, the size of the board), and `_base`, `_cursors`, `_loading`,
+`_movie`, `_splash` and `_dialog` are the rules. A partial starts with an
+underscore and is never linked.
 
 ## Where the game comes from
 

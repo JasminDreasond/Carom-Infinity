@@ -149,6 +149,11 @@ table; the short version:
   `EXPECTED_TYPES`.
 - **Match the surrounding style**: 2 spaces, single quotes, trailing commas,
   100-col lines (see `.prettierrc.json`). Run `npm run prettier` before committing.
+- **Keep every `AGENTS.md` in sync.** A change to a standard feature, pattern,
+  UI or file-loading rule in a folder must update that folder's `AGENTS.md` in
+  the same change. In particular, every loading screen must reuse
+  `src/web/ui/loading-screen.ts` — see [`src/web/AGENTS.md`](src/web/AGENTS.md)
+  for the UI and loading conventions.
 
 ## Conventions
 

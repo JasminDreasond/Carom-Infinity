@@ -23,7 +23,7 @@ import { installErrorScreen } from '#web/ui/error-screen.js';
 import { playIntroMovie } from '#web/ui/intro-movie.js';
 import { createLoadingScreen } from '#web/ui/loading-screen.js';
 import { playSplashScreen } from '#web/ui/splash-screen.js';
-import { applyCursors } from '#web/utils/cursors.js';
+import { loadCursors } from '#web/utils/cursors.js';
 import { forgetDump, locateDump } from '#web/utils/dump.js';
 import { notifyReady } from '#web/utils/environment.js';
 import { loadFonts } from '#web/utils/fonts.js';
@@ -118,6 +118,11 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
   // the next thing the player sees, not the first.
   await playIntroMovie(game);
 
+  // The game's cursors come immediately after the movie, so even the splash
+  // and the loading screen already wear the game's pointer.
+  logLoad('boot: applying cursors');
+  await loadCursors(game);
+
   // Fonts come before the splash and the loading screen so both already draw
   // with the game's own typefaces and CSS can use them through `--font-*`.
   const fonts = await loadFonts(game);
@@ -136,18 +141,6 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
     });
   } finally {
     await loading.done();
-  }
-
-  // The stylesheet cannot find the images on its own: they are in the dump,
-  // which is not part of the repository. Handing them over is the whole
-  // contract between the game and `sass/_cursors.scss`.
-  //
-  // A cursor is a URL, and an archive has none: until the sprites are served
-  // as blobs, the theme is only for a dump that is a folder.
-  if (!game.dump.isArchive) {
-    logLoad('boot: applying cursors');
-
-    applyCursors(await game.cursors(), { root: game.root });
   }
 
   if (testApi !== undefined) {
