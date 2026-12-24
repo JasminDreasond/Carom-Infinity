@@ -644,7 +644,7 @@ export class Game {
       ranks,
       { ship: profile.ship || DEFAULT_SHIP, ball: profile.ball || DEFAULT_BALL },
       {
-        ships: [...ships.keys()].map((name) => `Player Ship/Selectable Player Ships/${name}`),
+        ships: [...ships.values()].map((ship) => ship.sequence).filter((path) => path.length > 0),
         balls: balls.all.map((ball) => ball.path),
         sheets: ships,
       },
