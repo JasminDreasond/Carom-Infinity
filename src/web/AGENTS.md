@@ -180,7 +180,8 @@ Two rules keep it from becoming a public API by accident:
   constant, so the dynamic `import()` is dropped when it is off), which is why
   the check is not hidden behind a helper.
 - **It only exposes what already exists.** A namespace per area
-  (`carom.catalog` today) that re-exports `src/api/` — never a second
+  (`carom.catalog` today, plus `carom.game` with the live `Game` instance the
+  client booted with) that re-exports `src/api/` — never a second
   implementation, and never anything the game itself cannot do.
 
 ## What does not

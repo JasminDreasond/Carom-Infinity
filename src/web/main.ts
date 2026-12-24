@@ -67,6 +67,14 @@ if (__TEST_API__) {
 }
 
 /**
+ * The test hooks, loaded once when this is a development build.
+ *
+ * `boot()` publishes the live game through them, so `carom.game` is the same
+ * instance the renderer uses.
+ */
+const testApi = __TEST_API__ ? import('#web/test/test-api.js') : undefined;
+
+/**
  * Boots the client.
  *
  * The game is the model: the shell asks it for what it draws and never reads
@@ -110,6 +118,12 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
     logLoad('boot: applying cursors');
 
     applyCursors(await game.cursors(), { root: game.root });
+  }
+
+  if (testApi !== undefined) {
+    const { setTestGame } = await testApi;
+
+    setTestGame(game);
   }
 
   logLoad('boot: ready');

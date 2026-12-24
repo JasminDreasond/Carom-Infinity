@@ -70,7 +70,7 @@ async function bundle(entry, { testApi, catalogUrl = '' }) {
  * @returns {Window} The fake window.
  */
 function fakeWindow() {
-  return /** @type {any} */ ({});
+  return /** @type {any} */ ({ addEventListener() {} });
 }
 
 /**
@@ -118,6 +118,12 @@ export async function run() {
   const started = performance.now();
   printSection('web', 'the browser shell and its test hooks');
 
+  // Importing `#api/Game.js` reaches the browser storage, which listens for
+  // `storage` events as soon as the module is evaluated.
+  if (globalThis.window === undefined) {
+    globalThis.window = /** @type {any} */ ({ addEventListener() {} });
+  }
+
   const server = await startServer();
   const plain = await bundle('src/web/main.ts', { testApi: false });
   const shipped = await bundle('src/web/main.ts', { testApi: true });
@@ -161,13 +167,20 @@ export async function run() {
   });
 
   test('a build with the hooks installs them', async () => {
-    const { installTestApi } = await load(hooks.file);
+    const { installTestApi, setTestGame } = await load(hooks.file);
     const window = fakeWindow();
 
     globalThis.window = window;
 
     if (installTestApi(window)?.test !== true) throw new Error('not installed');
     if (window.carom?.catalog === undefined) throw new Error('no catalog');
+    if (window.carom?.game !== undefined) throw new Error('a game appeared before boot');
+
+    const game = { id: 'live' };
+
+    setTestGame(game);
+
+    if (window.carom?.game !== game) throw new Error('carom.game is not the live game');
   });
 
   test('installing twice keeps the first API', async () => {

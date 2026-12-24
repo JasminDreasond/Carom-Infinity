@@ -11,14 +11,18 @@
  * // In the console, or in a WebDriver session, with `npm run dev`:
  * const catalog = await carom.catalog.open('https://<URL>/gateway/catalog.php');
  * catalog.search('space').map((entry) => entry.name);
+ * carom.game.packKeys();
  * ```
  *
  * The API is deliberately one object per area of the client rather than a flat
- * bag of names: `window.carom.catalog` today, `window.carom.<area>` as the
- * other layers become reachable.
+ * bag of names: `window.carom.catalog` and `window.carom.game` today,
+ * `window.carom.<area>` as the other layers become reachable. `carom.game` is
+ * the live {@link Game} instance the client booted with, not a new one.
  *
  * @module web/test/test-api
  */
+
+import type { Game } from '#api/Game.js';
 
 import { CatalogService } from '#api/Catalog.js';
 import { Catalog, Rating } from '#data/Catalog.js';
@@ -46,12 +50,30 @@ export interface CatalogTestApi {
   open(url: string, options?: { timeout?: number }): Promise<CatalogService>;
 }
 
+/** The live game the client booted with. */
+let currentGame: Game | undefined;
+
+/**
+ * Publishes the game the client just opened.
+ *
+ * The API exposes the instance `main.ts` is actually playing, never a second
+ * one: the console sees the same state the renderer does.
+ *
+ * @param game The game that finished booting.
+ * @returns Nothing.
+ */
+export function setTestGame(game: Game): void {
+  currentGame = game;
+}
+
 /** What {@link installTestApi} hangs off `window`. */
 export interface TestApi {
   /** Always `true`, so a test can tell the hooks apart from a stray global. */
   readonly test: true;
   /** The level server. */
   readonly catalog: CatalogTestApi;
+  /** The live game, once `main.ts` has opened it. */
+  readonly game: Game | undefined;
 }
 
 declare global {
@@ -73,6 +95,9 @@ export function createTestApi(): TestApi {
       Rating,
       CatalogService,
       open: (url, options) => CatalogService.open(url, options),
+    },
+    get game() {
+      return currentGame;
     },
   };
 }
