@@ -633,16 +633,21 @@ export class Game {
    * @returns {Promise<Selectables>} The two lists.
    */
   async selectables() {
-    const [profile, ships, ranks] = await Promise.all([
+    const [profile, ships, balls, ranks] = await Promise.all([
       this.profile(),
       this.ships(),
+      this.balls(),
       this.progressionRanks(),
     ]);
 
     return Selectables.build(
       ranks,
       { ship: profile.ship || DEFAULT_SHIP, ball: profile.ball || DEFAULT_BALL },
-      ships,
+      {
+        ships: [...ships.keys()].map((name) => `Player Ship/Selectable Player Ships/${name}`),
+        balls: balls.all.map((ball) => ball.path),
+        sheets: ships,
+      },
     ).unlockAt(profile.experience);
   }
 

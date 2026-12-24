@@ -259,7 +259,9 @@ export async function showMainMenu(
     button.disabled = !option.unlocked;
     button.title = option.unlocked
       ? option.name
-      : `${option.name} — Locked (${option.experience} XP)`;
+      : Number.isFinite(option.experience)
+        ? `${option.name} — Locked (${option.experience} XP)`
+        : `${option.name} — Locked`;
     button.setAttribute('aria-label', option.unlocked ? option.name : `${option.name} (locked)`);
     if (!option.unlocked) button.classList.add('menu__slot--locked');
     if (icon !== undefined) button.append(icon);

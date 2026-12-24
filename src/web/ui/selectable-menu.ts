@@ -146,7 +146,9 @@ export async function showSelectableMenu(game: Game, kind: SelectableKind): Prom
     if (option.unlocked) {
       meta.textContent = option.starter ? 'Starter' : 'Unlocked';
     } else {
-      meta.textContent = `Locked — ${option.experience} XP`;
+      meta.textContent = Number.isFinite(option.experience)
+        ? `Locked — ${option.experience} XP`
+        : 'Locked';
       card.classList.add('selectable-menu__card--locked');
     }
 

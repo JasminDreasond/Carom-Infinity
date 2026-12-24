@@ -50,39 +50,54 @@ export class Selectable {
   }
 
   /**
-   * Builds the list from the rank table.
+   * Builds the list from the dump's own catalogue.
    *
-   * The first rank that unlocks a name wins: the retail table never unlocks
-   * the same one twice, and a duplicate would be a bug in the data, not a
-   * reason to show it twice.
+   * The catalogue (the ship style sheets and the ball sequences) is what the
+   * player can pick; the rank table only says when each option unlocks. The
+   * first rank that unlocks a path wins: a duplicate would be a bug in the
+   * data, not a reason to show it twice.
    *
    * @param {string} label What the list is.
+   * @param {Iterable<string>} paths Every path the dump ships, in file order.
    * @param {Iterable<{ name: string; experience: number; ship?: string; ball?: string }>} ranks
    *   The rank table, lowest experience first.
    * @param {'ship' | 'ball'} kind Which of the two the rank unlocks.
    * @param {string} [selected] Path the profile has.
    * @returns {Selectable} The list.
    */
-  static fromRanks(label, ranks, kind, selected = '') {
+  static fromCatalogue(label, paths, ranks, kind, selected = '') {
+    const unlocks = new Map();
+
+    for (const rank of ranks) {
+      const path = kind === 'ship' ? rank.ship : rank.ball;
+      if (path === undefined || path.length === 0 || unlocks.has(path)) continue;
+
+      unlocks.set(path, rank.experience);
+    }
+
     /** @type {Option[]} */
     const options = [];
     const seen = new Set();
 
-    for (const rank of ranks) {
-      const path = kind === 'ship' ? rank.ship : rank.ball;
-      if (path === undefined || path.length === 0 || seen.has(path)) continue;
+    for (const path of paths) {
+      if (seen.has(path)) continue;
 
       seen.add(path);
+
+      const experience = unlocks.get(path);
+      const starter = path === selected && experience === undefined;
+
       options.push({
         name: path.split('/').pop() ?? path,
         path,
         unlocked: false,
-        experience: rank.experience,
+        experience: experience ?? (starter ? 0 : Number.POSITIVE_INFINITY),
+        ...(starter ? { starter: true } : {}),
       });
     }
 
-    // The one the player begins with is never in the table: there is no rank
-    // to earn it at. It is still selectable, so it goes first.
+    // The profile points at a path the dump no longer ships: keep it pickable
+    // instead of silently falling back to the starter.
     if (selected.length > 0 && !seen.has(selected)) {
       options.unshift({
         name: selected.split('/').pop() ?? selected,
@@ -94,6 +109,31 @@ export class Selectable {
     }
 
     return new Selectable(label, options, selected);
+  }
+
+  /**
+   * Builds the list from the rank table alone.
+   *
+   * @param {string} label What the list is.
+   * @param {Iterable<{ name: string; experience: number; ship?: string; ball?: string }>} ranks
+   *   The rank table, lowest experience first.
+   * @param {'ship' | 'ball'} kind Which of the two the rank unlocks.
+   * @param {string} [selected] Path the profile has.
+   * @returns {Selectable} The list.
+   */
+  static fromRanks(label, ranks, kind, selected = '') {
+    const list = [...ranks];
+    /** @type {string[]} */
+    const paths = [];
+
+    for (const rank of list) {
+      const path = kind === 'ship' ? rank.ship : rank.ball;
+      if (path === undefined || path.length === 0 || paths.includes(path)) continue;
+
+      paths.push(path);
+    }
+
+    return Selectable.fromCatalogue(label, paths, list, kind, selected);
   }
 
   /**
@@ -206,16 +246,19 @@ export class Selectables {
    * @param {Iterable<{ name: string; experience: number; ship?: string; ball?: string }>} ranks
    *   The rank table.
    * @param {{ ship?: string; ball?: string }} [selected] Paths the profile has.
-   * @param {Map<string, Ship>} [sheets] Ship style sheets, keyed by name.
+   * @param {object} [catalogue] Everything the dump ships.
+   * @param {Iterable<string>} [catalogue.ships] Ship paths, in file order.
+   * @param {Iterable<string>} [catalogue.balls] Ball paths, in file order.
+   * @param {Map<string, Ship>} [catalogue.sheets] Ship style sheets, keyed by name.
    * @returns {Selectables} The lists.
    */
-  static build(ranks, selected = {}, sheets = new Map()) {
+  static build(ranks, selected = {}, catalogue = {}) {
     const list = [...ranks];
 
     return new Selectables(
-      Selectable.fromRanks('ship', list, 'ship', selected.ship ?? ''),
-      Selectable.fromRanks('ball', list, 'ball', selected.ball ?? ''),
-      sheets,
+      Selectable.fromCatalogue('ship', catalogue.ships ?? [], list, 'ship', selected.ship ?? ''),
+      Selectable.fromCatalogue('ball', catalogue.balls ?? [], list, 'ball', selected.ball ?? ''),
+      catalogue.sheets ?? new Map(),
     );
   }
 

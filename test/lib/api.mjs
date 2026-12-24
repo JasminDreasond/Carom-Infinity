@@ -1399,7 +1399,7 @@ export const API_VALIDATORS = {
     const lists = Selectables.build(
       [{ name: 'A', experience: 0, ship: 'Ship/A', ball: 'Ball/A' }],
       {},
-      new Map(),
+      { ships: ['Ship/A'], balls: ['Ball/A'], sheets: new Map() },
     );
 
     assert(lists instanceof Selectables, 'not a Selectables');
