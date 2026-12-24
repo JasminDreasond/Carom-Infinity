@@ -4,6 +4,11 @@
 @use 'variables' as *;
 
 .loading {
+  --loading-vignette-start: 34%;
+  --loading-vignette-mid: 60%;
+  --loading-vignette-strength: 0.72;
+  --loading-vignette-blur: 12px;
+
   position: fixed;
   inset: 0;
   z-index: 1000;
@@ -16,6 +21,29 @@
   font-family: var(--font-game, #{$font-family});
   opacity: 0;
   transition: opacity 320ms ease;
+}
+
+// The original 4:3 game resolution already fills the window: no vignette.
+.loading[data-viewport='base']::before,
+.loading[data-viewport='base']::after {
+  display: none;
+}
+
+// 2K monitors: a little more blur and a later start so the larger art keeps
+// breathing room before fading into black.
+.loading[data-viewport='qhd'] {
+  --loading-vignette-start: 38%;
+  --loading-vignette-mid: 64%;
+  --loading-vignette-strength: 0.68;
+  --loading-vignette-blur: 16px;
+}
+
+// 4K monitors: the extra pixels make the edge of the art more obvious.
+.loading[data-viewport='uhd'] {
+  --loading-vignette-start: 42%;
+  --loading-vignette-mid: 68%;
+  --loading-vignette-strength: 0.62;
+  --loading-vignette-blur: 22px;
 }
 
 .loading--visible {
@@ -38,19 +66,38 @@
   pointer-events: none;
 }
 
-// Soft darkness around the art so a cropped widescreen edge reads as a
-// vignette instead of a hard cut.
+// Blurs only the edges of the art, so the hard rectangle of the image melts
+// into the black background instead of being cropped.
+.loading::before {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  backdrop-filter: blur(var(--loading-vignette-blur));
+  content: '';
+  mask-image: radial-gradient(
+    ellipse at center,
+    transparent var(--loading-vignette-start),
+    #000000 72%
+  );
+  pointer-events: none;
+  -webkit-mask-image: radial-gradient(
+    ellipse at center,
+    transparent var(--loading-vignette-start),
+    #000000 72%
+  );
+}
+
+// Strong black vignette over the same edges.
 .loading::after {
   position: absolute;
   inset: 0;
   z-index: 1;
   background: radial-gradient(
     ellipse at center,
-    transparent 42%,
-    rgba(0, 0, 0, 0.45) 76%,
-    rgba(0, 0, 0, 0.92) 100%
+    transparent var(--loading-vignette-start),
+    rgba(0, 0, 0, var(--loading-vignette-strength)) var(--loading-vignette-mid),
+    #000000 86%
   );
-  box-shadow: inset 0 0 12vw 4vw #000000;
   content: '';
   pointer-events: none;
 }

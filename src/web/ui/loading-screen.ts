@@ -39,6 +39,29 @@ interface BallSprite {
 /** Duration of the fade out, matching `_loading.scss`. */
 const FADE_MS = 320;
 
+/**
+ * Resolution bucket used to tune the vignette in `_loading.scss`.
+ *
+ * - `base`: the original 4:3 game resolution (800x600, 1024x768), where the
+ *   art already fills the window and the vignette is not needed;
+ * - `hd`: 720p–1080p monitors;
+ * - `qhd`: 2K monitors;
+ * - `uhd`: 4K monitors and above.
+ */
+type ViewportTier = 'base' | 'hd' | 'qhd' | 'uhd';
+
+/** Classifies the current window into a viewport tier. */
+function viewportTier(width = window.innerWidth, height = window.innerHeight): ViewportTier {
+  if (width <= 1024 && height <= 768 && width / Math.max(1, height) <= 4 / 3 + 0.02) {
+    return 'base';
+  }
+
+  if (width >= 3840 || height >= 2160) return 'uhd';
+  if (width >= 2560 || height >= 1440) return 'qhd';
+
+  return 'hd';
+}
+
 /** Reads the frame count and size of a sequence from the sprite metadata. */
 async function ballFrames(
   game: Game,
@@ -121,6 +144,13 @@ export async function createLoadingScreen(game: Game): Promise<LoadingScreen> {
   screen.setAttribute('aria-live', 'polite');
   screen.setAttribute('aria-busy', 'true');
 
+  const syncViewport = (): void => {
+    screen.dataset.viewport = viewportTier();
+  };
+
+  syncViewport();
+  window.addEventListener('resize', syncViewport);
+
   background.className = 'loading__splash';
   background.alt = '';
   if (splash !== undefined) background.src = splash;
@@ -191,6 +221,7 @@ export async function createLoadingScreen(game: Game): Promise<LoadingScreen> {
       if (finished) return;
       finished = true;
 
+      window.removeEventListener('resize', syncViewport);
       screen.classList.remove('loading--visible');
       screen.classList.add('loading--done');
       await new Promise((resolve) => window.setTimeout(resolve, FADE_MS));
