@@ -359,6 +359,94 @@ fn show_main_window(window: &tauri::WebviewWindow) {
     let _ = window.set_focus();
 }
 
+/// Docks the developer tools on the right side of the window on Linux.
+///
+/// WebKitGTK attaches the inspector below the web view by default. The
+/// `attach` signal is emitted before that happens, so taking over it and
+/// packing both widgets in a horizontal `GtkPaned` gives the console the right
+/// side of the window instead.
+#[cfg(target_os = "linux")]
+fn dock_devtools_right(webview: webkit2gtk::WebView) {
+    use gtk::prelude::*;
+    use webkit2gtk::{WebInspectorExt, WebViewExt};
+
+    let Some(inspector) = webview.inspector() else {
+        return;
+    };
+
+    // Weak references: the inspector is owned by the webview, so a strong
+    // reference inside these handlers would leak both on every window.
+    let attached = webview.downgrade();
+    inspector.connect_attach(move |inspector| {
+        let Some(attached) = attached.upgrade() else {
+            return false;
+        };
+
+        let Some(inspector_view) = inspector.web_view() else {
+            return false;
+        };
+
+        // Already docked: swap the inspector view for the new one.
+        if let Some(paned) = attached
+            .parent()
+            .and_then(|parent| parent.downcast::<gtk::Paned>().ok())
+        {
+            if let Some(old) = paned.child2() {
+                paned.remove(&old);
+            }
+
+            paned.pack2(&inspector_view, false, false);
+            inspector_view.show_all();
+            return true;
+        }
+
+        let Some(parent) = attached.parent() else {
+            return false;
+        };
+
+        let Some(container) = parent.downcast_ref::<gtk::Box>() else {
+            return false;
+        };
+
+        let paned = gtk::Paned::new(gtk::Orientation::Horizontal);
+
+        container.remove(&attached);
+        paned.pack1(&attached, true, false);
+        paned.pack2(&inspector_view, false, false);
+        paned.set_position(640);
+        container.pack_start(&paned, true, true, 0);
+        paned.show_all();
+
+        true
+    });
+
+    let attached = webview.downgrade();
+    inspector.connect_closed(move |_| {
+        let Some(attached) = attached.upgrade() else {
+            return;
+        };
+
+        if let Some(paned) = attached
+            .parent()
+            .and_then(|parent| parent.downcast::<gtk::Paned>().ok())
+        {
+            if let Some(child) = paned.child2() {
+                paned.remove(&child);
+            }
+        }
+    });
+}
+
+/// Opens or closes the developer tools of the main window.
+#[tauri::command]
+fn toggle_devtools(window: tauri::WebviewWindow) {
+    if window.is_devtools_open() {
+        window.close_devtools();
+    } else {
+        window.open_devtools();
+    }
+}
+
 /// Shows the main window once the client finished loading the game.
 ///
 /// The window starts hidden (`visible: false` in `tauri.conf.json`) so the
@@ -431,13 +519,43 @@ fn stabilize_gstreamer_registry() {
     }
 }
 
+/// Works around the WebKitGTK DMA-BUF renderer crashing on NVIDIA.
+///
+/// The web process segfaults inside `libnvidia-eglcore` when a thread exits
+/// (`__call_tls_dtors`), which takes the window down with it. The shared
+/// memory renderer is the documented fallback for the proprietary driver.
+#[cfg(target_os = "linux")]
+fn stabilize_webkit_renderer() {
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_some() {
+        return;
+    }
+
+    if Path::new("/proc/driver/nvidia/version").exists() {
+        // SAFETY: called at the very start of `run`, before any thread is spawned.
+        unsafe {
+            std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+        }
+    }
+}
+
 /// Runs the application.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[cfg(target_os = "linux")]
-    stabilize_gstreamer_registry();
+    {
+        stabilize_gstreamer_registry();
+        stabilize_webkit_renderer();
+    }
 
     tauri::Builder::default()
+        .setup(|app| {
+            #[cfg(target_os = "linux")]
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.with_webview(|webview| dock_devtools_right(webview.inner()));
+            }
+
+            Ok(())
+        })
         // Must be the first plugin registered. A second launch asks the running
         // instance to focus its window instead of opening a duplicate one.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -463,7 +581,8 @@ pub fn run() {
             build_dump,
             dump_directory,
             dump_file,
-            read_dump
+            read_dump,
+            toggle_devtools
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

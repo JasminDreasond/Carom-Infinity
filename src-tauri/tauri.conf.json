@@ -11,6 +11,7 @@
   },
   "app": {
     "withGlobalTauri": true,
+    "enableGTKAppId": true,
     "windows": [
       {
         "label": "main",
@@ -38,6 +39,7 @@
     "longDescription": "Carom Infinity loads the dump produced by its own builder and plays it in the browser or in a desktop window, with a renderer written from scratch. It ships no game assets: you need a legitimately obtained copy of Ricochet Infinity.",
     "homepage": "https://github.com/JasminDreasond/Carom-Infinity",
     "icon": [
+      "icons/icon.png",
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",

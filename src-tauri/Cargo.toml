@@ -41,6 +41,7 @@ tauri-plugin-single-instance = "2"
 # The window is a WebKitGTK webview on Linux, and the only way to let it play a
 # sound before the player clicks anything is to reach the settings object.
 [target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"
 webkit2gtk = "3"
 
 

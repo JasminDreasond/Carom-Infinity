@@ -90,7 +90,7 @@ export async function toggleDevTools(): Promise<void> {
   // A tab has no such thing to toggle: the browser already gave F12 a meaning.
   if (!isTauri()) return;
 
-  await invoke('plugin:webview|internal_toggle_devtools');
+  await invoke('toggle_devtools');
 }
 
 /**
