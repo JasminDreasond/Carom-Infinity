@@ -42,6 +42,7 @@ src/web/
   utils/game.ts           Opens the game from a path (`openGame()`).
   utils/log.ts            Writes each file loading step to the console.
   utils/preload.ts        Decodes cursors and menu assets into memory.
+  audio/music.ts          Owns the background music currently playing.
   utils/sprites.ts        Finds sprites by path and turns them into blob URLs.
   ui/dump-prompt.ts       The panel a client with no game shows.
   ui/build-panel.ts       The "build it for me" console of the desktop window.

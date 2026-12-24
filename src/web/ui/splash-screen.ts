@@ -24,9 +24,10 @@ function delay(ms: number): Promise<void> {
  * Shows the Reflexive logo and fades it out.
  *
  * @param game Game whose dump holds the logo.
+ * @param onShow Called once the logo is on the page.
  * @returns Resolves once the splash is gone.
  */
-export async function playSplashScreen(game: Game): Promise<void> {
+export async function playSplashScreen(game: Game, onShow?: () => void): Promise<void> {
   const url = await spriteUrl(game, 'Splash Screens/CompanyLogo');
 
   if (url === undefined) {
@@ -43,6 +44,7 @@ export async function playSplashScreen(game: Game): Promise<void> {
   logo.src = url;
   splash.append(logo);
   document.body.append(splash);
+  onShow?.();
 
   await new Promise<void>((resolve) => {
     if (logo.complete) {

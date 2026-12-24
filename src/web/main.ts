@@ -15,6 +15,7 @@ import 'tiny-essentials/css/TinyNotify.min.css';
 
 import { setDefaultCatalogUrl } from '#api/Catalog.js';
 
+import { playMusic } from '#web/audio/music.js';
 import { installContextMenu } from '#web/input/context-menu.js';
 import { installShortcuts } from '#web/input/shortcuts.js';
 import { promptForDump } from '#web/ui/dump-prompt.js';
@@ -123,7 +124,9 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
 
   logLoad(`boot: ${fonts.length} font(s) ready`);
 
-  await playSplashScreen(game);
+  await playSplashScreen(game, () => {
+    void playMusic(game, 'Music/Theme');
+  });
 
   const loading = await createLoadingScreen(game);
 
