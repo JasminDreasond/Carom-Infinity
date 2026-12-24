@@ -44,6 +44,7 @@ async function bundle(entry, { testApi, catalogUrl = '' }) {
     define: {
       __TEST_API__: JSON.stringify(testApi),
       __CATALOG_URL__: JSON.stringify(catalogUrl),
+      __APP_VERSION__: JSON.stringify('0.0.0-test'),
     },
     build: {
       outDir,

@@ -88,6 +88,7 @@ src/web/
   ui/error-screen.ts      The screen of last resort, and the global handlers.
   ui/intro-movie.ts       Plays the opening movie, skippable with any key.
   ui/loading-screen.ts    The animated loading screen of the boot.
+  ui/main-menu.ts         The main menu shown after the loading screen.
   ui/sound.ts             The few sounds the client itself plays.
   ui/splash-screen.ts     Shows and fades out the Reflexive logo.
   input/context-menu.ts   The right button, which belongs to the board.

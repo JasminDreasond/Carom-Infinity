@@ -9,6 +9,7 @@
 //   _loading     the screen that covers the boot while the game loads
 //   _movie       the opening movie
 //   _splash      the publisher splash
+//   _main-menu   the main menu after the loading screen
 //   _dialog      the panel a client with no game shows
 //
 // A partial starts with an underscore and is never linked directly.
@@ -19,4 +20,5 @@
 @use 'loading';
 @use 'movie';
 @use 'splash';
+@use 'main-menu';
 @use 'dialog';

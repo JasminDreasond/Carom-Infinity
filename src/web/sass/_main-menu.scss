@@ -1,0 +1,109 @@
+// The main menu, shown once the loading screen fades out.
+
+@use 'variables' as *;
+
+.menu {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background-color: #000000;
+  font-family: var(--font-game, #{$font-family});
+  user-select: none;
+}
+
+.menu__stage {
+  position: relative;
+  width: min(100vw, calc(100vh * 4 / 3));
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background-color: #000000;
+}
+
+.menu__background,
+.menu__frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.menu__background {
+  z-index: 0;
+}
+
+.menu__frame {
+  z-index: 1;
+}
+
+.menu__nav {
+  position: absolute;
+  top: 66.5%;
+  left: 50%;
+  z-index: 2;
+  width: 16.5%;
+  transform: translate(-50%, -50%);
+}
+
+.menu__nav > div {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.2rem, 1.1vh, 0.55rem);
+}
+
+.menu__item {
+  width: 100%;
+  padding: clamp(0.2rem, 0.75vh, 0.45rem) 0.5rem;
+  border: 1px solid rgba(98, 219, 255, 0.42);
+  border-radius: 0.3rem;
+  background: linear-gradient(180deg, rgba(8, 32, 46, 0.9), rgba(2, 10, 16, 0.92));
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.55),
+    0 0 0.6rem rgba(0, 190, 255, 0.16);
+  color: #e9fbff;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: clamp(0.55rem, 1.55vh, 0.95rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+  text-align: center;
+  text-shadow: 0 0 0.4rem rgba(0, 200, 255, 0.55);
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease,
+    color 120ms ease,
+    transform 120ms ease;
+}
+
+.menu__item:hover,
+.menu__item:focus-visible {
+  border-color: #7fe9ff;
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.55),
+    0 0 0.9rem rgba(0, 200, 255, 0.55);
+  color: #ffffff;
+  outline: none;
+  transform: scale(1.02);
+}
+
+.menu__item:active {
+  transform: scale(0.99);
+}
+
+.menu__version {
+  position: absolute;
+  right: 0.6%;
+  bottom: 0.4%;
+  z-index: 2;
+  margin: 0;
+  color: #d8f6ff;
+  font-size: clamp(0.4rem, 1.05vh, 0.65rem);
+  line-height: 1;
+  text-shadow: 0 1px 2px #000000;
+}

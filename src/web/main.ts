@@ -22,6 +22,7 @@ import { promptForDump } from '#web/ui/dump-prompt.js';
 import { installErrorScreen } from '#web/ui/error-screen.js';
 import { playIntroMovie } from '#web/ui/intro-movie.js';
 import { createLoadingScreen } from '#web/ui/loading-screen.js';
+import { showMainMenu } from '#web/ui/main-menu.js';
 import { playSplashScreen } from '#web/ui/splash-screen.js';
 import { loadCursors } from '#web/utils/cursors.js';
 import { forgetDump, locateDump } from '#web/utils/dump.js';
@@ -157,6 +158,7 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
   }
 
   logLoad('boot: ready');
+  await showMainMenu(game);
   notify.show(`Ready — ${width}x${height}.`);
 }
 
