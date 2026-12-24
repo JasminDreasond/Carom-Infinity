@@ -438,6 +438,17 @@ pub fn run() {
     stabilize_gstreamer_registry();
 
     tauri::Builder::default()
+        // Must be the first plugin registered. A second launch asks the running
+        // instance to focus its window instead of opening a duplicate one.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
+        // Remembers the window position and size between runs.
+        .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_opener::init())
         // The folder picker of the "build the game" panel: a webview cannot
         // read a folder of the disk, and the player should not type a path.
