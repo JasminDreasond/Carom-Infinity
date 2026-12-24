@@ -221,6 +221,24 @@ must unload the game cursors and give the operating system's pointer back.
 | Gameplay, menus and overlays        | The game's own cursor (`--cursor-*` from the dump)               | `utils/cursors.ts` |
 | Error screen (`ui/error-screen.ts`) | The operating system's cursor, always                            | `resetCursors()`   |
 
+### Cursor Class Mapping (UI to CSS)
+
+When creating UI components, use the following classes to apply the appropriate game cursor. **Never hardcode `url()` in a component; always use the provided utility classes.**
+
+| Context / Element | CSS Class | Visual Intention |
+| :--- | :--- | :--- |
+| Links, buttons, checkboxes, radio, custom buttons | `.cursor-pointer` | Hand/Pointer |
+| Text inputs, textareas, contenteditable | `.cursor-text` | I-Beam |
+| Dragging, grabbing, moving, all-scroll | `.cursor-move` | Four arrows |
+| Horizontal resize (East-West) | `.cursor-ew-resize` | Horizontal double arrow |
+| Vertical resize (North-South) | `.cursor-ns-resize` | Vertical double arrow |
+| Diagonal resize (NW to SE) | `.cursor-nwse-resize` | Diagonal double arrow |
+| Diagonal resize (NE to SW) | `.cursor-nesw-resize` | Other diagonal |
+| Precision / Crosshair | `.cursor-crosshair` | Crosshair |
+| Copy / Adding | `.cursor-copy` | Plus |
+| Delete / Disabled / Not-allowed | `.cursor-delete` | Crossed out / Not-allowed |
+| Loading / Busy / Waiting | `.cursor-wait` | Animated spinner |
+
 - The default pointer is the `MouseCursor` sprite; every `--cursor-*` comes
   from `Game#cursors()` and is written to `<style id="carom-cursors">`.
 - Use the `.cursor-*` classes from `sass/_cursors.scss` to pick a specific
