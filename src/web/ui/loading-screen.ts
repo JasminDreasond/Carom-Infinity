@@ -11,7 +11,7 @@
 import type { Game } from '#api/Game.js';
 
 import { logLoad } from '#web/utils/log.js';
-import { spriteUrl, spriteUrlByKey } from '#web/utils/sprites.js';
+import { findSpriteKey, spriteUrl, spriteUrlByKey } from '#web/utils/sprites.js';
 
 /** Handle of the screen currently covering the page. */
 export interface LoadingScreen {
@@ -28,28 +28,68 @@ export interface LoadingScreen {
   done(): Promise<void>;
 }
 
+/** The sprite sheet of the loading ball, already decoded. */
+interface BallSprite {
+  readonly url: string;
+  readonly frames: number;
+  readonly width: number;
+  readonly height: number;
+}
+
 /** Duration of the fade out, matching `_loading.scss`. */
 const FADE_MS = 320;
 
+/** Reads the frame count and size of a sequence from the sprite metadata. */
+async function ballFrames(
+  game: Game,
+  key: string,
+): Promise<{ frames: number; width: number; height: number }> {
+  try {
+    const document = await game.document('sprites', key);
+    const list = document?.metadata?.CSequenceFrameInfoList?.['Frame Infos']?.['Frame Info'];
+    const frames = Array.isArray(list) ? list : list === undefined ? [] : [list];
+    const first = frames[0];
+
+    if (first === undefined) return { frames: 1, width: 21, height: 22 };
+
+    return {
+      frames: frames.length,
+      width: Number(first.Right ?? 21) - Number(first.Left ?? 0),
+      height: Number(first.Bottom ?? 22) - Number(first.Top ?? 0),
+    };
+  } catch {
+    return { frames: 1, width: 21, height: 22 };
+  }
+}
+
 /** Finds the ball used by the loading screen, with a few fallbacks. */
-async function loadBall(game: Game): Promise<string | undefined> {
-  const direct = await spriteUrl(game, 'Ball/Selectable Player Balls/Ball');
-  if (direct !== undefined) return direct;
+async function loadBall(game: Game): Promise<BallSprite | undefined> {
+  const candidates = [
+    await findSpriteKey(game, 'Ball/Selectable Player Balls/Ball'),
+    await findSpriteKey(game, 'Ball/Selectable Player Balls/Default'),
+  ].filter((key): key is string => key !== undefined);
 
-  const keys = await game.keys('sprites');
-  const fallback =
-    keys.find((key) => key.toLowerCase() === 'ball/selectable player balls/default') ??
-    keys.find((key) => /selectable player balls\/ball(\.|$)/i.test(key)) ??
-    keys.find((key) => /selectable player balls\//i.test(key));
+  if (candidates.length === 0) {
+    const keys = await game.keys('sprites');
+    const fallback =
+      keys.find((key) => /selectable player balls\/ball(\.|$)/i.test(key)) ??
+      keys.find((key) => /selectable player balls\//i.test(key));
 
-  if (fallback === undefined) {
-    logLoad('loading: no ball sprite found in the dump');
-    return undefined;
+    if (fallback !== undefined) candidates.push(fallback);
   }
 
-  logLoad(`loading: using "${fallback}" as the ball`);
+  for (const key of candidates) {
+    const url = await spriteUrlByKey(game, key);
+    if (url === undefined) continue;
 
-  return spriteUrlByKey(game, fallback);
+    const { frames, width, height } = await ballFrames(game, key);
+
+    return { url, frames, width, height };
+  }
+
+  logLoad('loading: no ball sprite found in the dump');
+
+  return undefined;
 }
 
 /**
@@ -69,7 +109,8 @@ export async function createLoadingScreen(game: Game): Promise<LoadingScreen> {
   const screen = document.createElement('div');
   const background = document.createElement('img');
   const board = document.createElement('div');
-  const spinner = document.createElement('img');
+  const spinner = document.createElement('div');
+  const sheet = document.createElement('img');
   const title = document.createElement('p');
   const bar = document.createElement('div');
   const fill = document.createElement('div');
@@ -87,8 +128,21 @@ export async function createLoadingScreen(game: Game): Promise<LoadingScreen> {
   board.className = 'loading__board';
 
   spinner.className = 'loading__ball';
-  spinner.alt = '';
-  if (ball !== undefined) spinner.src = ball;
+  if (ball !== undefined) {
+    const scale = 1.2;
+
+    spinner.style.setProperty('--ball-frames', String(ball.frames));
+    spinner.style.setProperty('--ball-width', `${ball.width * scale}px`);
+    spinner.style.setProperty('--ball-height', `${ball.height * scale}px`);
+
+    sheet.className = 'loading__ball-sheet';
+    sheet.src = ball.url;
+    sheet.alt = '';
+    sheet.draggable = false;
+    spinner.append(sheet);
+  } else {
+    spinner.hidden = true;
+  }
 
   title.className = 'loading__title';
   title.textContent = 'Loading...';
@@ -129,7 +183,7 @@ export async function createLoadingScreen(game: Game): Promise<LoadingScreen> {
       screen.remove();
 
       if (splash !== undefined) URL.revokeObjectURL(splash);
-      if (ball !== undefined) URL.revokeObjectURL(ball);
+      if (ball !== undefined) URL.revokeObjectURL(ball.url);
     },
   };
 }
