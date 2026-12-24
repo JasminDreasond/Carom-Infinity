@@ -85,6 +85,10 @@ reader has to put the behaviour somewhere.
 
 ## Golden rules
 
+- **Keep the original values.** A reader here exposes the dump's numbers,
+  strings, paths and identifiers unchanged. Do not rescale coordinates, format
+  text or adapt values to the browser/canvas: that belongs to `src/web/` and
+  `src/canvas/`. If a consumer needs a different shape, adapt it there.
 - **No I/O.** The classes take a parsed tree and return one. Reading a file is
   the caller's job, so the model works the same in a test and in the CLI.
 - **Stay close to the format.** A getter that has to guess is a getter that

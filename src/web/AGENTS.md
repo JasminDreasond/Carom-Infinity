@@ -105,6 +105,11 @@ src/web/
 
 ## UI patterns
 
+- **Adapt values here, not below.** `src/data/`, `src/types/` and `src/api/`
+  keep the dump's original numbers, strings and paths. Any conversion to CSS,
+  percentages, canvas coordinates, labels or formatting for the modern
+  environment belongs in `src/web/` (or `src/canvas/`), never in the layers
+  below.
 - **Loading screens always go through [`ui/loading-screen.ts`](ui/loading-screen.ts).**
   When the game needs to wait for something (boot, a level, a transition,
   a rebuild), call `createLoadingScreen(game)`, drive it with `update(label,

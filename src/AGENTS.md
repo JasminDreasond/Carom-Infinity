@@ -135,6 +135,12 @@ both of them load. A new platform is a new wrapper around layer 5 — never a
 
 ## Golden rules
 
+- **Original values below, adaptation in the client.** `src/data/`,
+  `src/types/` and `src/api/` always keep the original numbers, strings, paths
+  and identifiers from the dump. Anything that adapts those values to the
+  modern environment (CSS, percentages, canvas coordinates, labels, formatting)
+  lives in `src/web/` or `src/canvas/`. This is mandatory: never push client
+  adaptation down into the data model or the API.
 - **Dependencies point down, never up.** `builders → data → api → canvas → web`
   is the only allowed direction, and the shell wraps the whole thing. A new
   import that goes the other way is a design bug, not a shortcut.

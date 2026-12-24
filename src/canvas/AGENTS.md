@@ -31,6 +31,9 @@ one place.
 
 ## Rules
 
+- **Adapt values here, not below.** The model and the API keep the dump's
+  original numbers, strings and paths; turning them into pixels, scales or
+  labels is the renderer's job, never the data layer's.
 - **No game rules.** A renderer that decides whether a brick broke is a bug:
   `src/data/` and `src/api/` already decided. Read the state, draw it.
 - **No I/O, no `fetch`, no `document`.** The canvas is handed in and the DOM

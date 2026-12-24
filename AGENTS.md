@@ -91,6 +91,14 @@ table; the short version:
 
 ## Golden rules
 
+- **`src/data/`, `src/types/` and `src/api/` keep the original values.**
+  This is mandatory and non-negotiable: those layers read the dump and expose
+  its numbers, strings, paths and identifiers exactly as the game ships them.
+  Never translate, rename, rescale or otherwise adapt them there. Adapting
+  those values to the modern client (pixels, percentages, CSS, canvas
+  coordinates, DOM, formatting, display labels) is the job of `src/web/` and
+  `src/canvas/` only. If a value needs a different shape for rendering, the
+  conversion belongs in the client layer, never in the data model or the API.
 - **The Reflexive text format is the source of truth.** Builders keep the raw
   tree (key order, casing, values). Only `coerce.js` may convert scalars, and
   only when the value is unambiguous. See `src/builders/utils/AGENTS.md`.

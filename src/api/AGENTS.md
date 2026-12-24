@@ -198,6 +198,10 @@ give the same run, which is what a replay and a regression test need.
 
 ## Golden rules
 
+- **The API exposes original values, not client adaptations.** Numbers, strings,
+  paths and identifiers come from the dump as they are. Converting them to CSS,
+  canvas coordinates, labels or any other modern-environment representation is
+  the responsibility of `src/web/` and `src/canvas/`.
 - **Nothing here parses the game's binary formats.** By the time a file reaches
   this folder it is JSON; `src/builders/` did the decoding.
 - **`src/data/` never imports `src/api/`.** The model does not know where it

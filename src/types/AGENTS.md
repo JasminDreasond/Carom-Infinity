@@ -107,6 +107,10 @@ are required.
 
 ## Conventions
 
+- **Describe the original values.** Types here mirror what the game ships
+  (numbers, strings, paths, identifiers). Do not widen them into client-facing
+  shapes: adaptation to the modern environment belongs to `src/web/` and
+  `src/canvas/`.
 - **Ambient, not modules.** Do not add `export {}`; these are global types.
 - **Raw trees win.** Most builders return `ReflexiveObject` unchanged, so the
   per-format types are usually `type X = ReflexiveObject`. Only add explicit
