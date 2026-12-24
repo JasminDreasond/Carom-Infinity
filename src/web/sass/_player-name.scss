@@ -1,0 +1,117 @@
+// The mandatory first-run prompt that names the save.
+
+@use 'variables' as *;
+
+.player-name {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: radial-gradient(circle at center, rgba(4, 20, 30, 0.82), rgba(0, 0, 0, 0.94));
+  font-family: var(--font-menu, var(--font-game, #{$font-family}));
+}
+
+.player-name__panel {
+  display: flex;
+  flex-direction: column;
+  width: min(26rem, 100%);
+  padding: 1.75rem;
+  border: 1px solid rgba(98, 219, 255, 0.55);
+  border-radius: 0.75rem;
+  background: linear-gradient(180deg, rgba(8, 32, 46, 0.98), rgba(2, 10, 16, 0.98));
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.6),
+    0 0 2rem rgba(0, 190, 255, 0.22);
+  color: #e9fbff;
+}
+
+.player-name__title {
+  margin: 0 0 0.5rem;
+  color: #ffffff;
+  font-size: 1.35rem;
+  letter-spacing: 0.03em;
+  text-align: center;
+  text-shadow: 0 0 0.6rem rgba(0, 200, 255, 0.5);
+}
+
+.player-name__text {
+  margin: 0 0 1.25rem;
+  color: rgba(233, 251, 255, 0.78);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.player-name__field {
+  margin-bottom: 0.4rem;
+  color: #9fe9ff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.player-name__input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid rgba(98, 219, 255, 0.42);
+  border-radius: 0.4rem;
+  background: rgba(0, 0, 0, 0.55);
+  color: #ffffff;
+  font: inherit;
+  font-size: 1rem;
+  outline: none;
+}
+
+.player-name__input:focus {
+  border-color: #7fe9ff;
+  box-shadow: 0 0 0.75rem rgba(0, 200, 255, 0.35);
+}
+
+.player-name__error {
+  margin: 0.5rem 0 0;
+  color: #ff9e94;
+  font-size: 0.82rem;
+}
+
+.player-name__actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 1.25rem;
+}
+
+.player-name__submit {
+  width: 100%;
+  padding: 0.65rem 1rem;
+  border: 1px solid rgba(98, 219, 255, 0.55);
+  border-radius: 0.4rem;
+  background: linear-gradient(180deg, rgba(8, 52, 72, 0.95), rgba(2, 16, 26, 0.95));
+  color: #ffffff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 0.4rem rgba(0, 200, 255, 0.55);
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease,
+    transform 120ms ease;
+}
+
+.player-name__submit:hover,
+.player-name__submit:focus-visible {
+  border-color: #7fe9ff;
+  box-shadow: 0 0 0.9rem rgba(0, 200, 255, 0.5);
+  outline: none;
+  transform: scale(1.01);
+}
+
+.player-name__submit:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}

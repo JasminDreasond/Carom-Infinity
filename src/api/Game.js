@@ -14,7 +14,7 @@ import { Cursor, CursorCatalogue } from '#data/Cursor.js';
 import { Difficulty } from '#data/Difficulty.js';
 import { LevelBuilder } from '#data/Editor.js';
 import { Party } from '#api/Party.js';
-import { Profile } from '#api/Profile.js';
+import { DEFAULT_BALL, DEFAULT_SHIP, Profile } from '#api/Profile.js';
 import { Statistics } from '#api/Statistics.js';
 import { Story } from '#api/Story.js';
 import { Selectables } from '#api/Selectable.js';
@@ -472,6 +472,67 @@ export class Game {
   }
 
   /**
+   * Creates the first save and stores it.
+   *
+   * A fresh installation has no `Stats.dat` to read: the player has to name
+   * the save before the menu opens, and the starter ship and ball are written
+   * with it so the selectors have something to show on the very first run.
+   *
+   * @param {string} name Name the player chose.
+   * @returns {Promise<Profile>} The profile, now persisted.
+   */
+  async createProfile(name) {
+    const trimmed = String(name ?? '').trim();
+
+    if (trimmed.length === 0) {
+      throw new Error('Game.createProfile: player name cannot be empty.');
+    }
+
+    const profile = await this.profile();
+
+    profile.name = trimmed;
+    if (profile.ship.length === 0) profile.ship = DEFAULT_SHIP;
+    if (profile.ball.length === 0) profile.ball = DEFAULT_BALL;
+
+    if (!(await this.save())) {
+      throw new Error('Game.createProfile: could not save the profile.');
+    }
+
+    return profile;
+  }
+
+  /**
+   * Picks the ship or the ball of the current profile.
+   *
+   * @param {'ship' | 'ball'} kind Which list to change.
+   * @param {string} name Name or path of the option.
+   * @returns {Promise<{ name: string; path: string; unlocked: boolean; experience: number; starter?: boolean } | undefined>}
+   *   The option that was picked, or `undefined` when it is locked or unknown.
+   */
+  async select(kind, name) {
+    if (kind !== 'ship' && kind !== 'ball') {
+      throw new Error(`Game.select: unknown kind ${String(kind)}.`);
+    }
+
+    const selectables = await this.selectables();
+    const list = kind === 'ship' ? selectables.ships : selectables.balls;
+    const option = list.select(name);
+
+    if (option === undefined) return undefined;
+
+    const profile = await this.profile();
+
+    if (kind === 'ship') profile.ship = option.path;
+    else profile.ball = option.path;
+
+    if (!(await this.save())) {
+      throw new Error('Game.select: could not save the profile.');
+    }
+
+    return option;
+  }
+
+  /**
    * Writes the profile the player has now.
    *
    * The save is the one document the game owns: everything else in the dump
@@ -561,9 +622,11 @@ export class Game {
       this.progressionRanks(),
     ]);
 
-    return Selectables.build(ranks, { ship: profile.ship, ball: profile.ball }, ships).unlockAt(
-      profile.experience,
-    );
+    return Selectables.build(
+      ranks,
+      { ship: profile.ship || DEFAULT_SHIP, ball: profile.ball || DEFAULT_BALL },
+      ships,
+    ).unlockAt(profile.experience);
   }
 
   /**

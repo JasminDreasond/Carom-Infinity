@@ -7,6 +7,23 @@ import { MusicPicker } from '#data/Music.js';
 import { Ship } from '#data/Ship.js';
 
 /**
+ * Ship a brand new profile starts with.
+ *
+ * It is not in the rank table: there is no experience threshold to earn the
+ * starter at, so the profile carries it explicitly.
+ *
+ * @type {string}
+ */
+export const DEFAULT_SHIP = 'Player Ship/Selectable Player Ships/Purple and Yellow Player Ship';
+
+/**
+ * Ball a brand new profile starts with.
+ *
+ * @type {string}
+ */
+export const DEFAULT_BALL = 'Ball/Selectable Player Balls/Ball';
+
+/**
  * The player profile: `Stats.dat`.
  *
  * The profile is the only save file the game has, and the only document that
@@ -72,12 +89,56 @@ export class Profile {
   }
 
   /**
+   * The mutable `CPlayerStats` node, creating it when the save is blank.
+   *
+   * @returns {Record<string, any>} The player node.
+   */
+  #playerNode() {
+    if (
+      this.raw.Players === null ||
+      typeof this.raw.Players !== 'object' ||
+      Array.isArray(this.raw.Players)
+    ) {
+      this.raw.Players = { __class__: 'Array' };
+    }
+
+    const players = this.raw.Players;
+
+    if (Array.isArray(players.Player)) {
+      if (players.Player.length === 0) players.Player.push({ __class__: 'CPlayerStats' });
+
+      return players.Player[0];
+    }
+
+    if (players.Player === null || typeof players.Player !== 'object') {
+      players.Player = { __class__: 'CPlayerStats' };
+    }
+
+    return players.Player;
+  }
+
+  /**
    * Name the player goes by.
    *
    * @returns {string} The name.
    */
   get name() {
     return String(this.player.Name ?? '');
+  }
+
+  /**
+   * Renames the player.
+   *
+   * @param {string} value New name.
+   */
+  set name(value) {
+    const name = String(value ?? '').trim();
+
+    if (name.length === 0) {
+      throw new Error('Profile.name: player name cannot be empty.');
+    }
+
+    this.#playerNode().Name = name;
   }
 
   /**
@@ -112,12 +173,42 @@ export class Profile {
   }
 
   /**
+   * Picks the ship the profile flies.
+   *
+   * @param {string} value Path below `Resources/`.
+   */
+  set ship(value) {
+    const path = String(value ?? '').trim();
+
+    if (path.length === 0) {
+      throw new Error('Profile.ship: ship path cannot be empty.');
+    }
+
+    this.#playerNode()['Ship Art'] = path;
+  }
+
+  /**
    * Ball the player last used.
    *
    * @returns {string} Path below `Resources/`, or an empty string.
    */
   get ball() {
     return String(this.player['Ball Art'] ?? '');
+  }
+
+  /**
+   * Picks the ball the profile uses.
+   *
+   * @param {string} value Path below `Resources/`.
+   */
+  set ball(value) {
+    const path = String(value ?? '').trim();
+
+    if (path.length === 0) {
+      throw new Error('Profile.ball: ball path cannot be empty.');
+    }
+
+    this.#playerNode()['Ball Art'] = path;
   }
 
   /**

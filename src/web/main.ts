@@ -23,6 +23,8 @@ import { installErrorScreen } from '#web/ui/error-screen.js';
 import { playIntroMovie } from '#web/ui/intro-movie.js';
 import { createLoadingScreen } from '#web/ui/loading-screen.js';
 import { showMainMenu } from '#web/ui/main-menu.js';
+import { needsPlayerName, promptForPlayerName } from '#web/ui/player-name.js';
+import { showSelectableMenu } from '#web/ui/selectable-menu.js';
 import { playSplashScreen } from '#web/ui/splash-screen.js';
 import { loadCursors } from '#web/utils/cursors.js';
 import { forgetDump, locateDump } from '#web/utils/dump.js';
@@ -157,8 +159,20 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
     setTestGame(game);
   }
 
+  const profile = await game.profile();
+
+  if (needsPlayerName(profile)) {
+    await promptForPlayerName(game);
+  }
+
   logLoad('boot: ready');
-  await showMainMenu(game);
+  await showMainMenu(game, {
+    onAction: (action) => {
+      if (action === 'ship' || action === 'ball') {
+        void showSelectableMenu(game, action);
+      }
+    },
+  });
   notify.show(`Ready — ${width}x${height}.`);
 }
 

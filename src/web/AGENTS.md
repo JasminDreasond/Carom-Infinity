@@ -46,7 +46,10 @@ list and `main.ts` in sync.
 7. **Preload** — `utils/preload.ts` decodes every cursor and menu sprite into
    memory and loads the player save (`Game#profile()`) before the loading
    screen is allowed to fade out, reporting progress to it.
-8. **Ready** — the loading screen fades out, the live `Game` is published to
+8. **First run** — when there is no save profile yet (or it has no player
+   name), `ui/player-name.ts` blocks on a mandatory name prompt and writes the
+   first save with `Game#createProfile()` before the menu is mounted.
+9. **Ready** — the loading screen fades out, the live `Game` is published to
    `window.carom.game` in development, and the shell reports ready.
 
 Rules that keep this predictable:
@@ -89,6 +92,8 @@ src/web/
   ui/intro-movie.ts       Plays the opening movie, skippable with any key.
   ui/loading-screen.ts    The animated loading screen of the boot.
   ui/main-menu.ts         The main menu shown after the loading screen.
+  ui/player-name.ts       The mandatory first-run prompt that names the save.
+  ui/selectable-menu.ts   The ship and ball pickers opened from the menu.
   ui/sound.ts             The few sounds the client itself plays.
   ui/splash-screen.ts     Shows and fades out the Reflexive logo.
   input/context-menu.ts   The right button, which belongs to the board.
@@ -109,6 +114,13 @@ loaded, total)` and finish with `await done()`. Never build a second loading
 - **Screens are modules under `ui/`.** Each one owns its DOM, its stylesheet
   partial (`sass/_<name>.scss`, imported from `main.scss`) and its cleanup.
   A screen never reaches into another screen's elements.
+- **A new save must be named first.** `main.ts` never opens the main menu
+  while `needsPlayerName(profile)` is true: `ui/player-name.ts` is modal and
+  saves through `Game#createProfile()`, which also seeds the starter ship and
+  ball.
+- **Ship and ball pickers go through `Game#select()`.** The menu only opens
+  `ui/selectable-menu.ts`; the selected path is written to the profile and
+  saved immediately so the choice survives a reload.
 - **One concern per utility.** Dump lookups and decoding belong in `utils/`:
   `sprites.ts` for images, `fonts.ts` for `@font-face`, `cursors.ts` for the
   pointer, `music.ts` (under `audio/`) for music, `preload.ts` for the boot

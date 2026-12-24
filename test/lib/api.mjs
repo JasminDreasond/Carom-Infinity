@@ -1251,6 +1251,18 @@ export const API_VALIDATORS = {
     assert((await game.save()) === true, 'save');
     await game.forget();
     assert((await game.profile()).exists === hasProfile, 'forget');
+
+    const created = await game.createProfile('Test Pilot');
+
+    assert(created.name === 'Test Pilot', 'createProfile');
+    assert((await game.profile()).exists === true, 'createProfile exists');
+
+    const pickedShip = (await game.selectables()).ships.options.find((option) => option.unlocked);
+
+    assert(pickedShip !== undefined, 'no unlocked ship');
+    assert((await game.select('ship', pickedShip.path))?.path === pickedShip.path, 'select');
+
+    await game.forget();
     assert((await game.progressionRanks()).length > 0, 'progressionRanks');
     assert((await game.rings()).total >= 0, 'rings');
     assert((await game.statistics()).size > 0 === hasProfile, 'statistics');
@@ -1318,6 +1330,15 @@ export const API_VALIDATORS = {
     assert(typeof profile.experience === 'number', 'experience');
     assert(typeof profile.ship === 'string', 'ship');
     assert(typeof profile.ball === 'string', 'ball');
+
+    const blank = new Profile();
+
+    blank.name = '  Pilot  ';
+    blank.ship = 'Player Ship/Selectable Player Ships/Default Player Ship';
+    blank.ball = 'Ball/Selectable Player Balls/Ball';
+    assert(blank.name === 'Pilot', 'name setter');
+    assert(blank.ship.endsWith('Default Player Ship'), 'ship setter');
+    assert(blank.ball.endsWith('/Ball'), 'ball setter');
     assert(profile.difficulty instanceof Difficulty, 'difficulty');
     assert(typeof profile.streaks.easy === 'number', 'streaks');
     assert(profile.suspended !== undefined, 'suspended');

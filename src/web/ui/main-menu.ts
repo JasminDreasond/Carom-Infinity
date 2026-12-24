@@ -15,11 +15,13 @@ import { logLoad } from '#web/utils/log.js';
 import { spriteUrl } from '#web/utils/sprites.js';
 
 /** The actions the menu exposes. */
-export type MenuAction = 'play' | 'multiplayer' | 'options' | 'exit';
+export type MenuAction = 'play' | 'ship' | 'ball' | 'multiplayer' | 'options' | 'exit';
 
 /** Entry of the main menu, in the order they are drawn. */
 const ITEMS: ReadonlyArray<{ action: MenuAction; label: string }> = [
   { action: 'play', label: 'Play Game' },
+  { action: 'ship', label: 'Select Ship' },
+  { action: 'ball', label: 'Select Ball' },
   { action: 'multiplayer', label: 'Mouse Party™' },
   { action: 'options', label: 'Options' },
   { action: 'exit', label: 'Exit' },

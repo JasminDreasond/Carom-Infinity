@@ -89,6 +89,12 @@ const profile = await game.profile();
 profile.experience; // 535
 profile.ship; // 'Player Ship/Selectable Player Ships/Purple and Yellow Player Ship'
 profile.roundSets; // Map<roundSet, raw entry>
+
+// A new save is named and seeded with the starter ship and ball.
+await game.createProfile('Player');
+
+// Picking another unlocked option writes the save immediately.
+await game.select('ship', 'Player Ship/Selectable Player Ships/Default Player Ship');
 ```
 
 The rings are the interesting part: the profile does **not** store a count, it

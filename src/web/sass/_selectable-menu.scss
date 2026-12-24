@@ -1,0 +1,170 @@
+// The ship and ball pickers opened from the main menu.
+
+@use 'variables' as *;
+
+.selectable {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: rgba(0, 0, 0, 0.82);
+  font-family: var(--font-menu, var(--font-game, #{$font-family}));
+}
+
+.selectable__panel {
+  display: flex;
+  flex-direction: column;
+  width: min(58rem, 100%);
+  max-height: min(42rem, 100%);
+  padding: 1.5rem;
+  border: 1px solid rgba(98, 219, 255, 0.55);
+  border-radius: 0.75rem;
+  background: linear-gradient(180deg, rgba(8, 32, 46, 0.98), rgba(2, 10, 16, 0.98));
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.6),
+    0 0 2rem rgba(0, 190, 255, 0.22);
+  color: #e9fbff;
+}
+
+.selectable__header {
+  margin-bottom: 1rem;
+  text-align: center;
+}
+
+.selectable__title {
+  margin: 0 0 0.25rem;
+  color: #ffffff;
+  font-size: 1.35rem;
+  letter-spacing: 0.03em;
+  text-shadow: 0 0 0.6rem rgba(0, 200, 255, 0.5);
+}
+
+.selectable__subtitle {
+  margin: 0;
+  color: rgba(233, 251, 255, 0.72);
+  font-size: 0.85rem;
+}
+
+.selectable__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.75rem;
+  padding: 0.25rem;
+  overflow: auto;
+}
+
+.selectable__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.65rem 0.5rem;
+  border: 1px solid rgba(98, 219, 255, 0.28);
+  border-radius: 0.5rem;
+  background: linear-gradient(180deg, rgba(8, 32, 46, 0.85), rgba(2, 10, 16, 0.92));
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease,
+    transform 120ms ease;
+}
+
+.selectable__card:hover:not(:disabled),
+.selectable__card:focus-visible {
+  border-color: #7fe9ff;
+  box-shadow: 0 0 0.9rem rgba(0, 200, 255, 0.4);
+  outline: none;
+  transform: translateY(-1px);
+}
+
+.selectable__card--selected {
+  border-color: #7fe9ff;
+  box-shadow:
+    inset 0 0 0 1px rgba(127, 233, 255, 0.5),
+    0 0 1rem rgba(0, 200, 255, 0.45);
+}
+
+.selectable__card--locked {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+
+.selectable__preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 4.5rem;
+  overflow: hidden;
+  border-radius: 0.35rem;
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.selectable__image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.selectable__ball {
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  image-rendering: pixelated;
+  transform: scale(1.4);
+}
+
+.selectable__name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.selectable__meta {
+  color: rgba(159, 233, 255, 0.78);
+  font-size: 0.68rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.selectable__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.selectable__status {
+  margin: 0;
+  color: rgba(233, 251, 255, 0.72);
+  font-size: 0.8rem;
+}
+
+.selectable__back {
+  padding: 0.5rem 1.25rem;
+  border: 1px solid rgba(98, 219, 255, 0.55);
+  border-radius: 0.4rem;
+  background: linear-gradient(180deg, rgba(8, 52, 72, 0.95), rgba(2, 16, 26, 0.95));
+  color: #ffffff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 0.4rem rgba(0, 200, 255, 0.55);
+}
+
+.selectable__back:hover,
+.selectable__back:focus-visible {
+  border-color: #7fe9ff;
+  box-shadow: 0 0 0.9rem rgba(0, 200, 255, 0.5);
+  outline: none;
+}
