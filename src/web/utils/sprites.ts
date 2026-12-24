@@ -38,6 +38,23 @@ export async function findSpriteKey(game: Game, name: string): Promise<string | 
 }
 
 /**
+ * Creates a `blob:` URL for a sprite key already present in the manifest.
+ *
+ * @param game Game whose sprite manifest is searched.
+ * @param key Exact manifest key.
+ * @returns The URL, or `undefined` when the sprite cannot be read.
+ */
+export async function spriteUrlByKey(game: Game, key: string): Promise<string | undefined> {
+  try {
+    const bytes = await game.sprite(key);
+
+    return URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'image/png' }));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Creates a `blob:` URL for a sprite, when the dump has it.
  *
  * @param game Game whose sprite manifest is searched.
@@ -46,13 +63,6 @@ export async function findSpriteKey(game: Game, name: string): Promise<string | 
  */
 export async function spriteUrl(game: Game, name: string): Promise<string | undefined> {
   const key = await findSpriteKey(game, name);
-  if (key === undefined) return undefined;
 
-  try {
-    const bytes = await game.sprite(key);
-
-    return URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'image/png' }));
-  } catch {
-    return undefined;
-  }
+  return key === undefined ? undefined : spriteUrlByKey(game, key);
 }

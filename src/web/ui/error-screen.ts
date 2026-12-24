@@ -1,3 +1,5 @@
+import { resetCursors } from '#web/utils/cursors.js';
+
 /**
  * The screen of last resort.
  *
@@ -91,6 +93,10 @@ function buildPanel(report: string): HTMLElement {
  */
 export function showError(error: unknown, title: string = TITLE): HTMLElement {
   const report = formatError(error, title);
+
+  // The error screen belongs to the operating system: drop the game's cursors
+  // so the player always has a pointer to click the buttons.
+  resetCursors();
 
   // The panel is for the player, and it flattens the error into text. The
   // console gets the object itself, unflattened, because that is what a

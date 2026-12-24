@@ -57,11 +57,16 @@
 }
 
 .loading__ball {
+  display: block;
   width: 2.75rem;
   height: 2.75rem;
   object-fit: contain;
   animation: loading-bounce 1.05s ease-in-out infinite;
   filter: drop-shadow(0 0 0.5rem rgba(255, 255, 255, 0.35));
+}
+
+.loading__ball[src=''] {
+  display: none;
 }
 
 .loading__title {

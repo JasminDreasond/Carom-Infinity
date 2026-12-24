@@ -113,6 +113,27 @@ export function applyCursors(
 /** Id of the `<style>` that carries the cursor custom properties. */
 const CURSOR_STYLE = 'carom-cursors';
 
+/** Blob URLs created by {@link loadCursors}, so they can be released. */
+const cursorUrls: string[] = [];
+
+/**
+ * Removes the game cursors and returns to the operating system's own pointer.
+ *
+ * The error screen calls this: a crash must never leave the player without a
+ * pointer or with a half-loaded theme.
+ *
+ * @returns Nothing.
+ */
+export function resetCursors(): void {
+  document.querySelector(`#${CURSOR_STYLE}`)?.remove();
+  document.body?.classList.remove('cursor-hidden');
+
+  while (cursorUrls.length > 0) {
+    const url = cursorUrls.pop();
+    if (url !== undefined) URL.revokeObjectURL(url);
+  }
+}
+
 /**
  * Writes the cursor custom properties into a stylesheet in the document head.
  *
@@ -155,6 +176,8 @@ export async function loadCursors(game: {
       const bytes = await game.sprite(cursor.sprite);
       const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'image/png' }));
       const { x, y } = cursor.hotspot;
+
+      cursorUrls.push(url);
       const property = cursorProperty(cursor.name);
       const value = `url("${url}") ${x} ${y}`;
 

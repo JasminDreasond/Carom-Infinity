@@ -10,7 +10,8 @@
 
 import type { Game } from '#api/Game.js';
 
-import { spriteUrl } from '#web/utils/sprites.js';
+import { logLoad } from '#web/utils/log.js';
+import { spriteUrl, spriteUrlByKey } from '#web/utils/sprites.js';
 
 /** Handle of the screen currently covering the page. */
 export interface LoadingScreen {
@@ -30,6 +31,27 @@ export interface LoadingScreen {
 /** Duration of the fade out, matching `_loading.scss`. */
 const FADE_MS = 320;
 
+/** Finds the ball used by the loading screen, with a few fallbacks. */
+async function loadBall(game: Game): Promise<string | undefined> {
+  const direct = await spriteUrl(game, 'Ball/Selectable Player Balls/Ball');
+  if (direct !== undefined) return direct;
+
+  const keys = await game.keys('sprites');
+  const fallback =
+    keys.find((key) => key.toLowerCase() === 'ball/selectable player balls/default') ??
+    keys.find((key) => /selectable player balls\/ball(\.|$)/i.test(key)) ??
+    keys.find((key) => /selectable player balls\//i.test(key));
+
+  if (fallback === undefined) {
+    logLoad('loading: no ball sprite found in the dump');
+    return undefined;
+  }
+
+  logLoad(`loading: using "${fallback}" as the ball`);
+
+  return spriteUrlByKey(game, fallback);
+}
+
 /**
  * Mounts the loading screen over the page.
  *
@@ -39,8 +61,10 @@ const FADE_MS = 320;
 export async function createLoadingScreen(game: Game): Promise<LoadingScreen> {
   const [splash, ball] = await Promise.all([
     spriteUrl(game, 'Splash Screens/Splash'),
-    spriteUrl(game, 'Ball/Selectable Player Balls/Ball'),
+    loadBall(game),
   ]);
+
+  if (ball === undefined) logLoad('loading: ball sprite is missing');
 
   const screen = document.createElement('div');
   const background = document.createElement('img');

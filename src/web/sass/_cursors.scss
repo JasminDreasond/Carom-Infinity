@@ -45,6 +45,12 @@ canvas {
   cursor: var(--cursor-mouse-cursor), auto;
 }
 
+// The opening movie hides the pointer until the game's own cursors are ready.
+body.cursor-hidden,
+body.cursor-hidden * {
+  cursor: none !important;
+}
+
 // -- Links and text ---------------------------------------------------------
 
 .cursor-alias,

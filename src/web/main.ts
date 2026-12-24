@@ -115,13 +115,20 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
   });
 
   // The intro plays before anything else is decoded: the loading screen is
-  // the next thing the player sees, not the first.
-  await playIntroMovie(game);
+  // the next thing the player sees, not the first. The pointer stays hidden
+  // until the game's own cursors are in place.
+  document.body.classList.add('cursor-hidden');
 
-  // The game's cursors come immediately after the movie, so even the splash
-  // and the loading screen already wear the game's pointer.
-  logLoad('boot: applying cursors');
-  await loadCursors(game);
+  try {
+    await playIntroMovie(game);
+
+    // The game's cursors come immediately after the movie, so even the splash
+    // and the loading screen already wear the game's pointer.
+    logLoad('boot: applying cursors');
+    await loadCursors(game);
+  } finally {
+    document.body.classList.remove('cursor-hidden');
+  }
 
   // Fonts come before the splash and the loading screen so both already draw
   // with the game's own typefaces and CSS can use them through `--font-*`.

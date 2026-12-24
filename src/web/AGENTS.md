@@ -194,6 +194,26 @@ A build without a dump sets no property at all, every rule is invalid and the
 browser keeps the system cursor — which is why the whole theme is one
 `loadCursors()` call in `main.ts`, right after the opening movie.
 
+During the opening movie the pointer is hidden (`body.cursor-hidden`) until
+`loadCursors()` finishes, so the player never sees the system cursor flash
+before the game's own. The error screen always calls `resetCursors()`: a crash
+must unload the game cursors and give the operating system's pointer back.
+
+### When to use each cursor
+
+| Moment                              | What is shown                                                    | Who owns it        |
+| ----------------------------------- | ---------------------------------------------------------------- | ------------------ |
+| Opening movie                       | Nothing (`body.cursor-hidden`) until the game cursors are loaded | `main.ts`          |
+| Gameplay, menus and overlays        | The game's own cursor (`--cursor-*` from the dump)               | `utils/cursors.ts` |
+| Error screen (`ui/error-screen.ts`) | The operating system's cursor, always                            | `resetCursors()`   |
+
+- The default pointer is the `MouseCursor` sprite; every `--cursor-*` comes
+  from `Game#cursors()` and is written to `<style id="carom-cursors">`.
+- Use the `.cursor-*` classes from `sass/_cursors.scss` to pick a specific
+  game cursor; never hardcode `url(...)` in a component.
+- `resetCursors()` is the only way to go back to the system pointer, and the
+  error screen calls it before painting anything.
+
 ## SASS
 
 `index.html` links one file, `sass/main.scss`, and the partials under it are an
