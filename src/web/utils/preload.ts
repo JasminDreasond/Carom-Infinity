@@ -84,7 +84,7 @@ async function runPool<T>(items: readonly T[], worker: (item: T) => Promise<void
 }
 
 /**
- * Loads cursors and menu sprites into memory.
+ * Loads cursors, menu sprites and the player save into memory.
  *
  * @param game Game whose assets are loaded.
  * @param onProgress Called as each item finishes.
@@ -102,7 +102,7 @@ export async function preloadGame(
   const catalogue = await game.cursors();
   const cursorKeys = catalogue.all.map((cursor) => cursor.sprite);
   const menuKeys = (await game.keys('sprites')).filter(isMenuAsset);
-  const total = Math.max(1, cursorKeys.length + menuKeys.length);
+  const total = Math.max(1, cursorKeys.length + menuKeys.length + 1);
   let loaded = 0;
 
   const step = (label: string): void => {
@@ -124,7 +124,15 @@ export async function preloadGame(
     step(`Menu: ${key.split('/').pop() ?? key}`);
   });
 
-  logLoad(`preload: ${cursors.size} cursor(s), ${menu.size} menu asset(s)`);
+  onProgress({ label: 'Loading save…', loaded, total });
+
+  const profile = await game.profile();
+
+  step(profile.exists ? `Save: ${profile.name || 'Player'}` : 'Save: new player');
+
+  logLoad(
+    `preload: ${cursors.size} cursor(s), ${menu.size} menu asset(s), profile ${profile.exists ? 'loaded' : 'empty'}`,
+  );
 
   return { cursors, menu };
 }

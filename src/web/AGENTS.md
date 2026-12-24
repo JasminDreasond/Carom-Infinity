@@ -44,7 +44,8 @@ list and `main.ts` in sync.
    with `Ball/Selectable Player Balls/Ball` animated over the board, the text
    `Loading...` and the current status underneath.
 7. **Preload** — `utils/preload.ts` decodes every cursor and menu sprite into
-   memory, reporting progress to the loading screen.
+   memory and loads the player save (`Game#profile()`) before the loading
+   screen is allowed to fade out, reporting progress to it.
 8. **Ready** — the loading screen fades out, the live `Game` is published to
    `window.carom.game` in development, and the shell reports ready.
 
