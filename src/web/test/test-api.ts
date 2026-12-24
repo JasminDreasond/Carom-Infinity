@@ -12,6 +12,11 @@
  * const catalog = await carom.catalog.open('https://<URL>/gateway/catalog.php');
  * catalog.search('space').map((entry) => entry.name);
  * carom.game.packKeys();
+ *
+ * // Loading screen, to exercise transitions:
+ * const loading = await carom.loading.show();
+ * loading.update('Testing…', 1, 2);
+ * await carom.loading.hide();
  * ```
  *
  * The API is deliberately one object per area of the client rather than a flat
@@ -27,6 +32,7 @@ import type { Game } from '#api/Game.js';
 import { CatalogService } from '#api/Catalog.js';
 import { Catalog, Rating } from '#data/Catalog.js';
 
+import { createLoadingScreen, type LoadingScreen } from '#web/ui/loading-screen.js';
 import { isTestEnvironment } from '#web/utils/environment.js';
 
 /** Property of `window` the API is installed under. */
@@ -48,6 +54,21 @@ export interface CatalogTestApi {
    * @returns The catalog, ready to answer.
    */
   open(url: string, options?: { timeout?: number }): Promise<CatalogService>;
+}
+
+/** The loading screen driven by tests, when one is open. */
+let activeLoading: LoadingScreen | undefined;
+
+/** The loading screen, as a test drives it. */
+export interface LoadingTestApi {
+  /**
+   * Opens the game's loading screen.
+   *
+   * @returns The screen handle, so a test can call `update()`.
+   */
+  show(): Promise<LoadingScreen>;
+  /** Fades the loading screen out and removes it. */
+  hide(): Promise<void>;
 }
 
 /** The live game the client booted with. */
@@ -74,6 +95,8 @@ export interface TestApi {
   readonly catalog: CatalogTestApi;
   /** The live game, once `main.ts` has opened it. */
   readonly game: Game | undefined;
+  /** The loading screen, for testing transitions. */
+  readonly loading: LoadingTestApi;
 }
 
 declare global {
@@ -98,6 +121,24 @@ export function createTestApi(): TestApi {
     },
     get game() {
       return currentGame;
+    },
+    loading: {
+      async show(): Promise<LoadingScreen> {
+        if (activeLoading !== undefined) return activeLoading;
+        if (currentGame === undefined) {
+          throw new Error('carom.loading: the game is not loaded yet.');
+        }
+
+        activeLoading = await createLoadingScreen(currentGame);
+
+        return activeLoading;
+      },
+      async hide(): Promise<void> {
+        const screen = activeLoading;
+
+        activeLoading = undefined;
+        if (screen !== undefined) await screen.done();
+      },
     },
   };
 }

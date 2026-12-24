@@ -174,6 +174,8 @@ export async function run() {
 
     if (installTestApi(window)?.test !== true) throw new Error('not installed');
     if (window.carom?.catalog === undefined) throw new Error('no catalog');
+    if (typeof window.carom?.loading?.show !== 'function') throw new Error('no loading.show');
+    if (typeof window.carom?.loading?.hide !== 'function') throw new Error('no loading.hide');
     if (window.carom?.game !== undefined) throw new Error('a game appeared before boot');
 
     const game = { id: 'live' };

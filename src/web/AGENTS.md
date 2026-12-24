@@ -280,6 +280,10 @@ Two rules keep it from becoming a public API by accident:
   (`carom.catalog` today, plus `carom.game` with the live `Game` instance the
   client booted with) that re-exports `src/api/` — never a second
   implementation, and never anything the game itself cannot do.
+- **The loading screen is drivable from the console.** In development,
+  `await carom.loading.show()` opens the real loading screen and
+  `await carom.loading.hide()` fades it out, so transitions can be tested
+  without replaying the boot.
 
 ## What does not
 
