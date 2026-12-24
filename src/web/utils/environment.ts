@@ -41,6 +41,22 @@ export function isTestEnvironment(): boolean {
 }
 
 /**
+ * Closes the desktop window, which ends the application.
+ *
+ * Does nothing in a tab: a page cannot close a tab it did not open, and the
+ * Exit button is not shown there.
+ *
+ * @returns Resolves once the window was asked to close.
+ */
+export async function closeWindow(): Promise<void> {
+  if (!isTauri()) return;
+
+  const { getCurrentWindow } = await import('@tauri-apps/api/window');
+
+  await getCurrentWindow().close();
+}
+
+/**
  * Tells the desktop window it can show itself.
  *
  * The window starts hidden (`visible: false` in `tauri.conf.json`) so the

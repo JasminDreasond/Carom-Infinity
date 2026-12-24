@@ -28,7 +28,7 @@ import { showSelectableMenu } from '#web/ui/selectable-menu.js';
 import { playSplashScreen } from '#web/ui/splash-screen.js';
 import { loadCursors } from '#web/utils/cursors.js';
 import { forgetDump, locateDump } from '#web/utils/dump.js';
-import { notifyReady } from '#web/utils/environment.js';
+import { closeWindow, notifyReady } from '#web/utils/environment.js';
 import { loadFonts } from '#web/utils/fonts.js';
 import { openGame } from '#web/utils/game.js';
 import { logLoad } from '#web/utils/log.js';
@@ -170,6 +170,8 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
     onAction: (action) => {
       if (action === 'ship' || action === 'ball') {
         void showSelectableMenu(game, action);
+      } else if (action === 'exit') {
+        void closeWindow();
       }
     },
   });

@@ -11,6 +11,7 @@
 
 import type { Game } from '#api/Game.js';
 
+import { isTauri } from '#web/utils/environment.js';
 import { logLoad } from '#web/utils/log.js';
 import { spriteUrl } from '#web/utils/sprites.js';
 
@@ -72,7 +73,10 @@ export async function showMainMenu(
   nav.className = 'menu__nav';
   nav.setAttribute('aria-label', 'Main menu');
 
-  for (const { action, label } of ITEMS) {
+  // A tab has no window to close: Exit only makes sense in the desktop app.
+  const items = isTauri() ? ITEMS : ITEMS.filter(({ action }) => action !== 'exit');
+
+  for (const { action, label } of items) {
     const button = document.createElement('button');
 
     button.type = 'button';
