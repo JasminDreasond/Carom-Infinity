@@ -11,10 +11,21 @@
 import type { Game } from '#api/Game.js';
 
 import { logLoad } from '#web/utils/log.js';
-import { findSpriteKey, spriteUrlByKey } from '#web/utils/sprites.js';
+import { findSpriteKey, spriteFrameInfo, spriteUrlByKey } from '#web/utils/sprites.js';
 
 /** Which list the picker shows. */
 export type SelectableKind = 'ship' | 'ball';
+
+/** Event dispatched when the player picks a ship or a ball. */
+export const SELECTABLE_EVENT = 'carom:selectable';
+
+/** Detail of {@link SELECTABLE_EVENT}. */
+export interface SelectableEventDetail {
+  /** Whether a ship or a ball was picked. */
+  readonly kind: SelectableKind;
+  /** Path stored in the profile. */
+  readonly path: string;
+}
 
 /** One option as the picker draws it. */
 interface SelectableOption {
@@ -23,29 +34,6 @@ interface SelectableOption {
   readonly unlocked: boolean;
   readonly experience: number;
   readonly starter?: boolean;
-}
-
-/** First frame of a sequence, which is all a card needs. */
-async function firstFrame(
-  game: Game,
-  key: string,
-): Promise<{ width: number; height: number; frames: number }> {
-  try {
-    const document = await game.document('sprites', key);
-    const list = document?.metadata?.CSequenceFrameInfoList?.['Frame Infos']?.['Frame Info'];
-    const frames = Array.isArray(list) ? list : list === undefined ? [] : [list];
-    const first = frames[0];
-
-    if (first === undefined) return { width: 21, height: 22, frames: 1 };
-
-    return {
-      frames: Math.max(1, frames.length),
-      width: Math.max(1, Number(first.Right ?? 21) - Number(first.Left ?? 0)),
-      height: Math.max(1, Number(first.Bottom ?? 22) - Number(first.Top ?? 0)),
-    };
-  } catch {
-    return { width: 21, height: 22, frames: 1 };
-  }
 }
 
 /** Builds the preview for one card, or `undefined` when the dump has no art. */
@@ -75,7 +63,7 @@ async function preview(
 
   if (url === undefined) return undefined;
 
-  const { width, height, frames } = await firstFrame(game, option.path);
+  const { width, height, frames } = await spriteFrameInfo(game, option.path);
   const size = 64;
   const scale = size / height;
   const frameWidth = width * scale;
@@ -179,6 +167,11 @@ export async function showSelectableMenu(game: Game, kind: SelectableKind): Prom
 
           status.textContent = `${picked.name} selected.`;
           logLoad(`selectable: ${kind} = ${picked.path}`);
+          window.dispatchEvent(
+            new CustomEvent<SelectableEventDetail>(SELECTABLE_EVENT, {
+              detail: { kind, path: picked.path },
+            }),
+          );
         } catch (cause) {
           status.textContent =
             cause instanceof Error ? cause.message : `The ${label} could not be saved.`;

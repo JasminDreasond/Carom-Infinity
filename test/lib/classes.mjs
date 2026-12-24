@@ -44,6 +44,7 @@ import { LevelPack } from '../../src/data/LevelPack.js';
 import { Lottery } from '../../src/data/Lottery.js';
 import { Mascot, MascotClip, Tutorial, TutorialHistory } from '../../src/data/Mascot.js';
 import { MusicMixer, MusicMixerData, MusicPicker } from '../../src/data/Music.js';
+import { MyStuff } from '../../src/data/MyStuff.js';
 import { ParticleGenerator, ParticleSystem } from '../../src/data/Particle.js';
 import { PowerUp, PowerUpCatalogue } from '../../src/data/PowerUp.js';
 import { GameType, Progression, RoundStats, SuspendedGame } from '../../src/data/Progression.js';
@@ -117,6 +118,7 @@ export const CLASS_NAMES = Object.freeze([
   'MusicMixerData',
   'MusicPicker',
   'MusicMixer',
+  'MyStuff',
   'ParticleGenerator',
   'ParticleSystem',
   'PowerUp',
@@ -640,6 +642,46 @@ export const CLASS_VALIDATORS = {
     assert(hud.isEmpty === false, 'isEmpty');
     assert(hud.toString().startsWith('Hud('), 'toString');
     assert(Hud.from(undefined).isEmpty === true, 'from(undefined)');
+  },
+
+  MyStuff() {
+    const layout = MyStuff.from({
+      data: {
+        'Text Overlays': {
+          'Array Item': [
+            { __class__: 'CFrameOverlaySequenceOverlay', ID: 'BALL', Position: [10, 20] },
+            { __class__: 'CFrameOverlaySequenceOverlay', ID: 'SHIP', Position: [30, 40] },
+            {
+              __class__: 'CFrameOverlayPositionMarker',
+              ID: 'B_01',
+              Position: [1, 2],
+              Size: [27, 27],
+            },
+            {
+              __class__: 'CFrameOverlayPositionMarker',
+              ID: 'B_00',
+              Position: [3, 4],
+              Size: [27, 27],
+            },
+            {
+              __class__: 'CFrameOverlayPositionMarker',
+              ID: 'S_00',
+              Position: [5, 6],
+              Size: [52, 53],
+            },
+          ],
+        },
+      },
+    });
+
+    assert(layout.ball?.x === 10 && layout.ball.y === 20, 'ball');
+    assert(layout.ship?.x === 30 && layout.ship.y === 40, 'ship');
+    assert(layout.balls[0].id === 'B_00', 'balls are sorted');
+    assert(layout.ships[0].id === 'S_00', 'ships');
+    assert(layout.slot('B_01')?.position.x === 1, 'slot');
+    assert(layout.isEmpty === false, 'isEmpty');
+    assert(layout.toString().startsWith('MyStuff('), 'toString');
+    assert(MyStuff.from(undefined).isEmpty === true, 'from(undefined)');
   },
 
   LevelPack(fixtures) {

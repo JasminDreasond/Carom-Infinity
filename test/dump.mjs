@@ -47,6 +47,7 @@ import {
 import { FILTER, TRANSFORM, Frame, Palette, SkinBorder } from '../src/data/Frame.js';
 import { FrameSelector } from '../src/data/FrameSelector.js';
 import { overlayKind, Overlay, Hud } from '../src/data/Hud.js';
+import { MyStuff } from '../src/data/MyStuff.js';
 import { LevelPack } from '../src/data/LevelPack.js';
 import { Lottery } from '../src/data/Lottery.js';
 import { MascotClip, Mascot, Tutorial, TutorialHistory } from '../src/data/Mascot.js';
@@ -111,6 +112,7 @@ export const VALIDATED = {
   'src/data/Lottery.js': false,
   'src/data/Mascot.js': false,
   'src/data/Music.js': false,
+  'src/data/MyStuff.js': false,
   'src/data/Particle.js': false,
   'src/data/PowerUp.js': false,
   'src/data/Progression.js': false,
@@ -771,6 +773,21 @@ function validateHud(game) {
 }
 
 /**
+ * @returns {void}
+ */
+function validateMyStuff() {
+  const layout = MyStuff.from(entry('overlays', manifest('overlays')['Interface/MyStuff/MyStuff']));
+
+  assert(layout.ship !== undefined, 'the game has no ship preview');
+  assert(layout.ball !== undefined, 'the game has no ball preview');
+  assert(layout.ships.length > 0, 'the game has no ship slots');
+  assert(layout.balls.length > 0, 'the game has no ball slots');
+  assert(layout.slot('S_00') !== undefined, 'slot()');
+  assert(layout.isEmpty === false, 'isEmpty');
+  assert(MyStuff.from(undefined).isEmpty === true, 'from(undefined)');
+}
+
+/**
  * @param {ReturnType<typeof loadGame>} game The game files.
  * @returns {void}
  */
@@ -1129,6 +1146,7 @@ const VALIDATORS = {
   'src/data/Lottery.js': validateLottery,
   'src/data/Mascot.js': validateMascot,
   'src/data/Music.js': validateMusic,
+  'src/data/MyStuff.js': validateMyStuff,
   'src/data/Particle.js': validateParticle,
   'src/data/PowerUp.js': validatePowerUp,
   'src/data/Progression.js': validateProgression,

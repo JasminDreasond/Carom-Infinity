@@ -45,6 +45,7 @@ import { overlayKind, Overlay, Hud } from '../../src/data/Hud.js';
 import { LevelPack } from '../../src/data/LevelPack.js';
 import { MascotClip, Mascot, Tutorial, TutorialHistory } from '../../src/data/Mascot.js';
 import { MusicMixer, MusicPicker, MusicMixerData } from '../../src/data/Music.js';
+import { MyStuff } from '../../src/data/MyStuff.js';
 import { ParticleGenerator, ParticleSystem } from '../../src/data/Particle.js';
 import { projectileAngle, Projectile } from '../../src/data/Projectile.js';
 import { Random } from '../../src/data/Random.js';
@@ -1238,6 +1239,7 @@ export const API_VALIDATORS = {
     assert((await game.gameTypes()).size > 0, 'gameTypes');
     assert((await game.achievements()).size > 0, 'achievements');
     assert((await game.huds()).size > 0, 'huds');
+    assert((await game.myStuff()) instanceof MyStuff, 'myStuff');
     assert((await game.balls()).size > 0, 'balls');
     assert((await game.cursors()).size > 0, 'cursors');
     // The profile is the one document a dump may legitimately not have: an

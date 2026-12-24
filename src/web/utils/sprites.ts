@@ -37,6 +37,43 @@ export async function findSpriteKey(game: Game, name: string): Promise<string | 
   );
 }
 
+/** Size and frame count of a sprite sequence. */
+export interface SpriteFrameInfo {
+  /** Width of one frame, in pixels. */
+  readonly width: number;
+  /** Height of one frame, in pixels. */
+  readonly height: number;
+  /** How many frames the horizontal sheet holds. */
+  readonly frames: number;
+}
+
+/**
+ * Reads the first frame of a sprite sequence.
+ *
+ * @param game Game whose dump holds the sequence.
+ * @param key Exact manifest key.
+ * @returns The frame size and count, with a safe fallback when the dump has no
+ *   sequence metadata for the key.
+ */
+export async function spriteFrameInfo(game: Game, key: string): Promise<SpriteFrameInfo> {
+  try {
+    const document = await game.document('sprites', key);
+    const list = document?.metadata?.CSequenceFrameInfoList?.['Frame Infos']?.['Frame Info'];
+    const frames = Array.isArray(list) ? list : list === undefined ? [] : [list];
+    const first = frames[0];
+
+    if (first === undefined) return { width: 21, height: 22, frames: 1 };
+
+    return {
+      frames: Math.max(1, frames.length),
+      width: Math.max(1, Number(first.Right ?? 21) - Number(first.Left ?? 0)),
+      height: Math.max(1, Number(first.Bottom ?? 22) - Number(first.Top ?? 0)),
+    };
+  } catch {
+    return { width: 21, height: 22, frames: 1 };
+  }
+}
+
 /**
  * Creates a `blob:` URL for a sprite key already present in the manifest.
  *

@@ -91,7 +91,7 @@ src/web/
   ui/error-screen.ts      The screen of last resort, and the global handlers.
   ui/intro-movie.ts       Plays the opening movie, skippable with any key.
   ui/loading-screen.ts    The animated loading screen of the boot.
-  ui/main-menu.ts         The main menu shown after the loading screen.
+  ui/main-menu.ts         The main menu, with direct ship and ball selection.
   ui/player-name.ts       The mandatory first-run prompt that names the save.
   ui/selectable-menu.ts   The ship and ball pickers opened from the menu.
   ui/sound.ts             The few sounds the client itself plays.
@@ -118,9 +118,11 @@ loaded, total)` and finish with `await done()`. Never build a second loading
   while `needsPlayerName(profile)` is true: `ui/player-name.ts` is modal and
   saves through `Game#createProfile()`, which also seeds the starter ship and
   ball.
-- **Ship and ball pickers go through `Game#select()`.** The menu only opens
-  `ui/selectable-menu.ts`; the selected path is written to the profile and
-  saved immediately so the choice survives a reload.
+- **Ship and ball pickers go through `Game#select()`.** The player can pick
+  directly on the main menu frame (ship grid and ball ring) or through
+  `ui/selectable-menu.ts`; both write the selected path to the profile and
+  save immediately so the choice survives a reload. They stay in sync through
+  the `carom:selectable` event.
 - **One concern per utility.** Dump lookups and decoding belong in `utils/`:
   `sprites.ts` for images, `fonts.ts` for `@font-face`, `cursors.ts` for the
   pointer, `music.ts` (under `audio/`) for music, `preload.ts` for the boot

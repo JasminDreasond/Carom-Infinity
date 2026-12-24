@@ -42,6 +42,7 @@
  * | `Audio`           | What does it sound like?                             |
  * | `Background`      | What drifts behind the bricks?                       |
  * | `Hud`             | What does the overlay draw?                          |
+ * | `MyStuff`         | Where do the ship grid and ball ring live?           |
  * | `Mascot`          | What does the mascot say, and which tutorial page?   |
  * | `Achievement`     | Which badge did the player earn?                     |
  * | `Catalog`         | Which level sets does the server list?               |
@@ -81,6 +82,7 @@ export { Hud, Overlay, overlayKind } from '#data/Hud.js';
 export { LevelPack } from '#data/LevelPack.js';
 export { Lottery } from '#data/Lottery.js';
 export { Mascot, MascotClip, Tutorial, TutorialHistory } from '#data/Mascot.js';
+export { MyStuff } from '#data/MyStuff.js';
 export { MusicMixer, MusicMixerData, MusicPicker } from '#data/Music.js';
 export { ParticleGenerator, ParticleSystem } from '#data/Particle.js';
 export { PowerUp, PowerUpCatalogue } from '#data/PowerUp.js';

@@ -41,11 +41,103 @@
   z-index: 1;
 }
 
+.menu__selection {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.menu__preview {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.menu__preview--ball {
+  width: 6%;
+  aspect-ratio: 1;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  image-rendering: pixelated;
+}
+
+.menu__preview--ship {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 9.875%;
+  height: 16.167%;
+}
+
+.menu__preview--ship img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 0 0.5rem rgba(0, 200, 255, 0.45));
+}
+
+.menu__slot {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: var(--cursor-mouse-cursor), pointer;
+  pointer-events: auto;
+  transition:
+    filter 120ms ease,
+    transform 120ms ease;
+}
+
+.menu__slot img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
+.menu__slot--ship {
+  border-radius: 0.2rem;
+}
+
+.menu__slot:hover:not(:disabled),
+.menu__slot:focus-visible {
+  z-index: 1;
+  filter: drop-shadow(0 0 0.35rem #7fe9ff);
+  outline: none;
+  transform: scale(1.15);
+}
+
+.menu__slot--selected {
+  filter: drop-shadow(0 0 0.4rem #7fe9ff);
+}
+
+.menu__slot--locked {
+  cursor: var(--cursor-delete), not-allowed;
+  opacity: 0.35;
+}
+
+.menu__ball {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
 .menu__nav {
   position: absolute;
   top: 66.5%;
   left: 50%;
-  z-index: 2;
+  z-index: 3;
   width: 16.5%;
   transform: translate(-50%, -50%);
 }
@@ -114,7 +206,7 @@
   position: absolute;
   right: 0.6%;
   bottom: 0.4%;
-  z-index: 2;
+  z-index: 3;
   margin: 0;
   color: #d8f6ff;
   font-size: clamp(0.4rem, 1.05vh, 0.65rem);

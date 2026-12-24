@@ -6,6 +6,7 @@ import { GameType } from '#data/Progression.js';
 import { Hud } from '#data/Hud.js';
 import { LevelPack } from '#data/LevelPack.js';
 import { Mascot } from '#data/Mascot.js';
+import { MyStuff } from '#data/MyStuff.js';
 import { PowerUpCatalogue } from '#data/PowerUp.js';
 import { Quest } from '#data/Quest.js';
 import { Ship } from '#data/Ship.js';
@@ -409,6 +410,22 @@ export class Game {
    */
   async hud(key) {
     return Hud.from(await this.dump.entry('overlays', key).catch(() => undefined));
+  }
+
+  /**
+   * The "My Stuff" screen layout.
+   *
+   * The positions come from the game's own overlay so the menu never drifts
+   * from the frame it is drawn on.
+   *
+   * @returns {Promise<MyStuff>} The layout, empty when the dump has none.
+   */
+  async myStuff() {
+    const raw = await this.dump
+      .entry('overlays', 'Interface/MyStuff/MyStuff')
+      .catch(() => undefined);
+
+    return MyStuff.from(raw);
   }
 
   /**
