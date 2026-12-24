@@ -23,6 +23,7 @@ import { applyCursors } from '#web/utils/cursors.js';
 import { forgetDump, locateDump } from '#web/utils/dump.js';
 import { notifyReady } from '#web/utils/environment.js';
 import { openGame } from '#web/utils/game.js';
+import { logLoad } from '#web/utils/log.js';
 
 // Before anything else: from here on, a failure the client cannot recover from
 // is a screen that says so, and not a black window.
@@ -77,16 +78,23 @@ if (__TEST_API__) {
 async function boot(screen: HTMLCanvasElement): Promise<void> {
   const { width, height } = screen;
 
+  logLoad('boot: starting');
+
   // The archive is the game: without it there is nothing to open, so the
   // shell asks for it before anything else and only once.
   const located = await locateDump();
 
+  logLoad(located === undefined ? 'boot: archive not found' : 'boot: archive located', located);
+
   const path = located ?? (await promptForDump());
+
+  logLoad('boot: opening game', path);
   notifyReady();
 
   const game = await openGame(path).catch(async (error: unknown) => {
     // An archive the client cannot open is not the game, and keeping it would
     // fail the same way on every boot: the panel asks for another one.
+    logLoad('boot: could not open game', error);
     await forgetDump();
 
     throw error;
@@ -98,8 +106,13 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
   //
   // A cursor is a URL, and an archive has none: until the sprites are served
   // as blobs, the theme is only for a dump that is a folder.
-  if (!game.dump.isArchive) applyCursors(await game.cursors(), { root: game.root });
+  if (!game.dump.isArchive) {
+    logLoad('boot: applying cursors');
 
+    applyCursors(await game.cursors(), { root: game.root });
+  }
+
+  logLoad('boot: ready');
   notify.show(`Ready — ${width}x${height}.`);
 }
 

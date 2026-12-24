@@ -16,6 +16,8 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 
+import { logLoad } from '#web/utils/log.js';
+
 /**
  * Event the window writes a line of the build to.
  *
@@ -43,13 +45,19 @@ export type BuildListener = (line: BuildLine) => void;
  * @throws When the build fails, with the message of the window.
  */
 export async function buildDump(game: string, onLine: BuildListener): Promise<void> {
+  logLoad('build: starting', game);
+
   // The listener is installed before the build starts and removed after it
   // ends: a line that arrives in between would be lost, and the console would
   // show a build that skips its first step.
-  const stop = await listen<BuildLine>(BUILD_LINE, (event) => onLine(event.payload));
+  const stop = await listen<BuildLine>(BUILD_LINE, (event) => {
+    logLoad('build:', event.payload.line);
+    onLine(event.payload);
+  });
 
   try {
     await invoke('build_dump', { game });
+    logLoad('build: finished');
   } finally {
     stop();
   }

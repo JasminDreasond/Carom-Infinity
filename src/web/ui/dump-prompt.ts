@@ -19,6 +19,7 @@ import { mountBuildPanel } from '#web/ui/build-panel.js';
 import { playError } from '#web/ui/sound.js';
 import { DUMP_FILE, dumpDirectory, installDump, locateDump } from '#web/utils/dump.js';
 import { isTauri, notifyReady } from '#web/utils/environment.js';
+import { logLoad } from '#web/utils/log.js';
 
 /** Text of the panel the desktop window shows. */
 const DESKTOP_PANEL = `
@@ -68,6 +69,8 @@ const BROWSER_PANEL = `
  * @returns The path to open the game with.
  */
 export async function promptForDump(): Promise<string> {
+  logLoad('dump: asking the player for the archive');
+
   // Show the window before building the panel: on WebKitGTK an open modal
   // dialog on a still-hidden window freezes the window until the first IPC
   // round-trip finishes.
@@ -199,11 +202,15 @@ function askInBrowser(dialog: HTMLDialogElement): Promise<string> {
     const accept = (file: File | undefined): void => {
       if (file === undefined) return;
 
+      logLoad('dump: file selected', file.name);
+
       if (error !== null) error.hidden = true;
 
       installDump(file).then(resolve, (reason: unknown) => {
         // A file that is not the archive is not a dead end: the panel goes
         // back to the start, with the reason, and the player picks again.
+        logLoad('dump: could not use the selected file', reason);
+
         if (error !== null) {
           error.hidden = false;
           error.textContent = reason instanceof Error ? reason.message : String(reason);

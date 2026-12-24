@@ -20,6 +20,7 @@ import { invoke } from '@tauri-apps/api/core';
 
 import { fs, removeFile, writeFile } from '#api/source.platform';
 import { isTauri } from '#web/utils/environment.js';
+import { logLoad } from '#web/utils/log.js';
 
 /** Name of the archive, which is the one the builder writes. */
 export const DUMP_FILE = 'r-dump.dat';
@@ -42,7 +43,11 @@ const ZIP_SIGNATURE = [0x50, 0x4b];
 async function desktopDump(): Promise<string | undefined> {
   if (!isTauri()) return undefined;
 
-  return (await invoke<string | null>('dump_file')) ?? undefined;
+  const path = (await invoke<string | null>('dump_file')) ?? undefined;
+
+  logLoad(path === undefined ? 'dump: no desktop archive' : 'dump: desktop archive found', path);
+
+  return path;
 }
 
 /**
@@ -66,10 +71,14 @@ export async function dumpDirectory(): Promise<string | undefined> {
  */
 async function browserDump(): Promise<string | undefined> {
   try {
+    logLoad('dump: checking browser archive', DUMP_PATH);
     await fs.stat(DUMP_PATH);
+    logLoad('dump: browser archive found', DUMP_PATH);
 
     return DUMP_PATH;
   } catch {
+    logLoad('dump: no browser archive', DUMP_PATH);
+
     return undefined;
   }
 }
@@ -103,6 +112,8 @@ export function assertDump(name: string, bytes: Uint8Array): void {
  *   archive yet.
  */
 export async function locateDump(): Promise<string | undefined> {
+  logLoad(`dump: locating archive (${isTauri() ? 'desktop' : 'browser'})`);
+
   return isTauri() ? desktopDump() : browserDump();
 }
 
@@ -115,7 +126,13 @@ export async function locateDump(): Promise<string | undefined> {
  * @returns The archive.
  */
 export async function readDesktopDump(): Promise<Uint8Array> {
-  return new Uint8Array(await invoke<ArrayBuffer>('read_dump'));
+  logLoad('dump: reading desktop archive');
+
+  const bytes = new Uint8Array(await invoke<ArrayBuffer>('read_dump'));
+
+  logLoad(`dump: read ${bytes.byteLength} byte(s)`);
+
+  return bytes;
 }
 
 /**
@@ -126,11 +143,15 @@ export async function readDesktopDump(): Promise<Uint8Array> {
  * @throws {Error} When the file is not an archive of the game.
  */
 export async function installDump(file: File): Promise<string> {
+  logLoad(`dump: reading ${file.name} (${file.size} byte(s))`);
+
   const bytes = new Uint8Array(await file.arrayBuffer());
 
   assertDump(file.name, bytes);
+  logLoad(`dump: storing ${file.name} at ${DUMP_PATH}`);
 
   await writeFile(DUMP_PATH, bytes);
+  logLoad('dump: archive stored');
 
   return DUMP_PATH;
 }
@@ -142,6 +163,8 @@ export async function installDump(file: File): Promise<string> {
  */
 export async function forgetDump(): Promise<void> {
   if (isTauri()) return;
+
+  logLoad('dump: forgetting browser archive', DUMP_PATH);
 
   await removeFile(DUMP_PATH).catch(() => {
     // There was nothing to forget, which is the state we wanted anyway.

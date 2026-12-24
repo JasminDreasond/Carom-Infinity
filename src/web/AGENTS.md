@@ -36,6 +36,7 @@ src/web/
   utils/dump.ts           Where `r-dump.dat` is, on both platforms.
   utils/environment.ts    `isTauri()` and `isTestEnvironment()`.
   utils/game.ts           Opens the game from a path (`openGame()`).
+  utils/log.ts            Writes each file loading step to the console.
   ui/dump-prompt.ts       The panel a client with no game shows.
   ui/build-panel.ts       The "build it for me" console of the desktop window.
   ui/error-screen.ts      The screen of last resort, and the global handlers.
@@ -149,6 +150,16 @@ that does not says so and plays the error sound.
 The import of `#api/` is dynamic on purpose: it reads the dump through the
 platform file system, and a static import would drag the server half into the
 initial chunk.
+
+## Every file load is logged
+
+The client must show in the browser console the whole file loading process:
+where the archive was looked up, whether it was found, the path chosen, the
+bytes read or stored, the file picked or dropped, every builder line, and
+whether opening the game succeeded or failed. Log through
+[`utils/log.ts`](utils/log.ts) (`logLoad()`, prefixed with `[carom]`) at each
+of those steps, including new ones; never silence a load step, because the
+console is the only place a player can see what the client is doing.
 
 ## The test hooks
 

@@ -14,6 +14,7 @@ import type { Game } from '#api/Game.js';
 
 import { readDesktopDump } from '#web/utils/dump.js';
 import { isTauri } from '#web/utils/environment.js';
+import { logLoad } from '#web/utils/log.js';
 
 /**
  * Opens the game.
@@ -26,6 +27,8 @@ import { isTauri } from '#web/utils/environment.js';
  * @returns The game, ready to be asked for its model.
  */
 export async function openGame(path: string): Promise<Game> {
+  logLoad(`game: opening ${path}`);
+
   if (isTauri()) {
     const [{ Game: GameClass }, { Dump }, { ArchiveSource }] = await Promise.all([
       import('#api/Game.js'),
@@ -33,10 +36,18 @@ export async function openGame(path: string): Promise<Game> {
       import('#api/source.js'),
     ]);
 
-    return new GameClass(new Dump(new ArchiveSource(path, await readDesktopDump())));
+    const bytes = await readDesktopDump();
+    const game = new GameClass(new Dump(new ArchiveSource(path, bytes)));
+
+    logLoad('game: desktop archive opened');
+
+    return game;
   }
 
   const { load } = await import('#api/index.js');
+  const game = await load(path);
 
-  return load(path);
+  logLoad('game: archive opened');
+
+  return game;
 }

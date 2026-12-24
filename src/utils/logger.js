@@ -7,7 +7,8 @@ import TinyDebugger from 'tiny-essentials/libs/tools/TinyDebugger.js';
  * machine-readable output of `--json`. It is disabled in that case so stdout
  * only carries the JSON payload.
  */
-const argv = process.argv.slice(2);
+const argv =
+  typeof process !== 'undefined' && Array.isArray(process.argv) ? process.argv.slice(2) : [];
 const quiet = argv.includes('--json');
 
 /**
@@ -31,12 +32,13 @@ export function resolveColorSupport() {
   if (hasFlag('--no-color')) return false;
   if (hasFlag('--color')) return true;
 
-  const { NO_COLOR, FORCE_COLOR, TERM } = process.env;
+  const { NO_COLOR, FORCE_COLOR, TERM } =
+    typeof process !== 'undefined' && process.env ? process.env : {};
   if (NO_COLOR !== undefined && NO_COLOR !== '') return false;
   if (FORCE_COLOR !== undefined && FORCE_COLOR !== '') return FORCE_COLOR !== '0';
   if (TERM === 'dumb') return false;
 
-  return Boolean(process.stdout && process.stdout.isTTY);
+  return Boolean(typeof process !== 'undefined' && process.stdout && process.stdout.isTTY);
 }
 
 /** Whether ANSI escape codes may be written to the terminal. */
