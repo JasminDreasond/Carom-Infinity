@@ -145,7 +145,21 @@ export async function createLoadingScreen(game: Game): Promise<LoadingScreen> {
   }
 
   title.className = 'loading__title';
-  title.textContent = 'Loading...';
+  title.setAttribute('aria-label', 'Loading...');
+  title.append('Loading');
+
+  const dots = document.createElement('span');
+  dots.className = 'loading__dots';
+  dots.setAttribute('aria-hidden', 'true');
+
+  for (let index = 0; index < 3; index += 1) {
+    const dot = document.createElement('span');
+    dot.className = 'loading__dot';
+    dot.textContent = '.';
+    dots.append(dot);
+  }
+
+  title.append(dots);
 
   bar.className = 'loading__track';
   fill.className = 'loading__bar';
