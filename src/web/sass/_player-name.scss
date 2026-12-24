@@ -91,7 +91,7 @@
   border-radius: 0.4rem;
   background: linear-gradient(180deg, rgba(8, 52, 72, 0.95), rgba(2, 16, 26, 0.95));
   color: #ffffff;
-  cursor: pointer;
+  cursor: var(--cursor-pointer), pointer;
   font: inherit;
   font-size: 0.9rem;
   font-weight: 700;
@@ -112,6 +112,6 @@
 }
 
 .player-name__submit:disabled {
-  cursor: progress;
+  cursor: var(--cursor-tailgunner-cursor), progress;
   opacity: 0.6;
 }

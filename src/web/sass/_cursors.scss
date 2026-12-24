@@ -51,6 +51,42 @@ body.cursor-hidden * {
   cursor: none !important;
 }
 
+// -- Defaults by element ----------------------------------------------------
+
+a,
+button,
+label,
+select,
+summary,
+[role='button'] {
+  cursor: var(--cursor-pointer), pointer;
+}
+
+input:not([type='checkbox']):not([type='radio']),
+textarea,
+[contenteditable='true'],
+.selectable {
+  cursor: var(--cursor-text-cursor), text;
+}
+
+input[type='checkbox'],
+input[type='radio'],
+input[type='file'] {
+  cursor: var(--cursor-pointer), pointer;
+}
+
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled,
+[aria-disabled='true'] {
+  cursor: var(--cursor-delete), not-allowed;
+}
+
+[aria-busy='true'] {
+  cursor: var(--cursor-tailgunner-cursor), progress;
+}
+
 // -- Links and text ---------------------------------------------------------
 
 .cursor-alias,

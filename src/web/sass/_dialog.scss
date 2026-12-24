@@ -57,7 +57,7 @@
   border: 2px dashed rgba($foreground, 0.25);
   border-radius: 0.5rem;
   text-align: center;
-  cursor: pointer;
+  cursor: var(--cursor-pointer), pointer;
 
   &:hover,
   &:focus-within {
@@ -90,7 +90,7 @@
   background-color: transparent;
   color: $foreground;
   font: inherit;
-  cursor: pointer;
+  cursor: var(--cursor-pointer), pointer;
 
   &:hover {
     background-color: $accent;
@@ -134,7 +134,7 @@
 
 .dump__button:disabled {
   opacity: 0.5;
-  cursor: progress;
+  cursor: var(--cursor-tailgunner-cursor), progress;
 }
 
 // The screen of last resort: what the client shows when it cannot be a game.
@@ -217,7 +217,7 @@
   background-color: transparent;
   color: $foreground;
   font: inherit;
-  cursor: pointer;
+  cursor: var(--cursor-pointer), pointer;
 
   &:hover {
     background-color: rgba($danger, 0.2);
@@ -237,6 +237,7 @@
 .dump--over .dump__drop {
   border-color: $accent;
   background-color: rgba($accent, 0.1);
+  cursor: var(--cursor-add-point), copy;
 }
 
 .dump__drop-hint {
