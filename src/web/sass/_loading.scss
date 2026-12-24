@@ -1,0 +1,120 @@
+// The main loading screen: the game's Splash.png with the ball spinning over
+// the board and the status of the preload underneath.
+
+@use 'variables' as *;
+
+.loading {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background-color: #000000;
+  color: #ffffff;
+  font-family: var(--font-game, #{$font-family});
+  opacity: 0;
+  transition: opacity 320ms ease;
+}
+
+.loading--visible {
+  opacity: 1;
+}
+
+.loading--done {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.loading__splash {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+}
+
+// Where the black board of Splash.png sits. The variables let the art move
+// without touching the component.
+.loading__board {
+  position: absolute;
+  top: 66%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  width: min(26rem, 70vw);
+  padding: 0.75rem 1.25rem;
+  border-radius: 0.75rem;
+  background-color: rgba(0, 0, 0, 0.55);
+  text-align: center;
+  transform: translate(-50%, -50%);
+  backdrop-filter: blur(2px);
+}
+
+.loading__ball {
+  width: 2.75rem;
+  height: 2.75rem;
+  object-fit: contain;
+  animation: loading-bounce 1.05s ease-in-out infinite;
+  filter: drop-shadow(0 0 0.5rem rgba(255, 255, 255, 0.35));
+}
+
+.loading__title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.loading__track {
+  width: 100%;
+  height: 0.35rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.16);
+}
+
+.loading__bar {
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, $accent, #e05a4d);
+  transition: width 120ms ease-out;
+}
+
+.loading__label {
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes loading-bounce {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+
+  50% {
+    transform: translateY(-0.35rem) rotate(180deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading__ball {
+    animation-duration: 2.4s;
+  }
+
+  .loading__bar {
+    transition: none;
+  }
+}

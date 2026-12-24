@@ -6,6 +6,9 @@
 //   _variables   what the rest of the files are allowed to name
 //   _base        the document and the board
 //   _cursors     the pointer, in the game's own art
+//   _loading     the screen that covers the boot while the game loads
+//   _movie       the opening movie
+//   _splash      the publisher splash
 //   _dialog      the panel a client with no game shows
 //
 // A partial starts with an underscore and is never linked directly.
@@ -13,4 +16,7 @@
 @use 'variables';
 @use 'base';
 @use 'cursors';
+@use 'loading';
+@use 'movie';
+@use 'splash';
 @use 'dialog';

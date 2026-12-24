@@ -19,11 +19,16 @@ import { installContextMenu } from '#web/input/context-menu.js';
 import { installShortcuts } from '#web/input/shortcuts.js';
 import { promptForDump } from '#web/ui/dump-prompt.js';
 import { installErrorScreen } from '#web/ui/error-screen.js';
+import { playIntroMovie } from '#web/ui/intro-movie.js';
+import { createLoadingScreen } from '#web/ui/loading-screen.js';
+import { playSplashScreen } from '#web/ui/splash-screen.js';
 import { applyCursors } from '#web/utils/cursors.js';
 import { forgetDump, locateDump } from '#web/utils/dump.js';
 import { notifyReady } from '#web/utils/environment.js';
+import { loadFonts } from '#web/utils/fonts.js';
 import { openGame } from '#web/utils/game.js';
 import { logLoad } from '#web/utils/log.js';
+import { preloadGame } from '#web/utils/preload.js';
 
 // Before anything else: from here on, a failure the client cannot recover from
 // is a screen that says so, and not a black window.
@@ -107,6 +112,28 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
 
     throw error;
   });
+
+  // The intro plays before anything else is decoded: the loading screen is
+  // the next thing the player sees, not the first.
+  await playIntroMovie(game);
+
+  // Fonts come before the splash and the loading screen so both already draw
+  // with the game's own typefaces and CSS can use them through `--font-*`.
+  const fonts = await loadFonts(game);
+
+  logLoad(`boot: ${fonts.length} font(s) ready`);
+
+  await playSplashScreen(game);
+
+  const loading = await createLoadingScreen(game);
+
+  try {
+    await preloadGame(game, ({ label, loaded, total }) => {
+      loading.update(label, loaded, total);
+    });
+  } finally {
+    await loading.done();
+  }
 
   // The stylesheet cannot find the images on its own: they are in the dump,
   // which is not part of the repository. Handing them over is the whole

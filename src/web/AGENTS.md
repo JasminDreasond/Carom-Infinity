@@ -30,17 +30,26 @@ src/web/
   sass/main.scss          The stylesheet index.html links.
   sass/_base.scss         The document and the board.
   sass/_cursors.scss      The pointer, in the game's own art.
+  sass/_loading.scss      The animated loading screen.
+  sass/_movie.scss        The opening movie overlay.
+  sass/_splash.scss       The publisher splash.
   sass/_variables.scss    The palette, the type and the board size.
   utils/cursors.ts        Publishes `Game#cursors()` as `--cursor-*`.
   utils/builder.ts        Runs the builder, and picks the folder it runs on.
   utils/dump.ts           Where `r-dump.dat` is, on both platforms.
   utils/environment.ts    `isTauri()` and `isTestEnvironment()`.
+  utils/fonts.ts          Publishes the dump's font families as `@font-face`.
   utils/game.ts           Opens the game from a path (`openGame()`).
   utils/log.ts            Writes each file loading step to the console.
+  utils/preload.ts        Decodes cursors and menu assets into memory.
+  utils/sprites.ts        Finds sprites by path and turns them into blob URLs.
   ui/dump-prompt.ts       The panel a client with no game shows.
   ui/build-panel.ts       The "build it for me" console of the desktop window.
   ui/error-screen.ts      The screen of last resort, and the global handlers.
+  ui/intro-movie.ts       Plays the opening movie, skippable with any key.
+  ui/loading-screen.ts    The animated loading screen of the boot.
   ui/sound.ts             The few sounds the client itself plays.
+  ui/splash-screen.ts     Shows and fades out the Reflexive logo.
   input/context-menu.ts   The right button, which belongs to the board.
   input/shortcuts.ts      F11 and F12.
   test/test-api.ts        `window.carom`, the hooks a test drives.
