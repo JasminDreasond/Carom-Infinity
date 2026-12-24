@@ -4,15 +4,20 @@
  * The builder copies every `.ttf` under `Resources/Fonts/` to
  * `assets/fonts/` and writes one manifest entry per file, next to the `CFont`
  * documents that name them. This module turns that manifest into `@font-face`
- * rules and waits for the browser to decode every face, so the first frame of
- * the game already draws with the real typeface.
+ * rules, decodes every face and exposes the game's fonts as CSS variables:
+ *
+ * - `--font-game` / `--font-menu`: the main `Infinity` face;
+ * - `--font-body`: the `Plain` face;
+ * - `--font-<name>`: one variable per `CFont` document (e.g.
+ *   `Fonts/InfinityMainMenu` becomes `--font-infinity-main-menu`).
+ *
+ * The bytes are read through the dump, so the fonts work in a tab and inside
+ * `r-dump.dat` alike.
  *
  * @module web/utils/fonts
  */
 
 import type { Game } from '#api/Game.js';
-
-import { dumpUrl } from '#web/utils/cursors.js';
 
 /** One font family loaded from the dump. */
 export interface GameFont {
@@ -20,6 +25,12 @@ export interface GameFont {
   readonly family: string;
   /** Path of the TTF inside the dump. */
   readonly url: string;
+}
+
+/** A `CFont` document: a friendly name pointing at one of the TTF files. */
+interface FontAlias {
+  readonly name: string;
+  readonly family: string;
 }
 
 /** Whether a manifest value looks like a font asset. */
@@ -30,42 +41,42 @@ function isFontUrl(value: unknown): value is string {
 /** Derives a family name from the file name of the font. */
 function familyFromUrl(url: string): string {
   const file = url.split('/').pop() ?? url;
+  const name = file.replace(/\.[^.]+$/, '');
 
-  return file.replace(/\.[^.]+$/, '') || 'CaromFont';
+  if (name === '!default') return 'Default';
+
+  return name || 'CaromFont';
 }
 
-/** Collects every string of a parsed document, without assuming its shape. */
-function collectStrings(value: unknown, out: string[]): void {
-  if (typeof value === 'string') {
-    out.push(value);
-    return;
-  }
-
-  if (Array.isArray(value)) {
-    for (const item of value) collectStrings(item, out);
-
-    return;
-  }
-
-  if (value !== null && typeof value === 'object') {
-    for (const item of Object.values(value)) collectStrings(item, out);
-  }
+/** Converts a `CFont` key into a CSS custom property suffix. */
+function fontSlug(name: string): string {
+  return (
+    name
+      .replace(/^Fonts\//i, '')
+      .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'font'
+  );
 }
 
-/** Reads the family name of a `CFont` document, when it has one. */
+/** Finds the TTF a `CFont` document points at. */
 function documentFamily(document: unknown): string | undefined {
   if (document === null || typeof document !== 'object') return undefined;
 
   const data = (document as { data?: Record<string, unknown> }).data;
   if (data === null || typeof data !== 'object') return undefined;
 
-  for (const key of ['Font Name', 'Family', 'Face Name', 'Name']) {
-    const value = data[key];
+  const value = data['Font Family'] ?? data['Font Name'] ?? data.Family ?? data.Name;
 
-    if (typeof value === 'string' && value.trim().length > 0) return value.trim();
-  }
+  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined;
+}
 
-  return undefined;
+/** Finds the TTF URL that matches a `Font Family` path. */
+function matchFontUrl(urls: readonly string[], family: string): string | undefined {
+  const file = (family.split('/').pop() ?? family).toLowerCase();
+
+  return urls.find((url) => url.toLowerCase().endsWith(`/${file}`));
 }
 
 /**
@@ -79,21 +90,43 @@ export async function collectFonts(game: Game): Promise<GameFont[]> {
   const families = new Map<string, string>();
 
   for (const document of documents.values()) {
-    if (typeof document === 'string') {
-      if (isFontUrl(document)) families.set(document, familyFromUrl(document));
-      continue;
-    }
+    if (isFontUrl(document)) families.set(document, familyFromUrl(document));
+  }
 
-    const strings: string[] = [];
-    collectStrings(document, strings);
+  // A `CFont` document points at a TTF by path; add it as a family name too
+  // when the manifest did not list the file directly.
+  for (const document of documents.values()) {
+    if (typeof document === 'string') continue;
 
-    const url = strings.find(isFontUrl);
-    if (url === undefined) continue;
+    const family = documentFamily(document);
+    if (family === undefined) continue;
 
-    families.set(url, documentFamily(document) ?? familyFromUrl(url));
+    const url = matchFontUrl([...families.keys()], family);
+    if (url !== undefined) families.set(url, families.get(url) ?? familyFromUrl(url));
   }
 
   return [...families].map(([url, family]) => ({ family, url }));
+}
+
+/** Reads the `CFont` documents, mapped to the family they render with. */
+async function collectAliases(game: Game): Promise<FontAlias[]> {
+  const documents = await game.documents('fonts');
+  const urls = [...documents.values()].filter(isFontUrl);
+  const aliases: FontAlias[] = [];
+
+  for (const [key, document] of documents) {
+    if (typeof document === 'string') continue;
+
+    const family = documentFamily(document);
+    if (family === undefined) continue;
+
+    const url = matchFontUrl(urls, family);
+    if (url === undefined) continue;
+
+    aliases.push({ name: key, family: familyFromUrl(url) });
+  }
+
+  return aliases;
 }
 
 /**
@@ -106,10 +139,18 @@ export async function loadFonts(game: Game): Promise<GameFont[]> {
   const fonts = await collectFonts(game);
   if (fonts.length === 0) return [];
 
-  const rules = fonts.map(
-    ({ family, url }) =>
-      `@font-face {\n  font-family: ${JSON.stringify(family)};\n  src: url(${JSON.stringify(dumpUrl(game.root, url))});\n  font-display: swap;\n}`,
-  );
+  const blobUrls = new Map<string, string>();
+  const rules: string[] = [];
+
+  for (const { family, url } of fonts) {
+    const bytes = await game.dump.source.read(url);
+    const blobUrl = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'font/ttf' }));
+
+    blobUrls.set(url, blobUrl);
+    rules.push(
+      `@font-face {\n  font-family: ${JSON.stringify(family)};\n  src: url(${JSON.stringify(blobUrl)}) format("truetype");\n  font-display: swap;\n}`,
+    );
+  }
 
   document.querySelector('#carom-fonts')?.remove();
 
@@ -122,8 +163,11 @@ export async function loadFonts(game: Game): Promise<GameFont[]> {
     fonts.map(async ({ family, url }) => {
       if (typeof FontFace === 'undefined' || document.fonts === undefined) return;
 
+      const blobUrl = blobUrls.get(url);
+      if (blobUrl === undefined) return;
+
       try {
-        const face = new FontFace(family, `url(${JSON.stringify(dumpUrl(game.root, url))})`);
+        const face = new FontFace(family, `url(${JSON.stringify(blobUrl)})`);
 
         document.fonts.add(await face.load());
       } catch {
@@ -133,18 +177,31 @@ export async function loadFonts(game: Game): Promise<GameFont[]> {
     }),
   );
 
+  const aliases = await collectAliases(game);
   const variables = fonts.map(({ family }) => {
-    const slug =
-      family
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '') || 'font';
-
-    return `  --font-${slug}: ${JSON.stringify(family)}, sans-serif;`;
+    return `  --font-${fontSlug(family)}: ${JSON.stringify(family)}, sans-serif;`;
   });
 
-  if (fonts[0] !== undefined) {
-    variables.push(`  --font-game: ${JSON.stringify(fonts[0].family)}, sans-serif;`);
+  for (const alias of aliases) {
+    variables.push(
+      `  --font-${fontSlug(alias.name)}: ${JSON.stringify(alias.family)}, sans-serif;`,
+    );
+  }
+
+  const main =
+    aliases.find((alias) => /mainmenu/i.test(alias.name))?.family ??
+    fonts.find((font) => /infinity/i.test(font.family))?.family ??
+    fonts[0]?.family;
+
+  if (main !== undefined) {
+    variables.push(`  --font-game: ${JSON.stringify(main)}, sans-serif;`);
+    variables.push(`  --font-menu: ${JSON.stringify(main)}, sans-serif;`);
+  }
+
+  const plain = fonts.find((font) => /^plain$/i.test(font.family))?.family;
+
+  if (plain !== undefined) {
+    variables.push(`  --font-body: ${JSON.stringify(plain)}, sans-serif;`);
   }
 
   document.querySelector('#carom-font-variables')?.remove();
