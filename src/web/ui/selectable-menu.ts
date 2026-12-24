@@ -63,7 +63,7 @@ async function preview(
 
     const image = document.createElement('img');
 
-    image.className = 'selectable__image';
+    image.className = 'selectable-menu__image';
     image.src = url;
     image.alt = '';
     image.draggable = false;
@@ -81,7 +81,7 @@ async function preview(
   const frameWidth = width * scale;
   const frame = document.createElement('div');
 
-  frame.className = 'selectable__ball';
+  frame.className = 'selectable-menu__ball';
   frame.style.width = `${frameWidth}px`;
   frame.style.height = `${size}px`;
   frame.style.backgroundImage = `url("${url}")`;
@@ -113,25 +113,25 @@ export async function showSelectableMenu(game: Game, kind: SelectableKind): Prom
   const status = document.createElement('p');
   const back = document.createElement('button');
 
-  overlay.className = 'selectable';
+  overlay.className = 'selectable-menu';
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
   overlay.setAttribute('aria-labelledby', 'selectable-title');
 
-  panel.className = 'selectable__panel';
-  header.className = 'selectable__header';
+  panel.className = 'selectable-menu__panel';
+  header.className = 'selectable-menu__header';
 
-  title.className = 'selectable__title';
+  title.className = 'selectable-menu__title';
   title.id = 'selectable-title';
   title.textContent = titleText;
 
-  subtitle.className = 'selectable__subtitle';
+  subtitle.className = 'selectable-menu__subtitle';
   subtitle.textContent =
     kind === 'ship' ? 'Choose the ship you want to fly.' : 'Choose the ball you want to play with.';
 
   header.append(title, subtitle);
 
-  grid.className = 'selectable__grid';
+  grid.className = 'selectable-menu__grid';
 
   for (const option of list.options as SelectableOption[]) {
     const card = document.createElement('button');
@@ -140,26 +140,26 @@ export async function showSelectableMenu(game: Game, kind: SelectableKind): Prom
     const selected = option.path === list.current;
 
     card.type = 'button';
-    card.className = 'selectable__card';
+    card.className = 'selectable-menu__card';
     card.dataset.path = option.path;
     card.disabled = !option.unlocked;
     card.setAttribute('aria-pressed', String(selected));
-    if (selected) card.classList.add('selectable__card--selected');
+    if (selected) card.classList.add('selectable-menu__card--selected');
 
     const art = document.createElement('span');
-    art.className = 'selectable__preview';
+    art.className = 'selectable-menu__preview';
     const image = await preview(game, kind, option);
     if (image !== undefined) art.append(image);
 
-    name.className = 'selectable__name';
+    name.className = 'selectable-menu__name';
     name.textContent = option.name;
 
-    meta.className = 'selectable__meta';
+    meta.className = 'selectable-menu__meta';
     if (option.unlocked) {
       meta.textContent = option.starter ? 'Starter' : 'Unlocked';
     } else {
       meta.textContent = `Locked — ${option.experience} XP`;
-      card.classList.add('selectable__card--locked');
+      card.classList.add('selectable-menu__card--locked');
     }
 
     card.append(art, name, meta);
@@ -170,10 +170,10 @@ export async function showSelectableMenu(game: Game, kind: SelectableKind): Prom
 
           if (picked === undefined) return;
 
-          for (const item of grid.querySelectorAll<HTMLButtonElement>('.selectable__card')) {
+          for (const item of grid.querySelectorAll<HTMLButtonElement>('.selectable-menu__card')) {
             const active = item.dataset.path === picked.path;
 
-            item.classList.toggle('selectable__card--selected', active);
+            item.classList.toggle('selectable-menu__card--selected', active);
             item.setAttribute('aria-pressed', String(active));
           }
 
@@ -189,13 +189,13 @@ export async function showSelectableMenu(game: Game, kind: SelectableKind): Prom
     grid.append(card);
   }
 
-  footer.className = 'selectable__footer';
-  status.className = 'selectable__status';
+  footer.className = 'selectable-menu__footer';
+  status.className = 'selectable-menu__status';
   status.setAttribute('role', 'status');
   status.textContent = `${list.available.length} of ${list.size} ${label}(s) unlocked`;
 
   back.type = 'button';
-  back.className = 'selectable__back';
+  back.className = 'selectable-menu__back';
   back.textContent = 'Back';
   back.addEventListener('click', () => {
     window.removeEventListener('keydown', onKeyDown);
