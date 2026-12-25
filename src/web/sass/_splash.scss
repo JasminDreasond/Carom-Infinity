@@ -10,16 +10,16 @@
   background-color: #000000;
   opacity: 0;
   transition: opacity 450ms ease;
-}
 
-.splash--visible {
-  opacity: 1;
-}
+  &--visible {
+    opacity: 1;
+  }
 
-.splash__logo {
-  max-width: min(70vw, 32rem);
-  max-height: 60vh;
-  object-fit: contain;
-  user-select: none;
-  pointer-events: none;
+  &__logo {
+    max-width: min(70vw, 32rem);
+    max-height: 60vh;
+    object-fit: contain;
+    user-select: none;
+    pointer-events: none;
+  }
 }
