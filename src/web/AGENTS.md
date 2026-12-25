@@ -1,25 +1,12 @@
 # `src/web/` — the browser shell (layer 5)
 
 The only layer that knows a browser exists. It boots, finds the `<canvas>`,
-loads a `Game` from `src/api/`, hands it to an engine in `src/canvas/` and then
-gets out of the way, one frame at a time.
+loads a `Game` from `src/api/` and renders the DOM/CSS screens the player
+interacts with: the opening movie, splash, loading screen, main menu, ship and
+ball pickers, first-run prompt and Options dialog. `src/canvas/` is reserved
+for the in-game canvas renderer; the current UI is DOM/CSS.
 
-```ts
-import { load } from '#api/index.js';
-import { createRenderer } from '#canvas/vanilla/index.js';
-
-const game = await load('r-dump.dat');
-const [key] = await game.packKeys();
-const simulation = game.play(await game.pack(key), { seed: 'run-1' });
-const renderer = createRenderer(document.querySelector('canvas')!);
-
-requestAnimationFrame(function frame() {
-  renderer.draw(simulation);
-  requestAnimationFrame(frame);
-});
-```
-
-The same file runs in a tab (`npm run dev`) and inside the desktop window
+The same code runs in a tab (`npm run dev`) and inside the desktop window
 (`npm run tauri -- dev`); the only difference is who serves the page.
 
 ## Boot and file loading order
@@ -28,8 +15,10 @@ This is the contract of the client: the order below is the order the player
 sees, and every step reads the dump through `#api/`, never from disk. Keep this
 list and `main.ts` in sync.
 
-1. **Open the dump** — `locateDump()` / `promptForDump()` and `openGame()`
-   resolve the archive or folder into a `Game`.
+1. **Open the dump** — `installErrorScreen()` is installed first, then
+   `locateDump()` / `promptForDump()` and `openGame()` resolve the archive or
+   folder into a `Game`. `settings.load(game)` restores `save/settings.json`
+   before anything is drawn.
 2. **Opening movie** — `ui/intro-movie.ts` plays `Movies/*.mp4` before anything
    else is decoded. Any key or click skips it.
 3. **Cursors** — `utils/cursors.ts` (`loadCursors()`) publishes the game's
@@ -41,16 +30,22 @@ list and `main.ts` in sync.
 5. **Splash** — `ui/splash-screen.ts` fades in the Reflexive logo, starts
    `Music/Theme` through `audio/music.ts` and fades the logo out.
 6. **Loading screen** — `ui/loading-screen.ts` shows `Splash Screens/Splash`
-   with `Ball/Selectable Player Balls/Ball` animated over the board, the text
-   `Loading...` and the current status underneath.
+   with `Ball/Selectable Player Balls/Ball` animated over the board, the
+   `Loading` title with animated dots, a progress bar and the current status
+   (`Preparing…` until preload reports progress). A `data-viewport` attribute
+   (`base`, `hd`, `qhd`, `uhd`) tunes the vignette for the screen size.
 7. **Preload** — `utils/preload.ts` decodes every cursor and menu sprite into
    memory and loads the player save (`Game#profile()`) before the loading
    screen is allowed to fade out, reporting progress to it.
 8. **First run** — when there is no save profile yet (or it has no player
    name), `ui/player-name.ts` blocks on a mandatory name prompt and writes the
-   first save with `Game#createProfile()` before the menu is mounted.
-9. **Ready** — the loading screen fades out, the live `Game` is published to
-   `window.carom.game` in development, and the shell reports ready.
+   first save with `Game#createProfile()` before the menu is mounted. In
+   development, the live `Game` is published to `window.carom.game` just before
+   this check.
+9. **Main menu** — `ui/main-menu.ts` mounts the menu (`boot: ready` is logged
+   and the `Ready — WxH.` toast is shown). `main.ts` wires its actions:
+   `select` opens `ui/select-menu.ts`, `options` opens
+   `ui/settings-menu.ts` and `exit` calls `closeWindow()`.
 
 Rules that keep this predictable:
 
@@ -68,46 +63,54 @@ Rules that keep this predictable:
 
 ```text
 src/web/
-  main.ts                 The entry point index.html loads.
-  sass/main.scss          The stylesheet index.html links.
-  sass/_base.scss         The document and the board.
-  sass/_cursors.scss      The pointer, in the game's own art.
-  sass/_loading.scss      The animated loading screen.
-  sass/_movie.scss        The opening movie overlay.
-  sass/_splash.scss       The publisher splash.
-  sass/_settings-menu.scss The Options dialog.
-  sass/_variables.scss    The palette, the type and the board size.
-  utils/cursors.ts        Publishes `Game#cursors()` as `--cursor-*`.
-  utils/builder.ts        Runs the builder, and picks the folder it runs on.
-  utils/dump.ts           Where `r-dump.dat` is, on both platforms.
-  utils/environment.ts    `isTauri()` and `isTestEnvironment()`.
-  utils/fonts.ts          Publishes the dump's font families as `@font-face`.
-  utils/game.ts           Opens the game from a path (`openGame()`).
-  utils/log.ts            Writes each file loading step to the console.
-  utils/media-cache.ts    Owns every blob: URL through TinyMediaCache.
-  utils/preload.ts        Decodes cursors and menu assets into memory.
-  audio/library.ts        Finds a sound in the audio manifest.
-  audio/music.ts          Owns the background music currently playing.
-  audio/sfx.ts            Plays one-shot sounds from the dump.
-  utils/settings.ts       Live settings store shared by Options and audio.
-  utils/sprites.ts        Finds sprites, reads CSequence/sheetW/sheetH and paints frames.
-  ui/effect.ts            Plays the select and unlock effects over the menu.
-  ui/dump-prompt.ts       The panel a client with no game shows.
-  ui/build-panel.ts       The "build it for me" console of the desktop window.
-  ui/error-screen.ts      The screen of last resort, and the global handlers.
-  ui/intro-movie.ts       Plays the opening movie, skippable with any key.
-  ui/loading-screen.ts    The animated loading screen of the boot.
-  ui/main-menu.ts         The main menu, with direct ship and ball selection.
-  ui/player-name.ts       The mandatory first-run prompt that names the save.
-  ui/selectable-menu.ts   The ship and ball pickers opened from the menu.
-  ui/settings-menu.ts     The Options dialog opened from the main menu.
-  ui/sound.ts             The few sounds the client itself plays.
-  ui/splash-screen.ts     Shows and fades out the Reflexive logo.
-  input/context-menu.ts   The right button, which belongs to the board.
-  input/shortcuts.ts      F11 and F12.
-  test/test-api.ts        `window.carom`, the hooks a test drives.
+  main.ts                   The entry point index.html loads.
+  sass/main.scss            The stylesheet index.html links.
+  sass/_variables.scss      The palette, the type and the board size.
+  sass/_base.scss           The document, the board and shared modal keyframes.
+  sass/_cursors.scss        The pointer, in the game's own art.
+  sass/_dialog.scss         The panel a client with no game shows.
+  sass/_effect.scss         One-shot ship/ball select and unlock effects.
+  sass/_loading.scss        The animated loading screen.
+  sass/_main-menu.scss      The main menu and its previews/tooltip.
+  sass/_movie.scss          The opening movie overlay.
+  sass/_player-name.scss    The mandatory first-run prompt.
+  sass/_selectable-menu.scss The chooser, ship/ball pickers and ship tooltip.
+  sass/_settings-menu.scss  The Options dialog.
+  sass/_splash.scss         The publisher splash.
+  utils/builder.ts          Runs the builder, and picks the folder it runs on.
+  utils/cursors.ts          Publishes `Game#cursors()` as `--cursor-*`.
+  utils/dump.ts             Where `r-dump.dat` is, on both platforms.
+  utils/environment.ts      `isTauri()`, `isTestEnvironment()`, `closeWindow()`, `notifyReady()`.
+  utils/fonts.ts            Publishes the dump's font families as `@font-face`.
+  utils/game.ts             Opens the game from a path (`openGame()`).
+  utils/log.ts              Writes each file loading step to the console.
+  utils/media-cache.ts      Owns every blob: URL through TinyMediaCache.
+  utils/modal.ts            Plays the shared close animation of every modal.
+  utils/preload.ts          Decodes cursors and menu assets into memory.
+  utils/settings.ts         Live settings store shared by Options and audio.
+  utils/sprites.ts          Finds sprites, reads CSequence/sheetW/sheetH and paints frames.
+  audio/library.ts          Finds a sound in the audio manifest.
+  audio/music.ts            Owns the background music currently playing.
+  audio/sfx.ts              Plays one-shot sounds from the dump.
+  ui/effect.ts              Plays the select and unlock effects over the menu.
+  ui/dump-prompt.ts         The panel a client with no game shows.
+  ui/build-panel.ts         The "build it for me" console of the desktop window.
+  ui/error-screen.ts        The screen of last resort, and the global handlers.
+  ui/intro-movie.ts         Plays the opening movie, skippable with any key.
+  ui/loading-screen.ts      The animated loading screen of the boot.
+  ui/main-menu.ts           The main menu, with direct ship and ball selection.
+  ui/player-name.ts         The mandatory first-run prompt that names the save.
+  ui/select-menu.ts         The "Select Ship or Ball" chooser.
+  ui/selectable-menu.ts     The ship and ball pickers opened from the chooser.
+  ui/settings-menu.ts       The tabbed Options dialog opened from the menu.
+  ui/ship-specialty.ts      The ship hover/focus power-up tooltip.
+  ui/sound.ts               Plays the client's own error sound.
+  ui/splash-screen.ts       Shows and fades out the Reflexive logo.
+  input/context-menu.ts     The right button, which belongs to the board.
+  input/shortcuts.ts        F5 (dev), F11 full screen and F12 developer tools.
+  test/test-api.ts          `window.carom`, the hooks a test drives.
   favicon*.png, icon-*.png, favicon.ico, apple-touch-icon.png
-                          Rendered from `images/logo.png` by `npm run icons`.
+                            Rendered from `images/logo.png` by `npm run icons`.
 ```
 
 ## UI patterns
@@ -129,23 +132,46 @@ loaded, total)` and finish with `await done()`. Never build a second loading
 - **The game screen is always responsive.** The stage is a 4:3 canvas scaled
   with the viewport (`min(100vw, 100vh * 4 / 3)`), so every overlay, preview,
   icon, label and effect must use `%`, `clamp()` or the `800x600` coordinate
-  helpers (`place()`, `center()`, `placeTopLeft()`) instead of fixed pixel
+  helpers in `ui/main-menu.ts` (`place()`, `center()`) instead of fixed pixel
   positions/sizes. When adding a sprite preview, size it from its native
   dimensions relative to the `800x600` frame and let the stage scale it; never
   hardcode a viewport pixel size that only works at one resolution.
+- **Modals animate out through `utils/modal.ts`.** Every overlay
+  (`player-name`, `select-kind`, `selectable-menu`, `settings`) adds the
+  `is-closing` class and calls `closeModal(overlay, () => overlay.remove())` so
+  the shared fade/panel animation in `_base.scss` plays once and the element is
+  removed on `animationend` (with a timeout fallback). Do not call
+  `overlay.remove()` directly from a close button.
 - **A new save must be named first.** `main.ts` never opens the main menu
   while `needsPlayerName(profile)` is true: `ui/player-name.ts` is modal and
   saves through `Game#createProfile()`, which also seeds the starter ship and
   ball.
-- **Options go through `utils/settings.ts`.** The Options dialog writes the
-  shared `settings` store (`save/settings.json`), which persists every change
-  and notifies the audio engine; music and effects read their volume/mute state
+- **Options go through `utils/settings.ts`.** `ui/settings-menu.ts` is a
+  tabbed dialog: Sound (music/sound toggles and volume), Controls (the control
+  scheme read from `shipControls`), Gameplay (difficulty and tutorials),
+  Display (fullscreen and ball trail), Level Editor (handles and grid snap),
+  Trophy Room (filterable, read-only), Help and Information (paged help from
+  the dump) and Credits (auto-scrolling from `game.credits()`, stopped by the
+  wheel). "Reset defaults" only resets the settings owned by the active tab
+  (`TAB_SETTINGS`); read-only tabs disable it. The dialog writes the shared
+  `settings` store (`save/settings.json`), which persists every change and
+  notifies the audio engine; music and effects read their volume/mute state
   from it instead of keeping local copies.
-- **Ship and ball pickers go through `Game#select()`.** The player can pick
-  directly on the main menu frame (ship grid and ball ring) or through
-  `ui/selectable-menu.ts`; both write the selected path to the profile and
-  save immediately so the choice survives a reload. They stay in sync through
-  the `carom:selectable` event.
+- **Ship and ball pickers go through `Game#select()`.** The main menu can pick
+  directly on its frame (ship grid and ball ring). The "Select Ship / Ball"
+  action opens `ui/select-menu.ts`, which opens `ui/selectable-menu.ts` for a
+  ship or a ball; `Back` returns to the chooser because it stays mounted
+  underneath. Locked options are disabled with their XP cost,
+  `ui/ship-specialty.ts` shows the hover/focus tooltip, and every path saves
+  immediately so the choice survives a reload. They stay in sync through the
+  `carom:selectable` event; selecting also plays the sound/sprite effect from
+  `ui/effect.ts`.
+- **The main menu is data-driven.** `ui/main-menu.ts` reads `game.mainMenu()`,
+  `game.myStuff()`, `game.shipSpecialty()`, `game.selectables()` and
+  `game.ships()`. Its buttons come from the dump's `MainMenu` overlay
+  (`Continue` maps to `play`, `Stop` to `exit`; the latter is shown only on the
+  desktop window or when the dump provides it) with fallback labels for the
+  rest, and the ship grid/ball ring are positioned in the `800x600` frame.
 - **One concern per utility.** Dump lookups and decoding belong in `utils/`:
   `sprites.ts` for images, `fonts.ts` for `@font-face`, `cursors.ts` for the
   pointer, `music.ts` (under `audio/`) for music, `preload.ts` for the boot
@@ -226,13 +252,13 @@ matches it.
 
 ## What belongs here
 
-| Thing                                         | Why here                                                 |
-| :-------------------------------------------- | :------------------------------------------------------- |
-| `document`, `window`, `requestAnimationFrame` | Nothing below this layer may touch the DOM.              |
-| The `<canvas>`, its size and the DPR          | The renderer receives a context, it does not create one. |
-| Input (keyboard, pointer, gamepad)            | Translated into calls on the `src/api/` model.           |
-| The Tauri bridge (`@tauri-apps/api`)          | Saving, the window, the updater.                         |
-| Which engine `src/canvas/` to use             | One import, in one place.                                |
+| Thing                                         | Why here                                                     |
+| :-------------------------------------------- | ------------------------------------------------------------ |
+| `document`, `window`, `requestAnimationFrame` | Nothing below this layer may touch the DOM.                  |
+| The `<canvas>`, its size and the DPR          | A renderer receives a context, it does not create one.       |
+| Input (keyboard, pointer, gamepad)            | Translated into calls on the `src/api/` model.               |
+| The Tauri bridge (`@tauri-apps/api`)          | Saving, the window, the updater.                             |
+| The shell around `src/canvas/`                | The shell owns the `<canvas>`; the renderer stays swappable. |
 
 ## When the client breaks
 
@@ -255,18 +281,21 @@ spreadsheet the first time someone misses a brick.
 
 ## The browser is not
 
-A game owns its input, so the two things the browser does with the mouse and
-the keyboard are taken away from it:
+A game owns its input, so the things the browser does with the mouse and the
+keyboard are taken away from it:
 
 |                | where it goes                                             |
-| :------------- | :-------------------------------------------------------- |
+| :------------- | --------------------------------------------------------- |
 | right click    | an event on the canvas (`carom:contextmenu`), and no menu |
+| <kbd>F5</kbd>  | reload, in development only (`isShortcutEnabled`)         |
 | <kbd>F11</kbd> | full screen, through the window or the Fullscreen API     |
 | <kbd>F12</kbd> | the developer tools of the desktop window                 |
 
 The one exception is a field: the menu of an `<input>` is how a player copies
 and pastes, so `context-menu.ts` lets it through. That is the same list as the
-`user-select` rule in `_base.scss`, on purpose.
+`user-select` rule in `_base.scss`, on purpose. <kbd>F5</kbd> is the other way
+around: a tab already reloads, a webview does not, and a release never takes
+the key.
 
 ## The pointer is part of the game
 
@@ -336,9 +365,10 @@ When creating UI components, use the following classes to apply the appropriate 
 
 `index.html` links one file, `sass/main.scss`, and the partials under it are an
 implementation detail: `_variables` holds what the others are allowed to name (a
-colour, a font, the size of the board), and `_base`, `_cursors`, `_loading`,
-`_movie`, `_splash` and `_dialog` are the rules. A partial starts with an
-underscore and is never linked.
+colour, a font, the size of the board), and `_base` (including the shared
+modal keyframes), `_cursors`, `_dialog`, `_effect`, `_loading`, `_main-menu`,
+`_movie`, `_player-name`, `_selectable-menu`, `_settings-menu` and `_splash`
+are the rules. A partial starts with an underscore and is never linked.
 
 ## Where the game comes from
 
@@ -362,9 +392,9 @@ folder the game is installed in and runs `src/builders/index.js` on it
 CLI into the panel. A build that works presses the "try again" of the page; one
 that does not says so and plays the error sound.
 
-The import of `#api/` is dynamic on purpose: it reads the dump through the
-platform file system, and a static import would drag the server half into the
-initial chunk.
+The import of `#api/` in `utils/game.ts` is dynamic on purpose: it reads the
+dump through the platform file system, and a static import would drag the
+server half into the initial chunk.
 
 ## Every file load is logged
 
@@ -389,14 +419,15 @@ answers the two questions the client asks about its environment:
 | `isTauri()`           | false  | true        | per target   |
 | `isTestEnvironment()` | true   | true        | false        |
 
-Two rules keep it from becoming a public API by accident:
+These rules keep it from becoming a public API by accident:
 
 - **A release never installs it.** `main.ts` reads `__TEST_API__` directly (a
   constant, so the dynamic `import()` is dropped when it is off), which is why
   the check is not hidden behind a helper.
 - **It only exposes what already exists.** A namespace per area
-  (`carom.catalog` today, plus `carom.game` with the live `Game` instance the
-  client booted with) that re-exports `src/api/` — never a second
+  (`carom.catalog`, `carom.game` with the live `Game` instance the client
+  booted with, `carom.loading` for the boot screen and `carom.unlock` for the
+  ship/ball debug helpers) that re-exports `src/api/` — never a second
   implementation, and never anything the game itself cannot do.
 - **The loading screen is drivable from the console.** In development,
   `await carom.loading.show()` opens the real loading screen and

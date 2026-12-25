@@ -49,7 +49,7 @@ src/
   api/                      The loader: a dump in, a Game out (layer 3).
   canvas/                   The renderer, one folder per engine (layer 4).
     vanilla/                Plain Canvas 2D, no third-party engine.
-  web/                      The browser/Tauri shell: DOM, input, frame (layer 5).
+  web/                      The browser/Tauri shell: DOM, input, screens (layer 5).
   drm/                      Licence gate for the shops that sold the game.
     <service-name>/         One folder per shop (read its README first).
   types/                    Global `.d.ts` ambient types (JSDoc, checked by tsc).
@@ -232,7 +232,7 @@ table; the short version:
 | `src/builders/mods/`  | `.red` mod archives.                                       |
 | `src/data/`           | The game model (layer 2).                                  |
 | `src/api/`            | The loader (layer 3).                                      |
-| `src/canvas/`         | The renderer, one folder per engine (layer 4).             |
+| `src/canvas/`         | The renderer, one folder per engine (layer 4; reserved).   |
 | `src/web/`            | The browser/Tauri shell (layer 5).                         |
 | `src/drm/`            | Licence gate (one folder per shop; read its README first). |
 | `src/types/`          | Ambient type declarations.                                 |

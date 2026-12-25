@@ -31,7 +31,7 @@ wrote. Nothing skips a step, and no layer reaches back to the one before it.
   └─────────────────┘
         │
         ▼
-  ┌─────────────────┐   owns the DOM, the input and the frame loop
+  ┌─────────────────┐   owns the DOM, the input and the UI screens
   │   src/web/      │   (browser tab, Tauri window)
   └─────────────────┘
         │
@@ -47,7 +47,7 @@ wrote. Nothing skips a step, and no layer reaches back to the one before it.
 | 2   | `src/data/`                                  | What does this document mean, as an object with behaviour? | `dump/data/` JSON            | nothing (a view over the tree)  |
 | 3   | `src/api/`                                   | How do I load a game and play it?                          | `dump/` or `r-dump.dat`      | nothing (the caller owns state) |
 | 4   | `src/canvas/`                                | How is the state drawn?                                    | the `src/api/` model         | pixels on a canvas              |
-| 5   | `src/web/`                                   | How does it run in a browser or a desktop window?          | `#api/`, `#canvas/`          | the DOM, the input, the loop    |
+| 5   | `src/web/`                                   | How does it run in a browser or a desktop window?          | `#api/`, `#canvas/`          | the DOM, the input, the screens |
 | 6   | `index.html`, `vite.config.ts`, `src-tauri/` | How is it built and shipped?                               | everything above             | `dist/`, the desktop bundle     |
 
 ### 1. `src/builders/` — the original files
@@ -96,10 +96,11 @@ only layer that knows about files, archives and the save file.
 
 ### 4. `src/canvas/` — the renderer
 
-The state is not the picture. This layer takes the model and draws it, and it
-does **not** care where it runs: each subfolder is a complete engine (today
-only [`vanilla/`](canvas/vanilla/AGENTS.md), plain `CanvasRenderingContext2D`)
-behind the same contract, so the shell picks one and the game does not change.
+The state is not the picture. This folder is reserved for the canvas renderer:
+when it lands, each subfolder is a complete engine behind the same contract
+(see [`vanilla/`](canvas/vanilla/AGENTS.md), plain
+`CanvasRenderingContext2D`) and the shell picks one without changing the game.
+Today it contains only the guides; the current UI in `src/web/` is DOM/CSS.
 
 - Guide: [`src/canvas/AGENTS.md`](canvas/AGENTS.md).
 - May import: `src/data/`, `src/utils/`.
@@ -109,8 +110,9 @@ behind the same contract, so the shell picks one and the game does not change.
 ### 5. `src/web/` — the browser shell
 
 The only layer that knows a browser exists: it boots, owns the `<canvas>`, the
-input and the frame loop, loads a `Game` from `src/api/`, hands it to an engine
-in `src/canvas/` and runs the same code in a tab and in a Tauri window.
+input and the DOM/CSS screens (loading, main menu, ship/ball pickers, first-run
+prompt and Options), and loads a `Game` from `src/api/`. The same code runs in
+a tab and in a Tauri window.
 
 - Entry point: [`src/web/main.ts`](web/main.ts).
 - Guide: [`src/web/AGENTS.md`](web/AGENTS.md).
@@ -155,8 +157,8 @@ both of them load. A new platform is a new wrapper around layer 5 — never a
 - **One source of truth per layer.** The builder is the only place that parses
   a binary; `src/data/` is the only place that knows what a document _means_;
   `src/api/` is the only place that touches the disk or the save file;
-  `src/canvas/` is the only place that draws; `src/web/` is the only place that
-  touches the DOM.
+  `src/web/` is the only place that touches the DOM, and `src/canvas/` is
+  reserved to be the only place that draws when the canvas renderer lands.
 - **Keep `src/types/` in step with the builders.** The build type-checks its
   own output; a document without an interface fails the suite.
 - **Every layer is tested against the real dump.** `test/dump.mjs` (with

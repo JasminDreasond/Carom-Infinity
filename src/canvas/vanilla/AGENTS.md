@@ -1,5 +1,9 @@
 # `src/canvas/vanilla/` — the plain-canvas engine
 
+> **Current status:** this is the contract for the future plain-canvas engine;
+> no implementation lives here yet. The current UI is DOM/CSS in
+> [`src/web/`](../../web/AGENTS.md).
+
 The reference renderer, and the one that must always work: the game drawn with
 nothing but `CanvasRenderingContext2D`. No engine, no shader, no dependency
 beyond the platform — if a frame looks wrong here, the bug is in the game, not

@@ -203,7 +203,8 @@ that ships:
   (`__TEST_API__` is a constant, so the chunk is either there or it is not);
 - `window.carom.catalog` is the API itself: `open()` downloads a catalog from a
   local HTTP server and answers `size`/`find` from the `Catalog` model, and
-  installing twice keeps the first object.
+  installing twice keeps the first object. The same hooks expose the live
+  `game`, `loading` (boot screen) and `unlock` (ship/ball debug) namespaces.
 
 ### `build-fresh.mjs`
 

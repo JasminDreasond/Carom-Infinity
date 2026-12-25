@@ -1,5 +1,9 @@
 # `src/canvas/` — the renderer (layer 4)
 
+> **Current status:** no canvas engine is checked in yet. The UI in
+> [`src/web/`](../web/AGENTS.md) is currently DOM/CSS; this folder is reserved
+> for the canvas renderer described below.
+
 The game state is not the picture. `src/api/` owns the first; this folder owns
 the second: it takes the model the layer below hands over and puts pixels on a
 `<canvas>`.
@@ -17,8 +21,9 @@ in a browser, in Tauri and in a test with no canvas at all.
 
 ## One folder per engine
 
-Every subfolder is a **complete, interchangeable implementation** of the same
-contract — a different way of drawing the same game, never a different game:
+Every subfolder must be a **complete, interchangeable implementation** of the
+same contract — a different way of drawing the same game, never a different
+game:
 
 | Folder                 | Engine                                                     |
 | :--------------------- | :--------------------------------------------------------- |
