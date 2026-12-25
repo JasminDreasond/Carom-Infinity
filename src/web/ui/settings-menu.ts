@@ -785,41 +785,58 @@ export async function showSettingsMenu(
       list.append(line);
     }
 
-    wrapper.body.append(list);
+    const viewport = document.createElement('div');
+
+    viewport.className = 'settings__credits-viewport';
+    viewport.append(list);
+    wrapper.body.append(viewport);
     fragment.append(wrapper.section);
 
-    // Credits scroll down automatically. The wheel is the only thing that
-    // stops the animation; leaving the tab also cleans it up and the next
-    // visit starts from the top again.
+    // Credits scroll from top to bottom automatically. The wheel is the only
+    // thing that stops the animation; leaving the tab also cleans it up and
+    // the next visit starts from the top again.
     let frame = 0;
     let last = 0;
+    let offset = 0;
     let stopped = false;
     const speed = 32;
 
-    const stop = (): void => {
+    const stop = (manual = false): void => {
       if (stopped) return;
       stopped = true;
       window.cancelAnimationFrame(frame);
       window.removeEventListener('wheel', onWheel);
+
+      if (manual) {
+        list.style.transform = '';
+        viewport.classList.add('is-manual');
+        viewport.scrollTop = offset;
+      }
     };
 
     const onWheel = (event: WheelEvent): void => {
-      if (event.deltaY !== 0) stop();
+      if (event.deltaY !== 0) stop(true);
     };
 
     const tick = (now: number): void => {
       if (stopped) return;
-      if (last !== 0) body.scrollTop += (speed * (now - last)) / 1000;
-      last = now;
-      const max = body.scrollHeight - body.clientHeight;
 
-      if (max > 0 && body.scrollTop >= max) body.scrollTop = 0;
+      if (last !== 0) {
+        const distance = list.scrollHeight - viewport.clientHeight;
+
+        if (distance > 0) {
+          offset = (offset + (speed * (now - last)) / 1000) % distance;
+          list.style.transform = `translateY(${-offset}px)`;
+        }
+      }
+
+      last = now;
       frame = window.requestAnimationFrame(tick);
     };
 
-    body.scrollTop = 0;
+    list.style.transform = 'translateY(0)';
     window.addEventListener('wheel', onWheel, { passive: true });
-    cleanupTab = stop;
+    cleanupTab = () => stop();
     frame = window.requestAnimationFrame(tick);
 
     return fragment as unknown as HTMLElement;
