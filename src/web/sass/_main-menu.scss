@@ -131,6 +131,7 @@
     position: absolute;
     inset: 0;
     z-index: 4;
+    overflow: visible;
     pointer-events: none;
 
     &[hidden] {
@@ -166,6 +167,8 @@
     display: flex;
     align-items: center;
     gap: 0.45rem;
+    padding: 0.2rem 0;
+    overflow: visible;
     color: #f4f7fb;
     font-size: clamp(0.55rem, 1.55vh, 0.9rem);
     line-height: 1.1;
@@ -183,8 +186,11 @@
     flex: none;
     align-items: center;
     justify-content: center;
+    box-sizing: content-box;
     width: clamp(1.8rem, 4vw, 2.8rem);
     height: clamp(1.3rem, 2.8vw, 2rem);
+    padding: 0.2rem;
+    overflow: visible;
 
     &[hidden] {
       display: none;
