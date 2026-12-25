@@ -46,9 +46,11 @@ canvas {
 }
 
 // The opening movie hides the pointer until the game's own cursors are ready.
-body.cursor-hidden,
-body.cursor-hidden * {
-  cursor: none !important;
+body {
+  &.cursor-hidden,
+  &.cursor-hidden * {
+    cursor: none !important;
+  }
 }
 
 // -- Defaults by element ----------------------------------------------------
@@ -71,10 +73,12 @@ textarea,
   cursor: var(--cursor-text-cursor), text;
 }
 
-input[type='checkbox'],
-input[type='radio'],
-input[type='file'] {
-  cursor: var(--cursor-pointer), pointer;
+input {
+  &[type='checkbox'],
+  &[type='radio'],
+  &[type='file'] {
+    cursor: var(--cursor-pointer), pointer;
+  }
 }
 
 button:disabled,

@@ -21,38 +21,38 @@
   font-family: var(--font-game, #{$font-family});
   opacity: 0;
   transition: opacity 320ms ease;
-}
 
-// The original 4:3 game resolution already fills the window: no vignette.
-.loading[data-viewport='base']::before,
-.loading[data-viewport='base']::after {
-  display: none;
-}
+  // The original 4:3 game resolution already fills the window: no vignette.
+  &[data-viewport='base']::before,
+  &[data-viewport='base']::after {
+    display: none;
+  }
 
-// 2K monitors: a little more blur and a later start so the larger art keeps
-// breathing room before fading into black.
-.loading[data-viewport='qhd'] {
-  --loading-vignette-start: 38%;
-  --loading-vignette-mid: 64%;
-  --loading-vignette-strength: 0.68;
-  --loading-vignette-blur: 16px;
-}
+  // 2K monitors: a little more blur and a later start so the larger art keeps
+  // breathing room before fading into black.
+  &[data-viewport='qhd'] {
+    --loading-vignette-start: 38%;
+    --loading-vignette-mid: 64%;
+    --loading-vignette-strength: 0.68;
+    --loading-vignette-blur: 16px;
+  }
 
-// 4K monitors: the extra pixels make the edge of the art more obvious.
-.loading[data-viewport='uhd'] {
-  --loading-vignette-start: 42%;
-  --loading-vignette-mid: 68%;
-  --loading-vignette-strength: 0.62;
-  --loading-vignette-blur: 22px;
-}
+  // 4K monitors: the extra pixels make the edge of the art more obvious.
+  &[data-viewport='uhd'] {
+    --loading-vignette-start: 42%;
+    --loading-vignette-mid: 68%;
+    --loading-vignette-strength: 0.62;
+    --loading-vignette-blur: 22px;
+  }
 
-.loading--visible {
-  opacity: 1;
-}
+  &--visible {
+    opacity: 1;
+  }
 
-.loading--done {
-  opacity: 0;
-  pointer-events: none;
+  &--done {
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 
 .loading__splash {
@@ -66,40 +66,42 @@
   pointer-events: none;
 }
 
-// Blurs only the edges of the art, so the hard rectangle of the image melts
-// into the black background instead of being cropped.
-.loading::before {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  backdrop-filter: blur(var(--loading-vignette-blur));
-  content: '';
-  mask-image: radial-gradient(
-    ellipse at center,
-    transparent var(--loading-vignette-start),
-    #000000 72%
-  );
-  pointer-events: none;
-  -webkit-mask-image: radial-gradient(
-    ellipse at center,
-    transparent var(--loading-vignette-start),
-    #000000 72%
-  );
-}
+.loading {
+  // Blurs only the edges of the art, so the hard rectangle of the image melts
+  // into the black background instead of being cropped.
+  &::before {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    backdrop-filter: blur(var(--loading-vignette-blur));
+    content: '';
+    mask-image: radial-gradient(
+      ellipse at center,
+      transparent var(--loading-vignette-start),
+      #000000 72%
+    );
+    pointer-events: none;
+    -webkit-mask-image: radial-gradient(
+      ellipse at center,
+      transparent var(--loading-vignette-start),
+      #000000 72%
+    );
+  }
 
-// Strong black vignette over the same edges.
-.loading::after {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: radial-gradient(
-    ellipse at center,
-    transparent var(--loading-vignette-start),
-    rgba(0, 0, 0, var(--loading-vignette-strength)) var(--loading-vignette-mid),
-    #000000 86%
-  );
-  content: '';
-  pointer-events: none;
+  // Strong black vignette over the same edges.
+  &::after {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: radial-gradient(
+      ellipse at center,
+      transparent var(--loading-vignette-start),
+      rgba(0, 0, 0, var(--loading-vignette-strength)) var(--loading-vignette-mid),
+      #000000 86%
+    );
+    content: '';
+    pointer-events: none;
+  }
 }
 
 // Where the black board of Splash.png sits. The variables let the art move
@@ -127,18 +129,18 @@
   height: var(--ball-height, 33px);
   overflow: hidden;
   filter: drop-shadow(0 0 0.5rem rgba(255, 255, 255, 0.35));
-}
 
-.loading__ball[hidden] {
-  display: none;
-}
+  &[hidden] {
+    display: none;
+  }
 
-.loading__ball-sheet {
-  display: block;
-  width: auto;
-  max-width: none;
-  height: 100%;
-  animation: loading-ball 1.2s steps(var(--ball-frames, 1)) infinite;
+  &-sheet {
+    display: block;
+    width: auto;
+    max-width: none;
+    height: 100%;
+    animation: loading-ball 1.2s steps(var(--ball-frames, 1)) infinite;
+  }
 }
 
 .loading__title {
@@ -157,14 +159,14 @@
 .loading__dot {
   animation: loading-dot 1.2s ease-in-out infinite;
   opacity: 0.2;
-}
 
-.loading__dot:nth-child(2) {
-  animation-delay: 0.15s;
-}
+  &:nth-child(2) {
+    animation-delay: 0.15s;
+  }
 
-.loading__dot:nth-child(3) {
-  animation-delay: 0.3s;
+  &:nth-child(3) {
+    animation-delay: 0.3s;
+  }
 }
 
 .loading__track {
