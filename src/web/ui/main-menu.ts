@@ -66,7 +66,7 @@ function place(element: HTMLElement, x: number, y: number, width: number, height
 
 /** Centres an element on a point of the 800x600 frame. */
 function center(element: HTMLElement, x: number, y: number): void {
-  element.style.left = `${(x / FRAME_WIDTH) * 99.85}%`;
+  element.style.left = `${(x / FRAME_WIDTH) * 100}%`;
   element.style.top = `${(y / FRAME_HEIGHT) * 100}%`;
 }
 
@@ -163,13 +163,13 @@ export async function showMainMenu(
   balls.className = 'menu__balls';
 
   shipPreview.className = 'menu__preview menu__preview--ship';
-  if (layout.ship !== undefined) center(shipPreview, layout.ship.x, layout.ship.y);
+  if (layout.ship !== undefined) center(shipPreview, layout.ship.x - 0.15, layout.ship.y);
   shipImage.alt = '';
   shipImage.draggable = false;
   shipPreview.append(shipImage);
 
   ballPreview.className = 'menu__preview menu__preview--ball';
-  if (layout.ball !== undefined) center(ballPreview, layout.ball.x, layout.ball.y);
+  if (layout.ball !== undefined) center(ballPreview, layout.ball.x - 0.15, layout.ball.y);
 
   const slots: Array<{ kind: SelectableKind; option: MenuOption; button: HTMLButtonElement }> = [];
   const shipCache = new Map<string, string | undefined>();
