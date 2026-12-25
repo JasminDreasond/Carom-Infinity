@@ -53,20 +53,18 @@
     opacity: 0;
     pointer-events: none;
   }
-}
 
-.loading__splash {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  user-select: none;
-  pointer-events: none;
-}
+  &__splash {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    user-select: none;
+    pointer-events: none;
+  }
 
-.loading {
   // Blurs only the edges of the art, so the hard rectangle of the image melts
   // into the black background instead of being cropped.
   &::before {
@@ -102,97 +100,97 @@
     content: '';
     pointer-events: none;
   }
-}
 
-// Where the black board of Splash.png sits. The variables let the art move
-// without touching the component.
-.loading__board {
-  position: absolute;
-  top: 66%;
-  left: 50%;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.45rem;
-  width: min(26rem, 70vw);
-  padding: 0.75rem 1.25rem;
-  border-radius: 0.75rem;
-  background-color: rgba(0, 0, 0, 0.55);
-  text-align: center;
-  transform: translate(-50%, -50%);
-  backdrop-filter: blur(2px);
-}
-
-.loading__ball {
-  width: var(--ball-width, 32px);
-  height: var(--ball-height, 33px);
-  overflow: hidden;
-  filter: drop-shadow(0 0 0.5rem rgba(255, 255, 255, 0.35));
-
-  &[hidden] {
-    display: none;
+  // Where the black board of Splash.png sits. The variables let the art move
+  // without touching the component.
+  &__board {
+    position: absolute;
+    top: 66%;
+    left: 50%;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.45rem;
+    width: min(26rem, 70vw);
+    padding: 0.75rem 1.25rem;
+    border-radius: 0.75rem;
+    background-color: rgba(0, 0, 0, 0.55);
+    text-align: center;
+    transform: translate(-50%, -50%);
+    backdrop-filter: blur(2px);
   }
 
-  &-sheet {
-    display: block;
-    width: auto;
-    max-width: none;
+  &__ball {
+    width: var(--ball-width, 32px);
+    height: var(--ball-height, 33px);
+    overflow: hidden;
+    filter: drop-shadow(0 0 0.5rem rgba(255, 255, 255, 0.35));
+
+    &[hidden] {
+      display: none;
+    }
+
+    &-sheet {
+      display: block;
+      width: auto;
+      max-width: none;
+      height: 100%;
+      animation: loading-ball 1.2s steps(var(--ball-frames, 1)) infinite;
+    }
+  }
+
+  &__title {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  &__dots {
+    display: inline-flex;
+    justify-content: center;
+  }
+
+  &__dot {
+    animation: loading-dot 1.2s ease-in-out infinite;
+    opacity: 0.2;
+
+    &:nth-child(2) {
+      animation-delay: 0.15s;
+    }
+
+    &:nth-child(3) {
+      animation-delay: 0.3s;
+    }
+  }
+
+  &__track {
+    width: 100%;
+    height: 0.35rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.16);
+  }
+
+  &__bar {
+    width: 0;
     height: 100%;
-    animation: loading-ball 1.2s steps(var(--ball-frames, 1)) infinite;
-  }
-}
-
-.loading__title {
-  margin: 0;
-  font-size: 1.15rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.loading__dots {
-  display: inline-flex;
-  justify-content: center;
-}
-
-.loading__dot {
-  animation: loading-dot 1.2s ease-in-out infinite;
-  opacity: 0.2;
-
-  &:nth-child(2) {
-    animation-delay: 0.15s;
+    border-radius: inherit;
+    background: linear-gradient(90deg, $accent, #e05a4d);
+    transition: width 120ms ease-out;
   }
 
-  &:nth-child(3) {
-    animation-delay: 0.3s;
+  &__label {
+    max-width: 100%;
+    margin: 0;
+    overflow: hidden;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 0.78rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-}
-
-.loading__track {
-  width: 100%;
-  height: 0.35rem;
-  overflow: hidden;
-  border-radius: 999px;
-  background-color: rgba(255, 255, 255, 0.16);
-}
-
-.loading__bar {
-  width: 0;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, $accent, #e05a4d);
-  transition: width 120ms ease-out;
-}
-
-.loading__label {
-  max-width: 100%;
-  margin: 0;
-  overflow: hidden;
-  color: rgba(255, 255, 255, 0.7);
-  font-size: 0.78rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 @keyframes loading-dot {
