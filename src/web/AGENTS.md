@@ -201,11 +201,13 @@ left` → `Mouse0`, `Mouse right` → `Mouse2`, …) and exposes the logical
     and edits every `TinyGamepad` option persisted in `save/settings.json`
     (`gamepadInputMode`, `gamepadAllowMouse`, `gamepadDeadZone`,
     `gamepadAxisSensitivity`, `gamepadTimeoutComboKeys`, `gamepadExpectedId`,
-    `gamepadIgnoreIds`, `gamepadMouseShoot` and `gamepadMousePull`), and shows
-    the resolved action bindings read-only. It calls `readControlSchemes()`
-    and `gameInput.setScheme()` instead of parsing the dump itself; a new
-    control, action or TinyGamepad option belongs in this module and in that
-    tab.
+    `gamepadIgnoreIds`, `gamepadMouseShoot` and `gamepadMousePull`), shows the
+    resolved action bindings read-only and includes a live **Test controls**
+    panel fed by `gameInput.onAction()` / `gameInput.onPointerMove()` so the
+    player can confirm keys, gamepad buttons and mouse input before playing.
+    It calls `readControlSchemes()` and `gameInput.setScheme()` instead of
+    parsing the dump itself; a new control, action, TinyGamepad option or
+    live feedback indicator belongs in this module and in that tab.
   - **Player level — `utils/level.ts` (`TinyLevelUp`).** `Profile#experience`
     remains the single source of truth for EXP; `playerLevel` is only the
     calculator in front of it and also exposes the current/next rank from the

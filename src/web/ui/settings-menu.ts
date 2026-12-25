@@ -566,15 +566,133 @@ export async function showSettingsMenu(
       }
     };
 
-    renderBindings();
-    const unsubscribe = settings.subscribe(renderBindings);
+    const eventSection = section('Test controls');
+    const eventHint = document.createElement('p');
+    const gamepadStatus = document.createElement('p');
+    const actionGrid = document.createElement('div');
+    const actionButtons = new Map<string, HTMLElement>();
+    const eventLog = document.createElement('ol');
+    const pointerReadout = document.createElement('p');
+    const eventCleanups: Array<() => void> = [];
 
-    cleanupTab = () => {
-      unsubscribe();
+    eventHint.className = 'settings__hint';
+    eventHint.textContent =
+      'Press a key, a gamepad button or move the mouse to confirm the input is reaching the game.';
+    gamepadStatus.className = 'settings__hint';
+    actionGrid.className = 'settings__input-actions';
+    eventLog.className = 'settings__event-log';
+    pointerReadout.className = 'settings__pointer';
+
+    const ensureAction = (action: string): HTMLElement => {
+      const existing = actionButtons.get(action);
+
+      if (existing !== undefined) return existing;
+
+      const button = document.createElement('span');
+
+      button.className = 'settings__action';
+      button.textContent = action;
+      actionGrid.append(button);
+      actionButtons.set(action, button);
+
+      return button;
     };
 
+    const setActionActive = (action: string, active: boolean): void => {
+      ensureAction(action).classList.toggle('is-active', active);
+    };
+
+    const appendEvent = (message: string): void => {
+      const entry = document.createElement('li');
+
+      entry.textContent = message;
+      eventLog.prepend(entry);
+      while (eventLog.children.length > 6) eventLog.lastElementChild?.remove();
+    };
+
+    const updateGamepadStatus = (): void => {
+      const pads =
+        typeof navigator.getGamepads === 'function'
+          ? [...navigator.getGamepads()].filter((pad): pad is Gamepad => pad !== null)
+          : [];
+
+      gamepadStatus.textContent =
+        pads.length === 0
+          ? 'Gamepad: none detected (keyboard and mouse still work).'
+          : `Gamepad: ${pads.map((pad) => pad.id).join(' • ')}`;
+    };
+
+    updateGamepadStatus();
+    window.addEventListener('gamepadconnected', updateGamepadStatus);
+    window.addEventListener('gamepaddisconnected', updateGamepadStatus);
+    eventCleanups.push(() => {
+      window.removeEventListener('gamepadconnected', updateGamepadStatus);
+      window.removeEventListener('gamepaddisconnected', updateGamepadStatus);
+    });
+
+    const actionNames = [
+      ...new Set([
+        ...Object.keys(gameInput.bindings),
+        'shoot',
+        'rotate',
+        'pull',
+        'move',
+        'pointer',
+      ]),
+    ];
+    for (const action of actionNames) ensureAction(action);
+
+    eventCleanups.push(
+      gameInput.onAction(({ action, phase }) => {
+        setActionActive(action, phase === 'start');
+        if (action === 'pointer') return;
+
+        const message = `${action} — ${phase === 'start' ? 'pressed' : 'released'}`;
+
+        pointerReadout.textContent = message;
+        appendEvent(message);
+      }),
+    );
+
+    let pointerTimer: number | undefined;
+    let lastPointerLog = 0;
+
+    eventCleanups.push(
+      gameInput.onPointerMove(({ x, y }) => {
+        const now = performance.now();
+
+        setActionActive('pointer', true);
+        pointerReadout.textContent = `Pointer: ${Math.round(x)}, ${Math.round(y)}`;
+
+        if (pointerTimer !== undefined) window.clearTimeout(pointerTimer);
+        pointerTimer = window.setTimeout(() => {
+          setActionActive('pointer', false);
+          pointerTimer = undefined;
+        }, 160);
+
+        if (now - lastPointerLog > 250) {
+          lastPointerLog = now;
+          appendEvent(`pointer — ${Math.round(x)}, ${Math.round(y)}`);
+        }
+      }),
+    );
+
+    renderBindings();
+    const unsubscribe = settings.subscribe(renderBindings);
+    eventCleanups.push(unsubscribe);
+    cleanupTab = () => {
+      if (pointerTimer !== undefined) window.clearTimeout(pointerTimer);
+      for (const cleanup of eventCleanups.splice(0)) cleanup();
+    };
+
+    eventSection.body.append(eventHint, gamepadStatus, actionGrid, pointerReadout, eventLog);
     bindingsSection.body.append(bindingsList);
-    fragment.append(schemeSection.section, deviceSection.section, bindingsSection.section);
+    fragment.append(
+      schemeSection.section,
+      deviceSection.section,
+      eventSection.section,
+      bindingsSection.section,
+    );
     return fragment as unknown as HTMLElement;
   };
 
