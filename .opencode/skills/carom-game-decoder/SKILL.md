@@ -2,7 +2,7 @@
 name: carom-game-decoder
 description: Decode how Ricochet Infinity / Carom Infinity works from the dump and source code, following the real data (documents, sprites, sequences, and metadata) all the way to client rendering. Use when investigating animations, sprites, effects, menus, dump data, or any behavior that must match the original game.
 metadata:
-  version: "1"
+  version: '1'
 ---
 
 # Decode the game (Carom Infinity)
@@ -135,6 +135,44 @@ data.files?.forEach((file, index) => {
 
 Only use that to inspect files the user actually attached; do not assume the
 paths or files exist.
+
+### 2.2. Script toolbox
+
+All scripts live in `.opencode/skills/carom-game-decoder/scripts/` and resolve
+the repository root from their own path, so they can be run from anywhere:
+
+```bash
+# Find an asset by filename and by manifest key.
+node .opencode/skills/carom-game-decoder/scripts/find-asset.cjs "Ship Unlock"
+
+# Search the decoded JSON (dump/data/levels is skipped unless --all).
+node .opencode/skills/carom-game-decoder/scripts/dump-search.cjs "Ship Specialty"
+node .opencode/skills/carom-game-decoder/scripts/dump-search.cjs "CBallPlugInFireBall" --all --limit=30
+
+# Inspect an overlay: item classes, IDs, text, images, sequences and positions.
+node .opencode/skills/carom-game-decoder/scripts/overlay-dump.cjs "ShipSpecialtyOverlay"
+node .opencode/skills/carom-game-decoder/scripts/overlay-dump.cjs "Interface/Main Menu" --json
+
+# List matching sprite keys, then render any sequence as a labelled frame grid.
+node .opencode/skills/carom-game-decoder/scripts/sprite-sheet.cjs --list "Selectable Player Balls"
+node .opencode/skills/carom-game-decoder/scripts/sprite-sheet.cjs "Ball/Selectable Player Balls/Ball" --step=4
+node .opencode/skills/carom-game-decoder/scripts/sprite-sheet.cjs "Effects/Ball Unlock" --step=2
+
+# Explore level packs and the rounds inside one pack.
+node .opencode/skills/carom-game-decoder/scripts/level-info.cjs --list "Planets STANDARD"
+node .opencode/skills/carom-game-decoder/scripts/level-info.cjs "Ricochet Station"
+
+# Effect-specific shortcuts (same metadata, friendlier names).
+node .opencode/skills/carom-game-decoder/scripts/effects-sheet.cjs
+node .opencode/skills/carom-game-decoder/scripts/effect-grid.cjs "Ship Unlock" 2 /tmp/ship-unlock.png
+```
+
+Use `find-asset.cjs` first when you only know a label or part of a filename.
+Use `overlay-dump.cjs` when a screen is built from `Text Overlays`, then pass
+the `Image` / `Sequence` values it prints to `sprite-sheet.cjs`. Use
+`dump-search.cjs` when you need to find which document references a class,
+sound, power-up, tutorial or sprite key. Use `level-info.cjs` to connect a
+round to its background, brick count and power-up restrictions.
 
 ### 3. Understand animation in the data, not just by eye
 

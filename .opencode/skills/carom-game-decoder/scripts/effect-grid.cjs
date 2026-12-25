@@ -8,7 +8,8 @@ const root = path.resolve(__dirname, '../../../..');
 const sharp = require(path.join(root, 'node_modules/sharp'));
 
 const name = process.argv[2];
-const step = Math.max(1, Number(process.argv[3] || 2));
+const parsedStep = Number(process.argv[3] ?? 2);
+const step = Number.isFinite(parsedStep) && parsedStep >= 1 ? Math.floor(parsedStep) : 2;
 const out = process.argv[4] || `/tmp/effect-${(name || 'effect').replace(/\W+/g, '-')}.png`;
 
 if (!name) {
@@ -19,8 +20,15 @@ if (!name) {
 (async () => {
   const jsonPath = path.join(root, 'dump/data/sprites/Effects', `${name}.Sequence.json`);
   const pngPath = path.join(root, 'dump/assets/sprites/Resources/Effects', `${name}.png`);
+  if (!fs.existsSync(jsonPath) || !fs.existsSync(pngPath)) {
+    throw new Error(`effect "${name}" was not found in dump/data/sprites/Effects`);
+  }
   const doc = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
-  const frames = doc.metadata.CSequenceFrameInfoList['Frame Infos']['Frame Info'].filter(Boolean);
+  const rawFrames = doc.metadata.CSequenceFrameInfoList['Frame Infos']['Frame Info'];
+  const frames = (Array.isArray(rawFrames) ? rawFrames : rawFrames ? [rawFrames] : []).filter(
+    Boolean,
+  );
+  if (frames.length === 0) throw new Error(`"${name}" has no frames`);
   const picks = [];
   for (let i = 0; i < frames.length; i += step) picks.push(i);
 
@@ -62,6 +70,6 @@ if (!name) {
 
   console.log(`wrote ${out} (${picks.length}/${frames.length} frames)`);
 })().catch((error) => {
-  console.error(error);
+  console.error(error instanceof Error ? error.message : error);
   process.exit(1);
 });

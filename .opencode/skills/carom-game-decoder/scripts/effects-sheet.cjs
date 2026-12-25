@@ -26,6 +26,7 @@ const names = requested.length
   const cols = 4;
   const rows = Math.ceil(names.length / cols);
   const composites = [];
+  let rendered = 0;
 
   for (let i = 0; i < names.length; i++) {
     const name = names[i];
@@ -37,7 +38,10 @@ const names = requested.length
     }
 
     const doc = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
-    const frames = doc.metadata.CSequenceFrameInfoList['Frame Infos']['Frame Info'].filter(Boolean);
+    const rawFrames = doc.metadata.CSequenceFrameInfoList['Frame Infos']['Frame Info'];
+    const frames = (Array.isArray(rawFrames) ? rawFrames : rawFrames ? [rawFrames] : []).filter(
+      Boolean,
+    );
     if (frames.length === 0) continue;
 
     const frame = frames.reduce((best, current) => {
@@ -66,7 +70,10 @@ const names = requested.length
 
     composites.push({ input: image, left: x + 5, top: y + 20 });
     composites.push({ input: label, left: x, top: y });
+    rendered++;
   }
+
+  if (rendered === 0) throw new Error('no effects found to render');
 
   await sharp({
     create: { width: cellW * cols, height: cellH * rows, channels: 4, background: '#222' },
@@ -75,8 +82,8 @@ const names = requested.length
     .png()
     .toFile(out);
 
-  console.log(`wrote ${out} (${names.length} effects)`);
+  console.log(`wrote ${out} (${rendered} effect${rendered === 1 ? '' : 's'})`);
 })().catch((error) => {
-  console.error(error);
+  console.error(error instanceof Error ? error.message : error);
   process.exit(1);
 });
