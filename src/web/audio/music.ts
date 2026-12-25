@@ -18,25 +18,33 @@ import { musicVolume, settings } from '#web/utils/settings.js';
 /** The track that is playing, so asking for it again does not restart it. */
 let current: { key: string; audio: HTMLAudioElement; url: string } | undefined;
 
+/** Last track requested, so unmuting can start it even after a failed play(). */
+let last: { game: Game; name: string } | undefined;
+
 /**
  * Applies the current volume and mute state to the active track.
  *
  * @returns Nothing.
  */
 function applyVolume(): void {
-  if (current === undefined) return;
-
   const volume = musicVolume();
 
-  current.audio.volume = volume;
-
-  if (volume <= 0) {
-    current.audio.pause();
+  if (current === undefined) {
+    if (volume > 0 && last !== undefined) void playMusic(last.game, last.name);
     return;
   }
 
-  if (current.audio.paused) {
-    void current.audio.play().catch((error: unknown) => {
+  const { audio } = current;
+
+  // Mute by volume instead of pausing: pausing and resuming a media element
+  // after a settings toggle can be rejected by the browser's autoplay policy,
+  // leaving the checkbox on with silence. A silent track is still the same
+  // playback, so unmuting always works.
+  audio.muted = volume <= 0;
+  audio.volume = volume;
+
+  if (volume > 0 && audio.paused) {
+    void audio.play().catch((error: unknown) => {
       logLoad(`music: could not resume ${current?.key ?? 'track'}`, error);
     });
   }
@@ -52,6 +60,8 @@ settings.subscribe(applyVolume);
  * @returns Resolves once playback has been requested.
  */
 export async function playMusic(game: Game, name: string): Promise<void> {
+  last = { game, name };
+
   try {
     const key = await findAudioKey(game, name);
 
@@ -76,6 +86,7 @@ export async function playMusic(game: Game, name: string): Promise<void> {
 
     audio.loop = true;
     audio.volume = musicVolume();
+    audio.muted = audio.volume <= 0;
     current = { key, audio, url };
 
     if (audio.volume > 0) {

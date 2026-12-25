@@ -11,6 +11,7 @@
 import type { Game } from '#api/Game.js';
 import { LEVELS } from '#data/Difficulty.js';
 
+import { playSound } from '#web/audio/sfx.js';
 import { logLoad } from '#web/utils/log.js';
 import { settings, type SettingKey } from '#web/utils/settings.js';
 
@@ -72,7 +73,7 @@ function toggle(label: string, key: SettingKey, hint?: string): ToggleControl {
 function range(
   label: string,
   key: SettingKey,
-  disabled = false,
+  onCommit?: () => void,
 ): { row: HTMLElement; sync: () => void } {
   const row = document.createElement('label');
   const head = document.createElement('span');
@@ -92,7 +93,6 @@ function range(
   input.min = '0';
   input.max = '100';
   input.step = '1';
-  input.disabled = disabled;
 
   const sync = (): void => {
     const percent = Math.min(100, Math.max(0, Number(input.value) || 0));
@@ -107,10 +107,14 @@ function range(
     value.textContent = `${input.value}%`;
   };
 
-  input.addEventListener('input', sync);
+  input.addEventListener('input', () => {
+    sync();
+    onCommit?.();
+  });
   input.addEventListener('change', () => {
     sync();
     logLoad(`settings: ${key} = ${input.value}%`);
+    onCommit?.();
   });
 
   row.append(head, input);
@@ -159,7 +163,7 @@ function difficulty(): { row: HTMLElement; select: HTMLSelectElement } {
  * @param _game Game the menu belongs to.
  * @returns The overlay element.
  */
-export async function showSettingsMenu(_game: Game): Promise<HTMLElement> {
+export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
   const overlay = document.createElement('div');
   const panel = document.createElement('section');
   const header = document.createElement('header');
@@ -205,11 +209,26 @@ export async function showSettingsMenu(_game: Game): Promise<HTMLElement> {
     'musicEnabled',
   );
   const musicRange = range('Music volume', 'music');
+  let testTimer: number | undefined;
+  const playTestSound = (): void => {
+    if (testTimer !== undefined) window.clearTimeout(testTimer);
+
+    testTimer = window.setTimeout(() => {
+      testTimer = undefined;
+      void playSound(game, 'Sounds/UI/Button Switch').catch((error: unknown) => {
+        logLoad('settings: could not play test sound', error);
+      });
+    }, 100);
+  };
+
   const soundToggle = track(
     toggle('Sound effects', 'soundEnabled', 'Play interface and game effects.'),
     'soundEnabled',
   );
-  const soundRange = range('Sound volume', 'sound');
+  soundToggle.input.addEventListener('change', () => {
+    if (soundToggle.input.checked) playTestSound();
+  });
+  const soundRange = range('Sound volume', 'sound', playTestSound);
   audio.append(audioTitle, musicToggle.row, musicRange.row, soundToggle.row, soundRange.row);
 
   const gameplay = document.createElement('section');
@@ -284,6 +303,7 @@ export async function showSettingsMenu(_game: Game): Promise<HTMLElement> {
   document.body.append(overlay);
 
   function close(): void {
+    if (testTimer !== undefined) window.clearTimeout(testTimer);
     window.removeEventListener('keydown', onKeyDown);
     overlay.remove();
 
