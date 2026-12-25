@@ -58,7 +58,7 @@ const SPRITES: Record<EffectKind, Record<EffectMode, string>> = {
     unlock: 'Effects/Ship Unlock',
   },
   ball: {
-    select: 'Effects/Hud Effect',
+    select: 'Effects/Ball Unlock',
     unlock: 'Effects/Ball Unlock',
   },
 };
