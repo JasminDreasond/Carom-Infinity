@@ -491,7 +491,8 @@
     cursor: var(--cursor-mouse-cursor), default;
   }
 
-  &__select {
+  &__select,
+  &__input {
     min-width: 9rem;
     padding: 0.4rem 0.55rem;
     border: 1px solid rgba(98, 219, 255, 0.4);
@@ -500,6 +501,30 @@
     color: #ffffff;
     font: inherit;
     font-size: 0.85rem;
+  }
+
+  &__input {
+    max-width: 15rem;
+  }
+
+  &__bindings {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  &__binding {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid rgba(98, 219, 255, 0.1);
+  }
+
+  &__binding:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
   }
 
   &__footer {

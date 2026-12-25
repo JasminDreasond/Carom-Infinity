@@ -49,6 +49,24 @@ export const DEFAULTS = Object.freeze({
   ballTrail: true,
   /** Control scheme selected in the Options screen. */
   controlScheme: '',
+  /** TinyGamepad input mode: `both`, `keyboard-only` or `gamepad-only`. */
+  gamepadInputMode: 'both',
+  /** Whether TinyGamepad listens to mouse buttons and movement. */
+  gamepadAllowMouse: true,
+  /** Analog dead zone, from `0` to `1`. */
+  gamepadDeadZone: 0.15,
+  /** Analog axis activation threshold, from `0` to `1`. */
+  gamepadAxisSensitivity: 0.3,
+  /** Milliseconds allowed between combo inputs. */
+  gamepadTimeoutComboKeys: 500,
+  /** Optional gamepad ID filter; empty accepts any device. */
+  gamepadExpectedId: '',
+  /** Comma-separated gamepad IDs to ignore. */
+  gamepadIgnoreIds: '',
+  /** Mouse button mapped to shooting; empty disables the binding. */
+  gamepadMouseShoot: 'Mouse0',
+  /** Mouse button mapped to pulling the ball; empty disables the binding. */
+  gamepadMousePull: 'Mouse2',
 });
 
 /**

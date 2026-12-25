@@ -13,7 +13,7 @@ import type { Game } from '#api/Game.js';
 import { LEVELS } from '#data/Difficulty.js';
 
 import { playSound } from '#web/audio/sfx.js';
-import { gameInput, readControlSchemes } from '#web/input/gamepad.js';
+import { GAMEPAD_INPUT_MODES, gameInput, readControlSchemes } from '#web/input/gamepad.js';
 import { isFullscreen, setFullscreen } from '#web/input/shortcuts.js';
 import { logLoad } from '#web/utils/log.js';
 import { closeModal } from '#web/utils/modal.js';
@@ -45,7 +45,18 @@ const TABS: ReadonlyArray<{ id: SettingsTab; label: string }> = [
 /** Settings owned by each tab, so Reset only touches the active one. */
 const TAB_SETTINGS: Readonly<Record<SettingsTab, readonly SettingKey[]>> = {
   sound: ['musicEnabled', 'music', 'soundEnabled', 'sound'],
-  controls: ['controlScheme'],
+  controls: [
+    'controlScheme',
+    'gamepadInputMode',
+    'gamepadAllowMouse',
+    'gamepadDeadZone',
+    'gamepadAxisSensitivity',
+    'gamepadTimeoutComboKeys',
+    'gamepadExpectedId',
+    'gamepadIgnoreIds',
+    'gamepadMouseShoot',
+    'gamepadMousePull',
+  ],
   gameplay: ['difficulty', 'showTutorials'],
   display: ['ballTrail'],
   editors: ['showHandles', 'snapToGrid'],
@@ -101,24 +112,41 @@ function toggle(label: string, key: SettingKey, hint?: string): ToggleControl {
   return { row, input };
 }
 
+/** Options of a {@link range} control. */
+interface RangeOptions {
+  /** Minimum value. */
+  min?: number;
+  /** Maximum value. */
+  max?: number;
+  /** Step between values. */
+  step?: number;
+  /** Formats the value shown next to the label. */
+  format?: (value: number) => string;
+  /** Called after the value changes. */
+  onCommit?: () => void;
+}
+
 /**
  * Builds a range row.
  *
  * @param label Visible label.
  * @param key Setting the range writes.
- * @param onCommit Called after the value changes (used for the test sound).
+ * @param options Range limits and formatting.
  * @returns The row and its refresh callback.
  */
 function range(
   label: string,
   key: SettingKey,
-  onCommit?: () => void,
+  options: RangeOptions = {},
 ): { row: HTMLElement; sync: () => void } {
   const row = document.createElement('label');
   const head = document.createElement('span');
   const title = document.createElement('span');
   const value = document.createElement('output');
   const input = document.createElement('input');
+  const min = options.min ?? 0;
+  const max = options.max ?? 1;
+  const format = options.format ?? ((current: number) => `${Math.round(current * 100)}%`);
 
   row.className = 'settings__row settings__row--range';
   head.className = 'settings__range-head';
@@ -129,37 +157,143 @@ function range(
 
   input.type = 'range';
   input.className = 'settings__range';
-  input.min = '0';
-  input.max = '100';
-  input.step = '1';
+  input.min = String(min);
+  input.max = String(max);
+  input.step = String(options.step ?? 0.01);
 
   const sync = (): void => {
-    const percent = Math.min(100, Math.max(0, Number(input.value) || 0));
+    const raw = Number(input.value);
+    const current = Math.min(max, Math.max(min, Number.isFinite(raw) ? raw : min));
 
-    input.value = String(percent);
-    value.textContent = `${percent}%`;
-    settings.set(key, percent / 100);
+    input.value = String(current);
+    value.textContent = format(current);
+    settings.set(key, current);
   };
 
   const refresh = (): void => {
-    input.value = String(Math.round(Number(settings.get(key)) * 100));
-    value.textContent = `${input.value}%`;
+    const current = Number(settings.get(key));
+    input.value = String(Number.isFinite(current) ? current : min);
+    value.textContent = format(Number(input.value));
   };
 
   input.addEventListener('input', () => {
     sync();
-    onCommit?.();
+    options.onCommit?.();
   });
   input.addEventListener('change', () => {
     sync();
-    logLoad(`settings: ${key} = ${input.value}%`);
-    onCommit?.();
+    logLoad(`settings: ${key} = ${input.value}`);
+    options.onCommit?.();
   });
 
   row.append(head, input);
   refresh();
 
   return { row, sync: refresh };
+}
+
+/**
+ * Builds a text input row.
+ *
+ * @param label Visible label.
+ * @param key Setting the input writes.
+ * @param hint Optional hint under the label.
+ * @param placeholder Optional placeholder.
+ * @returns The row and its input.
+ */
+function textInput(
+  label: string,
+  key: SettingKey,
+  hint?: string,
+  placeholder?: string,
+): { row: HTMLLabelElement; input: HTMLInputElement } {
+  const row = document.createElement('label');
+  const text = document.createElement('span');
+  const title = document.createElement('span');
+  const input = document.createElement('input');
+
+  row.className = 'settings__row';
+  text.className = 'settings__text';
+  title.className = 'settings__label';
+  title.textContent = label;
+  text.append(title);
+
+  if (hint !== undefined) {
+    const description = document.createElement('span');
+
+    description.className = 'settings__hint';
+    description.textContent = hint;
+    text.append(description);
+  }
+
+  input.type = 'text';
+  input.className = 'settings__input';
+  input.value = String(settings.get(key) ?? '');
+  if (placeholder !== undefined) input.placeholder = placeholder;
+  input.addEventListener('change', () => {
+    const value = input.value.trim();
+
+    input.value = value;
+    settings.set(key, value);
+    logLoad(`settings: ${key} = ${value}`);
+  });
+
+  row.append(text, input);
+
+  return { row, input };
+}
+
+/**
+ * Builds a select row for the fixed option lists of TinyGamepad.
+ *
+ * @param label Visible label.
+ * @param key Setting the select writes.
+ * @param options Options to choose from.
+ * @param hint Optional hint under the label.
+ * @returns The row and its select.
+ */
+function selectSetting(
+  label: string,
+  key: SettingKey,
+  options: ReadonlyArray<{ value: string; label: string }>,
+  hint?: string,
+): { row: HTMLLabelElement; select: HTMLSelectElement } {
+  const row = document.createElement('label');
+  const text = document.createElement('span');
+  const title = document.createElement('span');
+  const select = document.createElement('select');
+
+  row.className = 'settings__row';
+  text.className = 'settings__text';
+  title.className = 'settings__label';
+  title.textContent = label;
+  text.append(title);
+
+  if (hint !== undefined) {
+    const description = document.createElement('span');
+
+    description.className = 'settings__hint';
+    description.textContent = hint;
+    text.append(description);
+  }
+
+  select.className = 'settings__select';
+  for (const option of options) {
+    const element = document.createElement('option');
+
+    element.value = option.value;
+    element.textContent = option.label;
+    select.append(element);
+  }
+  select.value = String(settings.get(key) ?? '');
+  select.addEventListener('change', () => {
+    settings.set(key, select.value);
+    logLoad(`settings: ${key} = ${select.value}`);
+  });
+
+  row.append(text, select);
+
+  return { row, select };
 }
 
 /**
@@ -273,7 +407,7 @@ export async function showSettingsMenu(
       if (soundToggle.input.checked) playTestSound();
     });
 
-    const soundRange = range('Sound volume', 'sound', playTestSound);
+    const soundRange = range('Sound volume', 'sound', { onCommit: playTestSound });
     audio.body.append(musicToggle.row, musicRange.row, soundToggle.row, soundRange.row);
     fragment.append(audio.section);
     return fragment as unknown as HTMLElement;
@@ -281,18 +415,17 @@ export async function showSettingsMenu(
 
   const controlsTab = async (): Promise<HTMLElement> => {
     const fragment = document.createDocumentFragment();
-    const controls = section('Control scheme');
     const schemes = await readControlSchemes(game);
+    const schemeSection = section('Control scheme');
+    const active = gameInput.scheme?.key ?? settings.get('controlScheme');
 
     if (schemes.length === 0) {
       const empty = document.createElement('p');
 
       empty.className = 'settings__hint';
       empty.textContent = 'No control schemes were found in this dump.';
-      controls.body.append(empty);
+      schemeSection.body.append(empty);
     }
-
-    const active = gameInput.scheme?.key ?? settings.get('controlScheme');
 
     for (const scheme of schemes) {
       const row = document.createElement('label');
@@ -327,10 +460,121 @@ export async function showSettingsMenu(
       });
 
       row.append(text, input);
-      controls.body.append(row);
+      schemeSection.body.append(row);
     }
 
-    fragment.append(controls.section);
+    const deviceSection = section('TinyGamepad');
+    const inputMode = selectSetting(
+      'Input mode',
+      'gamepadInputMode',
+      GAMEPAD_INPUT_MODES.map((mode) => ({
+        value: mode,
+        label:
+          mode === 'both'
+            ? 'Keyboard + gamepad'
+            : mode === 'keyboard-only'
+              ? 'Keyboard only'
+              : 'Gamepad only',
+      })),
+      'Choose which devices the input layer listens to.',
+    );
+    const mouse = toggle(
+      'Mouse input',
+      'gamepadAllowMouse',
+      'Listen to mouse buttons and movement during gameplay.',
+    );
+    const deadZone = range('Dead zone', 'gamepadDeadZone', {
+      min: 0,
+      max: 0.5,
+      step: 0.01,
+      format: (value) => value.toFixed(2),
+    });
+    const sensitivity = range('Axis sensitivity', 'gamepadAxisSensitivity', {
+      min: 0,
+      max: 1,
+      step: 0.05,
+      format: (value) => value.toFixed(2),
+    });
+    const comboTimeout = range('Combo timeout', 'gamepadTimeoutComboKeys', {
+      min: 0,
+      max: 2000,
+      step: 50,
+      format: (value) => `${Math.round(value)} ms`,
+    });
+    const expectedId = textInput(
+      'Expected gamepad ID',
+      'gamepadExpectedId',
+      'Optional device ID filter; leave empty to accept any gamepad.',
+      'Xbox 360 Controller',
+    );
+    const ignoreIds = textInput(
+      'Ignored device IDs',
+      'gamepadIgnoreIds',
+      'Comma-separated list of gamepad IDs to ignore.',
+      'Controller (VIRTUAL)',
+    );
+    const mouseOptions = [
+      { value: '', label: 'None' },
+      { value: 'Mouse0', label: 'Left button (Mouse0)' },
+      { value: 'Mouse1', label: 'Middle button (Mouse1)' },
+      { value: 'Mouse2', label: 'Right button (Mouse2)' },
+    ];
+    const mouseShoot = selectSetting('Shoot mouse button', 'gamepadMouseShoot', mouseOptions);
+    const mousePull = selectSetting('Pull mouse button', 'gamepadMousePull', mouseOptions);
+
+    deviceSection.body.append(
+      inputMode.row,
+      mouse.row,
+      deadZone.row,
+      sensitivity.row,
+      comboTimeout.row,
+      expectedId.row,
+      ignoreIds.row,
+      mouseShoot.row,
+      mousePull.row,
+    );
+
+    const bindingsSection = section('Active bindings');
+    const bindingsList = document.createElement('div');
+
+    bindingsList.className = 'settings__bindings';
+    const renderBindings = (): void => {
+      bindingsList.replaceChildren();
+      const entries = Object.entries(gameInput.bindings);
+
+      if (entries.length === 0) {
+        const empty = document.createElement('p');
+
+        empty.className = 'settings__hint';
+        empty.textContent = 'No gameplay actions are bound.';
+        bindingsList.append(empty);
+        return;
+      }
+
+      for (const [action, inputs] of entries) {
+        const row = document.createElement('div');
+        const name = document.createElement('span');
+        const value = document.createElement('span');
+
+        row.className = 'settings__binding';
+        name.className = 'settings__label';
+        name.textContent = action;
+        value.className = 'settings__hint';
+        value.textContent = inputs.join(', ') || '—';
+        row.append(name, value);
+        bindingsList.append(row);
+      }
+    };
+
+    renderBindings();
+    const unsubscribe = settings.subscribe(renderBindings);
+
+    cleanupTab = () => {
+      unsubscribe();
+    };
+
+    bindingsSection.body.append(bindingsList);
+    fragment.append(schemeSection.section, deviceSection.section, bindingsSection.section);
     return fragment as unknown as HTMLElement;
   };
 

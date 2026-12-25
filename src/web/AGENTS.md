@@ -196,9 +196,16 @@ left` → `Mouse0`, `Mouse right` → `Mouse2`, …) and exposes the logical
     `gameInput.onAction()` (start/end) or `gameInput.onPointerMove()` instead
     of adding DOM listeners in a screen. `main.ts` calls
     `gameInput.load(game)` after `settings.load(game)` and re-applies the
-    scheme whenever `controlScheme` changes; Control Options calls
-    `readControlSchemes()` and `gameInput.setScheme()` instead of parsing the
-    dump itself. A new control or action belongs in this module.
+    scheme whenever `controlScheme` changes. The Control Options tab is the
+    single configuration surface for this module: it chooses the dump scheme
+    and edits every `TinyGamepad` option persisted in `save/settings.json`
+    (`gamepadInputMode`, `gamepadAllowMouse`, `gamepadDeadZone`,
+    `gamepadAxisSensitivity`, `gamepadTimeoutComboKeys`, `gamepadExpectedId`,
+    `gamepadIgnoreIds`, `gamepadMouseShoot` and `gamepadMousePull`), and shows
+    the resolved action bindings read-only. It calls `readControlSchemes()`
+    and `gameInput.setScheme()` instead of parsing the dump itself; a new
+    control, action or TinyGamepad option belongs in this module and in that
+    tab.
   - **Player level — `utils/level.ts` (`TinyLevelUp`).** `Profile#experience`
     remains the single source of truth for EXP; `playerLevel` is only the
     calculator in front of it and also exposes the current/next rank from the

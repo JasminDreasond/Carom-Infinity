@@ -71,6 +71,34 @@ export interface ControlScheme {
   readonly controls: readonly ParsedControl[];
 }
 
+/** Valid `TinyGamepad` input modes. */
+export const GAMEPAD_INPUT_MODES = ['both', 'keyboard-only', 'gamepad-only'] as const;
+
+/** One `TinyGamepad` input mode. */
+export type GameInputMode = (typeof GAMEPAD_INPUT_MODES)[number];
+
+/** Runtime options applied to the live `TinyGamepad` instance. */
+export interface GameInputConfig {
+  /** Keyboard/gamepad combination accepted by the input layer. */
+  readonly inputMode: GameInputMode;
+  /** Whether mouse buttons and movement are listened to. */
+  readonly allowMouse: boolean;
+  /** Analog dead zone, from `0` to `1`. */
+  readonly deadZone: number;
+  /** Analog axis activation threshold, from `0` to `1`. */
+  readonly axisActiveSensitivity: number;
+  /** Milliseconds allowed between combo inputs. */
+  readonly timeoutComboKeys: number;
+  /** Optional gamepad ID filter. */
+  readonly expectedId: string;
+  /** Gamepad IDs ignored by the input layer. */
+  readonly ignoreIds: readonly string[];
+  /** Mouse button mapped to `shoot`; empty disables it. */
+  readonly mouseShoot: string;
+  /** Mouse button mapped to `pull`; empty disables it. */
+  readonly mousePull: string;
+}
+
 /** Keyboard fallback for the left/right module, which has no button. */
 const MOVE_INPUTS = ['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'] as const;
 
@@ -231,14 +259,68 @@ export async function readControlSchemes(game: Game): Promise<ControlScheme[]> {
 }
 
 /**
+ * Reads the TinyGamepad configuration from the shared settings store.
+ *
+ * @returns The normalized configuration.
+ */
+function readConfig(): GameInputConfig {
+  const mode = String(settings.get('gamepadInputMode') ?? 'both');
+
+  return {
+    inputMode: (GAMEPAD_INPUT_MODES as readonly string[]).includes(mode)
+      ? (mode as GameInputMode)
+      : 'both',
+    allowMouse: Boolean(settings.get('gamepadAllowMouse')),
+    deadZone: Number(settings.get('gamepadDeadZone')),
+    axisActiveSensitivity: Number(settings.get('gamepadAxisSensitivity')),
+    timeoutComboKeys: Number(settings.get('gamepadTimeoutComboKeys')),
+    expectedId: String(settings.get('gamepadExpectedId') ?? '').trim(),
+    ignoreIds: String(settings.get('gamepadIgnoreIds') ?? '')
+      .split(',')
+      .map((id) => id.trim())
+      .filter((id) => id.length > 0),
+    mouseShoot: String(settings.get('gamepadMouseShoot') ?? ''),
+    mousePull: String(settings.get('gamepadMousePull') ?? ''),
+  };
+}
+
+/**
  * Owns the live `TinyGamepad` instance and the active control scheme.
  */
 export class GameInput {
   private gamepad: TinyGamepad | undefined;
   private current: ControlScheme | undefined;
   private game: Game | undefined;
+  private config: GameInputConfig = readConfig();
+  private configSnapshot = JSON.stringify(this.config);
   private readonly actionHandlers = new Set<GameActionHandler>();
   private readonly pointerHandlers = new Set<GamePointerHandler>();
+
+  constructor() {
+    settings.subscribe(() => {
+      this.syncConfig();
+    });
+  }
+
+  /**
+   * The options currently applied to `TinyGamepad`.
+   *
+   * @returns A copy of the configuration.
+   */
+  get configuration(): Readonly<GameInputConfig> {
+    return this.config;
+  }
+
+  /**
+   * Every action and the physical inputs currently mapped to it.
+   *
+   * @returns A copy of the active bindings.
+   */
+  get bindings(): Readonly<Record<string, readonly string[]>> {
+    return Object.fromEntries(
+      [...this.resolveInputs(this.current)].map(([action, inputs]) => [action, [...inputs]]),
+    );
+  }
 
   /**
    * The active control scheme, when one was loaded.
@@ -257,9 +339,13 @@ export class GameInput {
   get instance(): TinyGamepad {
     if (this.gamepad === undefined) {
       this.gamepad = new TinyGamepad({
-        inputMode: 'both',
-        deadZone: 0.15,
-        allowMouse: true,
+        inputMode: this.config.inputMode,
+        deadZone: this.config.deadZone,
+        axisActiveSensitivity: this.config.axisActiveSensitivity,
+        timeoutComboKeys: this.config.timeoutComboKeys,
+        expectedId: this.config.expectedId.length > 0 ? this.config.expectedId : null,
+        ignoreIds: [...this.config.ignoreIds],
+        allowMouse: this.config.allowMouse,
         elementBase: window,
       });
 
@@ -277,6 +363,66 @@ export class GameInput {
     }
 
     return this.gamepad;
+  }
+
+  /**
+   * Rebuilds the gamepad when a `gamepad*` setting changes.
+   *
+   * @returns Nothing.
+   */
+  private syncConfig(): void {
+    const next = readConfig();
+    const snapshot = JSON.stringify(next);
+
+    if (snapshot === this.configSnapshot) return;
+
+    const scheme = this.current;
+
+    this.config = next;
+    this.configSnapshot = snapshot;
+    this.resetInstance();
+
+    if (scheme !== undefined) this.apply(scheme);
+  }
+
+  /**
+   * Destroys the live `TinyGamepad` without dropping listeners or the scheme.
+   *
+   * @returns Nothing.
+   */
+  private resetInstance(): void {
+    this.gamepad?.destroy();
+    this.gamepad = undefined;
+  }
+
+  /**
+   * Resolves every action to the physical inputs it should listen to.
+   *
+   * @param scheme Active control scheme, when one is loaded.
+   * @returns Action-to-inputs map.
+   */
+  private resolveInputs(scheme: ControlScheme | undefined): Map<string, string[]> {
+    const inputs = new Map<string, string[]>();
+    const add = (action: string, physical: readonly string[]): void => {
+      if (physical.length === 0) return;
+
+      const current = inputs.get(action) ?? [];
+
+      for (const input of physical) {
+        if (input.length > 0 && !current.includes(input)) current.push(input);
+      }
+      inputs.set(action, current);
+    };
+
+    add('shoot', this.config.mouseShoot ? [this.config.mouseShoot] : []);
+    add('pull', this.config.mousePull ? [this.config.mousePull] : []);
+    add('pointer', ['MouseMove']);
+
+    for (const control of scheme?.controls ?? []) {
+      add(control.action, control.inputs);
+    }
+
+    return inputs;
   }
 
   /**
@@ -350,22 +496,7 @@ export class GameInput {
    */
   apply(scheme: ControlScheme): ControlScheme {
     const gamepad = this.instance;
-    const inputs = new Map<string, string[]>();
-
-    for (const [action, physical] of Object.entries(DEFAULT_MOUSE_BINDINGS)) {
-      inputs.set(action, [...physical]);
-    }
-
-    for (const control of scheme.controls) {
-      if (control.inputs.length === 0) continue;
-
-      const current = inputs.get(control.action) ?? [];
-
-      for (const input of control.inputs) {
-        if (!current.includes(input)) current.push(input);
-      }
-      inputs.set(control.action, current);
-    }
+    const inputs = this.resolveInputs(scheme);
 
     gamepad.clearMapInputs();
     for (const [action, physical] of inputs) {
@@ -396,8 +527,7 @@ export class GameInput {
    * @returns Nothing.
    */
   destroy(): void {
-    this.gamepad?.destroy();
-    this.gamepad = undefined;
+    this.resetInstance();
     this.current = undefined;
     this.game = undefined;
     this.actionHandlers.clear();

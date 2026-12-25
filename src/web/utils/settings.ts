@@ -31,7 +31,11 @@ const BOOLEAN_KEYS = new Set<SettingKey>([
   'snapToGrid',
   'showTutorials',
   'ballTrail',
+  'gamepadAllowMouse',
 ]);
+
+/** Valid TinyGamepad input modes. */
+const GAMEPAD_INPUT_MODES = new Set(['both', 'keyboard-only', 'gamepad-only']);
 
 /**
  * Clamps a value to `[0, 1]`.
@@ -60,7 +64,37 @@ export function normalizeSetting<K extends SettingKey>(key: K, value: unknown): 
 
   if (BOOLEAN_KEYS.has(key)) return Boolean(value) as SettingValues[K];
 
-  if (key === 'controlScheme') return String(value ?? '') as SettingValues[K];
+  if (
+    key === 'controlScheme' ||
+    key === 'gamepadExpectedId' ||
+    key === 'gamepadIgnoreIds' ||
+    key === 'gamepadMouseShoot' ||
+    key === 'gamepadMousePull'
+  ) {
+    return String(value ?? '') as SettingValues[K];
+  }
+
+  if (key === 'gamepadInputMode') {
+    const mode = String(value ?? '');
+
+    return (GAMEPAD_INPUT_MODES.has(mode) ? mode : 'both') as SettingValues[K];
+  }
+
+  if (key === 'gamepadDeadZone' || key === 'gamepadAxisSensitivity') {
+    const number = Number(value);
+
+    return (
+      Number.isFinite(number) ? Math.min(1, Math.max(0, number)) : fallback
+    ) as SettingValues[K];
+  }
+
+  if (key === 'gamepadTimeoutComboKeys') {
+    const number = Number(value);
+
+    return (
+      Number.isFinite(number) ? Math.min(10000, Math.max(0, Math.round(number))) : fallback
+    ) as SettingValues[K];
+  }
 
   if (key === 'difficulty') {
     const number = Number(value);

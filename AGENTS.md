@@ -182,7 +182,8 @@ table; the short version:
   `src/web/ui/loading-screen.ts` — see [`src/web/AGENTS.md`](src/web/AGENTS.md)
   for the UI and loading conventions. Tiny Essentials integrations also have
   single owners there: `TinyGamepad` (`src/web/input/gamepad.ts`, keyboard,
-  gamepad and mouse actions), `TinyLevelUp` (`src/web/utils/level.ts`),
+  gamepad and mouse actions, configured from the Control Options tab),
+  `TinyLevelUp` (`src/web/utils/level.ts`),
   `TinyUserActivationDetector`
   (`src/web/utils/activation.ts`) and `truncateText`
   (`src/web/utils/text.ts`); do not import those vendor modules directly from a
