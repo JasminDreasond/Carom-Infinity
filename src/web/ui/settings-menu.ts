@@ -13,7 +13,14 @@ import type { Game } from '#api/Game.js';
 import { LEVELS } from '#data/Difficulty.js';
 
 import { playSound } from '#web/audio/sfx.js';
-import { GAMEPAD_INPUT_MODES, gameInput, readControlSchemes } from '#web/input/gamepad.js';
+import {
+  GAMEPAD_ACTIONS,
+  GAMEPAD_DEVICES,
+  GAMEPAD_INPUT_MODES,
+  gameInput,
+  readControlSchemes,
+  type GameInputDevice,
+} from '#web/input/gamepad.js';
 import { isFullscreen, setFullscreen } from '#web/input/shortcuts.js';
 import { logLoad } from '#web/utils/log.js';
 import { closeModal } from '#web/utils/modal.js';
@@ -56,6 +63,7 @@ const TAB_SETTINGS: Readonly<Record<SettingsTab, readonly SettingKey[]>> = {
     'gamepadIgnoreIds',
     'gamepadMouseShoot',
     'gamepadMousePull',
+    'gamepadBindings',
   ],
   gameplay: ['difficulty', 'showTutorials'],
   display: ['ballTrail'],
@@ -513,15 +521,6 @@ export async function showSettingsMenu(
       'Comma-separated list of gamepad IDs to ignore.',
       'Controller (VIRTUAL)',
     );
-    const mouseOptions = [
-      { value: '', label: 'None' },
-      { value: 'Mouse0', label: 'Left button (Mouse0)' },
-      { value: 'Mouse1', label: 'Middle button (Mouse1)' },
-      { value: 'Mouse2', label: 'Right button (Mouse2)' },
-    ];
-    const mouseShoot = selectSetting('Shoot mouse button', 'gamepadMouseShoot', mouseOptions);
-    const mousePull = selectSetting('Pull mouse button', 'gamepadMousePull', mouseOptions);
-
     deviceSection.body.append(
       inputMode.row,
       mouse.row,
@@ -530,38 +529,106 @@ export async function showSettingsMenu(
       comboTimeout.row,
       expectedId.row,
       ignoreIds.row,
-      mouseShoot.row,
-      mousePull.row,
     );
 
-    const bindingsSection = section('Active bindings');
+    const bindingsSection = section('Bindings');
+    const bindingsHint = document.createElement('p');
     const bindingsList = document.createElement('div');
+    const bindingsReset = document.createElement('button');
+    const bindingCleanups: Array<() => void> = [];
+    const deviceLabels: Record<GameInputDevice, string> = {
+      keyboard: 'Keyboard',
+      gamepad: 'Gamepad',
+      mouse: 'Mouse',
+    };
 
+    bindingsHint.className = 'settings__hint';
+    bindingsHint.textContent =
+      'Every action can be triggered by keyboard, gamepad and mouse. Click a binding to remove it or use Bind to capture a new input.';
     bindingsList.className = 'settings__bindings';
+    bindingsReset.type = 'button';
+    bindingsReset.className = 'settings__button settings__button--ghost settings__button--small';
+    bindingsReset.textContent = 'Reset bindings';
+    bindingsReset.addEventListener('click', () => {
+      gameInput.resetBindings();
+      setStatus('Bindings restored to the control scheme defaults.');
+    });
+
     const renderBindings = (): void => {
+      for (const cleanup of bindingCleanups.splice(0)) cleanup();
       bindingsList.replaceChildren();
-      const entries = Object.entries(gameInput.bindings);
 
-      if (entries.length === 0) {
-        const empty = document.createElement('p');
+      const bindings = gameInput.actionBindings;
+      const actions = [...new Set([...GAMEPAD_ACTIONS, ...Object.keys(bindings)])];
 
-        empty.className = 'settings__hint';
-        empty.textContent = 'No gameplay actions are bound.';
-        bindingsList.append(empty);
-        return;
-      }
-
-      for (const [action, inputs] of entries) {
+      for (const action of actions) {
         const row = document.createElement('div');
         const name = document.createElement('span');
-        const value = document.createElement('span');
+        const devices = document.createElement('div');
 
-        row.className = 'settings__binding';
+        row.className = 'settings__binding-row';
         name.className = 'settings__label';
         name.textContent = action;
-        value.className = 'settings__hint';
-        value.textContent = inputs.join(', ') || '—';
-        row.append(name, value);
+        devices.className = 'settings__binding-devices';
+
+        for (const device of GAMEPAD_DEVICES) {
+          const cell = document.createElement('div');
+          const values = document.createElement('div');
+          const add = document.createElement('button');
+          const inputs = bindings[action]?.[device] ?? [];
+
+          cell.className = 'settings__binding-device';
+          values.className = 'settings__binding-values';
+          add.type = 'button';
+          add.className = 'settings__bind-button';
+          add.textContent = `+ ${deviceLabels[device]}`;
+          add.title = `Bind ${device} input to ${action}`;
+          add.addEventListener('click', () => {
+            const label = add.textContent;
+
+            add.blur();
+            add.disabled = true;
+            add.textContent = 'Press an input…';
+            void gameInput.captureBinding(device).then((input) => {
+              add.disabled = false;
+              add.textContent = label;
+
+              if (input === undefined) return;
+              gameInput.addBinding(action, device, input);
+              setStatus(`${action} (${device}) = ${input}`);
+            });
+          });
+
+          if (inputs.length === 0) {
+            const empty = document.createElement('span');
+
+            empty.className = 'settings__hint';
+            empty.textContent = '—';
+            values.append(empty);
+          }
+
+          for (const input of inputs) {
+            const chip = document.createElement('button');
+            const remove = document.createElement('span');
+
+            chip.type = 'button';
+            chip.className = 'settings__binding-chip';
+            chip.title = `Remove ${input}`;
+            chip.append(input);
+            remove.textContent = '×';
+            remove.className = 'settings__binding-remove';
+            chip.append(remove);
+            chip.addEventListener('click', () => {
+              gameInput.removeBinding(action, device, input);
+            });
+            values.append(chip);
+          }
+
+          cell.append(values, add);
+          devices.append(cell);
+        }
+
+        row.append(name, devices);
         bindingsList.append(row);
       }
     };
@@ -683,10 +750,11 @@ export async function showSettingsMenu(
     cleanupTab = () => {
       if (pointerTimer !== undefined) window.clearTimeout(pointerTimer);
       for (const cleanup of eventCleanups.splice(0)) cleanup();
+      for (const cleanup of bindingCleanups.splice(0)) cleanup();
     };
 
     eventSection.body.append(eventHint, gamepadStatus, actionGrid, pointerReadout, eventLog);
-    bindingsSection.body.append(bindingsList);
+    bindingsSection.body.append(bindingsHint, bindingsList, bindingsReset);
     fragment.append(
       schemeSection.section,
       deviceSection.section,

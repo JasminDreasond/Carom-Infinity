@@ -67,6 +67,8 @@ export const DEFAULTS = Object.freeze({
   gamepadMouseShoot: 'Mouse0',
   /** Mouse button mapped to pulling the ball; empty disables the binding. */
   gamepadMousePull: 'Mouse2',
+  /** JSON overrides for every action/device binding. */
+  gamepadBindings: '',
 });
 
 /**

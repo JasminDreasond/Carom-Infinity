@@ -77,6 +77,28 @@ export const GAMEPAD_INPUT_MODES = ['both', 'keyboard-only', 'gamepad-only'] as 
 /** One `TinyGamepad` input mode. */
 export type GameInputMode = (typeof GAMEPAD_INPUT_MODES)[number];
 
+/** Devices that can own a gameplay binding. */
+export const GAMEPAD_DEVICES = ['keyboard', 'gamepad', 'mouse'] as const;
+
+/** One device that can trigger a gameplay action. */
+export type GameInputDevice = (typeof GAMEPAD_DEVICES)[number];
+
+/** Inputs bound to one action, split by device. */
+export interface ActionBinding {
+  /** Keyboard codes (`KeyW`, `Space`, …). */
+  keyboard: string[];
+  /** Gamepad buttons or axes (`Button0`, `Axis0`, …). */
+  gamepad: string[];
+  /** Mouse buttons (`Mouse0`–`Mouse2`). */
+  mouse: string[];
+}
+
+/** Every action and its per-device bindings. */
+export type GameBindings = Record<string, ActionBinding>;
+
+/** Built-in actions always shown by Control Options. */
+export const GAMEPAD_ACTIONS = ['shoot', 'rotate', 'pull', 'move', 'pointer'] as const;
+
 /** Runtime options applied to the live `TinyGamepad` instance. */
 export interface GameInputConfig {
   /** Keyboard/gamepad combination accepted by the input layer. */
@@ -97,6 +119,8 @@ export interface GameInputConfig {
   readonly mouseShoot: string;
   /** Mouse button mapped to `pull`; empty disables it. */
   readonly mousePull: string;
+  /** Raw JSON overrides for the binding editor. */
+  readonly bindings: string;
 }
 
 /** Keyboard fallback for the left/right module, which has no button. */
@@ -281,7 +305,43 @@ function readConfig(): GameInputConfig {
       .filter((id) => id.length > 0),
     mouseShoot: String(settings.get('gamepadMouseShoot') ?? ''),
     mousePull: String(settings.get('gamepadMousePull') ?? ''),
+    bindings: String(settings.get('gamepadBindings') ?? ''),
   };
+}
+
+/**
+ * Parses the saved binding overrides.
+ *
+ * @param raw Raw JSON string from settings.
+ * @returns Parsed overrides, or an empty object.
+ */
+function parseBindings(
+  raw: string,
+): Partial<Record<string, Partial<Record<GameInputDevice, string[]>>>> {
+  if (raw.trim().length === 0) return {};
+
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+
+    return parsed !== null && typeof parsed === 'object'
+      ? (parsed as Partial<Record<string, Partial<Record<GameInputDevice, string[]>>>>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Classifies a physical input into the device that owns it.
+ *
+ * @param input Physical input identifier.
+ * @returns The device.
+ */
+function deviceOf(input: string): GameInputDevice {
+  if (input.startsWith('Mouse')) return 'mouse';
+  if (input.startsWith('Button') || input.startsWith('Axis')) return 'gamepad';
+
+  return 'keyboard';
 }
 
 /**
@@ -312,14 +372,27 @@ export class GameInput {
   }
 
   /**
+   * Every action and its per-device bindings.
+   *
+   * @returns A copy of the active bindings.
+   */
+  get actionBindings(): GameBindings {
+    return this.resolveBindings(this.current);
+  }
+
+  /**
    * Every action and the physical inputs currently mapped to it.
    *
    * @returns A copy of the active bindings.
    */
   get bindings(): Readonly<Record<string, readonly string[]>> {
-    return Object.fromEntries(
-      [...this.resolveInputs(this.current)].map(([action, inputs]) => [action, [...inputs]]),
-    );
+    const result: Record<string, string[]> = {};
+
+    for (const [action, devices] of Object.entries(this.actionBindings)) {
+      result[action] = [...new Set([...devices.keyboard, ...devices.gamepad, ...devices.mouse])];
+    }
+
+    return result;
   }
 
   /**
@@ -396,6 +469,59 @@ export class GameInput {
   }
 
   /**
+   * Resolves every action to the inputs it should listen to, split by device.
+   *
+   * @param scheme Active control scheme, when one is loaded.
+   * @returns The resolved bindings.
+   */
+  private resolveBindings(scheme: ControlScheme | undefined): GameBindings {
+    const bindings: GameBindings = {};
+    const ensure = (action: string): ActionBinding => {
+      bindings[action] ??= { keyboard: [], gamepad: [], mouse: [] };
+
+      return bindings[action];
+    };
+    const add = (action: string, device: GameInputDevice, physical: readonly string[]): void => {
+      const target = ensure(action)[device];
+
+      for (const input of physical) {
+        if (input.length > 0 && !target.includes(input)) target.push(input);
+      }
+    };
+
+    for (const action of GAMEPAD_ACTIONS) ensure(action);
+
+    add('shoot', 'keyboard', ['Space']);
+    add('rotate', 'keyboard', ['KeyQ', 'KeyE']);
+    add('pull', 'keyboard', ['ShiftLeft']);
+    add('move', 'keyboard', ['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD']);
+    add('move', 'gamepad', ['Button14', 'Button15']);
+    add('shoot', 'mouse', this.config.mouseShoot ? [this.config.mouseShoot] : []);
+    add('pull', 'mouse', this.config.mousePull ? [this.config.mousePull] : []);
+    add('pointer', 'mouse', ['MouseMove']);
+
+    for (const control of scheme?.controls ?? []) {
+      for (const input of control.inputs) {
+        add(control.action, deviceOf(input), [input]);
+      }
+    }
+
+    const overrides = parseBindings(this.config.bindings);
+
+    for (const [action, devices] of Object.entries(overrides)) {
+      const target = ensure(action);
+
+      for (const device of GAMEPAD_DEVICES) {
+        if (Array.isArray(devices?.[device])) {
+          target[device] = [...new Set(devices[device] ?? [])];
+        }
+      }
+    }
+
+    return bindings;
+  }
+
+  /**
    * Resolves every action to the physical inputs it should listen to.
    *
    * @param scheme Active control scheme, when one is loaded.
@@ -403,26 +529,109 @@ export class GameInput {
    */
   private resolveInputs(scheme: ControlScheme | undefined): Map<string, string[]> {
     const inputs = new Map<string, string[]>();
-    const add = (action: string, physical: readonly string[]): void => {
-      if (physical.length === 0) return;
 
-      const current = inputs.get(action) ?? [];
+    for (const [action, devices] of Object.entries(this.resolveBindings(scheme))) {
+      const physical = [...new Set([...devices.keyboard, ...devices.gamepad, ...devices.mouse])];
 
-      for (const input of physical) {
-        if (input.length > 0 && !current.includes(input)) current.push(input);
-      }
-      inputs.set(action, current);
-    };
-
-    add('shoot', this.config.mouseShoot ? [this.config.mouseShoot] : []);
-    add('pull', this.config.mousePull ? [this.config.mousePull] : []);
-    add('pointer', ['MouseMove']);
-
-    for (const control of scheme?.controls ?? []) {
-      add(control.action, control.inputs);
+      if (physical.length > 0) inputs.set(action, physical);
     }
 
     return inputs;
+  }
+
+  /**
+   * Persists a full binding map.
+   *
+   * @param bindings New bindings.
+   * @returns Nothing.
+   */
+  private persistBindings(bindings: GameBindings): void {
+    settings.set('gamepadBindings', JSON.stringify(bindings));
+  }
+
+  /**
+   * Adds one physical input to an action.
+   *
+   * @param action Action to change.
+   * @param device Device that owns the input.
+   * @param input Physical input identifier.
+   * @returns Nothing.
+   */
+  addBinding(action: string, device: GameInputDevice, input: string): void {
+    const bindings = this.actionBindings;
+    const list = bindings[action]?.[device] ?? [];
+
+    if (!list.includes(input)) list.push(input);
+    bindings[action] = {
+      ...(bindings[action] ?? { keyboard: [], gamepad: [], mouse: [] }),
+      [device]: list,
+    };
+    this.persistBindings(bindings);
+  }
+
+  /**
+   * Removes one physical input from an action.
+   *
+   * @param action Action to change.
+   * @param device Device that owns the input.
+   * @param input Physical input identifier.
+   * @returns Nothing.
+   */
+  removeBinding(action: string, device: GameInputDevice, input: string): void {
+    const bindings = this.actionBindings;
+    const current = bindings[action]?.[device];
+
+    if (current === undefined) return;
+    bindings[action] = {
+      ...(bindings[action] ?? { keyboard: [], gamepad: [], mouse: [] }),
+      [device]: current.filter((candidate) => candidate !== input),
+    };
+    this.persistBindings(bindings);
+  }
+
+  /**
+   * Clears every custom binding override.
+   *
+   * @returns Nothing.
+   */
+  resetBindings(): void {
+    settings.set('gamepadBindings', '');
+  }
+
+  /**
+   * Captures the next input of one device, for the Control Options editor.
+   *
+   * @param device Device to capture.
+   * @param timeout Maximum wait in milliseconds.
+   * @returns The captured input, or `undefined` on timeout/Escape.
+   */
+  async captureBinding(device: GameInputDevice, timeout = 8000): Promise<string | undefined> {
+    const gamepad = this.instance;
+    const deadline = performance.now() + timeout;
+    let attempt = 0;
+
+    while (performance.now() < deadline) {
+      const eventName = `CaromCapture${Date.now()}_${attempt++}`;
+      const result = await gamepad.awaitInputMapping({
+        timeout: Math.max(1, deadline - performance.now()),
+        eventName,
+      });
+
+      gamepad.unmapInput(eventName);
+
+      if (result.key === null || result.source === null) return undefined;
+      if (result.key === 'Escape') return undefined;
+
+      const matches =
+        (device === 'keyboard' && result.source === 'keyboard') ||
+        (device === 'gamepad' &&
+          (result.source === 'gamepad-button' || result.source === 'gamepad-analog')) ||
+        (device === 'mouse' && result.source === 'mouse');
+
+      if (matches) return result.key;
+    }
+
+    return undefined;
   }
 
   /**

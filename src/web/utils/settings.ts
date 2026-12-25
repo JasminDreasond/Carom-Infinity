@@ -69,7 +69,8 @@ export function normalizeSetting<K extends SettingKey>(key: K, value: unknown): 
     key === 'gamepadExpectedId' ||
     key === 'gamepadIgnoreIds' ||
     key === 'gamepadMouseShoot' ||
-    key === 'gamepadMousePull'
+    key === 'gamepadMousePull' ||
+    key === 'gamepadBindings'
   ) {
     return String(value ?? '') as SettingValues[K];
   }

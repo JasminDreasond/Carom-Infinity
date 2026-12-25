@@ -201,13 +201,18 @@ left` → `Mouse0`, `Mouse right` → `Mouse2`, …) and exposes the logical
     and edits every `TinyGamepad` option persisted in `save/settings.json`
     (`gamepadInputMode`, `gamepadAllowMouse`, `gamepadDeadZone`,
     `gamepadAxisSensitivity`, `gamepadTimeoutComboKeys`, `gamepadExpectedId`,
-    `gamepadIgnoreIds`, `gamepadMouseShoot` and `gamepadMousePull`), shows the
-    resolved action bindings read-only and includes a live **Test controls**
-    panel fed by `gameInput.onAction()` / `gameInput.onPointerMove()` so the
-    player can confirm keys, gamepad buttons and mouse input before playing.
-    It calls `readControlSchemes()` and `gameInput.setScheme()` instead of
-    parsing the dump itself; a new control, action, TinyGamepad option or
-    live feedback indicator belongs in this module and in that tab.
+    `gamepadIgnoreIds`, `gamepadMouseShoot`, `gamepadMousePull` and
+    `gamepadBindings`), lets the player edit the keyboard, gamepad and mouse
+    binding of every action (`shoot`, `rotate`, `pull`, `move`, `pointer`) with
+    live capture, and includes a **Test controls** panel fed by
+    `gameInput.onAction()` / `gameInput.onPointerMove()` so the player can
+    confirm keys, gamepad buttons and mouse input before playing. The editable
+    map is persisted as JSON in `gamepadBindings`; defaults come from the
+    selected dump scheme plus the built-in keyboard/mouse fallbacks, and
+    "Reset bindings" clears the overrides. It calls `readControlSchemes()` and
+    `gameInput.setScheme()` instead of parsing the dump itself; a new control,
+    action, TinyGamepad option or live feedback indicator belongs in this
+    module and in that tab.
   - **Player level — `utils/level.ts` (`TinyLevelUp`).** `Profile#experience`
     remains the single source of truth for EXP; `playerLevel` is only the
     calculator in front of it and also exposes the current/next rank from the
