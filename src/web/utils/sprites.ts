@@ -166,6 +166,8 @@ export interface SpriteSequence {
   readonly flags: number;
   /** `CSequenceFrameInfoList.BlitType`. */
   readonly blitType: number;
+  /** `CSequenceFrameInfoList.Frame Infos.Item Count` (declared frame count). */
+  readonly declaredFrameCount: number;
   /** Source codec settings from `CSequence`. */
   readonly codec: SpriteCodec;
   /** `CSequence.Dynamic Properties.Sequence of Coordinates`, when present. */
@@ -217,8 +219,10 @@ export async function spriteSequence(game: Game, key: string): Promise<SpriteSeq
     const sequence = (metadata?.CSequence ?? {}) as Record<string, any>;
     const frameInfoList = (metadata?.CSequenceFrameInfoList ?? {}) as Record<string, any>;
     const frameListFps = Number(frameInfoList.FPS ?? 0);
-    const rawFps = Number(sequence['Frames Per Second'] ?? frameListFps);
-    const fps = Number.isFinite(rawFps) && rawFps > 0 ? rawFps : 30;
+    const rawFps = [sequence['Frames Per Second'], frameListFps]
+      .map(Number)
+      .find((value) => Number.isFinite(value) && value > 0);
+    const fps = rawFps ?? 30;
     const useEvery = Math.max(1, Math.floor(Number(sequence['Use Every'] ?? 1)) || 1);
     const alwaysIncludeLastFrame = Number(sequence['Always Include Last Frame'] ?? 0) !== 0;
     const centerHotSpot = Number(sequence['Center Hot Spot'] ?? 0) !== 0;
@@ -273,6 +277,7 @@ export async function spriteSequence(game: Game, key: string): Promise<SpriteSeq
       wasRLE: Number(frameInfoList.WasRLE ?? 0) !== 0,
       flags: Number(frameInfoList.Flags ?? 0),
       blitType: Number(frameInfoList.BlitType ?? 0),
+      declaredFrameCount: Number(frameInfoList['Frame Infos']?.['Item Count'] ?? list.length),
       codec: {
         blitType: String(sequence['Blit Type'] ?? ''),
         blendedWithBlack: Number(sequence['Blended With Black'] ?? 0) !== 0,

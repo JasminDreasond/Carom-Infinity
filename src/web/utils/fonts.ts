@@ -62,6 +62,18 @@ function fontSlug(name: string): string {
   );
 }
 
+/**
+ * Builds the CSS `font-family` expression of a `CFont` key.
+ *
+ * @param {string | undefined} name `Text Font` value, e.g. `Fonts/Big White`.
+ * @returns The CSS variable expression, or `undefined` when there is no font.
+ */
+export function fontVariable(name: string | undefined): string | undefined {
+  if (name === undefined || name.length === 0) return undefined;
+
+  return `var(--font-${fontSlug(name)})`;
+}
+
 /** Finds the TTF a `CFont` document points at. */
 function documentFamily(document: unknown): string | undefined {
   if (document === null || typeof document !== 'object') return undefined;

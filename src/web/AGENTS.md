@@ -175,9 +175,10 @@ loaded, total)` and finish with `await done()`. Never build a second loading
   (main menu decorations, credits art). When adding a new field from the dump,
   consume it here instead of duplicating metadata parsing in a screen.
 - **Overlay documents are read in full too.** `MainMenu`, `MyStuff` and
-  `ShipSpecialty` keep `CFrameOverlayOptions['Text Font']`, frame overlays
-  keep `Opacity`, sequence overlays keep `Scale`/`Rotate`/`Opacity`, and
-  `MyStuff` markers keep `Title`, `Tool Tip` and `Size Automatically`. Do not
+  `ShipSpecialty` keep `Text Font` and `Frame To Preview On`; frame overlays
+  keep `Opacity`; sequence overlays keep `Sequence`/`Scale`/`Rotate`/`Opacity`;
+  `MyStuff` markers keep `Title`, `Tool Tip` and `Size Automatically`; and
+  `MyStuff` buttons keep their full `CFrameOverlayButton` metadata. Do not
   drop a field just because the current screen does not paint it yet.
 - **Every object URL goes through `utils/media-cache.ts`.** Never call
   `URL.createObjectURL()` or `URL.revokeObjectURL()` directly in `src/web/`.

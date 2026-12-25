@@ -39,6 +39,62 @@ const BALL_SLOT = /^B_(\d+)$/;
  */
 
 /**
+ * The `BALL`/`SHIP` sequence overlay of the screen.
+ *
+ * @typedef {object} MyStuffSequenceOverlay
+ * @property {Vector} position Top-left corner, in frame pixels.
+ * @property {string} sequence Sequence the editor stored in the overlay.
+ * @property {number} scale `Scale` of the preview.
+ * @property {number} rotate `Rotate` of the preview, in degrees.
+ * @property {number} opacity `Opacity` of the preview.
+ * @property {string} toolTip `Tool Tip` of the preview.
+ */
+
+/**
+ * One `CFrameOverlayButton` of the screen.
+ *
+ * @typedef {object} MyStuffButton
+ * @property {string} id Button id, e.g. `Continue`.
+ * @property {string} title Visible label.
+ * @property {string} toolTip Tooltip text.
+ * @property {Vector} position Top-left corner, in frame pixels.
+ * @property {Vector} size Width and height, in frame pixels.
+ * @property {Vector} maximumSize `Maximum Size` of the button.
+ * @property {number} opacity Overlay `Opacity`.
+ * @property {boolean} sizeAutomatically `Size Automatically` flag.
+ * @property {boolean} toggleable `Is A Toggleable Check Box` flag.
+ * @property {string} normalImage `Normal Image` path.
+ * @property {string} hoverImage `Hover Image` path.
+ * @property {string} pressedImage `Pressed Image` path.
+ * @property {string} skinTheme `Skin Theme` path.
+ * @property {string} hotSpotJustification `Hot Spot Justification`.
+ * @property {string} textJustification `Text Justification`.
+ */
+
+/**
+ * Reads a finite number, falling back when the value is missing or invalid.
+ *
+ * @param {unknown} value Raw value.
+ * @param {number} fallback Fallback value.
+ * @returns {number} The number.
+ */
+function readNumber(value, fallback) {
+  const number = Number(value);
+
+  return Number.isFinite(number) ? number : fallback;
+}
+
+/**
+ * Reads a string, falling back when the value is missing.
+ *
+ * @param {unknown} value Raw value.
+ * @returns {string} The string.
+ */
+function readString(value) {
+  return typeof value === 'string' ? value : '';
+}
+
+/**
  * Reads the overlay root, whether it has the `{ data }` envelope or not.
  *
  * @param {unknown} raw Parsed overlay document.
@@ -96,21 +152,43 @@ export class MyStuff {
    * @param {object} [options] Layout values.
    * @param {Vector} [options.ball] Top-left corner of the selected ball preview.
    * @param {Vector} [options.ship] Top-left corner of the selected ship preview.
+   * @param {MyStuffSequenceOverlay} [options.ballOverlay] Full `BALL` overlay.
+   * @param {MyStuffSequenceOverlay} [options.shipOverlay] Full `SHIP` overlay.
    * @param {MyStuffSlot[]} [options.ships] Ship slots, in marker order.
    * @param {MyStuffSlot[]} [options.balls] Ball slots, in marker order.
+   * @param {MyStuffButton[]} [options.buttons] Overlay buttons, in file order.
    * @param {string} [options.font] `Text Font` of the overlay, when present.
+   * @param {string} [options.frameToPreview] `Frame To Preview On`, when present.
    */
-  constructor({ ball, ship, ships = [], balls = [], font } = {}) {
+  constructor({
+    ball,
+    ship,
+    ballOverlay,
+    shipOverlay,
+    ships = [],
+    balls = [],
+    buttons = [],
+    font,
+    frameToPreview,
+  } = {}) {
     /** Top-left corner of the selected ball preview, when the dump has one. */
     this.ball = ball;
     /** Top-left corner of the selected ship preview, when the dump has one. */
     this.ship = ship;
+    /** Full `BALL` overlay, including scale/rotation/opacity/sequence. */
+    this.ballOverlay = ballOverlay;
+    /** Full `SHIP` overlay, including scale/rotation/opacity/sequence. */
+    this.shipOverlay = shipOverlay;
     /** Ship slots, ordered by their numeric suffix. */
     this.ships = ships;
     /** Ball slots, ordered by their numeric suffix. */
     this.balls = balls;
+    /** Overlay buttons, in file order. */
+    this.buttons = buttons;
     /** `CFrameOverlayOptions.Text Font`, when present. */
     this.font = font;
+    /** `CFrameOverlayOptions.Frame To Preview On`, when present. */
+    this.frameToPreview = frameToPreview;
   }
 
   /**
@@ -124,14 +202,24 @@ export class MyStuff {
     let ball;
     /** @type {Vector | undefined} */
     let ship;
+    /** @type {MyStuffSequenceOverlay | undefined} */
+    let ballOverlay;
+    /** @type {MyStuffSequenceOverlay | undefined} */
+    let shipOverlay;
     /** @type {MyStuffSlot[]} */
     const ships = [];
     /** @type {MyStuffSlot[]} */
     const balls = [];
+    /** @type {MyStuffButton[]} */
+    const buttons = [];
     const root = readRoot(raw);
     const font =
       typeof root?.['Text Font'] === 'string' && root['Text Font'].length > 0
         ? root['Text Font']
+        : undefined;
+    const frameToPreview =
+      typeof root?.['Frame To Preview On'] === 'string' && root['Frame To Preview On'].length > 0
+        ? root['Frame To Preview On']
         : undefined;
 
     for (const item of readItems(raw)) {
@@ -142,26 +230,59 @@ export class MyStuff {
 
       if (position === undefined) continue;
 
-      if (id === 'BALL') {
-        ball = position;
+      const opacity = readNumber(item.Opacity, 1);
+      const toolTip = readString(item['Tool Tip']);
+
+      if (id === 'BALL' || id === 'SHIP') {
+        const overlay = {
+          position,
+          sequence: readString(item.Sequence),
+          scale: readNumber(item.Scale, 1),
+          rotate: readNumber(item.Rotate, 0),
+          opacity,
+          toolTip,
+        };
+
+        if (id === 'BALL') {
+          ball = position;
+          ballOverlay = overlay;
+        } else {
+          ship = position;
+          shipOverlay = overlay;
+        }
         continue;
       }
 
-      if (id === 'SHIP') {
-        ship = position;
+      if (item.__class__ === 'CFrameOverlayButton') {
+        buttons.push({
+          id,
+          title: readString(item.Title),
+          toolTip,
+          position,
+          size: readVector(item.Size) ?? new Vector(),
+          maximumSize: readVector(item['Maximum Size']) ?? new Vector(),
+          opacity,
+          sizeAutomatically: Number(item['Size Automatically'] ?? 0) !== 0,
+          toggleable: Number(item['Is A Toggleable Check Box'] ?? 0) !== 0,
+          normalImage: readString(item['Normal Image']),
+          hoverImage: readString(item['Hover Image']),
+          pressedImage: readString(item['Pressed Image']),
+          skinTheme: readString(item['Skin Theme']),
+          hotSpotJustification: readString(item['Hot Spot Justification']),
+          textJustification: readString(item['Text Justification']),
+        });
         continue;
       }
 
       const size = readVector(item.Size) ?? new Vector();
-      const opacity = Number(item.Opacity ?? 1);
       const slot = {
         id,
         position,
         size,
-        title: typeof item.Title === 'string' ? item.Title : '',
-        toolTip: typeof item['Tool Tip'] === 'string' ? item['Tool Tip'] : '',
+        title: readString(item.Title),
+        toolTip,
         sizeAutomatically: Number(item['Size Automatically'] ?? 0) !== 0,
-        opacity: Number.isFinite(opacity) ? opacity : 1,
+        opacity,
       };
 
       if (SHIP_SLOT.test(id)) ships.push(slot);
@@ -174,9 +295,13 @@ export class MyStuff {
     return new MyStuff({
       ball,
       ship,
+      ballOverlay,
+      shipOverlay,
       ships: ships.sort(byId),
       balls: balls.sort(byId),
+      buttons,
       font,
+      frameToPreview,
     });
   }
 

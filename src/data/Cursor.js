@@ -112,17 +112,21 @@ export class Cursor {
       if ((raw.length - 1) % useEvery !== 0) frames.push(raw[raw.length - 1]);
     }
 
+    const centerHotSpot = Number(sequence['Center Hot Spot'] ?? 0) !== 0;
+
     return frames.map((frame) => {
       const left = Number(frame.Left ?? 0);
       const top = Number(frame.Top ?? 0);
+      const width = Number(frame.Right ?? 0) - left;
+      const height = Number(frame.Bottom ?? 0) - top;
 
       return {
         x: left,
         y: top,
-        width: Number(frame.Right ?? 0) - left,
-        height: Number(frame.Bottom ?? 0) - top,
-        offsetX: Number(frame.UpperLeftXOffset ?? 0),
-        offsetY: Number(frame.UpperLeftYOffset ?? 0),
+        width,
+        height,
+        offsetX: Number(frame.UpperLeftXOffset ?? (centerHotSpot ? -width / 2 : 0)),
+        offsetY: Number(frame.UpperLeftYOffset ?? (centerHotSpot ? -height / 2 : 0)),
       };
     });
   }
@@ -166,7 +170,19 @@ export class Cursor {
    * @returns {number} The speed, or `0` when the sequence was not read.
    */
   get fps() {
-    return Number(this.sequence?.metadata?.CSequence?.['Frames Per Second'] ?? 0);
+    const metadata = this.sequence?.metadata;
+    const values = [
+      metadata?.CSequence?.['Frames Per Second'],
+      metadata?.CSequenceFrameInfoList?.FPS,
+    ];
+
+    for (const value of values) {
+      const fps = Number(value);
+
+      if (Number.isFinite(fps) && fps > 0) return fps;
+    }
+
+    return 0;
   }
 
   /**

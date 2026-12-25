@@ -805,11 +805,20 @@ function validateShipSpecialty() {
   assert(overlay.hoverRotate === 0, 'the tooltip hover rotation');
   assert(overlay.hoverOpacity === 1, 'the tooltip hover opacity');
   assert(overlay.font === 'Fonts/Numbers White', 'the tooltip lost its font');
+  assert(overlay.frameToPreview === 'Interface/Main Menu', 'the tooltip lost its frame');
+  assert(
+    overlay.hoverSequence === 'Player Ship/Main Menu Ships/Icon Aqua Striper',
+    'hover sequence',
+  );
   assert(overlay.title?.text === 'Ship Specialty', 'the tooltip has no title');
+  assert(overlay.title.font === 'Fonts/InfinityMenuBigYellow', 'the title lost its font');
+  assert(overlay.title.justification === 'Justify Center', 'the title lost its justification');
+  assert(overlay.title.pixelsBetweenLines === 2, 'the title lost its line spacing');
   assert(overlay.items.length === 4, 'the tooltip does not have four rows');
   assert(overlay.items[0].iconScale === 1, 'the tooltip icon scale');
   assert(overlay.items[0].iconRotate === 0, 'the tooltip icon rotation');
   assert(overlay.items[0].iconOpacity === 1, 'the tooltip icon opacity');
+  assert(overlay.items[0].iconSequence === 'Power Ups/BombBall PowerUp', 'icon sequence');
   assert(overlay.isEmpty === false, 'isEmpty');
   assert(ShipSpecialty.from(undefined, undefined).isEmpty === true, 'from(undefined)');
 }
@@ -824,6 +833,7 @@ function validateMainMenu() {
   assert(overlay.images[0].image.startsWith('Interface/'), 'the main menu image is not a path');
   assert(overlay.images[0].opacity === 1, 'the main menu image lost its opacity');
   assert(overlay.font === 'Fonts/Big White', 'the main menu lost its font');
+  assert(overlay.frameToPreview === 'Interface/Main Menu', 'the main menu lost its frame');
   assert(overlay.isEmpty === false, 'isEmpty');
   assert(MainMenu.from(undefined).isEmpty === true, 'from(undefined)');
 }
@@ -839,6 +849,17 @@ function validateMyStuff() {
   assert(layout.ships.length > 0, 'the game has no ship slots');
   assert(layout.balls.length > 0, 'the game has no ball slots');
   assert(layout.font === 'Fonts/Big White', 'the layout lost its font');
+  assert(layout.frameToPreview === 'Interface/Main Menu', 'the layout lost its frame');
+  assert(layout.ballOverlay?.sequence === 'Ball/Selectable Player Balls/Ball', 'ball overlay');
+  assert(
+    layout.shipOverlay?.sequence === 'Player Ship/Main Menu Ships/Big Zebra Ship',
+    'ship overlay',
+  );
+  assert(
+    layout.buttons.map((button) => button.id).join(',') === 'Continue,Stop,Trophies',
+    'buttons',
+  );
+  assert(layout.buttons[0].title === 'Continue', 'button title');
   assert(layout.balls[0].opacity === 1, 'the layout lost the marker opacity');
   assert(layout.balls[0].sizeAutomatically === false, 'the layout lost Size Automatically');
   assert(layout.slot('S_00') !== undefined, 'slot()');

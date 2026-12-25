@@ -19,6 +19,7 @@ import { Vector } from '#data/Vector.js';
  * @property {number} [iconScale] `Scale` of the icon overlay.
  * @property {number} [iconRotate] `Rotate` of the icon overlay, in degrees.
  * @property {number} [iconOpacity] `Opacity` of the icon overlay.
+ * @property {string} [iconSequence] `Sequence` of the icon overlay.
  */
 
 /**
@@ -82,9 +83,11 @@ export class ShipSpecialty {
    * @param {number} [options.hoverScale] `Scale` of the hovered ship overlay.
    * @param {number} [options.hoverRotate] `Rotate` of the hovered ship overlay.
    * @param {number} [options.hoverOpacity] `Opacity` of the hovered ship overlay.
+   * @param {string} [options.hoverSequence] `Sequence` of the hovered ship overlay.
    * @param {{ text: string; position: Vector; width: number }} [options.title] Title.
    * @param {ShipSpecialtyItem[]} [options.items] Power-up rows.
    * @param {string} [options.font] `Text Font` of the overlay, when present.
+   * @param {string} [options.frameToPreview] `Frame To Preview On`, when present.
    */
   constructor({
     background,
@@ -92,9 +95,11 @@ export class ShipSpecialty {
     hoverScale = 1,
     hoverRotate = 0,
     hoverOpacity = 1,
+    hoverSequence,
     title,
     items = [],
     font,
+    frameToPreview,
   } = {}) {
     /** Panel image and its position. */
     this.background = background;
@@ -106,12 +111,16 @@ export class ShipSpecialty {
     this.hoverRotate = hoverRotate;
     /** `Opacity` of the hovered ship overlay. */
     this.hoverOpacity = hoverOpacity;
+    /** `Sequence` of the hovered ship overlay. */
+    this.hoverSequence = hoverSequence;
     /** Title text and its box. */
     this.title = title;
     /** Power-up rows, in file order. */
     this.items = items;
     /** `CFrameOverlayOptions.Text Font`, when present. */
     this.font = font;
+    /** `CFrameOverlayOptions.Frame To Preview On`, when present. */
+    this.frameToPreview = frameToPreview;
   }
 
   /**
@@ -129,9 +138,11 @@ export class ShipSpecialty {
     let hoverScale = 1;
     let hoverRotate = 0;
     let hoverOpacity = 1;
-    /** @type {{ text: string; position: Vector; width: number } | undefined} */
+    /** @type {string | undefined} */
+    let hoverSequence;
+    /** @type {{ text: string; position: Vector; width: number; height?: unknown; font?: string; justification?: string; pixelsBetweenLines?: number; centerVertically?: boolean; opacity?: number } | undefined} */
     let title;
-    /** @type {Map<number, { icon?: Vector; text?: Vector; iconScale?: number; iconRotate?: number; iconOpacity?: number }>} */
+    /** @type {Map<number, { icon?: Vector; text?: Vector; iconScale?: number; iconRotate?: number; iconOpacity?: number; iconSequence?: string }>} */
     const rows = new Map();
     const backgroundRoot = readRoot(backgroundRaw);
     const overlayRoot = readRoot(overlayRaw);
@@ -139,6 +150,11 @@ export class ShipSpecialty {
       (value) => typeof value === 'string' && value.length > 0,
     );
     const font = typeof fontSource === 'string' ? fontSource : undefined;
+    const frameSource = [
+      overlayRoot?.['Frame To Preview On'],
+      backgroundRoot?.['Frame To Preview On'],
+    ].find((value) => typeof value === 'string' && value.length > 0);
+    const frameToPreview = typeof frameSource === 'string' ? frameSource : undefined;
 
     for (const item of readItems(backgroundRaw)) {
       if (item === null || typeof item !== 'object') continue;
@@ -168,6 +184,8 @@ export class ShipSpecialty {
         hoverScale = Number.isFinite(Number(item.Scale)) ? Number(item.Scale) : 1;
         hoverRotate = Number.isFinite(Number(item.Rotate)) ? Number(item.Rotate) : 0;
         hoverOpacity = Number.isFinite(Number(item.Opacity)) ? Number(item.Opacity) : 1;
+        hoverSequence =
+          typeof item.Sequence === 'string' && item.Sequence.length > 0 ? item.Sequence : undefined;
         continue;
       }
 
@@ -176,6 +194,14 @@ export class ShipSpecialty {
           text: item['Text String'],
           position,
           width: Number(item['Text Bounds Width'] ?? 0),
+          height: item['Text Bounds Height'],
+          font: typeof item['Text Font'] === 'string' ? item['Text Font'] : undefined,
+          justification: typeof item.Justification === 'string' ? item.Justification : undefined,
+          pixelsBetweenLines: Number.isFinite(Number(item['Pixels Between Lines']))
+            ? Number(item['Pixels Between Lines'])
+            : undefined,
+          centerVertically: Number(item.m_CenterVertically ?? 0) !== 0,
+          opacity: Number.isFinite(Number(item.Opacity)) ? Number(item.Opacity) : 1,
         };
         continue;
       }
@@ -198,6 +224,10 @@ export class ShipSpecialty {
           iconScale: Number.isFinite(Number(item.Scale)) ? Number(item.Scale) : 1,
           iconRotate: Number.isFinite(Number(item.Rotate)) ? Number(item.Rotate) : 0,
           iconOpacity: Number.isFinite(Number(item.Opacity)) ? Number(item.Opacity) : 1,
+          iconSequence:
+            typeof item.Sequence === 'string' && item.Sequence.length > 0
+              ? item.Sequence
+              : undefined,
         });
       }
     }
@@ -210,9 +240,11 @@ export class ShipSpecialty {
       hoverScale,
       hoverRotate,
       hoverOpacity,
+      hoverSequence,
       title,
       items,
       font,
+      frameToPreview,
     });
   }
 

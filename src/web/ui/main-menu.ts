@@ -24,6 +24,7 @@ import {
 } from '#web/ui/selectable-menu.js';
 import { playSelectEffect } from '#web/ui/effect.js';
 import { isTauri } from '#web/utils/environment.js';
+import { fontVariable } from '#web/utils/fonts.js';
 import { logLoad } from '#web/utils/log.js';
 import {
   findSpriteKey,
@@ -171,9 +172,15 @@ async function ballIcon(game: Game, option: MenuOption): Promise<HTMLElement | u
 }
 
 /** Resolves the icon URL of a ship in the grid. */
-async function shipIconUrl(game: Game, option: MenuOption): Promise<string | undefined> {
+async function shipIconUrl(
+  game: Game,
+  option: MenuOption,
+  fallback?: string,
+): Promise<string | undefined> {
   const key =
-    (await findSpriteKey(game, `Player Ship/Main Menu Ships/Icon ${option.name}`)) ?? option.path;
+    (await findSpriteKey(game, `Player Ship/Main Menu Ships/Icon ${option.name}`)) ??
+    (fallback === undefined ? undefined : await findSpriteKey(game, fallback)) ??
+    option.path;
 
   return spriteUrlByKey(game, key);
 }
@@ -254,12 +261,20 @@ export async function showMainMenu(
 
   shipPreview.className = 'menu__preview menu__preview--ship';
   if (layout.ship !== undefined) center(shipPreview, layout.ship.x - 0.15, layout.ship.y);
+  if (layout.shipOverlay !== undefined) {
+    shipPreview.style.opacity = String(layout.shipOverlay.opacity);
+    shipPreview.style.transform = `rotate(${layout.shipOverlay.rotate}deg) scale(${layout.shipOverlay.scale})`;
+  }
   shipImage.alt = '';
   shipImage.draggable = false;
   shipPreview.append(shipImage);
 
   ballPreview.className = 'menu__preview menu__preview--ball';
   if (layout.ball !== undefined) center(ballPreview, layout.ball.x - 0.15, layout.ball.y);
+  if (layout.ballOverlay !== undefined) {
+    ballPreview.style.opacity = String(layout.ballOverlay.opacity);
+    ballPreview.style.transform = `rotate(${layout.ballOverlay.rotate}deg) scale(${layout.ballOverlay.scale})`;
+  }
   const ballPreviewSheet = document.createElement('img');
   ballPreviewSheet.className = 'menu__ball-sheet';
   ballPreviewSheet.alt = '';
@@ -293,6 +308,9 @@ export async function showMainMenu(
       if (!shipCache.has(option.path)) {
         const key =
           (await findSpriteKey(game, `Player Ship/Main Menu Ships/Big ${option.name}`)) ??
+          (specialty.hoverSequence === undefined
+            ? undefined
+            : await findSpriteKey(game, specialty.hoverSequence)) ??
           option.path;
 
         shipCache.set(option.path, await spriteUrlByKey(game, key));
@@ -358,20 +376,37 @@ export async function showMainMenu(
   function createSlot(
     kind: SelectableKind,
     option: MenuOption,
-    slot: { position: { x: number; y: number }; size: { x: number; y: number } },
+    slot: {
+      position: { x: number; y: number };
+      size: { x: number; y: number };
+      title?: string;
+      toolTip?: string;
+      sizeAutomatically?: boolean;
+      opacity?: number;
+    },
     icon: HTMLElement | undefined,
   ): HTMLButtonElement {
     const button = document.createElement('button');
+    const title = slot.title ?? '';
+    const toolTip = slot.toolTip ?? '';
 
     button.type = 'button';
     button.className = `menu__slot menu__slot--${kind}`;
     button.setAttribute('aria-disabled', String(!option.unlocked));
-    button.title = option.unlocked
-      ? option.name
-      : Number.isFinite(option.experience)
-        ? `${option.name} — Locked (${option.experience} XP)`
-        : `${option.name} — Locked`;
-    button.setAttribute('aria-label', option.unlocked ? option.name : `${option.name} (locked)`);
+    button.style.opacity = String(slot.opacity ?? 1);
+    button.dataset.sizeAutomatically = String(slot.sizeAutomatically ?? false);
+    button.title =
+      toolTip.length > 0
+        ? toolTip
+        : option.unlocked
+          ? option.name
+          : Number.isFinite(option.experience)
+            ? `${option.name} — Locked (${option.experience} XP)`
+            : `${option.name} — Locked`;
+    button.setAttribute(
+      'aria-label',
+      title.length > 0 ? title : option.unlocked ? option.name : `${option.name} (locked)`,
+    );
     if (!option.unlocked) button.classList.add('menu__slot--locked');
     if (icon !== undefined) button.append(icon);
     place(button, slot.position.x, slot.position.y, slot.size.x, slot.size.y);
@@ -419,13 +454,16 @@ export async function showMainMenu(
       }
 
       specialties.set(option.path, [...merged.values()]);
-      hoverIcons.set(option.path, await shipIconUrl(game, option));
+      hoverIcons.set(option.path, await shipIconUrl(game, option, specialty.hoverSequence));
     }),
   );
 
-  const sequences = new Set(
-    [...specialties.values()].flatMap((list) => list.map((powerUp) => powerUp.sequence)),
-  );
+  const sequences = new Set([
+    ...[...specialties.values()].flatMap((list) => list.map((powerUp) => powerUp.sequence)),
+    ...specialty.items.flatMap((item) =>
+      item.iconSequence === undefined ? [] : [item.iconSequence],
+    ),
+  ]);
 
   await Promise.all(
     [...sequences].map(async (sequence) => {
@@ -500,9 +538,20 @@ export async function showMainMenu(
     ...tooltipRows.map((row) => row.row),
   );
 
+  const overlayFont = fontVariable(specialty.font ?? overlay.font ?? layout.font);
+
+  if (overlayFont !== undefined) {
+    tooltip.style.fontFamily = overlayFont;
+    menu.style.fontFamily = overlayFont;
+  }
+  tooltip.dataset.frameToPreview = specialty.frameToPreview ?? overlay.frameToPreview ?? '';
+
   if (specialty.background !== undefined) {
     const { position } = specialty.background;
-    const url = await spriteUrl(game, specialty.background.image);
+    const [url, hotspot] = await Promise.all([
+      spriteUrl(game, specialty.background.image),
+      spriteHotspot(game, specialty.background.image),
+    ]);
 
     if (url !== undefined) {
       tooltipBackground.src = url;
@@ -510,8 +559,8 @@ export async function showMainMenu(
       await tooltipBackground.decode().catch(() => undefined);
       place(
         tooltipBackground,
-        position.x,
-        position.y,
+        position.x - (hotspot?.x ?? 0),
+        position.y - (hotspot?.y ?? 0),
         tooltipBackground.naturalWidth,
         tooltipBackground.naturalHeight,
       );
@@ -562,7 +611,12 @@ export async function showMainMenu(
 
     tooltipRows.forEach((row, index) => {
       const powerUp = powerUps[index];
-      const icon = powerUp === undefined ? undefined : specialtyIcons.get(powerUp.sequence);
+      const iconSequence = specialty.items[index]?.iconSequence;
+      const icon =
+        powerUp === undefined
+          ? undefined
+          : (specialtyIcons.get(powerUp.sequence) ??
+            (iconSequence === undefined ? undefined : specialtyIcons.get(iconSequence)));
 
       if (powerUp === undefined || icon === undefined) {
         row.row.hidden = true;

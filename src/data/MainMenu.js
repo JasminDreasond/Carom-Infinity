@@ -59,12 +59,15 @@ export class MainMenu {
   /**
    * @param {MainMenuImage[]} [images] Images in draw order.
    * @param {string} [font] `Text Font` of the overlay, when present.
+   * @param {string} [frameToPreview] `Frame To Preview On`, when present.
    */
-  constructor(images = [], font) {
+  constructor(images = [], font, frameToPreview) {
     /** Images in draw order. */
     this.images = images;
     /** `CFrameOverlayOptions.Text Font`, when present. */
     this.font = font;
+    /** `CFrameOverlayOptions.Frame To Preview On`, when present. */
+    this.frameToPreview = frameToPreview;
   }
 
   /**
@@ -80,6 +83,10 @@ export class MainMenu {
     const font =
       typeof root?.['Text Font'] === 'string' && root['Text Font'].length > 0
         ? root['Text Font']
+        : undefined;
+    const frameToPreview =
+      typeof root?.['Frame To Preview On'] === 'string' && root['Frame To Preview On'].length > 0
+        ? root['Frame To Preview On']
         : undefined;
 
     for (const item of readItems(raw)) {
@@ -101,7 +108,7 @@ export class MainMenu {
       });
     }
 
-    return new MainMenu(images, font);
+    return new MainMenu(images, font, frameToPreview);
   }
 
   /**
