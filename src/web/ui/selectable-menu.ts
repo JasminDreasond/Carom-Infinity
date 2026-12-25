@@ -11,6 +11,7 @@
 import type { Game } from '#api/Game.js';
 
 import { playSelectSound } from '#web/ui/effect.js';
+import { createShipSpecialtyTooltip } from '#web/ui/ship-specialty.js';
 import { logLoad } from '#web/utils/log.js';
 import { findSpriteKey, spriteFrameInfo, spriteUrlByKey } from '#web/utils/sprites.js';
 
@@ -128,6 +129,8 @@ export async function showSelectableMenu(game: Game, kind: SelectableKind): Prom
 
   grid.className = 'selectable-menu__grid';
 
+  const shipTooltip = kind === 'ship' ? createShipSpecialtyTooltip(game) : undefined;
+
   for (const option of list.options as SelectableOption[]) {
     const card = document.createElement('button');
     const name = document.createElement('span');
@@ -160,6 +163,18 @@ export async function showSelectableMenu(game: Game, kind: SelectableKind): Prom
     }
 
     card.append(art, name, meta);
+
+    if (shipTooltip !== undefined) {
+      card.addEventListener('mouseenter', () => {
+        void shipTooltip.show(card, option);
+      });
+      card.addEventListener('mouseleave', () => shipTooltip.hide());
+      card.addEventListener('focus', () => {
+        void shipTooltip.show(card, option);
+      });
+      card.addEventListener('blur', () => shipTooltip.hide());
+    }
+
     card.addEventListener('click', () => {
       void (async () => {
         try {
@@ -208,6 +223,7 @@ export async function showSelectableMenu(game: Game, kind: SelectableKind): Prom
   document.body.append(overlay);
 
   function close(): void {
+    shipTooltip?.destroy();
     window.removeEventListener('keydown', onKeyDown);
     overlay.remove();
 
