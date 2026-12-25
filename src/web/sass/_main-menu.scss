@@ -52,30 +52,30 @@
   position: absolute;
   transform: translate(-50%, -50%);
   pointer-events: none;
-}
 
-.menu__preview--ball {
-  width: 6%;
-  aspect-ratio: 1;
-  background-repeat: no-repeat;
-  background-position: 0 0;
-  image-rendering: pixelated;
+  &--ball {
+    width: 3%;
+    aspect-ratio: 1;
+    background-repeat: no-repeat;
+    background-position: 0 0;
+    image-rendering: pixelated;
+  }
 }
 
 .menu__preview--ship {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 9.875%;
-  height: 16.167%;
-}
+  width: 6.5%;
+  height: 10.5%;
 
-.menu__preview--ship img {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-  image-rendering: pixelated;
-  filter: drop-shadow(0 0 0.5rem rgba(0, 200, 255, 0.45));
+  img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    image-rendering: pixelated;
+    filter: drop-shadow(0 0 0.5rem rgba(0, 200, 255, 0.45));
+  }
 }
 
 .menu__slot {
@@ -92,41 +92,43 @@
   transition:
     filter 120ms ease,
     transform 120ms ease;
-}
 
-.menu__slot img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  pointer-events: none;
-  image-rendering: pixelated;
+  img {
+    width: 60%;
+    height: 60%;
+    object-fit: contain;
+    pointer-events: none;
+    image-rendering: pixelated;
+  }
 }
 
 .menu__slot--ship {
   border-radius: 0.2rem;
 }
 
-.menu__slot:hover:not(:disabled),
-.menu__slot:focus-visible {
-  z-index: 1;
-  filter: drop-shadow(0 0 0.35rem #7fe9ff);
-  outline: none;
-  transform: scale(1.15);
-}
+.menu__slot {
+  &:hover:not(:disabled),
+  &:focus-visible {
+    z-index: 1;
+    filter: drop-shadow(0 0 0.35rem #7fe9ff);
+    outline: none;
+    transform: scale(1.15);
+  }
 
-.menu__slot--selected {
-  filter: drop-shadow(0 0 0.4rem #7fe9ff);
-}
+  &--selected {
+    filter: drop-shadow(0 0 0.4rem #7fe9ff);
+  }
 
-.menu__slot--locked {
-  cursor: var(--cursor-delete), not-allowed;
-  opacity: 0.35;
+  &--locked {
+    cursor: var(--cursor-delete), not-allowed;
+    opacity: 0.35;
+  }
 }
 
 .menu__ball {
   display: block;
-  width: 100%;
-  height: 100%;
+  width: 78%;
+  height: 78%;
   background-repeat: no-repeat;
   background-position: 0 0;
   image-rendering: pixelated;
@@ -140,12 +142,12 @@
   z-index: 3;
   width: 16.5%;
   transform: translate(-50%, -50%);
-}
 
-.menu__nav > div {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(0.2rem, 1.1vh, 0.55rem);
+  & > div {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(0.2rem, 1.1vh, 0.55rem);
+  }
 }
 
 .menu__item {
@@ -175,31 +177,31 @@
     box-shadow 120ms ease,
     color 120ms ease,
     transform 120ms ease;
-}
 
-.menu__item:hover,
-.menu__item:focus-visible {
-  border-color: #7fe9ff;
-  box-shadow:
-    inset 0 0 0 1px rgba(0, 0, 0, 0.55),
-    0 0 0.9rem rgba(0, 200, 255, 0.55);
-  color: #ffffff;
-  outline: none;
-}
+  &:hover,
+  &:focus-visible {
+    border-color: #7fe9ff;
+    box-shadow:
+      inset 0 0 0 1px rgba(0, 0, 0, 0.55),
+      0 0 0.9rem rgba(0, 200, 255, 0.55);
+    color: #ffffff;
+    outline: none;
+  }
 
-.menu__item:hover,
-.menu__item:active {
-  z-index: 1;
-}
+  &:hover,
+  &:active {
+    z-index: 1;
+  }
 
-// Only the button under the pointer/being pressed scales. Focus keeps the
-// glow for keyboard navigation, but never leaves a second button transformed.
-.menu__item:hover {
-  transform: scale(1.04);
-}
+  // Only the button under the pointer/being pressed scales. Focus keeps the
+  // glow for keyboard navigation, but never leaves a second button transformed.
+  &:hover {
+    transform: scale(1.04);
+  }
 
-.menu__item:active {
-  transform: scale(0.98);
+  &:active {
+    transform: scale(0.98);
+  }
 }
 
 .menu__version {

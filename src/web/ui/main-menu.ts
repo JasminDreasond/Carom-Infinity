@@ -66,7 +66,7 @@ function place(element: HTMLElement, x: number, y: number, width: number, height
 
 /** Centres an element on a point of the 800x600 frame. */
 function center(element: HTMLElement, x: number, y: number): void {
-  element.style.left = `${(x / FRAME_WIDTH) * 100}%`;
+  element.style.left = `${(x / FRAME_WIDTH) * 99.85}%`;
   element.style.top = `${(y / FRAME_HEIGHT) * 100}%`;
 }
 
