@@ -11,6 +11,7 @@
 import type { Game } from '#api/Game.js';
 
 import { logLoad } from '#web/utils/log.js';
+import { cacheMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
 
 /** Matches the logical key of the opening reel. */
 const INTRO_KEY = /(^|\/)(intro|opening|startup|splash)$/i;
@@ -30,11 +31,16 @@ async function findIntro(game: Game): Promise<string | undefined> {
   return intro?.[1];
 }
 
+/** Cache key of a movie in the shared media cache. */
+function movieKey(path: string): string {
+  return `movie:${path}`;
+}
+
 /** Reads the movie through the dump so it works from a folder and an archive. */
 async function movieUrl(game: Game, path: string): Promise<string> {
   const bytes = await game.dump.source.read(path);
 
-  return URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'video/mp4' }));
+  return cacheMediaBytes(movieKey(path), bytes, 'video/mp4', { path });
 }
 
 /**
@@ -101,7 +107,7 @@ export async function playIntroMovie(game: Game): Promise<void> {
       video.removeAttribute('src');
       video.load();
       overlay.remove();
-      URL.revokeObjectURL(url);
+      releaseMedia(movieKey(path));
       resolve();
     };
 

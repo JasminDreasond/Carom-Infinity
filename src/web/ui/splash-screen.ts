@@ -7,7 +7,7 @@
 import type { Game } from '#api/Game.js';
 
 import { logLoad } from '#web/utils/log.js';
-import { spriteUrl } from '#web/utils/sprites.js';
+import { findSpriteKey, releaseSpriteUrl, spriteUrlByKey } from '#web/utils/sprites.js';
 
 /** How long the logo stays fully visible. */
 const HOLD_MS = 1500;
@@ -28,9 +28,10 @@ function delay(ms: number): Promise<void> {
  * @returns Resolves once the splash is gone.
  */
 export async function playSplashScreen(game: Game, onShow?: () => void): Promise<void> {
-  const url = await spriteUrl(game, 'Splash Screens/CompanyLogo');
+  const key = await findSpriteKey(game, 'Splash Screens/CompanyLogo');
+  const url = key === undefined ? undefined : await spriteUrlByKey(game, key);
 
-  if (url === undefined) {
+  if (key === undefined || url === undefined) {
     logLoad('splash: CompanyLogo.png is not in the dump');
     return;
   }
@@ -62,6 +63,6 @@ export async function playSplashScreen(game: Game, onShow?: () => void): Promise
   splash.classList.remove('splash--visible');
   await delay(FADE_MS);
   splash.remove();
-  URL.revokeObjectURL(url);
+  releaseSpriteUrl(key);
   logLoad('splash: finished');
 }

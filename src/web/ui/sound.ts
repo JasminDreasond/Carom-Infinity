@@ -20,6 +20,7 @@
 import TinyUserActivationDetector from 'tiny-essentials/libs/utils/TinyUserActivationDetector.js';
 
 import { isTauri } from '#web/utils/environment.js';
+import { cacheMedia, releaseMedia } from '#web/utils/media-cache.js';
 import { settings, soundVolume } from '#web/utils/settings.js';
 
 import errorSound from '../../audio/344687__korground__error-sound.wav';
@@ -42,15 +43,18 @@ let enabled: boolean | undefined;
  * Reads a sound into a URL the media element can open.
  *
  * @param source URL of the sound, as the bundler wrote it.
- * @returns A `blob:` URL with the bytes of the sound.
+ * @returns The `blob:` URL and the callback that releases it.
  * @throws {Error} When the file cannot be read.
  */
-async function load(source: string): Promise<string> {
+async function load(source: string): Promise<{ url: string; release: () => void }> {
   const response = await fetch(source);
 
   if (!response.ok) throw new Error(`${source}: ${response.status}`);
 
-  return URL.createObjectURL(await response.blob());
+  const key = `sound:${source}`;
+  const url = cacheMedia(key, await response.blob());
+
+  return { url, release: () => releaseMedia(key) };
 }
 
 /**
@@ -64,20 +68,18 @@ async function playNow(source: string): Promise<void> {
 
   if (volume <= 0) return;
 
-  const url = await load(source);
+  const { url, release } = await load(source);
   const audio = new Audio(url);
 
   audio.volume = VOLUME * volume;
 
-  // A blob URL lives until the document does: the sound is played once and
-  // the bytes are a copy nobody else has a handle on.
-  audio.addEventListener('ended', () => URL.revokeObjectURL(url), { once: true });
+  audio.addEventListener('ended', release, { once: true });
 
   try {
     await audio.play();
     enabled = true;
   } catch (error) {
-    URL.revokeObjectURL(url);
+    release();
 
     // A policy block is about this page load, not about the machine: the
     // player has not clicked anything yet, and the next sound may play.

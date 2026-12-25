@@ -110,6 +110,13 @@ table; the short version:
   `src/builders/utils/`, run `npm test` — it decodes and re-encodes every level
   file, the player profile (`Stats.dat`) and the level set cache
   (`Levelsets.dat`) and asserts the bytes/content survive.
+- **One media cache.** Every `blob:` URL in `src/web/` goes through
+  [`src/web/utils/media-cache.ts`](src/web/utils/media-cache.ts)
+  (`TinyMediaCache`). Never call `URL.createObjectURL()` or
+  `URL.revokeObjectURL()` directly: use `cacheMedia()` / `cacheMediaBytes()`
+  and pair them with `releaseMedia()` (or `spriteUrl()` /
+  `releaseSpriteUrl()` for sprites). See
+  [`src/web/AGENTS.md`](src/web/AGENTS.md) for the key conventions.
 - **One hash implementation.** Every content comparison (round-trip tests,
   coverage validation) goes through [`src/builders/utils/hash.js`](src/builders/utils/hash.js),
   which is built **only** on the Web Crypto API (`globalThis.crypto.subtle`) —

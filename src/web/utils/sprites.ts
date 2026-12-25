@@ -10,6 +10,8 @@
 
 import type { Game } from '#api/Game.js';
 
+import { cacheMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
+
 /** Normalizes a sprite key for a case-insensitive comparison. */
 function normalize(key: string): string {
   return key
@@ -305,10 +307,24 @@ export async function spriteUrlByKey(game: Game, key: string): Promise<string | 
   try {
     const bytes = await game.sprite(key);
 
-    return URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'image/png' }));
+    return cacheMediaBytes(`sprite:${key}`, bytes, 'image/png', { key });
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Releases one reference to a sprite object URL.
+ *
+ * Pair it with every {@link spriteUrlByKey} call whose lifetime is bounded
+ * (one-shot effects, splash, loading screen). Sprites that live for the whole
+ * session can stay cached.
+ *
+ * @param key Exact manifest key previously passed to {@link spriteUrlByKey}.
+ * @returns Nothing.
+ */
+export function releaseSpriteUrl(key: string): void {
+  releaseMedia(`sprite:${key}`);
 }
 
 /**

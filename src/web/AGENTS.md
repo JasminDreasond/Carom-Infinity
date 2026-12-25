@@ -84,6 +84,7 @@ src/web/
   utils/fonts.ts          Publishes the dump's font families as `@font-face`.
   utils/game.ts           Opens the game from a path (`openGame()`).
   utils/log.ts            Writes each file loading step to the console.
+  utils/media-cache.ts    Owns every blob: URL through TinyMediaCache.
   utils/preload.ts        Decodes cursors and menu assets into memory.
   audio/library.ts        Finds a sound in the audio manifest.
   audio/music.ts          Owns the background music currently playing.
@@ -150,6 +151,19 @@ loaded, total)` and finish with `await done()`. Never build a second loading
   That is the same path the main menu tooltip uses, so offsets, DPI scaling and
   frame boundaries stay identical everywhere. A new animated element must reuse
   these helpers (or extend them) instead of writing a second sprite player.
+- **Every object URL goes through `utils/media-cache.ts`.** Never call
+  `URL.createObjectURL()` or `URL.revokeObjectURL()` directly in `src/web/`.
+  `media-cache.ts` wraps `TinyMediaCache` and reference-counts each cache key:
+  `cacheMedia(key, blob)` / `cacheMediaBytes(key, bytes, type)` return the
+  shared `blob:` URL and take a reference; `releaseMedia(key)` drops it and
+  revokes the URL only when the last consumer is gone. `getMediaUrl(key)` reads
+  without taking a reference and `clearMediaCache()` drops everything. Prefix
+  keys by asset kind (`sprite:`, `audio:`, `sfx:`, `movie:`, `font:`,
+  `cursor:`, `preload:`, `sound:`) so two concerns never collide.
+  Sprites go through `spriteUrl()` / `spriteUrlByKey()` and release with
+  `releaseSpriteUrl(key)`; one-shot assets (effects, splash, loading screen,
+  movies, sounds) **must** release when they finish, while session-long
+  assets (main menu, fonts, cursors) stay cached until the page unloads.
 - **No inline style on `<html>`.** Dynamic CSS variables live in their own
   `<style>` in the document head, named after the concern
   (`carom-cursors`, `carom-fonts`, `carom-font-variables`).

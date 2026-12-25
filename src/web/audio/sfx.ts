@@ -11,10 +11,14 @@
 import type { Game } from '#api/Game.js';
 
 import { findAudioKey } from '#web/audio/library.js';
+import { cacheMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
 import { soundVolume } from '#web/utils/settings.js';
 
 /** Default playback volume of an effect. */
 const VOLUME = 0.7;
+
+/** Counter that keeps overlapping plays of the same sound in separate entries. */
+let playback = 0;
 
 /**
  * Plays a sound from the dump once.
@@ -34,12 +38,18 @@ export async function playSound(game: Game, name: string, volume = VOLUME): Prom
   if (key === undefined) return;
 
   const bytes = await game.audio(key);
-  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'audio/ogg' }));
+  const cacheKey = `sfx:${key}:${(playback += 1)}`;
+  const url = cacheMediaBytes(cacheKey, bytes, 'audio/ogg', { key });
   const audio = new Audio(url);
+  let cleaned = false;
 
   audio.volume = Math.min(1, Math.max(0, volume * master));
 
-  const cleanup = (): void => URL.revokeObjectURL(url);
+  const cleanup = (): void => {
+    if (cleaned) return;
+    cleaned = true;
+    releaseMedia(cacheKey);
+  };
 
   audio.addEventListener('ended', cleanup, { once: true });
   audio.addEventListener('error', cleanup, { once: true });

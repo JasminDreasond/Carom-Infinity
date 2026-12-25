@@ -12,7 +12,7 @@ import type { Game } from '#api/Game.js';
 
 import { playSound } from '#web/audio/sfx.js';
 import { logLoad } from '#web/utils/log.js';
-import { findSpriteKey, spriteUrlByKey } from '#web/utils/sprites.js';
+import { findSpriteKey, releaseSpriteUrl, spriteUrlByKey } from '#web/utils/sprites.js';
 
 /** What the player picked. */
 export type EffectKind = 'ship' | 'ball';
@@ -111,7 +111,12 @@ let cancelActiveEffect: (() => void) | undefined;
  * @param anchor Element to centre on; omitted centres on the viewport.
  * @returns Resolves when the last frame has been drawn.
  */
-function playFrames(url: string, sequence: EffectSequence, anchor?: DOMRect | null): Promise<void> {
+function playFrames(
+  url: string,
+  sequence: EffectSequence,
+  anchor: DOMRect | null | undefined,
+  release: () => void,
+): Promise<void> {
   return new Promise((resolve) => {
     cancelActiveEffect?.();
 
@@ -144,7 +149,7 @@ function playFrames(url: string, sequence: EffectSequence, anchor?: DOMRect | nu
       if (raf !== undefined) window.cancelAnimationFrame(raf);
       if (cancelActiveEffect === cancel) cancelActiveEffect = undefined;
       layer.remove();
-      URL.revokeObjectURL(url);
+      release();
       resolve();
     };
 
@@ -235,7 +240,9 @@ export async function playEffect(
       return;
     }
 
-    await playFrames(url, sequence, anchor?.getBoundingClientRect() ?? null);
+    await playFrames(url, sequence, anchor?.getBoundingClientRect() ?? null, () =>
+      releaseSpriteUrl(resolved),
+    );
   })().catch((error: unknown) => {
     logLoad(`effect: could not play ${SPRITES[kind][mode]}`, error);
   });

@@ -11,6 +11,7 @@
 import type { Game } from '#api/Game.js';
 
 import { logLoad } from '#web/utils/log.js';
+import { cacheMedia, releaseMedia } from '#web/utils/media-cache.js';
 
 /** How many sprites are decoded at the same time. */
 const CONCURRENCY = 8;
@@ -48,12 +49,13 @@ function isMenuAsset(key: string): boolean {
 }
 
 /** Decodes an image from the dump into memory. */
-async function decodeImage(bytes: Uint8Array): Promise<PreloadedImage> {
+async function decodeImage(key: string, bytes: Uint8Array): Promise<PreloadedImage> {
   const blob = new Blob([new Uint8Array(bytes)]);
 
   if (typeof createImageBitmap === 'function') return createImageBitmap(blob);
 
-  const url = URL.createObjectURL(blob);
+  const cacheKey = `preload:${key}`;
+  const url = cacheMedia(cacheKey, blob);
 
   try {
     return await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -64,7 +66,7 @@ async function decodeImage(bytes: Uint8Array): Promise<PreloadedImage> {
       image.src = url;
     });
   } finally {
-    URL.revokeObjectURL(url);
+    releaseMedia(cacheKey);
   }
 }
 
@@ -111,14 +113,14 @@ export async function preloadGame(
   };
 
   await runPool(cursorKeys, async (key) => {
-    const image = await decodeImage(await game.sprite(key));
+    const image = await decodeImage(key, await game.sprite(key));
 
     cursors.set(key, image);
     step(`Cursor: ${key.split('/').pop() ?? key}`);
   });
 
   await runPool(menuKeys, async (key) => {
-    const image = await decodeImage(await game.sprite(key));
+    const image = await decodeImage(key, await game.sprite(key));
 
     menu.set(key, image);
     step(`Menu: ${key.split('/').pop() ?? key}`);

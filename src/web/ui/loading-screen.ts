@@ -11,7 +11,7 @@
 import type { Game } from '#api/Game.js';
 
 import { logLoad } from '#web/utils/log.js';
-import { findSpriteKey, spriteUrl, spriteUrlByKey } from '#web/utils/sprites.js';
+import { findSpriteKey, releaseSpriteUrl, spriteUrlByKey } from '#web/utils/sprites.js';
 
 /** Handle of the screen currently covering the page. */
 export interface LoadingScreen {
@@ -30,6 +30,7 @@ export interface LoadingScreen {
 
 /** The sprite sheet of the loading ball, already decoded. */
 interface BallSprite {
+  readonly key: string;
   readonly url: string;
   readonly frames: number;
   readonly width: number;
@@ -107,7 +108,7 @@ async function loadBall(game: Game): Promise<BallSprite | undefined> {
 
     const { frames, width, height } = await ballFrames(game, key);
 
-    return { url, frames, width, height };
+    return { key, url, frames, width, height };
   }
 
   logLoad('loading: no ball sprite found in the dump');
@@ -122,10 +123,11 @@ async function loadBall(game: Game): Promise<BallSprite | undefined> {
  * @returns The handle used to update and dismiss it.
  */
 export async function createLoadingScreen(game: Game): Promise<LoadingScreen> {
-  const [splash, ball] = await Promise.all([
-    spriteUrl(game, 'Splash Screens/Splash'),
+  const [splashKey, ball] = await Promise.all([
+    findSpriteKey(game, 'Splash Screens/Splash'),
     loadBall(game),
   ]);
+  const splash = splashKey === undefined ? undefined : await spriteUrlByKey(game, splashKey);
 
   if (ball === undefined) logLoad('loading: ball sprite is missing');
 
@@ -227,8 +229,8 @@ export async function createLoadingScreen(game: Game): Promise<LoadingScreen> {
       await new Promise((resolve) => window.setTimeout(resolve, FADE_MS));
       screen.remove();
 
-      if (splash !== undefined) URL.revokeObjectURL(splash);
-      if (ball !== undefined) URL.revokeObjectURL(ball.url);
+      if (splashKey !== undefined) releaseSpriteUrl(splashKey);
+      if (ball !== undefined) releaseSpriteUrl(ball.key);
     },
   };
 }

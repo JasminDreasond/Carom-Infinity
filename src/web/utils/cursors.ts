@@ -29,6 +29,8 @@
 
 import type { Cursor, CursorCatalogue } from '#data/Cursor.js';
 
+import { cacheMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
+
 /** Prefix of every custom property this module writes. */
 export const CURSOR_PROPERTY = '--cursor-';
 
@@ -113,8 +115,8 @@ export function applyCursors(
 /** Id of the `<style>` that carries the cursor custom properties. */
 const CURSOR_STYLE = 'carom-cursors';
 
-/** Blob URLs created by {@link loadCursors}, so they can be released. */
-const cursorUrls: string[] = [];
+/** Cache keys created by {@link loadCursors}, so they can be released. */
+const cursorKeys: string[] = [];
 
 /**
  * Removes the game cursors and returns to the operating system's own pointer.
@@ -128,9 +130,9 @@ export function resetCursors(): void {
   document.querySelector(`#${CURSOR_STYLE}`)?.remove();
   document.body?.classList.remove('cursor-hidden');
 
-  while (cursorUrls.length > 0) {
-    const url = cursorUrls.pop();
-    if (url !== undefined) URL.revokeObjectURL(url);
+  while (cursorKeys.length > 0) {
+    const key = cursorKeys.pop();
+    if (key !== undefined) releaseMedia(key);
   }
 }
 
@@ -174,10 +176,11 @@ export async function loadCursors(game: {
   for (const cursor of catalogue.all) {
     try {
       const bytes = await game.sprite(cursor.sprite);
-      const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'image/png' }));
+      const cacheKey = `cursor:${cursor.sprite}`;
+      const url = cacheMediaBytes(cacheKey, bytes, 'image/png', { sprite: cursor.sprite });
       const { x, y } = cursor.hotspot;
 
-      cursorUrls.push(url);
+      cursorKeys.push(cacheKey);
       const property = cursorProperty(cursor.name);
       const value = `url("${url}") ${x} ${y}`;
 
