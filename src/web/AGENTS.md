@@ -175,11 +175,19 @@ loaded, total)` and finish with `await done()`. Never build a second loading
   (main menu decorations, credits art). When adding a new field from the dump,
   consume it here instead of duplicating metadata parsing in a screen.
 - **Overlay documents are read in full too.** `MainMenu`, `MyStuff` and
-  `ShipSpecialty` keep `Text Font` and `Frame To Preview On`; frame overlays
-  keep `Opacity`; sequence overlays keep `Sequence`/`Scale`/`Rotate`/`Opacity`;
+  `ShipSpecialty` keep `Text Font` and `Frame To Preview On`; the main menu
+  loads the frame named by `Frame To Preview On`; frame overlays keep
+  `Opacity`; sequence overlays keep `Sequence`/`Scale`/`Rotate`/`Opacity`;
   `MyStuff` markers keep `Title`, `Tool Tip` and `Size Automatically`; and
-  `MyStuff` buttons keep their full `CFrameOverlayButton` metadata. Do not
-  drop a field just because the current screen does not paint it yet.
+  `MyStuff` buttons keep their full `CFrameOverlayButton` metadata
+  (`Normal`/`Hover`/`Pressed Image`, `Skin Theme`, justifications, maximum
+  size, toggle state and `Get Position From Images`). Do not drop a field just
+  because the current screen does not paint it yet.
+- **Sprite warnings are visible.** A malformed `Frame Infos.Item Count` is
+  logged through `logLoad()` and also dispatched as `carom:sprite-warning`,
+  which `main.ts` shows as a toast. `Cursor` mirrors `SpriteSequence` with
+  `codec`, `coordinates`, `declaredFrameCount`, `wasRLE`, `flags` and
+  `blitType`.
 - **Every object URL goes through `utils/media-cache.ts`.** Never call
   `URL.createObjectURL()` or `URL.revokeObjectURL()` directly in `src/web/`.
   `media-cache.ts` wraps `TinyMediaCache` and reference-counts each cache key:

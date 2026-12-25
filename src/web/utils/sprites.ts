@@ -236,9 +236,16 @@ export async function spriteSequence(game: Game, key: string): Promise<SpriteSeq
     );
 
     if (Number.isFinite(declaredFrameCount) && declaredFrameCount !== rawFrames.length) {
-      logLoad(
-        `sprites: ${key} declares ${declaredFrameCount} frame(s) but has ${rawFrames.length}`,
-      );
+      const message = `sprites: ${key} declares ${declaredFrameCount} frame(s) but has ${rawFrames.length}`;
+
+      logLoad(message);
+      if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+        window.dispatchEvent(
+          new CustomEvent('carom:sprite-warning', {
+            detail: { key, declared: declaredFrameCount, actual: rawFrames.length, message },
+          }),
+        );
+      }
     }
 
     const list = rawFrames.filter(

@@ -25,6 +25,7 @@ import { Vector } from '#data/Vector.js';
  * @property {number} [textPixelsBetweenLines] `Pixels Between Lines` of the label overlay.
  * @property {boolean} [textCenterVertically] `m_CenterVertically` of the label overlay.
  * @property {number} [textOpacity] `Opacity` of the label overlay.
+ * @property {unknown} [textHeight] `Text Bounds Height` of the label overlay.
  */
 
 /**
@@ -147,7 +148,7 @@ export class ShipSpecialty {
     let hoverSequence;
     /** @type {{ text: string; position: Vector; width: number; height?: unknown; font?: string; justification?: string; pixelsBetweenLines?: number; centerVertically?: boolean; opacity?: number } | undefined} */
     let title;
-    /** @type {Map<number, { icon?: Vector; text?: Vector; iconScale?: number; iconRotate?: number; iconOpacity?: number; iconSequence?: string; textFont?: string; textJustification?: string; textPixelsBetweenLines?: number; textCenterVertically?: boolean; textOpacity?: number }>} */
+    /** @type {Map<number, { icon?: Vector; text?: Vector; iconScale?: number; iconRotate?: number; iconOpacity?: number; iconSequence?: string; textFont?: string; textJustification?: string; textPixelsBetweenLines?: number; textCenterVertically?: boolean; textOpacity?: number; textHeight?: unknown }>} */
     const rows = new Map();
     const backgroundRoot = readRoot(backgroundRaw);
     const overlayRoot = readRoot(overlayRaw);
@@ -226,6 +227,7 @@ export class ShipSpecialty {
             : undefined,
           textCenterVertically: Number(item.m_CenterVertically ?? 0) !== 0,
           textOpacity: Number.isFinite(Number(item.Opacity)) ? Number(item.Opacity) : 1,
+          textHeight: item['Text Bounds Height'],
         });
         continue;
       }

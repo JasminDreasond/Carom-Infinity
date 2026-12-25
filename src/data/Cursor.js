@@ -213,6 +213,63 @@ export class Cursor {
   }
 
   /**
+   * Source codec settings from `CSequence`, mirroring `SpriteSequence.codec`.
+   *
+   * @returns {{ blitType: string; blendedWithBlack: boolean; cropColor0: boolean; use8BitAlpha: boolean; runLengthEncode: boolean; doDither: boolean; lossLess2: boolean; jpegQuality: number }} The codec.
+   */
+  get codec() {
+    const sequence = this.sequence?.metadata?.CSequence ?? {};
+
+    return {
+      blitType: String(sequence['Blit Type'] ?? ''),
+      blendedWithBlack: Number(sequence['Blended With Black'] ?? 0) !== 0,
+      cropColor0: Number(sequence['Crop Clor 0'] ?? 0) !== 0,
+      use8BitAlpha: Number(sequence['Use 8 Bit Alpha'] ?? 0) !== 0,
+      runLengthEncode: Number(sequence['Run Length Encode'] ?? 0) !== 0,
+      doDither: Number(sequence['Do Dither'] ?? 0) !== 0,
+      lossLess2: Number(sequence['Loss Less 2'] ?? 0) !== 0,
+      jpegQuality: Number(sequence['JPEG Quality 2'] ?? 0),
+    };
+  }
+
+  /**
+   * `CSequence.Dynamic Properties.Sequence of Coordinates`.
+   *
+   * @returns {Array<{ x: number; y: number }>} The coordinates, in document order.
+   */
+  get coordinates() {
+    const raw =
+      this.sequence?.metadata?.CSequence?.['Dynamic Properties']?.['Sequence of Coordinates']
+        ?.Coordinates?.Coordinate;
+    const list = Array.isArray(raw) ? raw : raw === undefined ? [] : [raw];
+    const coordinates = [];
+
+    for (const point of list) {
+      if (!Array.isArray(point) || point.length < 2) continue;
+
+      const x = Number(point[0]);
+      const y = Number(point[1]);
+
+      if (Number.isFinite(x) && Number.isFinite(y)) coordinates.push({ x, y });
+    }
+
+    return coordinates;
+  }
+
+  /**
+   * `CSequenceFrameInfoList.Frame Infos.Item Count`.
+   *
+   * @returns {number} The declared frame count.
+   */
+  get declaredFrameCount() {
+    const frames = this.sequence?.metadata?.CSequenceFrameInfoList?.['Frame Infos'];
+    const raw = frames?.['Frame Info'];
+    const list = Array.isArray(raw) ? raw : raw === undefined ? [] : [raw];
+
+    return Number(frames?.['Item Count'] ?? list.length);
+  }
+
+  /**
    * Whether the cursor animates.
    *
    * @returns {boolean} `true` when the sequence has more than one frame.

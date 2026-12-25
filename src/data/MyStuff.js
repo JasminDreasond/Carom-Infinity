@@ -69,6 +69,7 @@ const BALL_SLOT = /^B_(\d+)$/;
  * @property {string} skinTheme `Skin Theme` path.
  * @property {string} hotSpotJustification `Hot Spot Justification`.
  * @property {string} textJustification `Text Justification`.
+ * @property {boolean} getPositionFromImages `Get Position From Images` flag.
  */
 
 /**
@@ -270,6 +271,7 @@ export class MyStuff {
           skinTheme: readString(item['Skin Theme']),
           hotSpotJustification: readString(item['Hot Spot Justification']),
           textJustification: readString(item['Text Justification']),
+          getPositionFromImages: Number(item['Get Position From Images'] ?? 0) !== 0,
         });
         continue;
       }

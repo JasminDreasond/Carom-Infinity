@@ -211,13 +211,26 @@ export async function showMainMenu(
   game: Game,
   handlers: MainMenuHandlers = {},
 ): Promise<HTMLElement> {
-  const [backgroundUrl, frameUrl, selectables, layout, overlay, specialty] = await Promise.all([
-    spriteUrl(game, 'Interface/Main Menu Background'),
-    spriteUrl(game, 'Interface/Main Menu'),
+  const [selectables, layout, overlay, specialty] = await Promise.all([
     game.selectables(),
     game.myStuff(),
     game.mainMenu(),
     game.shipSpecialty(),
+  ]);
+  const frameToPreview =
+    layout.frameToPreview ??
+    overlay.frameToPreview ??
+    specialty.frameToPreview ??
+    'Interface/Main Menu';
+  const [backgroundUrl, frameUrl] = await Promise.all([
+    spriteUrl(game, 'Interface/Main Menu Background'),
+    spriteUrl(game, frameToPreview).then(
+      (url) =>
+        url ??
+        (frameToPreview === 'Interface/Main Menu'
+          ? undefined
+          : spriteUrl(game, 'Interface/Main Menu')),
+    ),
   ]);
 
   const options: Record<SelectableKind, readonly MenuOption[]> = {
@@ -565,9 +578,6 @@ export async function showMainMenu(
   if (tooltipFont !== undefined) {
     tooltip.style.fontFamily = tooltipFont;
   }
-  const frameToPreview =
-    specialty.frameToPreview ?? layout.frameToPreview ?? overlay.frameToPreview ?? '';
-
   menu.dataset.frameToPreview = frameToPreview;
   tooltip.dataset.frameToPreview = frameToPreview;
 
@@ -697,6 +707,14 @@ export async function showMainMenu(
         row.label.style.lineHeight = `calc(1em + ${style.textPixelsBetweenLines}px)`;
       }
       row.row.style.alignItems = style?.textCenterVertically === true ? 'center' : 'flex-start';
+      if (typeof style?.textHeight === 'number') {
+        row.label.style.height = `${style.textHeight}px`;
+      } else if (
+        typeof style?.textHeight === 'string' &&
+        /^\d+(\.\d+)?px$/.test(style.textHeight)
+      ) {
+        row.label.style.height = style.textHeight;
+      }
       row.count.textContent = powerUp.count > 1 ? `${powerUp.count}x` : '';
       row.sprite.style.backgroundImage = `url("${icon.url}")`;
       row.state = { sequence: icon.sequence, scale: 1 };
@@ -809,6 +827,22 @@ export async function showMainMenu(
   pushAction('trophies');
   if (isTauri() || dumpButtons.has('Stop')) pushAction('exit');
 
+  const buttonArt = new Map<string, { normal?: string; hover?: string; pressed?: string }>();
+  const resolveButtonArt = async (name: string): Promise<string | undefined> =>
+    name.length === 0 || name === '!None' ? undefined : spriteUrl(game, name);
+
+  for (const dumpButton of layout.buttons) {
+    const [normal, hover, pressed] = await Promise.all([
+      resolveButtonArt(dumpButton.normalImage),
+      resolveButtonArt(dumpButton.hoverImage),
+      resolveButtonArt(dumpButton.pressedImage),
+    ]);
+
+    if (normal !== undefined || hover !== undefined || pressed !== undefined) {
+      buttonArt.set(dumpButton.id, { normal, hover, pressed });
+    }
+  }
+
   for (const { action, label, button: dumpButton } of navItems) {
     const button = document.createElement('button');
 
@@ -817,25 +851,69 @@ export async function showMainMenu(
     button.dataset.action = action;
     button.textContent = label;
     if (dumpButton !== undefined) {
+      const art = buttonArt.get(dumpButton.id);
+      const align = (value: string): string => {
+        const normalized = value.toLowerCase();
+
+        return normalized.includes('center')
+          ? 'center'
+          : normalized.includes('right')
+            ? 'flex-end'
+            : 'flex-start';
+      };
+
       button.dataset.overlayId = dumpButton.id;
       button.dataset.skinTheme = dumpButton.skinTheme;
+      button.dataset.getPositionFromImages = String(dumpButton.getPositionFromImages);
       button.style.opacity = String(dumpButton.opacity);
+      button.style.justifyContent = align(dumpButton.textJustification);
+      button.style.textAlign =
+        align(dumpButton.textJustification) === 'center'
+          ? 'center'
+          : align(dumpButton.textJustification) === 'flex-end'
+            ? 'right'
+            : 'left';
       button.title = dumpButton.toolTip || dumpButton.title || label;
       if (dumpButton.toggleable) button.setAttribute('aria-pressed', 'false');
-      if (dumpButton.normalImage && dumpButton.normalImage !== '!None') {
-        button.dataset.normalImage = dumpButton.normalImage;
-      }
-      if (dumpButton.hoverImage && dumpButton.hoverImage !== '!None') {
-        button.dataset.hoverImage = dumpButton.hoverImage;
-      }
-      if (dumpButton.pressedImage && dumpButton.pressedImage !== '!None') {
-        button.dataset.pressedImage = dumpButton.pressedImage;
-      }
       if (dumpButton.maximumSize.x > 0) {
         button.style.maxWidth = `${(dumpButton.maximumSize.x / FRAME_WIDTH) * 100}%`;
       }
+      if (dumpButton.maximumSize.y > 0) {
+        button.style.maxHeight = `${(dumpButton.maximumSize.y / FRAME_HEIGHT) * 100}%`;
+      }
+      if (art !== undefined) {
+        const hotSpot = dumpButton.hotSpotJustification.toLowerCase();
+        const backgroundPosition = hotSpot.includes('center')
+          ? 'center'
+          : hotSpot.includes('right')
+            ? 'right center'
+            : hotSpot.includes('left')
+              ? 'left center'
+              : 'center';
+        const apply = (url: string | undefined): void => {
+          if (url === undefined) return;
+
+          button.style.backgroundImage = `url("${url}")`;
+          button.style.backgroundSize = '100% 100%';
+          button.style.backgroundRepeat = 'no-repeat';
+          button.style.backgroundPosition = backgroundPosition;
+        };
+
+        apply(art.normal ?? art.hover ?? art.pressed);
+        button.addEventListener('mouseenter', () => apply(art.hover ?? art.normal));
+        button.addEventListener('mouseleave', () => apply(art.normal ?? art.hover));
+        button.addEventListener('mousedown', () => apply(art.pressed ?? art.hover ?? art.normal));
+        button.addEventListener('mouseup', () => apply(art.hover ?? art.normal));
+        button.addEventListener('focus', () => apply(art.hover ?? art.normal));
+        button.addEventListener('blur', () => apply(art.normal ?? art.hover));
+      }
     }
     button.addEventListener('click', () => {
+      if (dumpButton?.toggleable === true) {
+        const pressed = button.getAttribute('aria-pressed') === 'true';
+
+        button.setAttribute('aria-pressed', String(!pressed));
+      }
       logLoad(`menu: ${action}`);
       handlers.onAction?.(action);
       menu.dispatchEvent(new CustomEvent('carom:menu', { detail: { action }, bubbles: true }));

@@ -476,6 +476,9 @@ export const CLASS_VALIDATORS = {
     assert(typeof cursor.wasRLE === 'boolean', 'wasRLE');
     assert(Number.isFinite(cursor.flags), 'flags');
     assert(Number.isFinite(cursor.blitType), 'blitType');
+    assert(typeof cursor.codec.blitType === 'string', 'codec');
+    assert(Array.isArray(cursor.coordinates), 'coordinates');
+    assert(cursor.declaredFrameCount >= cursor.frames.length, 'declaredFrameCount');
     assert(cursor.animated === false, 'animated');
     assert(cursor.frameAt(1) === 0, 'frameAt');
     assert(cursor.toString() === 'Cursor(MouseCursor)', 'toString');

@@ -48,6 +48,12 @@ const fail = installErrorScreen();
  */
 const notify = new TinyToastNotify('bottom', 'right');
 
+window.addEventListener('carom:sprite-warning', (event) => {
+  const message = (event as CustomEvent<{ message?: string }>).detail?.message;
+
+  if (message !== undefined) notify.show(message);
+});
+
 /**
  * The canvas the game is drawn on.
  *
