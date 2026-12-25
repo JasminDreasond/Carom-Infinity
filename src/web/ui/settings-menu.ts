@@ -12,6 +12,7 @@ import type { Game } from '#api/Game.js';
 import { LEVELS } from '#data/Difficulty.js';
 
 import { playSound } from '#web/audio/sfx.js';
+import { isFullscreen, setFullscreen } from '#web/input/shortcuts.js';
 import { logLoad } from '#web/utils/log.js';
 import { settings, type SettingKey } from '#web/utils/settings.js';
 
@@ -231,6 +232,35 @@ export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
   const soundRange = range('Sound volume', 'sound', playTestSound);
   audio.append(audioTitle, musicToggle.row, musicRange.row, soundToggle.row, soundRange.row);
 
+  const display = document.createElement('section');
+  const displayTitle = document.createElement('h3');
+  const fullscreenRow = document.createElement('label');
+  const fullscreenText = document.createElement('span');
+  const fullscreenTitle = document.createElement('span');
+  const fullscreenHint = document.createElement('span');
+  const fullscreenInput = document.createElement('input');
+  display.className = 'settings__section';
+  displayTitle.className = 'settings__section-title';
+  displayTitle.textContent = 'Display';
+  fullscreenRow.className = 'settings__row settings__row--toggle';
+  fullscreenText.className = 'settings__text';
+  fullscreenTitle.className = 'settings__label';
+  fullscreenTitle.textContent = 'Fullscreen';
+  fullscreenHint.className = 'settings__hint';
+  fullscreenHint.textContent = 'Play in full screen. You can also press F11 to toggle it.';
+  fullscreenText.append(fullscreenTitle, fullscreenHint);
+  fullscreenInput.type = 'checkbox';
+  fullscreenInput.className = 'settings__checkbox';
+  fullscreenInput.checked = await isFullscreen();
+  fullscreenInput.addEventListener('change', () => {
+    void setFullscreen(fullscreenInput.checked).catch((error: unknown) => {
+      fullscreenInput.checked = !fullscreenInput.checked;
+      logLoad('settings: could not change fullscreen', error);
+    });
+  });
+  fullscreenRow.append(fullscreenText, fullscreenInput);
+  display.append(displayTitle, fullscreenRow);
+
   const gameplay = document.createElement('section');
   const gameplayTitle = document.createElement('h3');
   const difficultyRow = difficulty();
@@ -264,7 +294,7 @@ export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
     ).row,
   );
 
-  body.append(audio, gameplay, editor);
+  body.append(audio, display, gameplay, editor);
 
   footer.className = 'settings__footer';
   status.className = 'settings__status';
@@ -302,9 +332,21 @@ export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
   overlay.append(panel);
   document.body.append(overlay);
 
+  const syncFullscreen = (): void => {
+    void isFullscreen()
+      .then((active) => {
+        fullscreenInput.checked = active;
+      })
+      .catch(() => {
+        // The checkbox keeps its last known state when the platform refuses.
+      });
+  };
+
   function close(): void {
     if (testTimer !== undefined) window.clearTimeout(testTimer);
     window.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('carom:fullscreen', syncFullscreen);
+    document.removeEventListener('fullscreenchange', syncFullscreen);
     overlay.remove();
 
     document.body.classList.add('cursor-default');
@@ -318,6 +360,8 @@ export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
   }
 
   window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('carom:fullscreen', syncFullscreen);
+  document.addEventListener('fullscreenchange', syncFullscreen);
   window.requestAnimationFrame(() => back.focus({ preventScroll: true }));
 
   return overlay;

@@ -56,29 +56,50 @@ export function isShortcutEnabled(shortcut: Shortcut, dev: boolean = import.meta
 }
 
 /**
- * Puts the game in full screen, or takes it out of it.
+ * Whether the game is currently in full screen.
+ *
+ * @returns `true` when the desktop window or the tab is full screen.
+ */
+export async function isFullscreen(): Promise<boolean> {
+  if (isTauri()) {
+    const { getCurrentWindow } = await import('@tauri-apps/api/window');
+
+    return getCurrentWindow().isFullscreen();
+  }
+
+  return document.fullscreenElement !== null;
+}
+
+/**
+ * Puts the game in full screen or takes it out of it.
  *
  * The desktop window has its own full screen, which covers the task bar and
  * does not have to be left with `Esc`; a tab only has the element one.
  *
+ * @param enabled Whether full screen should be on.
+ * @returns Resolves once the window changed.
+ */
+export async function setFullscreen(enabled: boolean): Promise<void> {
+  if (isTauri()) {
+    const { getCurrentWindow } = await import('@tauri-apps/api/window');
+
+    await getCurrentWindow().setFullscreen(enabled);
+  } else if (enabled) {
+    if (document.fullscreenElement === null) await document.documentElement.requestFullscreen();
+  } else if (document.fullscreenElement !== null) {
+    await document.exitFullscreen();
+  }
+
+  window.dispatchEvent(new Event('carom:fullscreen'));
+}
+
+/**
+ * Puts the game in full screen, or takes it out of it.
+ *
  * @returns Resolves once the window changed.
  */
 export async function toggleFullscreen(): Promise<void> {
-  if (isTauri()) {
-    const { getCurrentWindow } = await import('@tauri-apps/api/window');
-    const window = getCurrentWindow();
-
-    await window.setFullscreen(!(await window.isFullscreen()));
-
-    return;
-  }
-
-  if (document.fullscreenElement === null) {
-    await document.documentElement.requestFullscreen();
-    return;
-  }
-
-  await document.exitFullscreen();
+  await setFullscreen(!(await isFullscreen()));
 }
 
 /**
