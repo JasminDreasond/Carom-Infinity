@@ -20,6 +20,7 @@
 import TinyUserActivationDetector from 'tiny-essentials/libs/utils/TinyUserActivationDetector.js';
 
 import { isTauri } from '#web/utils/environment.js';
+import { settings, soundVolume } from '#web/utils/settings.js';
 
 import errorSound from '../../audio/344687__korground__error-sound.wav';
 
@@ -59,10 +60,14 @@ async function load(source: string): Promise<string> {
  * @returns Resolves once the sound was handed to the output.
  */
 async function playNow(source: string): Promise<void> {
+  const volume = soundVolume(settings.values);
+
+  if (volume <= 0) return;
+
   const url = await load(source);
   const audio = new Audio(url);
 
-  audio.volume = VOLUME;
+  audio.volume = VOLUME * volume;
 
   // A blob URL lives until the document does: the sound is played once and
   // the bytes are a copy nobody else has a handle on.

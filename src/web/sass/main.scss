@@ -12,6 +12,7 @@
 //   _main-menu   the main menu after the loading screen
 //   _player-name the mandatory first-run prompt
 //   _selectable  the ship and ball pickers
+//   _settings    the Options dialog
 //   _effect      one-shot select and unlock effects
 //   _dialog      the panel a client with no game shows
 //
@@ -26,5 +27,6 @@
 @use 'main-menu';
 @use 'player-name';
 @use 'selectable-menu';
+@use 'settings-menu';
 @use 'effect';
 @use 'dialog';

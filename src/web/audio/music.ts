@@ -13,9 +13,36 @@ import type { Game } from '#api/Game.js';
 
 import { findAudioKey } from '#web/audio/library.js';
 import { logLoad } from '#web/utils/log.js';
+import { musicVolume, settings } from '#web/utils/settings.js';
 
 /** The track that is playing, so asking for it again does not restart it. */
 let current: { key: string; audio: HTMLAudioElement; url: string } | undefined;
+
+/**
+ * Applies the current volume and mute state to the active track.
+ *
+ * @returns Nothing.
+ */
+function applyVolume(): void {
+  if (current === undefined) return;
+
+  const volume = musicVolume();
+
+  current.audio.volume = volume;
+
+  if (volume <= 0) {
+    current.audio.pause();
+    return;
+  }
+
+  if (current.audio.paused) {
+    void current.audio.play().catch((error: unknown) => {
+      logLoad(`music: could not resume ${current?.key ?? 'track'}`, error);
+    });
+  }
+}
+
+settings.subscribe(applyVolume);
 
 /**
  * Starts a track from the dump.
@@ -33,19 +60,29 @@ export async function playMusic(game: Game, name: string): Promise<void> {
       return;
     }
 
-    if (current?.key === key) return;
+    if (current?.key === key) {
+      applyVolume();
+      return;
+    }
+
+    if (current !== undefined) {
+      current.audio.pause();
+      URL.revokeObjectURL(current.url);
+    }
 
     const bytes = await game.audio(key);
     const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'audio/ogg' }));
     const audio = new Audio(url);
 
     audio.loop = true;
-    audio.volume = 0.6;
+    audio.volume = musicVolume();
     current = { key, audio, url };
 
-    await audio.play().catch((error: unknown) => {
-      logLoad(`music: could not play ${name}`, error);
-    });
+    if (audio.volume > 0) {
+      await audio.play().catch((error: unknown) => {
+        logLoad(`music: could not play ${name}`, error);
+      });
+    }
 
     logLoad(`music: playing ${key}`);
   } catch (error) {

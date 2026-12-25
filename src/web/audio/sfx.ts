@@ -11,6 +11,7 @@
 import type { Game } from '#api/Game.js';
 
 import { findAudioKey } from '#web/audio/library.js';
+import { soundVolume } from '#web/utils/settings.js';
 
 /** Default playback volume of an effect. */
 const VOLUME = 0.7;
@@ -24,6 +25,10 @@ const VOLUME = 0.7;
  * @returns Resolves once playback has been requested.
  */
 export async function playSound(game: Game, name: string, volume = VOLUME): Promise<void> {
+  const master = soundVolume();
+
+  if (master <= 0) return;
+
   const key = await findAudioKey(game, name);
 
   if (key === undefined) return;
@@ -32,7 +37,7 @@ export async function playSound(game: Game, name: string, volume = VOLUME): Prom
   const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'audio/ogg' }));
   const audio = new Audio(url);
 
-  audio.volume = volume;
+  audio.volume = Math.min(1, Math.max(0, volume * master));
 
   const cleanup = (): void => URL.revokeObjectURL(url);
 

@@ -75,6 +75,7 @@ src/web/
   sass/_loading.scss      The animated loading screen.
   sass/_movie.scss        The opening movie overlay.
   sass/_splash.scss       The publisher splash.
+  sass/_settings-menu.scss The Options dialog.
   sass/_variables.scss    The palette, the type and the board size.
   utils/cursors.ts        Publishes `Game#cursors()` as `--cursor-*`.
   utils/builder.ts        Runs the builder, and picks the folder it runs on.
@@ -87,6 +88,7 @@ src/web/
   audio/library.ts        Finds a sound in the audio manifest.
   audio/music.ts          Owns the background music currently playing.
   audio/sfx.ts            Plays one-shot sounds from the dump.
+  utils/settings.ts       Live settings store shared by Options and audio.
   utils/sprites.ts        Finds sprites by path and turns them into blob URLs.
   ui/effect.ts            Plays the select and unlock effects over the menu.
   ui/dump-prompt.ts       The panel a client with no game shows.
@@ -97,6 +99,7 @@ src/web/
   ui/main-menu.ts         The main menu, with direct ship and ball selection.
   ui/player-name.ts       The mandatory first-run prompt that names the save.
   ui/selectable-menu.ts   The ship and ball pickers opened from the menu.
+  ui/settings-menu.ts     The Options dialog opened from the main menu.
   ui/sound.ts             The few sounds the client itself plays.
   ui/splash-screen.ts     Shows and fades out the Reflexive logo.
   input/context-menu.ts   The right button, which belongs to the board.
@@ -126,6 +129,10 @@ loaded, total)` and finish with `await done()`. Never build a second loading
   while `needsPlayerName(profile)` is true: `ui/player-name.ts` is modal and
   saves through `Game#createProfile()`, which also seeds the starter ship and
   ball.
+- **Options go through `utils/settings.ts`.** The Options dialog writes the
+  shared `settings` store (`save/settings.json`), which persists every change
+  and notifies the audio engine; music and effects read their volume/mute state
+  from it instead of keeping local copies.
 - **Ship and ball pickers go through `Game#select()`.** The player can pick
   directly on the main menu frame (ship grid and ball ring) or through
   `ui/selectable-menu.ts`; both write the selected path to the profile and

@@ -25,6 +25,7 @@ import { createLoadingScreen } from '#web/ui/loading-screen.js';
 import { showMainMenu } from '#web/ui/main-menu.js';
 import { needsPlayerName, promptForPlayerName } from '#web/ui/player-name.js';
 import { showSelectableMenu } from '#web/ui/selectable-menu.js';
+import { showSettingsMenu } from '#web/ui/settings-menu.js';
 import { playSplashScreen } from '#web/ui/splash-screen.js';
 import { loadCursors } from '#web/utils/cursors.js';
 import { forgetDump, locateDump } from '#web/utils/dump.js';
@@ -33,6 +34,7 @@ import { loadFonts } from '#web/utils/fonts.js';
 import { openGame } from '#web/utils/game.js';
 import { logLoad } from '#web/utils/log.js';
 import { preloadGame } from '#web/utils/preload.js';
+import { settings } from '#web/utils/settings.js';
 
 // Before anything else: from here on, a failure the client cannot recover from
 // is a screen that says so, and not a black window.
@@ -117,6 +119,8 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
     throw error;
   });
 
+  await settings.load(game);
+
   // The intro plays before anything else is decoded: the loading screen is
   // the next thing the player sees, not the first. The pointer stays hidden
   // until the game's own cursors are in place.
@@ -170,6 +174,8 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
     onAction: (action) => {
       if (action === 'ship' || action === 'ball') {
         void showSelectableMenu(game, action);
+      } else if (action === 'options') {
+        void showSettingsMenu(game);
       } else if (action === 'exit') {
         void closeWindow();
       }
