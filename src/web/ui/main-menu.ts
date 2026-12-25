@@ -101,6 +101,12 @@ function place(element: HTMLElement, x: number, y: number, width: number, height
   element.style.height = `${(height / FRAME_HEIGHT) * 100}%`;
 }
 
+/** Places an element at a top-left point of the 800x600 frame. */
+function placeTopLeft(element: HTMLElement, x: number, y: number): void {
+  element.style.left = `${(x / FRAME_WIDTH) * 100}%`;
+  element.style.top = `${(y / FRAME_HEIGHT) * 100}%`;
+}
+
 /** Centres an element on a point of the 800x600 frame. */
 function center(element: HTMLElement, x: number, y: number): void {
   element.style.left = `${(x / FRAME_WIDTH) * 100}%`;
@@ -273,7 +279,7 @@ export async function showMainMenu(
   balls.className = 'menu__balls';
 
   shipPreview.className = 'menu__preview menu__preview--ship';
-  if (layout.ship !== undefined) center(shipPreview, layout.ship.x - 0.15, layout.ship.y);
+  if (layout.ship !== undefined) placeTopLeft(shipPreview, layout.ship.x, layout.ship.y);
   if (layout.shipOverlay !== undefined) {
     shipPreview.style.opacity = String(layout.shipOverlay.opacity);
     shipPreview.style.transform = `rotate(${layout.shipOverlay.rotate}deg) scale(${layout.shipOverlay.scale})`;
@@ -284,7 +290,7 @@ export async function showMainMenu(
   shipPreview.append(shipImage);
 
   ballPreview.className = 'menu__preview menu__preview--ball';
-  if (layout.ball !== undefined) center(ballPreview, layout.ball.x - 0.15, layout.ball.y);
+  if (layout.ball !== undefined) placeTopLeft(ballPreview, layout.ball.x, layout.ball.y);
   if (layout.ballOverlay !== undefined) {
     ballPreview.style.opacity = String(layout.ballOverlay.opacity);
     ballPreview.style.transform = `rotate(${layout.ballOverlay.rotate}deg) scale(${layout.ballOverlay.scale})`;
@@ -706,7 +712,7 @@ export async function showMainMenu(
       if (style?.textPixelsBetweenLines !== undefined) {
         row.label.style.lineHeight = `calc(1em + ${style.textPixelsBetweenLines}px)`;
       }
-      row.row.style.alignItems = style?.textCenterVertically === true ? 'center' : 'flex-start';
+      row.row.style.alignItems = 'center';
       if (typeof style?.textHeight === 'number') {
         row.label.style.height = `${style.textHeight}px`;
       } else if (
@@ -793,7 +799,7 @@ export async function showMainMenu(
 
     dumpButtons.set(button.id, {
       ...mapped,
-      label: button.title.length > 0 ? button.title : mapped.label,
+      label: button.id === 'Stop' ? 'Exit' : button.title.length > 0 ? button.title : mapped.label,
       button,
     });
   }

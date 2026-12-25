@@ -223,8 +223,8 @@ export async function spriteSequence(game: Game, key: string): Promise<SpriteSeq
     const rawFps = [sequence['Frames Per Second'], frameListFps]
       .map(Number)
       .find((value) => Number.isFinite(value) && value > 0);
-    const fps = rawFps ?? 30;
     const useEvery = Math.max(1, Math.floor(Number(sequence['Use Every'] ?? 1)) || 1);
+    const fps = (rawFps ?? 30) / useEvery;
     const alwaysIncludeLastFrame = Number(sequence['Always Include Last Frame'] ?? 0) !== 0;
     const centerHotSpot = Number(sequence['Center Hot Spot'] ?? 0) !== 0;
     const offsetX = Number(sequence['X Offset'] ?? 0);

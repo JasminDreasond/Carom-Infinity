@@ -175,11 +175,12 @@ export class Cursor {
       metadata?.CSequence?.['Frames Per Second'],
       metadata?.CSequenceFrameInfoList?.FPS,
     ];
+    const useEvery = Math.max(1, Math.floor(Number(metadata?.CSequence?.['Use Every'] ?? 1)) || 1);
 
     for (const value of values) {
       const fps = Number(value);
 
-      if (Number.isFinite(fps) && fps > 0) return fps;
+      if (Number.isFinite(fps) && fps > 0) return fps / useEvery;
     }
 
     return 0;
