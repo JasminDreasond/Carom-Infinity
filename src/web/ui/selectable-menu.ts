@@ -10,7 +10,7 @@
 
 import type { Game } from '#api/Game.js';
 
-import { playSelectEffect } from '#web/ui/effect.js';
+import { playSelectSound } from '#web/ui/effect.js';
 import { logLoad } from '#web/utils/log.js';
 import { findSpriteKey, spriteFrameInfo, spriteUrlByKey } from '#web/utils/sprites.js';
 
@@ -65,7 +65,7 @@ async function preview(
   if (url === undefined) return undefined;
 
   const { width, height, frames, fps } = await spriteFrameInfo(game, option.path);
-  const size = 64;
+  const size = 40;
   const scale = size / height;
   const frameWidth = width * scale;
   const frame = document.createElement('div');
@@ -176,7 +176,7 @@ export async function showSelectableMenu(game: Game, kind: SelectableKind): Prom
 
           status.textContent = `${picked.name} selected.`;
           logLoad(`selectable: ${kind} = ${picked.path}`);
-          void playSelectEffect(game, kind);
+          void playSelectSound(game, kind);
           window.dispatchEvent(
             new CustomEvent<SelectableEventDetail>(SELECTABLE_EVENT, {
               detail: { kind, path: picked.path },
@@ -200,21 +200,28 @@ export async function showSelectableMenu(game: Game, kind: SelectableKind): Prom
   back.type = 'button';
   back.className = 'selectable-menu__back';
   back.textContent = 'Back';
-  back.addEventListener('click', () => {
-    window.removeEventListener('keydown', onKeyDown);
-    overlay.remove();
-  });
+  back.addEventListener('click', close);
 
   footer.append(status, back);
   panel.append(header, grid, footer);
   overlay.append(panel);
   document.body.append(overlay);
 
+  function close(): void {
+    window.removeEventListener('keydown', onKeyDown);
+    overlay.remove();
+
+    // If the overlay closes while a locked card is hovered, the browser can
+    // keep the not-allowed cursor until the pointer moves. Toggle the default
+    // cursor for a frame so it repaints with the game's normal cursor.
+    document.body.classList.add('cursor-default');
+    window.requestAnimationFrame(() => {
+      document.body.classList.remove('cursor-default');
+    });
+  }
+
   function onKeyDown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
-      window.removeEventListener('keydown', onKeyDown);
-      overlay.remove();
-    }
+    if (event.key === 'Escape') close();
   }
 
   window.addEventListener('keydown', onKeyDown);

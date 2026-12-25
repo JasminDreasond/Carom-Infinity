@@ -215,6 +215,23 @@ export async function playEffect(
 }
 
 /**
+ * Plays only the selection sound of a ship or a ball, without the sprite
+ * effect. The selectable menu uses it while it is open so the menu does not
+ * draw the effect underneath the dialog.
+ *
+ * @param game Game whose dump holds the audio.
+ * @param kind Whether a ship or a ball was selected.
+ * @returns Resolves once the sound has been requested.
+ */
+export async function playSelectSound(game: Game, kind: EffectKind): Promise<void> {
+  try {
+    await playSound(game, SOUNDS[kind].select);
+  } catch (error) {
+    logLoad(`effect: could not play the ${kind} select sound`, error);
+  }
+}
+
+/**
  * Plays the effect of selecting a ship or a ball.
  *
  * @param game Game whose dump holds the assets.
