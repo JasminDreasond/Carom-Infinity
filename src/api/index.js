@@ -32,5 +32,8 @@
 export { CatalogService, getDefaultCatalogUrl, setDefaultCatalogUrl } from '#api/Catalog.js';
 export { Dump, MANIFESTS } from '#api/Dump.js';
 export { Game, load } from '#api/Game.js';
+export { Profile } from '#api/Profile.js';
+export { SaveGame, SAVE_VERSION } from '#api/SaveGame.js';
+export { Levelset, LevelsetCatalogue } from '#data/Levelset.js';
 export { ArchiveSource, FolderSource, joinPath, openSource, Source } from '#api/source.js';
 export { BRICK, PLAYFIELD, Simulation } from '#api/Simulation.js';

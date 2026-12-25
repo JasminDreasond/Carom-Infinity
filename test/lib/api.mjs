@@ -61,6 +61,7 @@ import { Dump, MANIFESTS } from '../../src/api/Dump.js';
 import { Game } from '../../src/api/Game.js';
 import { Party } from '../../src/api/Party.js';
 import { Profile } from '../../src/api/Profile.js';
+import { SaveGame } from '../../src/api/SaveGame.js';
 import { countRings, Rings } from '../../src/api/Rings.js';
 import { Selectable, Selectables } from '../../src/api/Selectable.js';
 import { DEFAULTS, Settings } from '../../src/api/Settings.js';
@@ -667,6 +668,7 @@ export const API_NAMES = Object.freeze([
   'Game',
   'Party',
   'Profile',
+  'SaveGame',
   'Rings',
   'Selectable',
   'Selectables',
@@ -1365,6 +1367,27 @@ export const API_VALIDATORS = {
     assert(profile.shipFor(undefined) !== undefined, 'shipFor');
     assert(profile.progression() !== undefined, 'progression');
     assert(profile.toString().startsWith('Profile('), 'toString');
+  },
+
+  async SaveGame(fixtures) {
+    const save = await fixtures.game.saveGame();
+
+    assert(save instanceof SaveGame, 'not a SaveGame');
+    assert(save.profile instanceof Profile, 'profile');
+    assert(save.levelsets instanceof (await fixtures.game.levelsets()).constructor, 'levelsets');
+    assert(Array.isArray(save.entries), 'entries');
+    assert(save.entry('__missing__').progress.totalRounds === 0, 'entry');
+    assert(save.progressFor('__missing__').percent === 0, 'progressFor');
+    assert(save.toOriginal().stats === save.profile.raw, 'toOriginal');
+    assert(typeof save.toJSON().version === 'number', 'toJSON');
+    assert((await save.toFiles()).stats instanceof Uint8Array, 'toFiles');
+    assert(save.toString().startsWith('SaveGame('), 'toString');
+    assert((await SaveGame.import(save)) === save, 'import(save)');
+
+    const exported = await fixtures.game.exportSave();
+    const restored = await SaveGame.import(exported);
+
+    assert(restored.profile.name === save.profile.name, 'export/import');
   },
 
   async Rings(fixtures) {

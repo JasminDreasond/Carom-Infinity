@@ -5,7 +5,6 @@ import { BrickStyle } from '#data/BrickStyle.js';
 import { GameType } from '#data/Progression.js';
 import { Hud } from '#data/Hud.js';
 import { LevelPack } from '#data/LevelPack.js';
-import { LevelsetCatalogue } from '#data/Levelset.js';
 import { MainMenu } from '#data/MainMenu.js';
 import { Mascot } from '#data/Mascot.js';
 import { MyStuff } from '#data/MyStuff.js';
@@ -19,6 +18,7 @@ import { Difficulty } from '#data/Difficulty.js';
 import { LevelBuilder } from '#data/Editor.js';
 import { Party } from '#api/Party.js';
 import { DEFAULT_BALL, DEFAULT_SHIP, Profile } from '#api/Profile.js';
+import { SaveGame } from '#api/SaveGame.js';
 import { Statistics } from '#api/Statistics.js';
 import { Story } from '#api/Story.js';
 import { Selectables } from '#api/Selectable.js';
@@ -112,6 +112,16 @@ export class Game {
      * @type {Profile | undefined}
      */
     this.profileCache = undefined;
+    /** The level set cache, or `undefined` until it is asked for.
+     *
+     * @type {import('#data/Levelset.js').LevelsetCatalogue | undefined}
+     */
+    this.levelsetsCache = undefined;
+    /** The save pair (`Stats.dat` + `Levelsets.dat`), once loaded.
+     *
+     * @type import('#api/SaveGame.js').SaveGame | undefined
+     */
+    this.saveCache = undefined;
     /** Power-ups the dump holds, or `undefined` until it is asked for.
      *
      * @type {PowerUpCatalogue | undefined}
@@ -508,14 +518,99 @@ export class Game {
    * @returns {Promise<Profile>} The profile.
    */
   async profile() {
-    if (this.profileCache !== undefined) return this.profileCache;
+    return (await this.saveGame()).profile;
+  }
+
+  /**
+   * The save pair the rest of the API reads from.
+   *
+   * Our own save wins over the dump. A legacy `save/Stats.json` that only
+   * contains a raw `CStats` tree is still understood and upgraded on the next
+   * `save()`.
+   *
+   * @returns {Promise<SaveGame>} The save.
+   */
+  async saveGame() {
+    if (this.saveCache !== undefined) return this.saveCache;
 
     const saved = await storage.read(SAVE_FILE);
-    const raw = saved ?? (await this.dump.entry('profile', 'Stats').catch(() => undefined));
 
-    this.profileCache = Profile.from(raw);
+    if (saved !== undefined) {
+      this.saveCache = SaveGame.from(saved);
+    } else {
+      const [stats, levelsets] = await Promise.all([
+        this.dump.entry('profile', 'Stats').catch(() => undefined),
+        this.dump.entry('profile', 'Levelsets').catch(() => undefined),
+      ]);
 
-    return this.profileCache;
+      this.saveCache = new SaveGame({
+        profile: Profile.from(stats),
+        levelsets: levelsets,
+      });
+    }
+
+    this.profileCache = this.saveCache.profile;
+    this.levelsetsCache = this.saveCache.levelsets;
+
+    return this.saveCache;
+  }
+
+  /**
+   * Imports a save from the original game or from our own format.
+   *
+   * Both original files are accepted as buffers, JSON strings or parsed trees:
+   *
+   * ```js
+   * const save = await game.importSave({
+   *   stats: await readFile('Stats.dat'),
+   *   levelsets: await readFile('Levelsets.dat'),
+   * });
+   * ```
+   *
+   * @param {unknown} input Save, `{ stats, levelsets }` or `{ Stats, Levelsets }`.
+   * @returns {Promise<SaveGame>} The imported save, now persisted.
+   */
+  async importSave(input) {
+    const save = await SaveGame.import(input);
+
+    this.saveCache = save;
+    this.profileCache = save.profile;
+    this.levelsetsCache = save.levelsets;
+
+    if (!(await this.save())) {
+      throw new Error('Game.importSave: could not save the imported profile.');
+    }
+
+    return save;
+  }
+
+  /**
+   * Imports `Stats.dat` and `Levelsets.dat` from the original game.
+   *
+   * @param {unknown} input `{ stats, levelsets }` with buffers, JSON or trees.
+   * @returns {Promise<SaveGame>} The imported save, now persisted.
+   */
+  async importOriginalSave(input) {
+    return this.importSave(input);
+  }
+
+  /**
+   * Exports the current save in our own format.
+   *
+   * @returns {Promise<{ version: number; stats: Record<string, any>; levelsets: Record<string, any> }>}
+   *   The serializable save.
+   */
+  async exportSave() {
+    return (await this.saveGame()).toJSON();
+  }
+
+  /**
+   * Exports the current save as the two original binary files.
+   *
+   * @returns {Promise<{ stats: Uint8Array; levelsets: Uint8Array }>} The files.
+   */
+  async exportOriginalSave() {
+    return (await this.saveGame()).toFiles();
   }
 
   /**
@@ -589,7 +684,7 @@ export class Game {
    * @returns {Promise<boolean>} `true` when the save was written.
    */
   async save() {
-    return storage.write(SAVE_FILE, (await this.profile()).raw);
+    return storage.write(SAVE_FILE, (await this.saveGame()).toJSON());
   }
 
   /**
@@ -600,6 +695,8 @@ export class Game {
   async forget() {
     storage.remove(SAVE_FILE);
     this.profileCache = undefined;
+    this.levelsetsCache = undefined;
+    this.saveCache = undefined;
   }
 
   /**
@@ -753,12 +850,10 @@ export class Game {
   /**
    * The level set cache (`Levelsets.dat`).
    *
-   * @returns {Promise<LevelsetCatalogue>} The level sets the game knows about.
+   * @returns {Promise<import('#data/Levelset.js').LevelsetCatalogue>} The level sets the game knows about.
    */
   async levelsets() {
-    const raw = await this.dump.entry('profile', 'Levelsets').catch(() => undefined);
-
-    return LevelsetCatalogue.from(raw);
+    return (await this.saveGame()).levelsets;
   }
 
   /**
@@ -982,6 +1077,8 @@ export class Game {
     this.ballCache = undefined;
     this.cursorCache = undefined;
     this.profileCache = undefined;
+    this.levelsetsCache = undefined;
+    this.saveCache = undefined;
     this.powerUps = undefined;
     this.questCache.clear();
     this.questsLoaded = false;

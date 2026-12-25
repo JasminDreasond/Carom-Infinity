@@ -106,6 +106,26 @@ the ring at position `n`. `62` is five rings, not sixty-two.
 author, description and total rounds). Both files live in the `profile`
 manifest, so a dump that predates the cache still loads.
 
+### Importing and exporting the original save
+
+`Stats.dat` and `Levelsets.dat` are a pair: `Stats.dat` keys progress by
+`Round Set Name`, while `Levelsets.dat` keys the same names by `File Name`.
+`SaveGame` joins them and is what `game.saveGame()` returns; the API persists
+it in `save/Stats.json` with both trees.
+
+```js
+// Original files (Buffer, Uint8Array, JSON string or parsed tree).
+const save = await game.importSave({ stats, levelsets });
+
+save.entries;          // cache order, then any extra level set only Stats.dat has
+save.entry('1 Main 1 Ricochet Station').progress;
+save.selected;         // resolved from Selected Round Set
+await game.exportOriginalSave(); // { stats: Uint8Array, levelsets: Uint8Array }
+```
+
+`game.importSave()` also accepts our own `{ stats, levelsets }` bundle, so the
+same path upgrades an old save or imports a backup.
+
 ## `Selectable` — what the player can pick
 
 A ship and a ball are the only things the player chooses, and neither has a

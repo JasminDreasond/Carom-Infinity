@@ -91,10 +91,13 @@ export class Levelset {
 export class LevelsetCatalogue {
   /**
    * @param {Levelset[]} [items] Level sets, in file order.
+   * @param {Record<string, any>} [raw] Original `CRoundSetInfoCache` root.
    */
-  constructor(items = []) {
+  constructor(items = [], raw = undefined) {
     /** @type {Levelset[]} */
     this.items = items;
+    /** Original root, kept so saving does not drop unknown fields. */
+    this.raw = raw;
   }
 
   /**
@@ -104,13 +107,21 @@ export class LevelsetCatalogue {
    * @returns {LevelsetCatalogue} The catalogue, empty when `raw` is not a cache.
    */
   static from(raw) {
-    const list = /** @type {any} */ (raw)?.['Level Sets']?.['Level Set'];
-    if (list === undefined) return new LevelsetCatalogue();
+    if (raw instanceof LevelsetCatalogue) return raw;
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+      return new LevelsetCatalogue();
+    }
+
+    const root = /** @type {Record<string, any>} */ (raw);
+    const list = root['Level Sets']?.['Level Set'];
+
+    if (list === undefined) return new LevelsetCatalogue([], root);
 
     return new LevelsetCatalogue(
       (Array.isArray(list) ? list : [list])
         .filter((item) => item !== null && typeof item === 'object')
         .map((item) => Levelset.from(item)),
+      root,
     );
   }
 
@@ -142,13 +153,27 @@ export class LevelsetCatalogue {
   }
 
   /**
-   * Looks one level set up by file name.
+   * Looks one level set up by file name or full path.
    *
-   * @param {string} fileName File name, without extension.
+   * The game stores short file names in `Levelsets.dat` and full paths in
+   * `Stats.dat` (`Rounds/.../1 Main 1 Ricochet Station`), so the lookup
+   * accepts both and falls back to a case-insensitive match.
+   *
+   * @param {string} fileName File name or path.
    * @returns {Levelset | undefined} The level set, when the cache has it.
    */
   get(fileName) {
-    return this.items.find((item) => item.fileName === fileName);
+    if (typeof fileName !== 'string' || fileName.length === 0) return undefined;
+
+    const normalized = fileName.replace(/\\/g, '/');
+    const leaf = normalized.split('/').pop() ?? normalized;
+    const lower = leaf.toLowerCase();
+
+    return (
+      this.items.find((item) => item.fileName === fileName) ??
+      this.items.find((item) => item.fileName === leaf) ??
+      this.items.find((item) => item.fileName.toLowerCase() === lower)
+    );
   }
 
   /**
@@ -177,6 +202,34 @@ export class LevelsetCatalogue {
    */
   toJSON() {
     return this.items.map((item) => item.raw);
+  }
+
+  /**
+   * The full `CRoundSetInfoCache` document, preserving unknown fields.
+   *
+   * @returns {Record<string, any>} The root node.
+   */
+  toDocument() {
+    if (
+      this.raw !== null &&
+      typeof this.raw === 'object' &&
+      (this.raw.__class__ === 'CRoundSetInfoCache' || this.raw['Level Sets'] !== undefined)
+    ) {
+      return this.raw;
+    }
+
+    return {
+      __class__: 'CRoundSetInfoCache',
+      'Level Sets': {
+        __class__: 'Array',
+        ...(this.items.length > 0
+          ? {
+              'Item Count': this.items.length,
+              'Level Set': this.items.map((item) => item.raw),
+            }
+          : {}),
+      },
+    };
   }
 
   /**

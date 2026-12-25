@@ -261,9 +261,33 @@ export class Profile {
   /**
    * Round the player left in the middle, when there is one.
    *
+   * `Suspended Game` lives inside each `CPlayerStatsForRoundSet` in the
+   * original save, so the first non-empty one wins. A legacy save that stored
+   * it directly on the player is still understood.
+   *
    * @returns {SuspendedGame} The suspended game.
    */
   get suspended() {
+    for (const entry of this.roundSets.values()) {
+      const raw = entry?.['Suspended Game'];
+
+      if (raw !== null && typeof raw === 'object') return SuspendedGame.from(raw);
+      if (typeof raw === 'string' && raw.trim().length > 0) {
+        try {
+          const parsed = JSON.parse(raw);
+
+          if (parsed !== null && typeof parsed === 'object') return SuspendedGame.from(parsed);
+        } catch {
+          // Not JSON: the original game stores a path/opaque string here.
+        }
+
+        return new SuspendedGame({
+          'Round Set Name': entry['Round Set Name'],
+          'Starting Round Number': 0,
+        });
+      }
+    }
+
     return SuspendedGame.from(this.player['Suspended Game']);
   }
 
@@ -306,16 +330,112 @@ export class Profile {
    * @returns {Record<string, any> | undefined} The entry, when the profile has it.
    */
   roundSet(name) {
+    if (typeof name !== 'string' || name.length === 0) return undefined;
+
     const direct = this.roundSets.get(name);
     if (direct !== undefined) return direct;
 
-    const leaf = name.split('/').pop() ?? name;
+    const normalized = name.replace(/\\/g, '/');
+    const leaf = normalized.split('/').pop() ?? normalized;
+    const lower = leaf.toLowerCase();
 
     for (const [key, entry] of this.roundSets) {
-      if (key === leaf || key.endsWith(`/${leaf}`)) return entry;
+      const candidate = key.replace(/\\/g, '/');
+      const candidateLeaf = candidate.split('/').pop() ?? candidate;
+
+      if (candidate === normalized || candidateLeaf === leaf) return entry;
+      if (candidateLeaf.toLowerCase() === lower) return entry;
     }
 
     return undefined;
+  }
+
+  /**
+   * Reads one of the three `CGameStats` blocks of a round set.
+   *
+   * @param {string} roundSet Round set the round belongs to.
+   * @param {'best' | 'totals' | 'last'} [block] Block to read.
+   * @param {number} [index] Round to read when the block is an array.
+   * @returns {Record<string, any> | undefined} The raw block.
+   */
+  gameStatsFor(roundSet, block = 'best', index = 0) {
+    const entry = this.roundSet(roundSet);
+    if (entry === undefined) return undefined;
+
+    const key = {
+      best: 'Career Best',
+      totals: 'Career Totals',
+      last: 'Last Game Played',
+    }[block];
+    const value = entry[key] ?? (block === 'best' ? entry['Best Game Stats'] : undefined);
+    const selected = Array.isArray(value) ? value[index] : value;
+
+    return selected !== null && typeof selected === 'object' ? selected : undefined;
+  }
+
+  /**
+   * The best run of a round set.
+   *
+   * @param {string} roundSet Round set the round belongs to.
+   * @returns {RoundStats} The counters.
+   */
+  careerBest(roundSet) {
+    return this.#toRoundStats(this.gameStatsFor(roundSet, 'best'));
+  }
+
+  /**
+   * The totals of a round set.
+   *
+   * @param {string} roundSet Round set the round belongs to.
+   * @returns {RoundStats} The counters.
+   */
+  careerTotals(roundSet) {
+    return this.#toRoundStats(this.gameStatsFor(roundSet, 'totals'));
+  }
+
+  /**
+   * The last run played of a round set.
+   *
+   * @param {string} roundSet Round set the round belongs to.
+   * @returns {RoundStats} The counters.
+   */
+  lastGamePlayed(roundSet) {
+    return this.#toRoundStats(this.gameStatsFor(roundSet, 'last'));
+  }
+
+  /**
+   * Converts one `CGameStats` block into {@link RoundStats}.
+   *
+   * @param {Record<string, any> | undefined} raw Raw block.
+   * @returns {RoundStats} The counters.
+   */
+  #toRoundStats(raw) {
+    const stats = new RoundStats();
+    if (raw === undefined) return stats;
+
+    /**
+     * Reads the first numeric field present.
+     *
+     * @param {...string} keys Keys to try, in order.
+     * @returns {number} The value, or `0`.
+     */
+    const value = (...keys) => {
+      for (const key of keys) {
+        if (raw[key] !== undefined) return Number(raw[key]) || 0;
+      }
+
+      return 0;
+    };
+
+    stats.bricksDestroyed = value('Bricks Destroyed', 'BricksDestroyed');
+    stats.ballsLost = value('Balls Lost', 'BallsLost');
+    stats.ballsRemaining = value('Num Lives Left', 'BallsRemaining', 'Balls Remaining');
+    stats.ringsFound = value('Rings Found', 'RingsFound');
+    stats.totalRings = value('Total Rings', 'TotalRings');
+    stats.totalTimePlayed = value('Seconds Played', 'Total Time Played', 'TotalTimePlayed');
+    stats.score = value('Points Scored', 'Tournament Score', 'TournamentScore');
+
+    return stats;
   }
 
   /**
@@ -351,7 +471,6 @@ export class Profile {
    * @returns {RoundStats} The counters.
    */
   statsFor(roundSet, index = 0) {
-    const stats = new RoundStats();
     const entry = this.roundSet(roundSet);
     const win =
       entry?.['Career Best'] ??
@@ -359,35 +478,9 @@ export class Profile {
       entry?.['Last Game Played'] ??
       entry?.['Best Game Stats'] ??
       entry?.['Standard Quest Win Stats'];
-
-    if (win === undefined) return stats;
-
     const best = Array.isArray(win) ? win[index] : win;
-    if (best === undefined) return stats;
 
-    /**
-     * Reads the first numeric field present.
-     *
-     * @param {...string} keys Keys to try, in order.
-     * @returns {number} The value, or `0`.
-     */
-    const value = (...keys) => {
-      for (const key of keys) {
-        if (best[key] !== undefined) return Number(best[key]) || 0;
-      }
-
-      return 0;
-    };
-
-    stats.bricksDestroyed = value('Bricks Destroyed', 'BricksDestroyed');
-    stats.ballsLost = value('Balls Lost', 'BallsLost');
-    stats.ballsRemaining = value('Num Lives Left', 'BallsRemaining', 'Balls Remaining');
-    stats.ringsFound = value('Rings Found', 'RingsFound');
-    stats.totalRings = value('Total Rings', 'TotalRings');
-    stats.totalTimePlayed = value('Seconds Played', 'Total Time Played', 'TotalTimePlayed');
-    stats.score = value('Points Scored', 'Tournament Score', 'TournamentScore');
-
-    return stats;
+    return this.#toRoundStats(best);
   }
 
   /**
