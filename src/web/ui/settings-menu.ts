@@ -539,13 +539,12 @@ export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
     }
 
     const pagesHost = document.createElement('div');
-    const nav = document.createElement('div');
-    const prev = document.createElement('button');
-    const next = document.createElement('button');
-    const prevIcon = document.createElement('img');
-    const nextIcon = document.createElement('img');
-    const indicator = document.createElement('span');
     const sprites: Array<{ destroy(): void }> = [];
+    const navs: Array<{
+      prev: HTMLButtonElement;
+      next: HTMLButtonElement;
+      indicator: HTMLSpanElement;
+    }> = [];
     let current = 0;
 
     const previousCleanup = cleanupTab;
@@ -560,17 +559,61 @@ export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
       spriteUrl(game, buttonImage('NextButton', 'Interface/HelpMenu/RightNormal')),
     ]);
 
-    if (prevUrl !== undefined) prevIcon.src = prevUrl;
-    if (nextUrl !== undefined) nextIcon.src = nextUrl;
-    prevIcon.alt = 'Previous page';
-    nextIcon.alt = 'Next page';
-    prevIcon.draggable = false;
-    nextIcon.draggable = false;
+    const syncNav = (): void => {
+      for (const nav of navs) {
+        nav.indicator.textContent =
+          pages.length === 0 ? '0 / 0' : `${current + 1} / ${pages.length}`;
+        nav.prev.disabled = current === 0;
+        nav.next.disabled = current >= pages.length - 1;
+      }
+    };
+
+    const goToPage = (nextIndex: number): void => {
+      if (nextIndex < 0 || nextIndex >= pages.length || nextIndex === current) return;
+      current = nextIndex;
+      void renderPage();
+    };
+
+    const createNav = (): HTMLElement => {
+      const nav = document.createElement('div');
+      const prev = document.createElement('button');
+      const next = document.createElement('button');
+      const prevIcon = document.createElement('img');
+      const nextIcon = document.createElement('img');
+      const indicator = document.createElement('span');
+
+      if (prevUrl !== undefined) prevIcon.src = prevUrl;
+      if (nextUrl !== undefined) nextIcon.src = nextUrl;
+      prevIcon.alt = 'Previous page';
+      nextIcon.alt = 'Next page';
+      prevIcon.draggable = false;
+      nextIcon.draggable = false;
+
+      prev.type = 'button';
+      prev.className = 'settings__help-nav';
+      prev.append(prevIcon);
+      prev.addEventListener('click', () => goToPage(current - 1));
+      next.type = 'button';
+      next.className = 'settings__help-nav';
+      next.append(nextIcon);
+      next.addEventListener('click', () => goToPage(current + 1));
+      indicator.className = 'settings__hint';
+      nav.className = 'settings__help-nav-row';
+      nav.append(prev, indicator, next);
+      navs.push({ prev, next, indicator });
+      syncNav();
+
+      return nav;
+    };
+
+    const topNav = createNav();
+    const bottomNav = createNav();
 
     const renderPage = async (): Promise<void> => {
       for (const sprite of sprites) sprite.destroy();
       sprites.length = 0;
       pagesHost.replaceChildren();
+      body.scrollTop = 0;
       const key = pages[current];
 
       if (key === undefined) {
@@ -579,7 +622,7 @@ export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
         empty.className = 'settings__hint';
         empty.textContent = 'No help pages were found in this dump.';
         pagesHost.append(empty);
-        indicator.textContent = '0 / 0';
+        syncNav();
         return;
       }
 
@@ -609,8 +652,8 @@ export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
             spriteSequence(game, item.Sequence),
           ]);
           const sprite = createAnimatedSprite({
-            width: 64,
-            height: 48,
+            width: 48,
+            height: 36,
             className: 'settings__help-image',
           });
 
@@ -663,31 +706,10 @@ export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
       }
 
       pagesHost.replaceChildren(title, grid);
-      indicator.textContent = `${current + 1} / ${pages.length}`;
-      prev.disabled = current === 0;
-      next.disabled = current >= pages.length - 1;
+      syncNav();
     };
 
-    prev.type = 'button';
-    prev.className = 'settings__help-nav';
-    prev.append(prevIcon);
-    prev.addEventListener('click', () => {
-      if (current <= 0) return;
-      current -= 1;
-      void renderPage();
-    });
-    next.type = 'button';
-    next.className = 'settings__help-nav';
-    next.append(nextIcon);
-    next.addEventListener('click', () => {
-      if (current >= pages.length - 1) return;
-      current += 1;
-      void renderPage();
-    });
-    indicator.className = 'settings__hint';
-    nav.className = 'settings__help-nav-row';
-    nav.append(prev, indicator, next);
-    wrapper.body.append(pagesHost, nav);
+    wrapper.body.append(topNav, pagesHost, bottomNav);
     await renderPage();
     fragment.append(wrapper.section);
     return fragment as unknown as HTMLElement;
