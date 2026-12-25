@@ -24,7 +24,7 @@ import { playIntroMovie } from '#web/ui/intro-movie.js';
 import { createLoadingScreen } from '#web/ui/loading-screen.js';
 import { showMainMenu } from '#web/ui/main-menu.js';
 import { needsPlayerName, promptForPlayerName } from '#web/ui/player-name.js';
-import { showSelectableMenu } from '#web/ui/selectable-menu.js';
+import { showSelectKindMenu } from '#web/ui/select-menu.js';
 import { showSettingsMenu } from '#web/ui/settings-menu.js';
 import { playSplashScreen } from '#web/ui/splash-screen.js';
 import { loadCursors } from '#web/utils/cursors.js';
@@ -178,8 +178,8 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
   logLoad('boot: ready');
   await showMainMenu(game, {
     onAction: (action) => {
-      if (action === 'ship' || action === 'ball') {
-        void showSelectableMenu(game, action);
+      if (action === 'select') {
+        showSelectKindMenu(game);
       } else if (action === 'options') {
         void showSettingsMenu(game);
       } else if (action === 'exit') {
