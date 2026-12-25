@@ -19,7 +19,7 @@
 
 import type { Game } from '#api/Game.js';
 
-import { cacheMediaBytes } from '#web/utils/media-cache.js';
+import { loadMediaBytes } from '#web/utils/media-cache.js';
 
 /** One font family loaded from the dump. */
 export interface GameFont {
@@ -157,8 +157,12 @@ export async function loadFonts(game: Game): Promise<GameFont[]> {
   const rules: string[] = [];
 
   for (const { family, url } of fonts) {
-    const bytes = await game.dump.source.read(url);
-    const blobUrl = cacheMediaBytes(`font:${url}`, bytes, 'font/ttf', { url });
+    const blobUrl = await loadMediaBytes(
+      `font:${url}`,
+      'font/ttf',
+      () => game.dump.source.read(url),
+      { url },
+    );
 
     blobUrls.set(url, blobUrl);
     rules.push(

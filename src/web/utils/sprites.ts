@@ -11,7 +11,7 @@
 import type { Game } from '#api/Game.js';
 
 import { logLoad } from '#web/utils/log.js';
-import { cacheMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
+import { loadMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
 
 /** Normalizes a sprite key for a case-insensitive comparison. */
 function normalize(key: string): string {
@@ -505,9 +505,7 @@ export async function spriteHotspot(game: Game, name: string): Promise<SpriteHot
  */
 export async function spriteUrlByKey(game: Game, key: string): Promise<string | undefined> {
   try {
-    const bytes = await game.sprite(key);
-
-    return cacheMediaBytes(`sprite:${key}`, bytes, 'image/png', { key });
+    return await loadMediaBytes(`sprite:${key}`, 'image/png', () => game.sprite(key), { key });
   } catch {
     return undefined;
   }

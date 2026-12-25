@@ -39,7 +39,7 @@ import {
 } from '#web/utils/sprites.js';
 
 /** The actions the menu exposes. */
-export type MenuAction = 'play' | 'ship' | 'ball' | 'multiplayer' | 'options' | 'trophies' | 'exit';
+export type MenuAction = 'play' | 'ship' | 'ball' | 'multiplayer' | 'options' | 'exit';
 
 /** Entry of the main menu, in the order they are drawn. */
 const ITEMS: ReadonlyArray<{ action: MenuAction; label: string }> = [
@@ -781,7 +781,6 @@ export async function showMainMenu(
 
   const buttonActions: Record<string, { action: MenuAction; label: string }> = {
     Continue: { action: 'play', label: 'Play Game' },
-    Trophies: { action: 'trophies', label: 'Trophy Room' },
     Stop: { action: 'exit', label: 'Exit' },
   };
   type DumpButton = (typeof layout.buttons)[number];
@@ -809,7 +808,6 @@ export async function showMainMenu(
     const mapped = [...dumpButtons.values()].find((entry) => entry.action === action);
     const fallback = defaultByAction.get(action);
 
-    if (action === 'trophies' && mapped === undefined) return;
     if (mapped === undefined && fallback === undefined) return;
 
     navItems.push({
@@ -824,7 +822,6 @@ export async function showMainMenu(
   pushAction('ball');
   pushAction('multiplayer');
   pushAction('options');
-  pushAction('trophies');
   if (isTauri() || dumpButtons.has('Stop')) pushAction('exit');
 
   const buttonArt = new Map<string, { normal?: string; hover?: string; pressed?: string }>();

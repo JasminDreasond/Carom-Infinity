@@ -13,7 +13,7 @@ import type { Game } from '#api/Game.js';
 
 import { findAudioKey } from '#web/audio/library.js';
 import { logLoad } from '#web/utils/log.js';
-import { cacheMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
+import { loadMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
 import { musicVolume, settings } from '#web/utils/settings.js';
 
 /** The track that is playing, so asking for it again does not restart it. */
@@ -81,8 +81,7 @@ export async function playMusic(game: Game, name: string): Promise<void> {
       releaseMedia(`audio:${current.key}`);
     }
 
-    const bytes = await game.audio(key);
-    const url = cacheMediaBytes(`audio:${key}`, bytes, 'audio/ogg', { key });
+    const url = await loadMediaBytes(`audio:${key}`, 'audio/ogg', () => game.audio(key), { key });
     const audio = new Audio(url);
 
     audio.loop = true;

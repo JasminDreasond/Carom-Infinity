@@ -20,7 +20,7 @@
 import TinyUserActivationDetector from 'tiny-essentials/libs/utils/TinyUserActivationDetector.js';
 
 import { isTauri } from '#web/utils/environment.js';
-import { cacheMedia, releaseMedia } from '#web/utils/media-cache.js';
+import { getMediaUrl, loadMediaBlob, releaseMedia } from '#web/utils/media-cache.js';
 import { settings, soundVolume } from '#web/utils/settings.js';
 
 import errorSound from '../../audio/344687__korground__error-sound.wav';
@@ -47,14 +47,16 @@ let enabled: boolean | undefined;
  * @throws {Error} When the file cannot be read.
  */
 async function load(source: string): Promise<{ url: string; release: () => void }> {
-  const response = await fetch(source);
-
-  if (!response.ok) throw new Error(`${source}: ${response.status}`);
-
   const key = `sound:${source}`;
-  const url = cacheMedia(key, await response.blob());
+  await loadMediaBlob(key, async () => {
+    const response = await fetch(source);
 
-  return { url, release: () => releaseMedia(key) };
+    if (!response.ok) throw new Error(`${source}: ${response.status}`);
+
+    return response.blob();
+  });
+
+  return { url: getMediaUrl(key) ?? '', release: () => releaseMedia(key) };
 }
 
 /**

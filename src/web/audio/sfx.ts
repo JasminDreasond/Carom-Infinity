@@ -11,7 +11,7 @@
 import type { Game } from '#api/Game.js';
 
 import { findAudioKey } from '#web/audio/library.js';
-import { cacheMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
+import { loadMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
 import { soundVolume } from '#web/utils/settings.js';
 
 /** Default playback volume of an effect. */
@@ -37,9 +37,8 @@ export async function playSound(game: Game, name: string, volume = VOLUME): Prom
 
   if (key === undefined) return;
 
-  const bytes = await game.audio(key);
   const cacheKey = `sfx:${key}:${(playback += 1)}`;
-  const url = cacheMediaBytes(cacheKey, bytes, 'audio/ogg', { key });
+  const url = await loadMediaBytes(cacheKey, 'audio/ogg', () => game.audio(key), { key });
   const audio = new Audio(url);
   let cleaned = false;
 

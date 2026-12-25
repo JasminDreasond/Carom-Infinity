@@ -11,7 +11,7 @@
 import type { Game } from '#api/Game.js';
 
 import { logLoad } from '#web/utils/log.js';
-import { cacheMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
+import { loadMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
 
 /** Matches the logical key of the opening reel. */
 const INTRO_KEY = /(^|\/)(intro|opening|startup|splash)$/i;
@@ -38,9 +38,7 @@ function movieKey(path: string): string {
 
 /** Reads the movie through the dump so it works from a folder and an archive. */
 async function movieUrl(game: Game, path: string): Promise<string> {
-  const bytes = await game.dump.source.read(path);
-
-  return cacheMediaBytes(movieKey(path), bytes, 'video/mp4', { path });
+  return loadMediaBytes(movieKey(path), 'video/mp4', () => game.dump.source.read(path), { path });
 }
 
 /**

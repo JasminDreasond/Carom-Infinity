@@ -11,7 +11,7 @@
 import type { Game } from '#api/Game.js';
 
 import { logLoad } from '#web/utils/log.js';
-import { cacheMedia, releaseMedia } from '#web/utils/media-cache.js';
+import { getMediaUrl, loadMediaBlob, releaseMedia } from '#web/utils/media-cache.js';
 
 /** How many sprites are decoded at the same time. */
 const CONCURRENCY = 8;
@@ -48,23 +48,41 @@ function isMenuAsset(key: string): boolean {
   return key.startsWith('Interface/') || key.startsWith('Menu/');
 }
 
-/** Decodes an image from the dump into memory. */
-async function decodeImage(key: string, bytes: Uint8Array): Promise<PreloadedImage> {
-  const blob = new Blob([new Uint8Array(bytes)]);
-
+/** Decodes a cached blob into memory. */
+async function decodeImage(key: string, blob: Blob): Promise<PreloadedImage> {
   if (typeof createImageBitmap === 'function') return createImageBitmap(blob);
 
+  const url = getMediaUrl(key);
+
+  if (url === undefined) throw new Error(`preload: ${key} is not cached.`);
+
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new Image();
+
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('Could not decode a sprite from the dump.'));
+    image.src = url;
+  });
+}
+
+/**
+ * Loads one sprite through the shared media cache, so a second preload never
+ * reads the same bytes again.
+ *
+ * @param game Game whose dump holds the sprite.
+ * @param key Exact manifest key.
+ * @returns The decoded image.
+ */
+async function loadImage(game: Game, key: string): Promise<PreloadedImage> {
   const cacheKey = `preload:${key}`;
-  const url = cacheMedia(cacheKey, blob);
+  const blob = await loadMediaBlob(cacheKey, async () => {
+    const bytes = await game.sprite(key);
+
+    return new Blob([new Uint8Array(bytes)], { type: 'image/png' });
+  });
 
   try {
-    return await new Promise<HTMLImageElement>((resolve, reject) => {
-      const image = new Image();
-
-      image.onload = () => resolve(image);
-      image.onerror = () => reject(new Error('Could not decode a sprite from the dump.'));
-      image.src = url;
-    });
+    return await decodeImage(cacheKey, blob);
   } finally {
     releaseMedia(cacheKey);
   }
@@ -113,14 +131,14 @@ export async function preloadGame(
   };
 
   await runPool(cursorKeys, async (key) => {
-    const image = await decodeImage(key, await game.sprite(key));
+    const image = await loadImage(game, key);
 
     cursors.set(key, image);
     step(`Cursor: ${key.split('/').pop() ?? key}`);
   });
 
   await runPool(menuKeys, async (key) => {
-    const image = await decodeImage(key, await game.sprite(key));
+    const image = await loadImage(game, key);
 
     menu.set(key, image);
     step(`Menu: ${key.split('/').pop() ?? key}`);

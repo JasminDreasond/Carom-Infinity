@@ -29,7 +29,7 @@
 
 import type { Cursor, CursorCatalogue } from '#data/Cursor.js';
 
-import { cacheMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
+import { loadMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
 
 /** Prefix of every custom property this module writes. */
 export const CURSOR_PROPERTY = '--cursor-';
@@ -175,9 +175,10 @@ export async function loadCursors(game: {
 
   for (const cursor of catalogue.all) {
     try {
-      const bytes = await game.sprite(cursor.sprite);
       const cacheKey = `cursor:${cursor.sprite}`;
-      const url = cacheMediaBytes(cacheKey, bytes, 'image/png', { sprite: cursor.sprite });
+      const url = await loadMediaBytes(cacheKey, 'image/png', () => game.sprite(cursor.sprite), {
+        sprite: cursor.sprite,
+      });
       const { x, y } = cursor.hotspot;
 
       cursorKeys.push(cacheKey);
