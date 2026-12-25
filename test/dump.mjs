@@ -49,6 +49,7 @@ import { FrameSelector } from '../src/data/FrameSelector.js';
 import { overlayKind, Overlay, Hud } from '../src/data/Hud.js';
 import { MainMenu } from '../src/data/MainMenu.js';
 import { MyStuff } from '../src/data/MyStuff.js';
+import { ShipSpecialty } from '../src/data/ShipSpecialty.js';
 import { LevelPack } from '../src/data/LevelPack.js';
 import { Lottery } from '../src/data/Lottery.js';
 import { MascotClip, Mascot, Tutorial, TutorialHistory } from '../src/data/Mascot.js';
@@ -123,6 +124,7 @@ export const VALIDATED = {
   'src/data/Random.js': false,
   'src/data/Scenery.js': false,
   'src/data/Ship.js': false,
+  'src/data/ShipSpecialty.js': false,
   'src/data/Strategy.js': false,
   'src/data/Vector.js': false,
 };
@@ -777,6 +779,24 @@ function validateHud(game) {
 /**
  * @returns {void}
  */
+function validateShipSpecialty() {
+  const index = manifest('overlays');
+  const overlay = ShipSpecialty.from(
+    entry('overlays', index['Interface/ShipSpecialtyBackgroundOverlay']),
+    entry('overlays', index['Interface/ShipSpecialtyOverlay']),
+  );
+
+  assert(overlay.background !== undefined, 'the tooltip has no background');
+  assert(overlay.hover !== undefined, 'the tooltip has no hover ship');
+  assert(overlay.title?.text === 'Ship Specialty', 'the tooltip has no title');
+  assert(overlay.items.length === 4, 'the tooltip does not have four rows');
+  assert(overlay.isEmpty === false, 'isEmpty');
+  assert(ShipSpecialty.from(undefined, undefined).isEmpty === true, 'from(undefined)');
+}
+
+/**
+ * @returns {void}
+ */
 function validateMainMenu() {
   const overlay = MainMenu.from(entry('overlays', manifest('overlays')['Interface/Main Menu']));
 
@@ -1170,6 +1190,7 @@ const VALIDATORS = {
   'src/data/Random.js': validateRandom,
   'src/data/Scenery.js': validateScenery,
   'src/data/Ship.js': validateShip,
+  'src/data/ShipSpecialty.js': validateShipSpecialty,
   'src/data/Strategy.js': validateStrategy,
   'src/data/Vector.js': validateVector,
 };

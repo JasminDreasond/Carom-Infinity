@@ -54,6 +54,7 @@ import { Planet, Quest } from '../../src/data/Quest.js';
 import { Random } from '../../src/data/Random.js';
 import { Scenery } from '../../src/data/Scenery.js';
 import { Ship, ShipAccessory } from '../../src/data/Ship.js';
+import { ShipSpecialty } from '../../src/data/ShipSpecialty.js';
 import { faceAngle, legDuration, orbitAngle, scaleOf } from '../../src/data/Strategy.js';
 import { BOARD, BOARD_SIZE, Vector } from '../../src/data/Vector.js';
 import { parseCatalog } from '../../src/builders/utils/catalog.js';
@@ -136,6 +137,7 @@ export const CLASS_NAMES = Object.freeze([
   'Scenery',
   'Ship',
   'ShipAccessory',
+  'ShipSpecialty',
   'Vector',
 ]);
 
@@ -646,6 +648,61 @@ export const CLASS_VALIDATORS = {
     assert(Hud.from(undefined).isEmpty === true, 'from(undefined)');
   },
 
+  ShipSpecialty() {
+    const tooltip = ShipSpecialty.from(
+      {
+        data: {
+          'Text Overlays': {
+            'Array Item': [
+              {
+                __class__: 'CFrameOverlayFrameOverlay',
+                Image: 'Interface/MenuSpecialtyOverlay',
+                Position: [321, 114],
+              },
+            ],
+          },
+        },
+      },
+      {
+        data: {
+          'Text Overlays': {
+            'Array Item': [
+              {
+                __class__: 'CFrameOverlaySequenceOverlay',
+                ID: 'HoverShip',
+                Position: [401, 121],
+              },
+              {
+                __class__: 'CFrameOverlayTextOverlay',
+                'Text String': 'Ship Specialty',
+                'Text Bounds Width': 218,
+                Position: [291, 145],
+              },
+              {
+                __class__: 'CFrameOverlayTextOverlay',
+                ID: 'Item01Text',
+                Position: [370, 172],
+              },
+              {
+                __class__: 'CFrameOverlaySequenceOverlay',
+                ID: 'Player1Item1Icon',
+                Position: [346, 177],
+              },
+            ],
+          },
+        },
+      },
+    );
+
+    assert(tooltip.background?.image === 'Interface/MenuSpecialtyOverlay', 'background');
+    assert(tooltip.hover?.x === 401, 'hover');
+    assert(tooltip.title?.text === 'Ship Specialty', 'title');
+    assert(tooltip.items.length === 1, 'items');
+    assert(tooltip.isEmpty === false, 'isEmpty');
+    assert(tooltip.toString().startsWith('ShipSpecialty('), 'toString');
+    assert(ShipSpecialty.from(undefined, undefined).isEmpty === true, 'from(undefined)');
+  },
+
   MainMenu() {
     const overlay = MainMenu.from({
       data: {
@@ -864,6 +921,7 @@ export const CLASS_VALIDATORS = {
     assert(catalogue.size > 0, 'size');
     assert(Array.isArray(catalogue.all), 'all');
     assert(catalogue.get('__missing__') === undefined, 'get');
+    assert(catalogue.get('Bomb Ball')?.name === 'EMP Bomb', 'get by file key');
     assert(Array.isArray(catalogue.candidates()), 'candidates');
     assert(catalogue.draw(new Random('x')) !== undefined, 'draw');
     assert(catalogue.add(new PowerUp({ Name: 'X' }, 'X')) === catalogue, 'add');

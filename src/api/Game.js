@@ -11,6 +11,7 @@ import { MyStuff } from '#data/MyStuff.js';
 import { PowerUpCatalogue } from '#data/PowerUp.js';
 import { Quest } from '#data/Quest.js';
 import { Ship } from '#data/Ship.js';
+import { ShipSpecialty } from '#data/ShipSpecialty.js';
 import { BallCatalogue } from '#data/Ball.js';
 import { Cursor, CursorCatalogue } from '#data/Cursor.js';
 import { Difficulty } from '#data/Difficulty.js';
@@ -348,7 +349,7 @@ export class Game {
    * join, so a caller never has to hold both.
    *
    * @param {Ship | string} ship Ship, or the path of one.
-   * @returns {Promise<Array<Record<string, any>>>} The power-ups, in file order.
+   * @returns {Promise<import('#data/PowerUp.js').PowerUp[]>} The power-ups, in file order.
    */
   async specialtiesOf(ship) {
     const catalogue = await this.catalogue();
@@ -422,6 +423,22 @@ export class Game {
     const raw = await this.dump.entry('overlays', 'Interface/Main Menu').catch(() => undefined);
 
     return MainMenu.from(raw);
+  }
+
+  /**
+   * The "Ship Specialty" tooltip layout.
+   *
+   * @returns {Promise<ShipSpecialty>} The tooltip, empty when the dump has none.
+   */
+  async shipSpecialty() {
+    const [background, overlay] = await Promise.all([
+      this.dump
+        .entry('overlays', 'Interface/ShipSpecialtyBackgroundOverlay')
+        .catch(() => undefined),
+      this.dump.entry('overlays', 'Interface/ShipSpecialtyOverlay').catch(() => undefined),
+    ]);
+
+    return ShipSpecialty.from(background, overlay);
   }
 
   /**

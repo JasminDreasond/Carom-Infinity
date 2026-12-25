@@ -151,6 +151,21 @@ export class Profile {
   }
 
   /**
+   * Sets the experience the player has.
+   *
+   * @param {number} value New experience.
+   */
+  set experience(value) {
+    const experience = Number(value);
+
+    if (!Number.isFinite(experience) || experience < 0) {
+      throw new Error('Profile.experience: experience must be a non-negative number.');
+    }
+
+    this.#playerNode()['Experience Points'] = Math.floor(experience);
+  }
+
+  /**
    * The rank table and the progress through it.
    *
    * @param {unknown} [ranks] Parsed `Ranks.Object.txt`, when the caller has it.

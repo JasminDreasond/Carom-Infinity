@@ -1,0 +1,16 @@
+// One-shot sprite effects (ship/ball select and unlock).
+
+.effect {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.effect__sprite {
+  position: absolute;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  will-change: left, top, width, height;
+}

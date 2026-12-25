@@ -32,6 +32,7 @@ import type { Game } from '#api/Game.js';
 import { CatalogService } from '#api/Catalog.js';
 import { Catalog, Rating } from '#data/Catalog.js';
 
+import { playSelectEffect, playUnlockEffect, type EffectKind } from '#web/ui/effect.js';
 import { createLoadingScreen, type LoadingScreen } from '#web/ui/loading-screen.js';
 import { isTestEnvironment } from '#web/utils/environment.js';
 
@@ -54,6 +55,65 @@ export interface CatalogTestApi {
    * @returns The catalog, ready to answer.
    */
   open(url: string, options?: { timeout?: number }): Promise<CatalogService>;
+}
+
+/** One ship or ball as the unlock debug API exposes it. */
+export interface UnlockOption {
+  /** Whether it is a ship or a ball. */
+  readonly kind: EffectKind;
+  /** Name the game shows. */
+  readonly name: string;
+  /** Path stored in the profile. */
+  readonly path: string;
+  /** Whether the profile has enough experience for it. */
+  readonly unlocked: boolean;
+  /** Experience needed, or `Infinity` when no rank unlocks it. */
+  readonly experience: number;
+  /** Whether it is the starter option. */
+  readonly starter?: boolean;
+}
+
+/** The unlock tools, for testing the menu without playing a campaign. */
+export interface UnlockTestApi {
+  /** Lists every ship and ball with its unlock state. */
+  list(): Promise<{ ships: UnlockOption[]; balls: UnlockOption[] }>;
+  /**
+   * Reads or writes the profile experience.
+   *
+   * @param value New experience; omitted to read it.
+   * @returns The experience after the call.
+   */
+  experience(value?: number): Promise<number>;
+  /**
+   * Raises the profile experience until a ship or ball is unlocked.
+   *
+   * @param kind Whether to unlock a ship or a ball.
+   * @param name Name or path of the option.
+   * @returns The option, or `undefined` when it does not exist.
+   */
+  unlock(kind: EffectKind, name: string): Promise<UnlockOption | undefined>;
+  /**
+   * Unlocks every ship and ball by raising the profile experience.
+   *
+   * @returns The experience after the call.
+   */
+  unlockAll(): Promise<number>;
+  /**
+   * Selects a ship or a ball, saving the profile.
+   *
+   * @param kind Whether to pick a ship or a ball.
+   * @param name Name or path of the option.
+   * @returns The option, or `undefined` when it is unknown or locked.
+   */
+  select(kind: EffectKind, name: string): Promise<UnlockOption | undefined>;
+  /**
+   * Plays a select or unlock effect.
+   *
+   * @param kind Whether the effect is for a ship or a ball.
+   * @param mode Which effect to play.
+   * @returns Resolves once the effect has been requested.
+   */
+  effect(kind: EffectKind, mode?: 'select' | 'unlock'): Promise<void>;
 }
 
 /** The loading screen driven by tests, when one is open. */
@@ -97,6 +157,65 @@ export interface TestApi {
   readonly game: Game | undefined;
   /** The loading screen, for testing transitions. */
   readonly loading: LoadingTestApi;
+  /** The unlock tools, for testing the ship and ball pickers. */
+  readonly unlock: UnlockTestApi;
+}
+
+/**
+ * The live game, or a helpful error when the hooks are used too early.
+ *
+ * @returns The game `main.ts` booted with.
+ */
+function liveGame(): Game {
+  if (currentGame === undefined) {
+    throw new Error('carom: the game is not loaded yet.');
+  }
+
+  return currentGame;
+}
+
+/**
+ * Converts one API option into the shape the debug API exposes.
+ *
+ * @param kind Whether it is a ship or a ball.
+ * @param option Option to convert.
+ * @returns The debug option.
+ */
+function toUnlockOption(
+  kind: EffectKind,
+  option: {
+    name: string;
+    path: string;
+    unlocked: boolean;
+    experience: number;
+    starter?: boolean;
+  },
+): UnlockOption {
+  return {
+    kind,
+    name: option.name,
+    path: option.path,
+    unlocked: option.unlocked,
+    experience: option.experience,
+    ...(option.starter === undefined ? {} : { starter: option.starter }),
+  };
+}
+
+/**
+ * Reads both lists with their debug shape.
+ *
+ * @param game Game to read.
+ * @returns The ships and the balls.
+ */
+async function listUnlockables(
+  game: Game,
+): Promise<{ ships: UnlockOption[]; balls: UnlockOption[] }> {
+  const selectables = await game.selectables();
+
+  return {
+    ships: selectables.ships.options.map((option) => toUnlockOption('ship', option)),
+    balls: selectables.balls.options.map((option) => toUnlockOption('ball', option)),
+  };
 }
 
 declare global {
@@ -138,6 +257,85 @@ export function createTestApi(): TestApi {
 
         activeLoading = undefined;
         if (screen !== undefined) await screen.done();
+      },
+    },
+    unlock: {
+      async list() {
+        return listUnlockables(liveGame());
+      },
+      async experience(value?: number): Promise<number> {
+        const game = liveGame();
+        const profile = await game.profile();
+
+        if (value !== undefined) {
+          profile.experience = value;
+
+          if (!(await game.save())) {
+            throw new Error('carom.unlock.experience: could not save the profile.');
+          }
+        }
+
+        return profile.experience;
+      },
+      async unlock(kind: EffectKind, name: string): Promise<UnlockOption | undefined> {
+        const game = liveGame();
+        const selectables = await game.selectables();
+        const list = kind === 'ship' ? selectables.ships : selectables.balls;
+        const option = list.options.find(
+          (candidate) => candidate.name === name || candidate.path === name,
+        );
+
+        if (option === undefined) return undefined;
+
+        if (!option.unlocked) {
+          const profile = await game.profile();
+
+          profile.experience = Math.max(profile.experience, option.experience);
+
+          if (!(await game.save())) {
+            throw new Error('carom.unlock.unlock: could not save the profile.');
+          }
+
+          await playUnlockEffect(game, kind);
+
+          const updated = await game.selectables();
+          const list = kind === 'ship' ? updated.ships : updated.balls;
+          const unlocked = list.options.find((candidate) => candidate.path === option.path);
+
+          return unlocked === undefined ? undefined : toUnlockOption(kind, unlocked);
+        }
+
+        return toUnlockOption(kind, option);
+      },
+      async unlockAll(): Promise<number> {
+        const game = liveGame();
+        const selectables = await game.selectables();
+        const options = [...selectables.ships.options, ...selectables.balls.options];
+        const max = options.reduce(
+          (best, option) =>
+            Number.isFinite(option.experience) ? Math.max(best, option.experience) : best,
+          0,
+        );
+        const profile = await game.profile();
+
+        profile.experience = Math.max(profile.experience, max);
+
+        if (!(await game.save())) {
+          throw new Error('carom.unlock.unlockAll: could not save the profile.');
+        }
+
+        return profile.experience;
+      },
+      async select(kind: EffectKind, name: string): Promise<UnlockOption | undefined> {
+        const picked = await liveGame().select(kind, name);
+
+        return picked === undefined ? undefined : toUnlockOption(kind, picked);
+      },
+      async effect(kind: EffectKind, mode: 'select' | 'unlock' = 'select'): Promise<void> {
+        const game = liveGame();
+
+        if (mode === 'unlock') await playUnlockEffect(game, kind);
+        else await playSelectEffect(game, kind);
       },
     },
   };

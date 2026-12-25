@@ -1,0 +1,48 @@
+/**
+ * One-shot sound effects read from the dump.
+ *
+ * Unlike the background music, an effect is played once and the element is
+ * discarded: the bytes come from `Game#audio()` so the same code works for a
+ * folder and for `r-dump.dat`.
+ *
+ * @module web/audio/sfx
+ */
+
+import type { Game } from '#api/Game.js';
+
+import { findAudioKey } from '#web/audio/library.js';
+
+/** Default playback volume of an effect. */
+const VOLUME = 0.7;
+
+/**
+ * Plays a sound from the dump once.
+ *
+ * @param game Game whose audio manifest is searched.
+ * @param name Logical sound name, e.g. `Sounds/UI/Select New Ship`.
+ * @param volume Playback volume, from `0` to `1`.
+ * @returns Resolves once playback has been requested.
+ */
+export async function playSound(game: Game, name: string, volume = VOLUME): Promise<void> {
+  const key = await findAudioKey(game, name);
+
+  if (key === undefined) return;
+
+  const bytes = await game.audio(key);
+  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'audio/ogg' }));
+  const audio = new Audio(url);
+
+  audio.volume = volume;
+
+  const cleanup = (): void => URL.revokeObjectURL(url);
+
+  audio.addEventListener('ended', cleanup, { once: true });
+  audio.addEventListener('error', cleanup, { once: true });
+
+  try {
+    await audio.play();
+  } catch (error) {
+    cleanup();
+    throw error;
+  }
+}

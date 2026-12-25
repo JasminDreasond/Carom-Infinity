@@ -44,6 +44,7 @@
  * | `Hud`             | What does the overlay draw?                          |
  * | `MainMenu`        | What does the main menu draw over its frame?         |
  * | `MyStuff`         | Where do the ship grid and ball ring live?           |
+ * | `ShipSpecialty`   | What does the ship hover tooltip show?               |
  * | `Mascot`          | What does the mascot say, and which tutorial page?   |
  * | `Achievement`     | Which badge did the player earn?                     |
  * | `Catalog`         | Which level sets does the server list?               |
@@ -94,5 +95,6 @@ export { Planet, Quest } from '#data/Quest.js';
 export { Random } from '#data/Random.js';
 export { Scenery } from '#data/Scenery.js';
 export { Ship, ShipAccessory } from '#data/Ship.js';
+export { ShipSpecialty } from '#data/ShipSpecialty.js';
 export { faceAngle, legDuration, orbitAngle, scaleOf } from '#data/Strategy.js';
 export { BOARD, BOARD_SIZE, Vector } from '#data/Vector.js';

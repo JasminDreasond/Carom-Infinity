@@ -74,6 +74,78 @@ export async function spriteFrameInfo(game: Game, key: string): Promise<SpriteFr
   }
 }
 
+/** One frame of a sprite sequence. */
+export interface SpriteFrame {
+  /** Left edge in the sheet. */
+  readonly left: number;
+  /** Top edge in the sheet. */
+  readonly top: number;
+  /** Frame width in pixels. */
+  readonly width: number;
+  /** Frame height in pixels. */
+  readonly height: number;
+  /** Horizontal offset from the hotspot to the left edge. */
+  readonly offsetX: number;
+  /** Vertical offset from the hotspot to the top edge. */
+  readonly offsetY: number;
+}
+
+/** A sprite sequence with its timing and frames. */
+export interface SpriteSequence {
+  /** Frames per second. */
+  readonly fps: number;
+  /** Sheet width in pixels. */
+  readonly width: number;
+  /** Sheet height in pixels. */
+  readonly height: number;
+  /** Frames in draw order. */
+  readonly frames: readonly SpriteFrame[];
+}
+
+/**
+ * Reads the frames and timing of a sprite sequence.
+ *
+ * @param game Game whose dump holds the sequence.
+ * @param key Exact manifest key.
+ * @returns The sequence, or `undefined` when the dump has no metadata for it.
+ */
+export async function spriteSequence(game: Game, key: string): Promise<SpriteSequence | undefined> {
+  try {
+    const document = await game.document('sprites', key);
+    const metadata = document?.metadata ?? document?.data?.metadata;
+    const fps = Math.max(1, Number(metadata?.CSequence?.['Frames Per Second'] ?? 30));
+    const raw = metadata?.CSequenceFrameInfoList?.['Frame Infos']?.['Frame Info'];
+    const list = (Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]).filter(
+      (frame) => frame !== null && typeof frame === 'object',
+    );
+
+    if (list.length === 0) return undefined;
+
+    const frames = list.map((frame) => {
+      const width = Math.max(1, Number(frame.Right ?? 0) - Number(frame.Left ?? 0));
+      const height = Math.max(1, Number(frame.Bottom ?? 0) - Number(frame.Top ?? 0));
+
+      return {
+        left: Number(frame.Left ?? 0),
+        top: Number(frame.Top ?? 0),
+        width,
+        height,
+        offsetX: Number(frame.UpperLeftXOffset ?? -width / 2),
+        offsetY: Number(frame.UpperLeftYOffset ?? -height / 2),
+      };
+    });
+
+    return {
+      fps,
+      width: Math.max(...frames.map((frame) => frame.left + frame.width)),
+      height: Math.max(...frames.map((frame) => frame.top + frame.height)),
+      frames,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Creates a `blob:` URL for a sprite key already present in the manifest.
  *

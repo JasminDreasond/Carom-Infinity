@@ -177,6 +177,9 @@ export async function run() {
     if (window.carom?.catalog === undefined) throw new Error('no catalog');
     if (typeof window.carom?.loading?.show !== 'function') throw new Error('no loading.show');
     if (typeof window.carom?.loading?.hide !== 'function') throw new Error('no loading.hide');
+    if (typeof window.carom?.unlock?.list !== 'function') throw new Error('no unlock.list');
+    if (typeof window.carom?.unlock?.unlock !== 'function') throw new Error('no unlock.unlock');
+    if (typeof window.carom?.unlock?.effect !== 'function') throw new Error('no unlock.effect');
     if (window.carom?.game !== undefined) throw new Error('a game appeared before boot');
 
     const game = { id: 'live' };

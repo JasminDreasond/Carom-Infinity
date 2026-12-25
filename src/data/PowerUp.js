@@ -225,6 +225,8 @@ export class PowerUpCatalogue {
   constructor(powerUps = []) {
     /** Power-ups, keyed by the name the level uses. */
     this.byName = new Map();
+    /** Power-ups, keyed by the file name without the extension. */
+    this.byKey = new Map();
 
     for (const powerUp of powerUps) this.add(powerUp);
   }
@@ -258,18 +260,23 @@ export class PowerUpCatalogue {
    */
   add(powerUp) {
     this.byName.set(powerUp.name, powerUp);
+    if (powerUp.key.length > 0) this.byKey.set(powerUp.key, powerUp);
 
     return this;
   }
 
   /**
-   * Looks a power-up up.
+   * Looks a power-up up by display name or by file key.
    *
-   * @param {string} name Name the level uses.
+   * The ship style sheets still name their specialties by the pre-release file
+   * key (`Bomb Ball`, `Shrink Paddle`), while the HUD and the tooltip show
+   * the display name (`EMP Bomb`, `Shield Shrinker`).
+   *
+   * @param {string} name Name or key the level uses.
    * @returns {PowerUp | undefined} The power-up, when it exists.
    */
   get(name) {
-    return this.byName.get(name);
+    return this.byName.get(name) ?? this.byKey.get(name);
   }
 
   /**

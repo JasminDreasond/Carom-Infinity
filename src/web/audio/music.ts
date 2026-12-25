@@ -11,22 +11,11 @@
 
 import type { Game } from '#api/Game.js';
 
+import { findAudioKey } from '#web/audio/library.js';
 import { logLoad } from '#web/utils/log.js';
 
 /** The track that is playing, so asking for it again does not restart it. */
 let current: { key: string; audio: HTMLAudioElement; url: string } | undefined;
-
-/** Finds the manifest key of a track. */
-async function findTrack(game: Game, name: string): Promise<string | undefined> {
-  const wanted = name.replace(/\\/g, '/').replace(/^\/+/, '').toLowerCase();
-  const keys = await game.keys('audio');
-
-  return (
-    keys.find((key) => key.toLowerCase() === wanted) ??
-    keys.find((key) => key.toLowerCase() === `music/${wanted}`) ??
-    keys.find((key) => key.toLowerCase().endsWith(`/${wanted}`))
-  );
-}
 
 /**
  * Starts a track from the dump.
@@ -37,7 +26,7 @@ async function findTrack(game: Game, name: string): Promise<string | undefined> 
  */
 export async function playMusic(game: Game, name: string): Promise<void> {
   try {
-    const key = await findTrack(game, name);
+    const key = await findAudioKey(game, name);
 
     if (key === undefined) {
       logLoad(`music: ${name} is not in the dump`);

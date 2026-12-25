@@ -47,6 +47,7 @@ import { MascotClip, Mascot, Tutorial, TutorialHistory } from '../../src/data/Ma
 import { MainMenu } from '../../src/data/MainMenu.js';
 import { MusicMixer, MusicPicker, MusicMixerData } from '../../src/data/Music.js';
 import { MyStuff } from '../../src/data/MyStuff.js';
+import { ShipSpecialty } from '../../src/data/ShipSpecialty.js';
 import { ParticleGenerator, ParticleSystem } from '../../src/data/Particle.js';
 import { projectileAngle, Projectile } from '../../src/data/Projectile.js';
 import { Random } from '../../src/data/Random.js';
@@ -1242,6 +1243,7 @@ export const API_VALIDATORS = {
     assert((await game.huds()).size > 0, 'huds');
     assert((await game.mainMenu()) instanceof MainMenu, 'mainMenu');
     assert((await game.myStuff()) instanceof MyStuff, 'myStuff');
+    assert((await game.shipSpecialty()) instanceof ShipSpecialty, 'shipSpecialty');
     assert((await game.preUnlocked()).ships.length > 0, 'preUnlocked');
     assert((await game.balls()).size > 0, 'balls');
     assert((await game.cursors()).size > 0, 'cursors');
@@ -1341,7 +1343,9 @@ export const API_VALIDATORS = {
     blank.name = '  Pilot  ';
     blank.ship = 'Player Ship/Selectable Player Ships/Default Player Ship';
     blank.ball = 'Ball/Selectable Player Balls/Ball';
+    blank.experience = 535;
     assert(blank.name === 'Pilot', 'name setter');
+    assert(blank.experience === 535, 'experience setter');
     assert(blank.ship.endsWith('Default Player Ship'), 'ship setter');
     assert(blank.ball.endsWith('/Ball'), 'ball setter');
     assert(profile.difficulty instanceof Difficulty, 'difficulty');

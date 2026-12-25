@@ -10,6 +10,7 @@
 
 import type { Game } from '#api/Game.js';
 
+import { playSelectEffect } from '#web/ui/effect.js';
 import { logLoad } from '#web/utils/log.js';
 import { findSpriteKey, spriteFrameInfo, spriteUrlByKey } from '#web/utils/sprites.js';
 
@@ -169,6 +170,7 @@ export async function showSelectableMenu(game: Game, kind: SelectableKind): Prom
 
           status.textContent = `${picked.name} selected.`;
           logLoad(`selectable: ${kind} = ${picked.path}`);
+          void playSelectEffect(game, kind);
           window.dispatchEvent(
             new CustomEvent<SelectableEventDetail>(SELECTABLE_EVENT, {
               detail: { kind, path: picked.path },

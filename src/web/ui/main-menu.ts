@@ -20,9 +20,17 @@ import {
   type SelectableEventDetail,
   type SelectableKind,
 } from '#web/ui/selectable-menu.js';
+import { playSelectEffect } from '#web/ui/effect.js';
 import { isTauri } from '#web/utils/environment.js';
 import { logLoad } from '#web/utils/log.js';
-import { findSpriteKey, spriteFrameInfo, spriteUrl, spriteUrlByKey } from '#web/utils/sprites.js';
+import {
+  findSpriteKey,
+  spriteFrameInfo,
+  spriteSequence,
+  spriteUrl,
+  spriteUrlByKey,
+  type SpriteSequence,
+} from '#web/utils/sprites.js';
 
 /** The actions the menu exposes. */
 export type MenuAction = 'play' | 'ship' | 'ball' | 'multiplayer' | 'options' | 'exit';
@@ -51,6 +59,15 @@ interface MenuOption {
   readonly unlocked: boolean;
   readonly experience: number;
   readonly starter?: boolean;
+}
+
+/** One row of the "Ship Specialty" tooltip. */
+interface TooltipRow {
+  readonly row: HTMLDivElement;
+  readonly icon: HTMLSpanElement;
+  readonly sprite: HTMLSpanElement;
+  readonly label: HTMLSpanElement;
+  state: { sequence: SpriteSequence; scale: number } | undefined;
 }
 
 /** What the main menu is allowed to do when an item is activated. */
@@ -120,11 +137,17 @@ async function ballIcon(game: Game, option: MenuOption): Promise<HTMLElement | u
   return icon;
 }
 
-/** Builds the ship icon shown in the grid, when the dump has one. */
-async function shipIcon(game: Game, option: MenuOption): Promise<HTMLElement | undefined> {
+/** Resolves the icon URL of a ship in the grid. */
+async function shipIconUrl(game: Game, option: MenuOption): Promise<string | undefined> {
   const key =
     (await findSpriteKey(game, `Player Ship/Main Menu Ships/Icon ${option.name}`)) ?? option.path;
-  const url = await spriteUrlByKey(game, key);
+
+  return spriteUrlByKey(game, key);
+}
+
+/** Builds the ship icon shown in the grid, when the dump has one. */
+async function shipIcon(game: Game, option: MenuOption): Promise<HTMLElement | undefined> {
+  const url = await shipIconUrl(game, option);
 
   if (url === undefined) return undefined;
 
@@ -148,12 +171,13 @@ export async function showMainMenu(
   game: Game,
   handlers: MainMenuHandlers = {},
 ): Promise<HTMLElement> {
-  const [backgroundUrl, frameUrl, selectables, layout, overlay] = await Promise.all([
+  const [backgroundUrl, frameUrl, selectables, layout, overlay, specialty] = await Promise.all([
     spriteUrl(game, 'Interface/Main Menu Background'),
     spriteUrl(game, 'Interface/Main Menu'),
     game.selectables(),
     game.myStuff(),
     game.mainMenu(),
+    game.shipSpecialty(),
   ]);
 
   const options: Record<SelectableKind, readonly MenuOption[]> = {
@@ -207,6 +231,8 @@ export async function showMainMenu(
   const slots: Array<{ kind: SelectableKind; option: MenuOption; button: HTMLButtonElement }> = [];
   const shipCache = new Map<string, string | undefined>();
   const ballCache = new Map<string, { url: string; frames: number } | undefined>();
+  let tooltip: HTMLDivElement;
+  let suppressedHover: string | undefined;
 
   /** Updates the preview and the highlighted slot of one list. */
   async function applySelection(kind: SelectableKind, path: string): Promise<void> {
@@ -268,6 +294,11 @@ export async function showMainMenu(
 
       logLoad(`menu: ${kind} = ${picked.path}`);
       await applySelection(kind, picked.path);
+      if (kind === 'ship') {
+        suppressedHover = picked.path;
+        tooltip.hidden = true;
+      }
+      void playSelectEffect(game, kind, kind === 'ship' ? shipPreview : ballPreview);
       window.dispatchEvent(
         new CustomEvent<SelectableEventDetail>(SELECTABLE_EVENT, {
           detail: { kind, path: picked.path },
@@ -289,7 +320,7 @@ export async function showMainMenu(
 
     button.type = 'button';
     button.className = `menu__slot menu__slot--${kind}`;
-    button.disabled = !option.unlocked;
+    button.setAttribute('aria-disabled', String(!option.unlocked));
     button.title = option.unlocked
       ? option.name
       : Number.isFinite(option.experience)
@@ -307,22 +338,226 @@ export async function showMainMenu(
     return button;
   }
 
-  const [shipIcons, ballIcons, decorations] = await Promise.all([
+  const [shipIcons, ballIcons, decorations, shipSheets] = await Promise.all([
     Promise.all(options.ship.map((option) => shipIcon(game, option))),
     Promise.all(options.ball.map((option) => ballIcon(game, option))),
     Promise.all(overlay.images.map((image) => decoration(game, image))),
+    game.ships(),
   ]);
 
   for (const image of decorations) {
     if (image !== undefined) selection.append(image);
   }
 
+  const sheets = new Map([...shipSheets.values()].map((sheet) => [sheet.sequence, sheet]));
+  const specialties = new Map<string, ReadonlyArray<{ name: string; sequence: string }>>();
+  const hoverIcons = new Map<string, string | undefined>();
+  const specialtyIcons = new Map<string, { url: string; sequence: SpriteSequence } | undefined>();
+
+  await Promise.all(
+    options.ship.map(async (option) => {
+      const sheet = sheets.get(option.path);
+
+      specialties.set(option.path, sheet === undefined ? [] : await game.specialtiesOf(sheet));
+      hoverIcons.set(option.path, await shipIconUrl(game, option));
+    }),
+  );
+
+  const sequences = new Set(
+    [...specialties.values()].flatMap((list) => list.map((powerUp) => powerUp.sequence)),
+  );
+
+  await Promise.all(
+    [...sequences].map(async (sequence) => {
+      if (sequence.length === 0) return;
+
+      const [url, info] = await Promise.all([
+        spriteUrl(game, sequence),
+        spriteSequence(game, sequence),
+      ]);
+
+      specialtyIcons.set(
+        sequence,
+        url === undefined || info === undefined ? undefined : { url, sequence: info },
+      );
+    }),
+  );
+
+  tooltip = document.createElement('div');
+  const tooltipBackground = document.createElement('img');
+  const tooltipHover = document.createElement('img');
+  const tooltipTitle = document.createElement('p');
+  const tooltipRows: TooltipRow[] = Array.from({ length: 4 }, () => {
+    const row = document.createElement('div');
+    const icon = document.createElement('span');
+    const sprite = document.createElement('span');
+    const label = document.createElement('span');
+
+    row.className = 'menu__specialty-row';
+    icon.className = 'menu__specialty-icon';
+    sprite.className = 'menu__specialty-sprite';
+    label.className = 'menu__specialty-label';
+    icon.append(sprite);
+    row.append(icon, label);
+
+    return { row, icon, sprite, label, state: undefined };
+  });
+  let specialtyRaf: number | undefined;
+
+  const animateSpecialty = (time: number): void => {
+    if (tooltip.hidden) {
+      specialtyRaf = undefined;
+      return;
+    }
+
+    for (const row of tooltipRows) {
+      if (row.row.hidden || row.state === undefined) continue;
+
+      const { sequence, scale } = row.state;
+      const frame =
+        sequence.frames[Math.floor((time / 1000) * sequence.fps) % sequence.frames.length];
+
+      // Keep the sheet at its natural pixel size and scale the element with a
+      // constant transform. Scaling the coordinates instead lands every frame
+      // on a different subpixel boundary and makes the sprite jitter.
+      row.sprite.style.width = `${frame.width}px`;
+      row.sprite.style.height = `${frame.height}px`;
+      row.sprite.style.backgroundPosition = `${-frame.left}px ${-frame.top}px`;
+      row.sprite.style.transform = `scale(${scale}) translate(${frame.offsetX}px, ${frame.offsetY}px)`;
+    }
+
+    specialtyRaf = window.requestAnimationFrame(animateSpecialty);
+  };
+
+  tooltip.className = 'menu__specialty';
+  tooltip.hidden = true;
+  tooltipBackground.className = 'menu__specialty-bg';
+  tooltipBackground.alt = '';
+  tooltipBackground.draggable = false;
+  tooltipHover.className = 'menu__specialty-hover';
+  tooltipHover.alt = '';
+  tooltipHover.draggable = false;
+  tooltipTitle.className = 'menu__specialty-title';
+  tooltip.append(
+    tooltipBackground,
+    tooltipHover,
+    tooltipTitle,
+    ...tooltipRows.map((row) => row.row),
+  );
+
+  if (specialty.background !== undefined) {
+    const { position } = specialty.background;
+    const url = await spriteUrl(game, specialty.background.image);
+
+    if (url !== undefined) {
+      tooltipBackground.src = url;
+      await tooltipBackground.decode().catch(() => undefined);
+      place(
+        tooltipBackground,
+        position.x,
+        position.y,
+        tooltipBackground.naturalWidth,
+        tooltipBackground.naturalHeight,
+      );
+    }
+  }
+
+  if (specialty.hover !== undefined) {
+    center(tooltipHover, specialty.hover.x, specialty.hover.y);
+  }
+
+  if (specialty.title !== undefined) {
+    tooltipTitle.textContent = specialty.title.text;
+    tooltipTitle.style.left = `${(specialty.title.position.x / FRAME_WIDTH) * 100}%`;
+    tooltipTitle.style.top = `${(specialty.title.position.y / FRAME_HEIGHT) * 100}%`;
+    tooltipTitle.style.width = `${(specialty.title.width / FRAME_WIDTH) * 100}%`;
+  }
+
+  specialty.items.forEach((item, index) => {
+    const row = tooltipRows[index];
+
+    if (row === undefined) return;
+
+    const anchor = item.icon ?? item.text;
+
+    if (anchor === undefined) return;
+
+    row.row.style.left = `${(anchor.x / FRAME_WIDTH) * 100}%`;
+    row.row.style.top = `${(anchor.y / FRAME_HEIGHT) * 100}%`;
+  });
+
+  const showSpecialty = (option: MenuOption): void => {
+    if (suppressedHover === option.path) return;
+
+    suppressedHover = undefined;
+
+    const powerUps = specialties.get(option.path) ?? [];
+    const hoverIcon = hoverIcons.get(option.path);
+
+    tooltipHover.hidden = hoverIcon === undefined;
+    if (hoverIcon !== undefined) tooltipHover.src = hoverIcon;
+
+    tooltipRows.forEach((row, index) => {
+      const powerUp = powerUps[index];
+      const icon = powerUp === undefined ? undefined : specialtyIcons.get(powerUp.sequence);
+
+      if (powerUp === undefined || icon === undefined) {
+        row.row.hidden = true;
+        row.label.textContent = '';
+        row.state = undefined;
+        return;
+      }
+
+      row.row.hidden = false;
+      row.icon.hidden = false;
+      row.label.textContent = powerUp.name;
+      row.sprite.style.backgroundImage = `url("${icon.url}")`;
+      row.state = { sequence: icon.sequence, scale: 1 };
+    });
+
+    tooltip.hidden = false;
+
+    for (const row of tooltipRows) {
+      if (row.row.hidden || row.state === undefined) continue;
+
+      const { sequence } = row.state;
+      const box = row.icon.getBoundingClientRect();
+      const minX = Math.min(...sequence.frames.map((frame) => frame.offsetX));
+      const maxX = Math.max(...sequence.frames.map((frame) => frame.offsetX + frame.width));
+      const minY = Math.min(...sequence.frames.map((frame) => frame.offsetY));
+      const maxY = Math.max(...sequence.frames.map((frame) => frame.offsetY + frame.height));
+      const width = Math.max(1, maxX - minX);
+      const height = Math.max(1, maxY - minY);
+      const scale = Math.min(box.width / width, box.height / height);
+      const hotspotX = box.width / 2 - ((minX + maxX) / 2) * scale;
+      const hotspotY = box.height / 2 - ((minY + maxY) / 2) * scale;
+
+      row.sprite.style.left = `${hotspotX}px`;
+      row.sprite.style.top = `${hotspotY}px`;
+      row.state = { sequence, scale };
+    }
+
+    if (specialtyRaf === undefined) {
+      specialtyRaf = window.requestAnimationFrame(animateSpecialty);
+    }
+  };
+
   options.ship.slice(0, SHIP_GRID_SLOTS).forEach((option, index) => {
     const slot = layout.ships[index];
 
     if (slot === undefined) return;
 
-    ships.append(createSlot('ship', option, slot, shipIcons[index]));
+    const button = createSlot('ship', option, slot, shipIcons[index]);
+
+    button.addEventListener('mouseenter', () => showSpecialty(option));
+    button.addEventListener('mouseleave', () => {
+      tooltip.hidden = true;
+    });
+    button.addEventListener('focus', () => showSpecialty(option));
+    button.addEventListener('blur', () => {
+      tooltip.hidden = true;
+    });
+    ships.append(button);
   });
 
   options.ball.forEach((option, index) => {
@@ -370,7 +605,7 @@ export async function showMainMenu(
   version.className = 'menu__version';
   version.textContent = `Version ${__APP_VERSION__} - Relaunched`;
 
-  selection.append(ballPreview, shipPreview, ships, balls);
+  selection.append(ballPreview, shipPreview, ships, balls, tooltip);
   stage.append(background, frame, selection, nav, version);
   menu.append(stage);
   document.body.append(menu);
