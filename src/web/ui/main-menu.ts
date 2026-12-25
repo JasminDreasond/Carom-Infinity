@@ -30,6 +30,7 @@ import {
   fitSprite,
   paintSprite,
   spriteFrameInfo,
+  spriteHotspot,
   spriteSequence,
   spriteUrl,
   spriteUrlByKey,
@@ -108,9 +109,12 @@ function center(element: HTMLElement, x: number, y: number): void {
 /** Builds one decorative image the menu draws over the frame. */
 async function decoration(
   game: Game,
-  image: { image: string; position: { x: number; y: number } },
+  image: { image: string; position: { x: number; y: number }; opacity?: number },
 ): Promise<HTMLImageElement | undefined> {
-  const url = await spriteUrl(game, image.image);
+  const [url, hotspot] = await Promise.all([
+    spriteUrl(game, image.image),
+    spriteHotspot(game, image.image),
+  ]);
 
   if (url === undefined) return undefined;
 
@@ -120,8 +124,9 @@ async function decoration(
   element.alt = '';
   element.draggable = false;
   element.src = url;
-  element.style.left = `${(image.position.x / FRAME_WIDTH) * 100}%`;
-  element.style.top = `${(image.position.y / FRAME_HEIGHT) * 100}%`;
+  element.style.left = `${((image.position.x - (hotspot?.x ?? 0)) / FRAME_WIDTH) * 100}%`;
+  element.style.top = `${((image.position.y - (hotspot?.y ?? 0)) / FRAME_HEIGHT) * 100}%`;
+  if (image.opacity !== undefined) element.style.opacity = String(image.opacity);
 
   try {
     await element.decode();
@@ -501,6 +506,7 @@ export async function showMainMenu(
 
     if (url !== undefined) {
       tooltipBackground.src = url;
+      tooltipBackground.style.opacity = String(specialty.background.opacity ?? 1);
       await tooltipBackground.decode().catch(() => undefined);
       place(
         tooltipBackground,
@@ -514,6 +520,8 @@ export async function showMainMenu(
 
   if (specialty.hover !== undefined) {
     center(tooltipHover, specialty.hover.x, specialty.hover.y);
+    tooltipHover.style.opacity = String(specialty.hoverOpacity ?? 1);
+    tooltipHover.style.transform = `translate(-50%, -50%) rotate(${specialty.hoverRotate ?? 0}deg) scale(${specialty.hoverScale ?? 1})`;
   }
 
   if (specialty.title !== undefined) {
@@ -565,8 +573,12 @@ export async function showMainMenu(
         return;
       }
 
+      const style = specialty.items[index];
+
       row.row.hidden = false;
       row.icon.hidden = false;
+      row.icon.style.opacity = String(style?.iconOpacity ?? 1);
+      row.icon.style.transform = `rotate(${style?.iconRotate ?? 0}deg) scale(${style?.iconScale ?? 1})`;
       row.label.textContent = truncateText(powerUp.name, SPECIALTY_NAME_LIMIT);
       row.label.title = powerUp.name;
       row.count.textContent = powerUp.count > 1 ? `${powerUp.count}x` : '';

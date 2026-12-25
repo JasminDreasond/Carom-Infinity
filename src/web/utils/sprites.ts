@@ -101,9 +101,42 @@ export interface SpriteFrame {
   readonly offsetY: number;
 }
 
+/** One point of a `CSequence` coordinate path. */
+export interface SpriteCoordinate {
+  /** X coordinate in the sequence's frame space. */
+  readonly x: number;
+  /** Y coordinate in the sequence's frame space. */
+  readonly y: number;
+}
+
+/**
+ * Source codec settings stored on `CSequence`.
+ *
+ * The builder already applied these when it decoded the frame stream to PNG;
+ * they are exposed so reading a dump does not lose the original document.
+ */
+export interface SpriteCodec {
+  /** `CSequence.Blit Type`. */
+  readonly blitType: string;
+  /** `CSequence.Blended With Black`. */
+  readonly blendedWithBlack: boolean;
+  /** `CSequence.Crop Clor 0`. */
+  readonly cropColor0: boolean;
+  /** `CSequence.Use 8 Bit Alpha`. */
+  readonly use8BitAlpha: boolean;
+  /** `CSequence.Run Length Encode`. */
+  readonly runLengthEncode: boolean;
+  /** `CSequence.Do Dither`. */
+  readonly doDither: boolean;
+  /** `CSequence.Loss Less 2`. */
+  readonly lossLess2: boolean;
+  /** `CSequence.JPEG Quality 2`. */
+  readonly jpegQuality: number;
+}
+
 /** A sprite sequence with its timing and frames. */
 export interface SpriteSequence {
-  /** Frames per second (`CSequence.Frames Per Second`). */
+  /** Frames per second (`CSequence.Frames Per Second`, falling back to `CSequenceFrameInfoList.FPS`). */
   readonly fps: number;
   /**
    * Native sheet width in pixels (`sheetW` from the sprite document, falling
@@ -125,17 +158,53 @@ export interface SpriteSequence {
   readonly offsetX: number;
   /** `CSequence.Y Offset` (sequence-space vertical offset). */
   readonly offsetY: number;
+  /** `CSequenceFrameInfoList.FPS`. */
+  readonly frameListFps: number;
+  /** `CSequenceFrameInfoList.WasRLE`. */
+  readonly wasRLE: boolean;
+  /** `CSequenceFrameInfoList.Flags`. */
+  readonly flags: number;
+  /** `CSequenceFrameInfoList.BlitType`. */
+  readonly blitType: number;
+  /** Source codec settings from `CSequence`. */
+  readonly codec: SpriteCodec;
+  /** `CSequence.Dynamic Properties.Sequence of Coordinates`, when present. */
+  readonly coordinates: readonly SpriteCoordinate[];
   /** Frames in draw order, after applying `Use Every` and `Always Include Last Frame`. */
   readonly frames: readonly SpriteFrame[];
 }
 
 /**
+ * Reads the `Sequence of Coordinates` path some sequences carry in
+ * `CSequence.Dynamic Properties`.
+ *
+ * @param sequence Raw `CSequence` block.
+ * @returns The coordinates, in document order.
+ */
+function readCoordinates(sequence: Record<string, any>): SpriteCoordinate[] {
+  const raw =
+    sequence?.['Dynamic Properties']?.['Sequence of Coordinates']?.Coordinates?.Coordinate;
+  const list = Array.isArray(raw) ? raw : raw === undefined ? [] : [raw];
+  const coordinates: SpriteCoordinate[] = [];
+
+  for (const point of list) {
+    if (!Array.isArray(point) || point.length < 2) continue;
+
+    const x = Number(point[0]);
+    const y = Number(point[1]);
+
+    if (Number.isFinite(x) && Number.isFinite(y)) coordinates.push({ x, y });
+  }
+
+  return coordinates;
+}
+
+/**
  * Reads the frames and timing of a sprite sequence.
  *
- * Every relevant field of the official `CSequence` document is honoured:
- * `Frames Per Second`, `Use Every`, `Always Include Last Frame`,
- * `Center Hot Spot` and `X`/`Y Offset`, plus the native `sheetW`/`sheetH`
- * dimensions of the decoded sheet.
+ * Every relevant field of the official `CSequence` and
+ * `CSequenceFrameInfoList` documents is honoured, plus the native
+ * `sheetW`/`sheetH` dimensions of the decoded sheet.
  *
  * @param game Game whose dump holds the sequence.
  * @param key Exact manifest key.
@@ -145,14 +214,17 @@ export async function spriteSequence(game: Game, key: string): Promise<SpriteSeq
   try {
     const document = await game.document('sprites', key);
     const metadata = document?.metadata ?? document?.data?.metadata;
-    const sequence = metadata?.CSequence ?? {};
-    const fps = Math.max(1, Number(sequence['Frames Per Second'] ?? 30));
+    const sequence = (metadata?.CSequence ?? {}) as Record<string, any>;
+    const frameInfoList = (metadata?.CSequenceFrameInfoList ?? {}) as Record<string, any>;
+    const frameListFps = Number(frameInfoList.FPS ?? 0);
+    const rawFps = Number(sequence['Frames Per Second'] ?? frameListFps);
+    const fps = Number.isFinite(rawFps) && rawFps > 0 ? rawFps : 30;
     const useEvery = Math.max(1, Math.floor(Number(sequence['Use Every'] ?? 1)) || 1);
     const alwaysIncludeLastFrame = Number(sequence['Always Include Last Frame'] ?? 0) !== 0;
     const centerHotSpot = Number(sequence['Center Hot Spot'] ?? 0) !== 0;
     const offsetX = Number(sequence['X Offset'] ?? 0);
     const offsetY = Number(sequence['Y Offset'] ?? 0);
-    const raw = metadata?.CSequenceFrameInfoList?.['Frame Infos']?.['Frame Info'];
+    const raw = frameInfoList['Frame Infos']?.['Frame Info'];
     const list = (Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]).filter(
       (frame): frame is Record<string, unknown> => frame !== null && typeof frame === 'object',
     );
@@ -197,6 +269,21 @@ export async function spriteSequence(game: Game, key: string): Promise<SpriteSeq
       centerHotSpot,
       offsetX,
       offsetY,
+      frameListFps,
+      wasRLE: Number(frameInfoList.WasRLE ?? 0) !== 0,
+      flags: Number(frameInfoList.Flags ?? 0),
+      blitType: Number(frameInfoList.BlitType ?? 0),
+      codec: {
+        blitType: String(sequence['Blit Type'] ?? ''),
+        blendedWithBlack: Number(sequence['Blended With Black'] ?? 0) !== 0,
+        cropColor0: Number(sequence['Crop Clor 0'] ?? 0) !== 0,
+        use8BitAlpha: Number(sequence['Use 8 Bit Alpha'] ?? 0) !== 0,
+        runLengthEncode: Number(sequence['Run Length Encode'] ?? 0) !== 0,
+        doDither: Number(sequence['Do Dither'] ?? 0) !== 0,
+        lossLess2: Number(sequence['Loss Less 2'] ?? 0) !== 0,
+        jpegQuality: Number(sequence['JPEG Quality 2'] ?? 0),
+      },
+      coordinates: readCoordinates(sequence),
       frames,
     };
   } catch {
@@ -344,6 +431,43 @@ export function createAnimatedSprite(options: {
       current = undefined;
     },
   };
+}
+
+/** The 8-byte hot spot stored by a `.Frame` document. */
+export interface SpriteHotspot {
+  /** Horizontal offset of the hot spot from the top-left corner. */
+  readonly x: number;
+  /** Vertical offset of the hot spot from the top-left corner. */
+  readonly y: number;
+}
+
+/**
+ * Reads the hot spot of a `.Frame` sprite, when it has one.
+ *
+ * `.Sequence` sprites carry their offsets on every frame instead; `undefined`
+ * is returned for them and for missing sprites.
+ *
+ * @param game Game whose dump holds the sprite.
+ * @param name Manifest key or path of the sprite.
+ * @returns The hot spot, or `undefined` when the sprite has none.
+ */
+export async function spriteHotspot(game: Game, name: string): Promise<SpriteHotspot | undefined> {
+  try {
+    const key = (await findSpriteKey(game, name)) ?? name;
+    const document = await game.document('sprites', key);
+    const hotspot = document?.hotspot;
+
+    if (!Array.isArray(hotspot) || hotspot.length < 2) return undefined;
+
+    const x = Number(hotspot[0]);
+    const y = Number(hotspot[1]);
+
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return undefined;
+
+    return { x, y };
+  } catch {
+    return undefined;
+  }
 }
 
 /**

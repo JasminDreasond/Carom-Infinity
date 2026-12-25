@@ -16,7 +16,22 @@ import { Vector } from '#data/Vector.js';
  * @typedef {object} MainMenuImage
  * @property {string} image Path below `Resources/`, without the extension.
  * @property {Vector} position Top-left corner, in frame pixels.
+ * @property {number} opacity Overlay opacity (`CFrameOverlayFrameOverlay.Opacity`).
  */
+
+/**
+ * Reads the overlay root, whether it has the `{ data }` envelope or not.
+ *
+ * @param {unknown} raw Parsed overlay document.
+ * @returns {Record<string, any> | undefined} The root object.
+ */
+function readRoot(raw) {
+  if (raw === null || typeof raw !== 'object') return undefined;
+
+  const document = /** @type {Record<string, any>} */ (raw);
+
+  return document.data !== null && typeof document.data === 'object' ? document.data : document;
+}
 
 /**
  * Reads the overlay items, whether the array has one entry or many.
@@ -43,10 +58,13 @@ function readItems(raw) {
 export class MainMenu {
   /**
    * @param {MainMenuImage[]} [images] Images in draw order.
+   * @param {string} [font] `Text Font` of the overlay, when present.
    */
-  constructor(images = []) {
+  constructor(images = [], font) {
     /** Images in draw order. */
     this.images = images;
+    /** `CFrameOverlayOptions.Text Font`, when present. */
+    this.font = font;
   }
 
   /**
@@ -58,6 +76,11 @@ export class MainMenu {
   static from(raw) {
     /** @type {MainMenuImage[]} */
     const images = [];
+    const root = readRoot(raw);
+    const font =
+      typeof root?.['Text Font'] === 'string' && root['Text Font'].length > 0
+        ? root['Text Font']
+        : undefined;
 
     for (const item of readItems(raw)) {
       if (item === null || typeof item !== 'object') continue;
@@ -69,10 +92,16 @@ export class MainMenu {
 
       if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
 
-      images.push({ image: item.Image, position: new Vector(x, y) });
+      const opacity = Number(item.Opacity ?? 1);
+
+      images.push({
+        image: item.Image,
+        position: new Vector(x, y),
+        opacity: Number.isFinite(opacity) ? opacity : 1,
+      });
     }
 
-    return new MainMenu(images);
+    return new MainMenu(images, font);
   }
 
   /**

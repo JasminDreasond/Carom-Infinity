@@ -16,6 +16,9 @@ import { Vector } from '#data/Vector.js';
  * @typedef {object} ShipSpecialtyItem
  * @property {Vector | undefined} [icon] Top-left corner of the icon, when present.
  * @property {Vector | undefined} [text] Top-left corner of the label, when present.
+ * @property {number} [iconScale] `Scale` of the icon overlay.
+ * @property {number} [iconRotate] `Rotate` of the icon overlay, in degrees.
+ * @property {number} [iconOpacity] `Opacity` of the icon overlay.
  */
 
 /**
@@ -55,25 +58,60 @@ function readItems(raw) {
 }
 
 /**
+ * Reads the overlay root, whether it has the `{ data }` envelope or not.
+ *
+ * @param {unknown} raw Parsed overlay document.
+ * @returns {Record<string, any> | undefined} The root object.
+ */
+function readRoot(raw) {
+  if (raw === null || typeof raw !== 'object') return undefined;
+
+  const document = /** @type {Record<string, any>} */ (raw);
+
+  return document.data !== null && typeof document.data === 'object' ? document.data : document;
+}
+
+/**
  * The "Ship Specialty" tooltip.
  */
 export class ShipSpecialty {
   /**
    * @param {object} [options] Layout values.
-   * @param {{ image: string; position: Vector }} [options.background] Panel image.
+   * @param {{ image: string; position: Vector; opacity?: number }} [options.background] Panel image.
    * @param {Vector} [options.hover] Centre of the hovered ship icon.
+   * @param {number} [options.hoverScale] `Scale` of the hovered ship overlay.
+   * @param {number} [options.hoverRotate] `Rotate` of the hovered ship overlay.
+   * @param {number} [options.hoverOpacity] `Opacity` of the hovered ship overlay.
    * @param {{ text: string; position: Vector; width: number }} [options.title] Title.
    * @param {ShipSpecialtyItem[]} [options.items] Power-up rows.
+   * @param {string} [options.font] `Text Font` of the overlay, when present.
    */
-  constructor({ background, hover, title, items = [] } = {}) {
+  constructor({
+    background,
+    hover,
+    hoverScale = 1,
+    hoverRotate = 0,
+    hoverOpacity = 1,
+    title,
+    items = [],
+    font,
+  } = {}) {
     /** Panel image and its position. */
     this.background = background;
     /** Centre of the hovered ship icon. */
     this.hover = hover;
+    /** `Scale` of the hovered ship overlay. */
+    this.hoverScale = hoverScale;
+    /** `Rotate` of the hovered ship overlay. */
+    this.hoverRotate = hoverRotate;
+    /** `Opacity` of the hovered ship overlay. */
+    this.hoverOpacity = hoverOpacity;
     /** Title text and its box. */
     this.title = title;
     /** Power-up rows, in file order. */
     this.items = items;
+    /** `CFrameOverlayOptions.Text Font`, when present. */
+    this.font = font;
   }
 
   /**
@@ -84,14 +122,23 @@ export class ShipSpecialty {
    * @returns {ShipSpecialty} The tooltip.
    */
   static from(backgroundRaw, overlayRaw) {
-    /** @type {{ image: string; position: Vector } | undefined} */
+    /** @type {{ image: string; position: Vector; opacity: number } | undefined} */
     let background;
     /** @type {Vector | undefined} */
     let hover;
+    let hoverScale = 1;
+    let hoverRotate = 0;
+    let hoverOpacity = 1;
     /** @type {{ text: string; position: Vector; width: number } | undefined} */
     let title;
-    /** @type {Map<number, { icon?: Vector; text?: Vector }>} */
+    /** @type {Map<number, { icon?: Vector; text?: Vector; iconScale?: number; iconRotate?: number; iconOpacity?: number }>} */
     const rows = new Map();
+    const backgroundRoot = readRoot(backgroundRaw);
+    const overlayRoot = readRoot(overlayRaw);
+    const fontSource = [overlayRoot?.['Text Font'], backgroundRoot?.['Text Font']].find(
+      (value) => typeof value === 'string' && value.length > 0,
+    );
+    const font = typeof fontSource === 'string' ? fontSource : undefined;
 
     for (const item of readItems(backgroundRaw)) {
       if (item === null || typeof item !== 'object') continue;
@@ -99,7 +146,15 @@ export class ShipSpecialty {
 
       const position = readVector(item.Position);
 
-      if (position !== undefined) background = { image: item.Image, position };
+      if (position !== undefined) {
+        const opacity = Number(item.Opacity ?? 1);
+
+        background = {
+          image: item.Image,
+          position,
+          opacity: Number.isFinite(opacity) ? opacity : 1,
+        };
+      }
     }
 
     for (const item of readItems(overlayRaw)) {
@@ -110,6 +165,9 @@ export class ShipSpecialty {
 
       if (id === 'HoverShip') {
         hover = position;
+        hoverScale = Number.isFinite(Number(item.Scale)) ? Number(item.Scale) : 1;
+        hoverRotate = Number.isFinite(Number(item.Rotate)) ? Number(item.Rotate) : 0;
+        hoverOpacity = Number.isFinite(Number(item.Opacity)) ? Number(item.Opacity) : 1;
         continue;
       }
 
@@ -134,13 +192,28 @@ export class ShipSpecialty {
       if (icon !== null && position !== undefined) {
         const index = Number(icon[1]);
 
-        rows.set(index, { ...rows.get(index), icon: position });
+        rows.set(index, {
+          ...rows.get(index),
+          icon: position,
+          iconScale: Number.isFinite(Number(item.Scale)) ? Number(item.Scale) : 1,
+          iconRotate: Number.isFinite(Number(item.Rotate)) ? Number(item.Rotate) : 0,
+          iconOpacity: Number.isFinite(Number(item.Opacity)) ? Number(item.Opacity) : 1,
+        });
       }
     }
 
     const items = [...rows.entries()].sort(([a], [b]) => a - b).map(([, row]) => row);
 
-    return new ShipSpecialty({ background, hover, title, items });
+    return new ShipSpecialty({
+      background,
+      hover,
+      hoverScale,
+      hoverRotate,
+      hoverOpacity,
+      title,
+      items,
+      font,
+    });
   }
 
   /**

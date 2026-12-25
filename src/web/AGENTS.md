@@ -152,22 +152,33 @@ loaded, total)` and finish with `await done()`. Never build a second loading
   frame boundaries stay identical everywhere. A new animated element must reuse
   these helpers (or extend them) instead of writing a second sprite player.
 - **Use every official document field; never recompute or hardcode it.**
-  Sprite documents already carry `sheetW`/`sheetH`, and every `.Sequence`
-  carries `CSequence` (`Frames Per Second`, `Use Every`,
-  `Always Include Last Frame`, `Center Hot Spot`, `X Offset`, `Y Offset`) plus
-  `CSequenceFrameInfoList` (`Left`, `Top`, `Right`, `Bottom`,
-  `UpperLeftXOffset`, `UpperLeftYOffset`). `utils/sprites.ts` is the single
-  reader of that document and must keep honouring all of them:
+  Sprite documents already carry `sheetW`/`sheetH`; `.Frame` entries carry
+  `hotspot`; and every `.Sequence` carries `CSequence` (`Frames Per Second`,
+  `Blit Type`, `X Offset`, `Y Offset`, `Use Every`,
+  `Always Include Last Frame`, `Center Hot Spot`, `Blended With Black`,
+  `Crop Clor 0`, `Use 8 Bit Alpha`, `Run Length Encode`, `Do Dither`,
+  `Loss Less 2`, `JPEG Quality 2`, `Dynamic Properties`) plus
+  `CSequenceFrameInfoList` (`FPS`, `WasRLE`, `Flags`, `BlitType` and the
+  `Frame Infos` rectangles `Left`/`Top`/`Right`/`Bottom` and
+  `UpperLeftXOffset`/`UpperLeftYOffset`). `utils/sprites.ts` is the single
+  reader of that document and exposes all of it:
   `sheetW`/`sheetH` are the native sheet size, `Use Every` is the frame
   stride, `Always Include Last Frame` appends the last frame when the stride
   skips it, `Center Hot Spot` is the fallback hotspot when an offset is
-  missing, and `X`/`Y Offset` are applied by one-shot effects. When adding a
-  new field from the dump, consume it here instead of duplicating metadata
-  parsing in a screen. The remaining `CSequence` keys
-  (`Blit Type`, `Blended With Black`, `Crop Clor 0`, `Use 8 Bit Alpha`,
-  `Run Length Encode`, `Do Dither`, `Loss Less 2`, `JPEG Quality 2`) are
-  image-stream settings already applied by the builder when it writes the PNG;
-  they are not re-interpreted at runtime.
+  missing, `X`/`Y Offset` are applied by one-shot effects,
+  `Dynamic Properties.Sequence of Coordinates` becomes `coordinates`, and
+  `CSequenceFrameInfoList` metadata is exposed as `frameListFps`, `wasRLE`,
+  `flags` and `blitType`. The `CSequence` codec fields are exposed under
+  `codec` and are not re-interpreted at runtime because the builder already
+  applied them when writing the PNG. `.Frame` hot spots are read with
+  `spriteHotspot()` and subtracted wherever a frame is placed by its hot spot
+  (main menu decorations, credits art). When adding a new field from the dump,
+  consume it here instead of duplicating metadata parsing in a screen.
+- **Overlay documents are read in full too.** `MainMenu`, `MyStuff` and
+  `ShipSpecialty` keep `CFrameOverlayOptions['Text Font']`, frame overlays
+  keep `Opacity`, sequence overlays keep `Scale`/`Rotate`/`Opacity`, and
+  `MyStuff` markers keep `Title`, `Tool Tip` and `Size Automatically`. Do not
+  drop a field just because the current screen does not paint it yet.
 - **Every object URL goes through `utils/media-cache.ts`.** Never call
   `URL.createObjectURL()` or `URL.revokeObjectURL()` directly in `src/web/`.
   `media-cache.ts` wraps `TinyMediaCache` and reference-counts each cache key:

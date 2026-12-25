@@ -799,9 +799,17 @@ function validateShipSpecialty() {
   );
 
   assert(overlay.background !== undefined, 'the tooltip has no background');
+  assert(overlay.background.opacity === 1, 'the tooltip background lost its opacity');
   assert(overlay.hover !== undefined, 'the tooltip has no hover ship');
+  assert(overlay.hoverScale === 1, 'the tooltip hover scale');
+  assert(overlay.hoverRotate === 0, 'the tooltip hover rotation');
+  assert(overlay.hoverOpacity === 1, 'the tooltip hover opacity');
+  assert(overlay.font === 'Fonts/Numbers White', 'the tooltip lost its font');
   assert(overlay.title?.text === 'Ship Specialty', 'the tooltip has no title');
   assert(overlay.items.length === 4, 'the tooltip does not have four rows');
+  assert(overlay.items[0].iconScale === 1, 'the tooltip icon scale');
+  assert(overlay.items[0].iconRotate === 0, 'the tooltip icon rotation');
+  assert(overlay.items[0].iconOpacity === 1, 'the tooltip icon opacity');
   assert(overlay.isEmpty === false, 'isEmpty');
   assert(ShipSpecialty.from(undefined, undefined).isEmpty === true, 'from(undefined)');
 }
@@ -814,6 +822,8 @@ function validateMainMenu() {
 
   assert(overlay.images.length > 0, 'the main menu has no images');
   assert(overlay.images[0].image.startsWith('Interface/'), 'the main menu image is not a path');
+  assert(overlay.images[0].opacity === 1, 'the main menu image lost its opacity');
+  assert(overlay.font === 'Fonts/Big White', 'the main menu lost its font');
   assert(overlay.isEmpty === false, 'isEmpty');
   assert(MainMenu.from(undefined).isEmpty === true, 'from(undefined)');
 }
@@ -828,6 +838,9 @@ function validateMyStuff() {
   assert(layout.ball !== undefined, 'the game has no ball preview');
   assert(layout.ships.length > 0, 'the game has no ship slots');
   assert(layout.balls.length > 0, 'the game has no ball slots');
+  assert(layout.font === 'Fonts/Big White', 'the layout lost its font');
+  assert(layout.balls[0].opacity === 1, 'the layout lost the marker opacity');
+  assert(layout.balls[0].sizeAutomatically === false, 'the layout lost Size Automatically');
   assert(layout.slot('S_00') !== undefined, 'slot()');
   assert(layout.isEmpty === false, 'isEmpty');
   assert(MyStuff.from(undefined).isEmpty === true, 'from(undefined)');

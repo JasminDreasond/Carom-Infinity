@@ -690,6 +690,9 @@ export const CLASS_VALIDATORS = {
                 __class__: 'CFrameOverlaySequenceOverlay',
                 ID: 'HoverShip',
                 Position: [401, 121],
+                Scale: 1.5,
+                Rotate: 45,
+                Opacity: 0.5,
               },
               {
                 __class__: 'CFrameOverlayTextOverlay',
@@ -706,6 +709,9 @@ export const CLASS_VALIDATORS = {
                 __class__: 'CFrameOverlaySequenceOverlay',
                 ID: 'Player1Item1Icon',
                 Position: [346, 177],
+                Scale: 2,
+                Rotate: 15,
+                Opacity: 0.75,
               },
             ],
           },
@@ -714,9 +720,16 @@ export const CLASS_VALIDATORS = {
     );
 
     assert(tooltip.background?.image === 'Interface/MenuSpecialtyOverlay', 'background');
+    assert(tooltip.background?.opacity === 1, 'background opacity');
     assert(tooltip.hover?.x === 401, 'hover');
+    assert(tooltip.hoverScale === 1.5, 'hover scale');
+    assert(tooltip.hoverRotate === 45, 'hover rotate');
+    assert(tooltip.hoverOpacity === 0.5, 'hover opacity');
     assert(tooltip.title?.text === 'Ship Specialty', 'title');
     assert(tooltip.items.length === 1, 'items');
+    assert(tooltip.items[0].iconScale === 2, 'icon scale');
+    assert(tooltip.items[0].iconRotate === 15, 'icon rotate');
+    assert(tooltip.items[0].iconOpacity === 0.75, 'icon opacity');
     assert(tooltip.isEmpty === false, 'isEmpty');
     assert(tooltip.toString().startsWith('ShipSpecialty('), 'toString');
     assert(ShipSpecialty.from(undefined, undefined).isEmpty === true, 'from(undefined)');
@@ -725,12 +738,14 @@ export const CLASS_VALIDATORS = {
   MainMenu() {
     const overlay = MainMenu.from({
       data: {
+        'Text Font': 'Fonts/Big White',
         'Text Overlays': {
           'Array Item': [
             {
               __class__: 'CFrameOverlayFrameOverlay',
               Image: 'Interface/MainMenuShipShield',
               Position: [333, 150],
+              Opacity: 0.8,
             },
           ],
         },
@@ -740,6 +755,8 @@ export const CLASS_VALIDATORS = {
     assert(overlay.images.length === 1, 'images');
     assert(overlay.images[0].image === 'Interface/MainMenuShipShield', 'image');
     assert(overlay.images[0].position.x === 333, 'position');
+    assert(overlay.images[0].opacity === 0.8, 'opacity');
+    assert(overlay.font === 'Fonts/Big White', 'font');
     assert(overlay.isEmpty === false, 'isEmpty');
     assert(overlay.toString().startsWith('MainMenu('), 'toString');
     assert(MainMenu.from(undefined).isEmpty === true, 'from(undefined)');
@@ -748,6 +765,7 @@ export const CLASS_VALIDATORS = {
   MyStuff() {
     const layout = MyStuff.from({
       data: {
+        'Text Font': 'Fonts/Big White',
         'Text Overlays': {
           'Array Item': [
             { __class__: 'CFrameOverlaySequenceOverlay', ID: 'BALL', Position: [10, 20] },
@@ -757,6 +775,10 @@ export const CLASS_VALIDATORS = {
               ID: 'B_01',
               Position: [1, 2],
               Size: [27, 27],
+              Title: 'Ball slot',
+              'Tool Tip': 'Pick a ball',
+              'Size Automatically': 1,
+              Opacity: 0.5,
             },
             {
               __class__: 'CFrameOverlayPositionMarker',
@@ -780,6 +802,11 @@ export const CLASS_VALIDATORS = {
     assert(layout.balls[0].id === 'B_00', 'balls are sorted');
     assert(layout.ships[0].id === 'S_00', 'ships');
     assert(layout.slot('B_01')?.position.x === 1, 'slot');
+    assert(layout.slot('B_01')?.title === 'Ball slot', 'slot title');
+    assert(layout.slot('B_01')?.toolTip === 'Pick a ball', 'slot tooltip');
+    assert(layout.slot('B_01')?.sizeAutomatically === true, 'slot size automatically');
+    assert(layout.slot('B_01')?.opacity === 0.5, 'slot opacity');
+    assert(layout.font === 'Fonts/Big White', 'font');
     assert(layout.isEmpty === false, 'isEmpty');
     assert(layout.toString().startsWith('MyStuff('), 'toString');
     assert(MyStuff.from(undefined).isEmpty === true, 'from(undefined)');

@@ -16,7 +16,12 @@ import { playSound } from '#web/audio/sfx.js';
 import { isFullscreen, setFullscreen } from '#web/input/shortcuts.js';
 import { logLoad } from '#web/utils/log.js';
 import { settings, type SettingKey } from '#web/utils/settings.js';
-import { createAnimatedSprite, spriteSequence, spriteUrl } from '#web/utils/sprites.js';
+import {
+  createAnimatedSprite,
+  spriteHotspot,
+  spriteSequence,
+  spriteUrl,
+} from '#web/utils/sprites.js';
 
 /** Every tab of the Options dialog. */
 type SettingsTab =
@@ -736,7 +741,8 @@ export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
     list.className = 'settings__credits';
     for (const entry of entries) {
       if (entry.type === 'frame') {
-        const url = await spriteUrl(game, `Interface/Credits Art/${entry.value}`);
+        const key = `Interface/Credits Art/${entry.value}`;
+        const [url, hotspot] = await Promise.all([spriteUrl(game, key), spriteHotspot(game, key)]);
 
         if (url === undefined) continue;
         const image = document.createElement('img');
@@ -745,6 +751,9 @@ export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
         image.src = url;
         image.alt = entry.value;
         image.draggable = false;
+        if (hotspot !== undefined && (hotspot.x !== 0 || hotspot.y !== 0)) {
+          image.style.transform = `translate(${-hotspot.x}px, ${-hotspot.y}px)`;
+        }
         list.append(image);
         continue;
       }

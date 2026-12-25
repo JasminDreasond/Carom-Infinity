@@ -32,7 +32,25 @@ const BALL_SLOT = /^B_(\d+)$/;
  * @property {string} id Marker id, e.g. `S_00`.
  * @property {Vector} position Top-left corner, in frame pixels.
  * @property {Vector} size Width and height, in frame pixels.
+ * @property {string} title Overlay `Title`, when present.
+ * @property {string} toolTip Overlay `Tool Tip`, when present.
+ * @property {boolean} sizeAutomatically `Size Automatically` flag.
+ * @property {number} opacity Overlay `Opacity`.
  */
+
+/**
+ * Reads the overlay root, whether it has the `{ data }` envelope or not.
+ *
+ * @param {unknown} raw Parsed overlay document.
+ * @returns {Record<string, any> | undefined} The root object.
+ */
+function readRoot(raw) {
+  if (raw === null || typeof raw !== 'object') return undefined;
+
+  const document = /** @type {Record<string, any>} */ (raw);
+
+  return document.data !== null && typeof document.data === 'object' ? document.data : document;
+}
 
 /**
  * Reads a `[x, y]` pair from the overlay.
@@ -80,8 +98,9 @@ export class MyStuff {
    * @param {Vector} [options.ship] Top-left corner of the selected ship preview.
    * @param {MyStuffSlot[]} [options.ships] Ship slots, in marker order.
    * @param {MyStuffSlot[]} [options.balls] Ball slots, in marker order.
+   * @param {string} [options.font] `Text Font` of the overlay, when present.
    */
-  constructor({ ball, ship, ships = [], balls = [] } = {}) {
+  constructor({ ball, ship, ships = [], balls = [], font } = {}) {
     /** Top-left corner of the selected ball preview, when the dump has one. */
     this.ball = ball;
     /** Top-left corner of the selected ship preview, when the dump has one. */
@@ -90,6 +109,8 @@ export class MyStuff {
     this.ships = ships;
     /** Ball slots, ordered by their numeric suffix. */
     this.balls = balls;
+    /** `CFrameOverlayOptions.Text Font`, when present. */
+    this.font = font;
   }
 
   /**
@@ -107,6 +128,11 @@ export class MyStuff {
     const ships = [];
     /** @type {MyStuffSlot[]} */
     const balls = [];
+    const root = readRoot(raw);
+    const font =
+      typeof root?.['Text Font'] === 'string' && root['Text Font'].length > 0
+        ? root['Text Font']
+        : undefined;
 
     for (const item of readItems(raw)) {
       if (item === null || typeof item !== 'object') continue;
@@ -127,9 +153,19 @@ export class MyStuff {
       }
 
       const size = readVector(item.Size) ?? new Vector();
+      const opacity = Number(item.Opacity ?? 1);
+      const slot = {
+        id,
+        position,
+        size,
+        title: typeof item.Title === 'string' ? item.Title : '',
+        toolTip: typeof item['Tool Tip'] === 'string' ? item['Tool Tip'] : '',
+        sizeAutomatically: Number(item['Size Automatically'] ?? 0) !== 0,
+        opacity: Number.isFinite(opacity) ? opacity : 1,
+      };
 
-      if (SHIP_SLOT.test(id)) ships.push({ id, position, size });
-      else if (BALL_SLOT.test(id)) balls.push({ id, position, size });
+      if (SHIP_SLOT.test(id)) ships.push(slot);
+      else if (BALL_SLOT.test(id)) balls.push(slot);
     }
 
     /** @param {MyStuffSlot} a First slot. @param {MyStuffSlot} b Second slot. */
@@ -140,6 +176,7 @@ export class MyStuff {
       ship,
       ships: ships.sort(byId),
       balls: balls.sort(byId),
+      font,
     });
   }
 
