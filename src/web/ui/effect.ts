@@ -100,6 +100,9 @@ async function readSequence(game: Game, key: string): Promise<EffectSequence | u
   return { fps, width, height, frames };
 }
 
+/** Cancels the effect that is currently playing, if any. */
+let cancelActiveEffect: (() => void) | undefined;
+
 /**
  * Plays a sprite sequence once, centred on the anchor or on the viewport.
  *
@@ -110,11 +113,14 @@ async function readSequence(game: Game, key: string): Promise<EffectSequence | u
  */
 function playFrames(url: string, sequence: EffectSequence, anchor?: DOMRect | null): Promise<void> {
   return new Promise((resolve) => {
+    cancelActiveEffect?.();
+
     const layer = document.createElement('div');
     const sprite = document.createElement('div');
     const scale = Math.max(0.5, Math.min(window.innerWidth / 800, window.innerHeight / 600));
-    let frame = 0;
-    let timer: number | undefined;
+    let frame = -1;
+    let raf: number | undefined;
+    let started = 0;
     let done = false;
 
     layer.className = 'effect';
@@ -135,37 +141,60 @@ function playFrames(url: string, sequence: EffectSequence, anchor?: DOMRect | nu
       if (done) return;
 
       done = true;
-      if (timer !== undefined) window.clearTimeout(timer);
+      if (raf !== undefined) window.cancelAnimationFrame(raf);
+      if (cancelActiveEffect === cancel) cancelActiveEffect = undefined;
       layer.remove();
       URL.revokeObjectURL(url);
       resolve();
     };
 
-    const draw = (): void => {
+    const cancel = (): void => finish();
+    cancelActiveEffect = cancel;
+
+    const draw = (now: number): void => {
       if (done) return;
 
-      const current = sequence.frames[frame];
+      if (started === 0) started = now;
 
-      if (current === undefined) {
+      // Drive the animation from the frame clock instead of a chained
+      // setTimeout: the timer drifts against the display refresh and makes the
+      // effect shimmer on 60/120 Hz screens.
+      const next = Math.floor(((now - started) / 1000) * sequence.fps);
+
+      if (next >= sequence.frames.length) {
         finish();
         return;
       }
 
-      // Each frame stores where its top-left goes relative to the effect's
-      // hotspot. Centering the rectangle instead makes the sprite jump when
-      // the artwork is not centered inside its frame.
-      sprite.style.left = `${anchorX + current.offsetX * scale}px`;
-      sprite.style.top = `${anchorY + current.offsetY * scale}px`;
-      sprite.style.width = `${current.width * scale}px`;
-      sprite.style.height = `${current.height * scale}px`;
-      sprite.style.backgroundImage = `url("${url}")`;
-      sprite.style.backgroundSize = `${sequence.width * scale}px ${sequence.height * scale}px`;
-      sprite.style.backgroundPosition = `${-current.left * scale}px ${-current.top * scale}px`;
-      frame += 1;
-      timer = window.setTimeout(draw, 1000 / sequence.fps);
+      if (next !== frame) {
+        frame = next;
+
+        const current = sequence.frames[frame];
+
+        if (current === undefined) {
+          finish();
+          return;
+        }
+
+        // Each frame stores where its top-left goes relative to the effect's
+        // hotspot. Centering the rectangle instead makes the sprite jump when
+        // the artwork is not centered inside its frame. Keep the element at
+        // 0,0 and move it with a transform so the browser never rounds the
+        // frame position differently from its background crop.
+        sprite.style.width = `${current.width * scale}px`;
+        sprite.style.height = `${current.height * scale}px`;
+        sprite.style.backgroundImage = `url("${url}")`;
+        sprite.style.backgroundSize = `${sequence.width * scale}px ${sequence.height * scale}px`;
+        sprite.style.backgroundPosition = `${-current.left * scale}px ${-current.top * scale}px`;
+        sprite.style.transform = `translate3d(${anchorX + current.offsetX * scale}px, ${
+          anchorY + current.offsetY * scale
+        }px, 0)`;
+      }
+
+      raf = window.requestAnimationFrame(draw);
     };
 
-    draw();
+    raf = window.requestAnimationFrame(draw);
   });
 }
 

@@ -10,7 +10,10 @@
 
 .effect__sprite {
   position: absolute;
+  top: 0;
+  left: 0;
   background-repeat: no-repeat;
   image-rendering: pixelated;
-  will-change: left, top, width, height;
+  backface-visibility: hidden;
+  will-change: transform;
 }
