@@ -254,6 +254,7 @@ export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
   let activeTab: SettingsTab = 'sound';
   let renderId = 0;
   let testTimer: number | undefined;
+  let cleanupTab: (() => void) | undefined;
 
   const tabButtons = new Map<SettingsTab, HTMLButtonElement>();
 
@@ -378,12 +379,29 @@ export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
     fullscreenInput.type = 'checkbox';
     fullscreenInput.className = 'settings__checkbox';
     fullscreenInput.checked = await isFullscreen();
+    const syncFullscreen = (): void => {
+      void isFullscreen()
+        .then((active) => {
+          fullscreenInput.checked = active;
+        })
+        .catch(() => {
+          // Keep the last known state if the platform cannot report it.
+        });
+    };
     fullscreenInput.addEventListener('change', () => {
       void setFullscreen(fullscreenInput.checked).catch((error: unknown) => {
         fullscreenInput.checked = !fullscreenInput.checked;
         logLoad('settings: could not change fullscreen', error);
       });
     });
+    window.addEventListener('carom:fullscreen', syncFullscreen);
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    window.addEventListener('focus', syncFullscreen);
+    cleanupTab = () => {
+      window.removeEventListener('carom:fullscreen', syncFullscreen);
+      document.removeEventListener('fullscreenchange', syncFullscreen);
+      window.removeEventListener('focus', syncFullscreen);
+    };
     fullscreenRow.append(fullscreenText, fullscreenInput);
     display.body.append(
       fullscreenRow,
@@ -655,6 +673,9 @@ export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
     const id = ++renderId;
     const resettable = TAB_SETTINGS[tab].length > 0;
 
+    cleanupTab?.();
+    cleanupTab = undefined;
+
     reset.disabled = !resettable;
     reset.title = resettable ? '' : 'This tab has no saved defaults.';
 
@@ -756,6 +777,8 @@ export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
 
   function close(): void {
     if (testTimer !== undefined) window.clearTimeout(testTimer);
+    cleanupTab?.();
+    cleanupTab = undefined;
     window.removeEventListener('keydown', onKeyDown);
     overlay.remove();
 
