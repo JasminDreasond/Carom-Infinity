@@ -8,8 +8,9 @@ sub-command.
 
 `main()` parses the CLI and dispatches to one of two things:
 
-1. **A standalone sub-command** — `mods`, `scc`, `stats`, `ricochet`. Each one
-   is fully handled by its `run*()` function and returns early.
+1. **A standalone sub-command** — `mods`, `scc`, `stats`, `levelsets`,
+   `ricochet`. Each one is fully handled by its `run*()` function and returns
+   early.
 2. **The build pipeline** — `runBuild(cli)`:
    1. `resolveConfig(cli)` + `assertConfig(config)` ([`config.js`](config.js)).
    2. `extractGameData()` ([`utils/extract.js`](utils/extract.js)) unless
@@ -54,6 +55,7 @@ entry to `BUILDERS`. The tree writer and the validator pick it up automatically.
 | `mods/`               | `.red` mod archives. See [`mods/AGENTS.md`](mods/AGENTS.md).                                  |
 | `ricochet/`           | `ricochet decode` / `ricochet encode` command.                                                |
 | `stats/`              | `stats decode` / `stats encode` command.                                                      |
+| `levelsets/`          | `levelsets decode` / `levelsets encode` command.                                              |
 | `scc/`                | `scc` command (decode-only).                                                                  |
 | `catalog/`            | `catalog` command: level server client. See [`../../docs/catalog.md`](../../docs/catalog.md). |
 | `catalog/client.js`   | The gateway requests, with no runtime of its own.                                             |

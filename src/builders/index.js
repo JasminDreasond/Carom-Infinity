@@ -23,6 +23,7 @@ import { extractGameData } from '#builders/utils/extract.js';
 import { runMods } from '#builders/mods/commands/mods.js';
 import { runScc } from '#builders/scc/commands/scc.js';
 import { runStats } from '#builders/stats/commands/stats.js';
+import { runLevelsets } from '#builders/levelsets/commands/levelsets.js';
 import { runRicochet } from '#builders/ricochet/commands/ricochet.js';
 import { runCatalog } from '#builders/catalog/commands/catalog.js';
 import { buildSprites } from '#builders/json/sprites.js';
@@ -124,7 +125,7 @@ const BUILDERS = [
   { name: 'misc', aliases: ['credits'], dir: 'misc', run: buildMisc, extension: '.txt' },
   {
     name: 'profile',
-    aliases: ['stats', 'save'],
+    aliases: ['stats', 'levelsets', 'save'],
     dir: 'profile',
     run: buildProfile,
     extension: '.dat',
@@ -441,6 +442,11 @@ async function main() {
 
   if (cli.command === 'stats') {
     await runStats(cli);
+    return;
+  }
+
+  if (cli.command === 'levelsets') {
+    await runLevelsets(cli);
     return;
   }
 

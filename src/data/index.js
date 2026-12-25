@@ -82,6 +82,7 @@ export { FILTER, Frame, Palette, SkinBorder, TRANSFORM } from '#data/Frame.js';
 export { FrameSelector } from '#data/FrameSelector.js';
 export { Hud, Overlay, overlayKind } from '#data/Hud.js';
 export { LevelPack } from '#data/LevelPack.js';
+export { Levelset, LevelsetCatalogue } from '#data/Levelset.js';
 export { Lottery } from '#data/Lottery.js';
 export { MainMenu } from '#data/MainMenu.js';
 export { Mascot, MascotClip, Tutorial, TutorialHistory } from '#data/Mascot.js';

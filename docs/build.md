@@ -108,13 +108,14 @@ npx carom-infinity-builder scc extracted/assets --out scc.json
       string names[]    count * NUL-terminated latin1
 ```
 
-## Converting `Stats.dat` profiles
+## Converting `Stats.dat` and `Levelsets.dat`
 
-The player profile (`Stats.dat`) is a tiny container around a zlib stream that
-holds the same hierarchical `Key=Value` text used by every other Reflexive
-document. The `stats` command converts it to JSON and back, so a profile can be
-inspected, diffed or edited with any text editor. It is a standalone command and
-is **not** part of the build pipeline.
+The player profile (`Stats.dat`) and the level set cache (`Levelsets.dat`) are
+tiny containers around a zlib stream that holds the same hierarchical
+`Key=Value` text used by every other Reflexive document. The `stats` and
+`levelsets` commands convert them to JSON and back, so a save or cache can be
+inspected, diffed or edited with any text editor. They are standalone commands
+and are **not** part of the build pipeline.
 
 ```sh
 # Decode a profile into JSON (stdout by default).
@@ -122,6 +123,10 @@ npx carom-infinity-builder stats decode "extracted/game/Stats.dat" -o stats.json
 
 # Rebuild the binary profile from the JSON.
 npx carom-infinity-builder stats encode stats.json -o Stats.dat
+
+# Decode and rebuild the level set cache.
+npx carom-infinity-builder levelsets decode "extracted/game/Levelsets.dat" -o levelsets.json
+npx carom-infinity-builder levelsets encode levelsets.json -o Levelsets.dat
 ```
 
 ```text
@@ -217,7 +222,8 @@ Four rules explain almost every surprise:
    - `extracted/assets` — contents of `data.dat`, after repairing its patched
      ZIP End Of Central Directory signature.
    - `extracted/game` — only the loose files the CLI reads: `Rounds/`
-     (community level packs) and `Stats.dat` (the player profile). Everything
+     (community level packs), `Stats.dat` (the player profile) and
+     `Levelsets.dat` (the level set cache). Everything
      else is either unpacked from `data.dat` into `extracted/assets` or not
      used at all, so it is never copied.
 

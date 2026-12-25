@@ -101,6 +101,11 @@ The rings are the interesting part: the profile does **not** store a count, it
 stores a bitmask per round in `Which Rings Found Each Round`, where bit `n` is
 the ring at position `n`. `62` is five rings, not sixty-two.
 
+`Levelsets.dat` is read the same way through `game.levelsets()`: it returns a
+`LevelsetCatalogue` with one `Levelset` per cached level set (file name,
+author, description and total rounds). Both files live in the `profile`
+manifest, so a dump that predates the cache still loads.
+
 ## `Selectable` — what the player can pick
 
 A ship and a ball are the only things the player chooses, and neither has a

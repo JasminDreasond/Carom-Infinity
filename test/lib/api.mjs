@@ -194,6 +194,7 @@ export const DATA_TRANSITIVE = Object.freeze({
   Brick: 'BrickLayout#bricks',
   BrickLayout: 'LevelPack#rounds',
   BrickPlugIn: 'Brick#plugins',
+  Levelset: 'LevelsetCatalogue#all',
   Lottery: 'BrickLayout#lottery',
   MascotClip: 'Mascot#get',
   MusicMixerData: 'Background#music',
@@ -1253,6 +1254,8 @@ export const API_VALIDATORS = {
     const hasProfile = (await game.dump.index('profile')).Stats !== undefined;
 
     assert((await game.profile()).exists === hasProfile, 'profile');
+    assert((await game.levelsets()).size >= 0, 'levelsets');
+    assert((await game.levelset('__missing__')) === undefined, 'levelset');
     // The save is the one document the game owns: it is written next to the
     // settings, and forgetting it goes back to the dump.
     assert((await game.save()) === true, 'save');

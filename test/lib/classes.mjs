@@ -41,6 +41,7 @@ import { FILTER, Frame, Palette, SkinBorder, TRANSFORM } from '../../src/data/Fr
 import { FrameSelector } from '../../src/data/FrameSelector.js';
 import { Hud, Overlay, overlayKind } from '../../src/data/Hud.js';
 import { LevelPack } from '../../src/data/LevelPack.js';
+import { Levelset, LevelsetCatalogue } from '../../src/data/Levelset.js';
 import { Lottery } from '../../src/data/Lottery.js';
 import { Mascot, MascotClip, Tutorial, TutorialHistory } from '../../src/data/Mascot.js';
 import { MainMenu } from '../../src/data/MainMenu.js';
@@ -112,6 +113,8 @@ export const CLASS_NAMES = Object.freeze([
   'Overlay',
   'Hud',
   'LevelPack',
+  'Levelset',
+  'LevelsetCatalogue',
   'Lottery',
   'MainMenu',
   'TutorialHistory',
@@ -195,6 +198,20 @@ export function buildFixtures({ packs, graph, manifest, entry, firstRound }) {
   const gameTypes = Object.values(manifest('game_types')).map((file) =>
     GameType.from(entry('game_types', file)),
   );
+  const levelsets = LevelsetCatalogue.from({
+    __class__: 'CRoundSetInfoCache',
+    'Level Sets': {
+      'Level Set': [
+        {
+          __class__: 'CRoundSetInfoCacheItem',
+          'File Name': '1 Main 1 Ricochet Station',
+          Author: 'Reflexive',
+          Description: '',
+          'Total Rounds In Set': 14,
+        },
+      ],
+    },
+  });
   const spriteIndex = manifest('sprites');
   const cursors = CursorCatalogue.from(
     Object.keys(spriteIndex),
@@ -233,6 +250,8 @@ export function buildFixtures({ packs, graph, manifest, entry, firstRound }) {
     quests,
     gameTypes,
     cursors,
+    levelsets,
+    levelset: levelsets.items[0],
     stats,
     ranks,
     catalog,
@@ -925,6 +944,32 @@ export const CLASS_VALIDATORS = {
     assert(Array.isArray(catalogue.candidates()), 'candidates');
     assert(catalogue.draw(new Random('x')) !== undefined, 'draw');
     assert(catalogue.add(new PowerUp({ Name: 'X' }, 'X')) === catalogue, 'add');
+  },
+
+  Levelset(fixtures) {
+    const levelset = Levelset.from(fixtures.levelset.raw);
+
+    assert(levelset.fileName.length > 0, 'fileName');
+    assert(typeof levelset.author === 'string', 'author');
+    assert(typeof levelset.description === 'string', 'description');
+    assert(typeof levelset.totalRounds === 'number', 'totalRounds');
+    assert(levelset.toString().startsWith('Levelset('), 'toString');
+    assert(Levelset.from(undefined).fileName === '', 'from(undefined)');
+  },
+
+  LevelsetCatalogue(fixtures) {
+    const catalogue = fixtures.levelsets;
+
+    assert(catalogue.size > 0, 'size');
+    assert(Array.isArray(catalogue.all), 'all');
+    assert(Array.isArray(catalogue.names), 'names');
+    assert(catalogue.get('__missing__') === undefined, 'get');
+    assert(catalogue.get(catalogue.names[0]) !== undefined, 'get(first)');
+    assert(catalogue.has(catalogue.names[0]) === true, 'has');
+    assert([...catalogue].length === catalogue.size, 'iterator');
+    assert(Array.isArray(catalogue.toJSON()), 'toJSON');
+    assert(catalogue.toString().startsWith('Levelsets('), 'toString');
+    assert(LevelsetCatalogue.from(undefined).size === 0, 'from(undefined)');
   },
 
   GameType(fixtures) {

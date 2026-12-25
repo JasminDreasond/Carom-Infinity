@@ -11,6 +11,8 @@ Usage:
   carom-infinity-builder scc <file-or-dir> [options]
   carom-infinity-builder stats decode <file.dat> [options]
   carom-infinity-builder stats encode <file.json> [options]
+  carom-infinity-builder levelsets decode <file.dat> [options]
+  carom-infinity-builder levelsets encode <file.json> [options]
   carom-infinity-builder ricochet decode <file> [options]
   carom-infinity-builder ricochet encode <file.json> [options]
   carom-infinity-builder catalog <command> [options]
@@ -25,6 +27,8 @@ Commands:
   scc <file-or-dir>     Decode vssver2.scc source-control index files.
   stats decode <file>   Convert a Stats.dat profile into JSON.
   stats encode <file>   Convert a JSON profile back into Stats.dat.
+  levelsets decode <f>  Convert a Levelsets.dat cache into JSON.
+  levelsets encode <f>  Convert a JSON cache back into Levelsets.dat.
   ricochet decode <f>   Convert a .RicochetI/.Ricochet/.RicochetLW file into JSON.
   ricochet encode <f>   Convert a JSON level file back into .RicochetI.
   catalog <command>     Talk to the level server (see "Catalog options").
@@ -63,6 +67,10 @@ SCC options:
   --json              Print machine-readable JSON (no banner).
 
 Stats options:
+  -o, --out <path>    Output file (default: stdout for decode, <name>.dat for
+                      encode).
+
+Levelsets options:
   -o, --out <path>    Output file (default: stdout for decode, <name>.dat for
                       encode).
 
@@ -267,7 +275,7 @@ const CATALOG_OPTIONS = {
  * The parsed command line.
  *
  * @typedef {object} CliOptions
- * @property {'build' | 'mods' | 'scc' | 'stats' | 'ricochet' | 'catalog'} command
+ * @property {'build' | 'mods' | 'scc' | 'stats' | 'levelsets' | 'ricochet' | 'catalog'} command
  * @property {string} [action] Mods/stats/catalog sub-command.
  * @property {string[]} positionals
  * @property {string | undefined} root
@@ -330,7 +338,7 @@ function resolveMode(values) {
  * @throws {Error} When the command line is invalid.
  */
 export function parseCli(argv) {
-  const command = ['mods', 'scc', 'stats', 'ricochet', 'catalog'].includes(argv[0])
+  const command = ['mods', 'scc', 'stats', 'levelsets', 'ricochet', 'catalog'].includes(argv[0])
     ? argv[0]
     : 'build';
   const rest = command === 'build' ? argv : argv.slice(1);
@@ -339,6 +347,7 @@ export function parseCli(argv) {
     if (command === 'mods') return parseMods(rest);
     if (command === 'scc') return parseSccCommand(rest);
     if (command === 'stats') return parseStatsCommand(rest);
+    if (command === 'levelsets') return parseLevelsetsCommand(rest);
     if (command === 'ricochet') return parseRicochetCommand(rest);
     if (command === 'catalog') return parseCatalogCommand(rest);
 
@@ -505,6 +514,61 @@ function parseStatsCommand(argv) {
 
   return {
     command: 'stats',
+    action,
+    positionals,
+    root: values.root,
+    game: undefined,
+    extracted: undefined,
+    assets: undefined,
+    dump: undefined,
+    out: values.out,
+    data: undefined,
+    zip: undefined,
+    mode: undefined,
+    only: undefined,
+    skipMovies: false,
+    compression: undefined,
+    editable: false,
+    force: false,
+    clean: undefined,
+    color: values['no-color'] === true ? false : values.color,
+    json: false,
+    list: false,
+    help: values.help,
+  };
+}
+
+/**
+ * Parses the `levelsets` sub-command.
+ *
+ * @param {string[]} argv Arguments after `levelsets`.
+ * @returns {CliOptions} The parsed options.
+ * @throws {Error} When the levelsets sub-command is missing or invalid.
+ */
+function parseLevelsetsCommand(argv) {
+  const action = argv[0];
+
+  if (action === undefined || action.startsWith('-')) {
+    throw new Error(`levelsets requires a sub-command: decode or encode.\n\n${USAGE}`);
+  }
+
+  if (!['decode', 'encode'].includes(action)) {
+    throw new Error(`Unknown levelsets sub-command: ${action}\n\n${USAGE}`);
+  }
+
+  const { values, positionals } = parseArgs({
+    args: argv.slice(1),
+    allowPositionals: true,
+    strict: true,
+    options: STATS_OPTIONS,
+  });
+
+  if (positionals.length === 0) {
+    throw new Error(`levelsets ${action} requires the path to a file.\n\n${USAGE}`);
+  }
+
+  return {
+    command: 'levelsets',
     action,
     positionals,
     root: values.root,

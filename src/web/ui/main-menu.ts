@@ -42,7 +42,7 @@ const ITEMS: ReadonlyArray<{ action: MenuAction; label: string }> = [
   { action: 'play', label: 'Play Game' },
   { action: 'ship', label: 'Select Ship' },
   { action: 'ball', label: 'Select Ball' },
-  { action: 'multiplayer', label: 'Mouse Party™' },
+  { action: 'multiplayer', label: 'Multiplayer' },
   { action: 'options', label: 'Options' },
   { action: 'exit', label: 'Exit' },
 ];

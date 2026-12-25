@@ -111,6 +111,7 @@ export const VALIDATED = {
   'src/data/FrameSelector.js': false,
   'src/data/Hud.js': false,
   'src/data/LevelPack.js': false,
+  'src/data/Levelset.js': false,
   'src/data/Lottery.js': false,
   'src/data/MainMenu.js': false,
   'src/data/Mascot.js': false,
@@ -202,6 +203,17 @@ function profileStats() {
   const profile = manifest('profile');
 
   return profile.Stats === undefined ? {} : entry('profile', profile.Stats);
+}
+
+/**
+ * Reads the level set cache.
+ *
+ * @returns {any} The cache, or an empty document when the install has none.
+ */
+function profileLevelsets() {
+  const profile = manifest('profile');
+
+  return profile.Levelsets === undefined ? {} : entry('profile', profile.Levelsets);
 }
 
 /**
@@ -841,6 +853,27 @@ function validateLevelPack(game) {
 /**
  * @returns {void}
  */
+/**
+ * @returns {void}
+ */
+function validateLevelset() {
+  const raw = profileLevelsets();
+  const list = raw?.['Level Sets']?.['Level Set'];
+
+  if (list === undefined) return;
+
+  const items = Array.isArray(list) ? list : [list];
+
+  assert(items.length > 0, 'the level set cache is empty');
+  assert(
+    items.every((item) => typeof item?.['File Name'] === 'string'),
+    'a level set has no file name',
+  );
+}
+
+/**
+ * @returns {void}
+ */
 function validateLottery() {
   let groups = 0;
 
@@ -1177,6 +1210,7 @@ const VALIDATORS = {
   'src/data/FrameSelector.js': validateFrameSelector,
   'src/data/Hud.js': validateHud,
   'src/data/LevelPack.js': validateLevelPack,
+  'src/data/Levelset.js': validateLevelset,
   'src/data/Lottery.js': validateLottery,
   'src/data/MainMenu.js': validateMainMenu,
   'src/data/Mascot.js': validateMascot,

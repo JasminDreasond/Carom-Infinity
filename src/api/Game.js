@@ -5,6 +5,7 @@ import { BrickStyle } from '#data/BrickStyle.js';
 import { GameType } from '#data/Progression.js';
 import { Hud } from '#data/Hud.js';
 import { LevelPack } from '#data/LevelPack.js';
+import { LevelsetCatalogue } from '#data/Levelset.js';
 import { MainMenu } from '#data/MainMenu.js';
 import { Mascot } from '#data/Mascot.js';
 import { MyStuff } from '#data/MyStuff.js';
@@ -748,6 +749,27 @@ export class Game {
   }
 
   // -- Progress ------------------------------------------------------------
+
+  /**
+   * The level set cache (`Levelsets.dat`).
+   *
+   * @returns {Promise<LevelsetCatalogue>} The level sets the game knows about.
+   */
+  async levelsets() {
+    const raw = await this.dump.entry('profile', 'Levelsets').catch(() => undefined);
+
+    return LevelsetCatalogue.from(raw);
+  }
+
+  /**
+   * One level set of the cache.
+   *
+   * @param {string} name File name, without extension.
+   * @returns {Promise<import('#data/Levelset.js').Levelset | undefined>} The level set.
+   */
+  async levelset(name) {
+    return (await this.levelsets()).get(name);
+  }
 
   /**
    * The rings the player collected, everywhere.

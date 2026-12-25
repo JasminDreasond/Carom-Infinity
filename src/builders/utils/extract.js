@@ -37,11 +37,12 @@ const GAME_SKIP_FILES = new Set(['data.dat', 'glcache']);
  * - `Rounds/` — community level packs (`.RicochetI`, `.Ricochet`,
  *   `.RicochetLW`) that the `ricochet` command and the test suite consume.
  * - `Stats.dat` — the player profile decoded by the `stats` command.
+ * - `Levelsets.dat` — the level set cache decoded by the `levelsets` command.
  *
  * Everything else the build needs lives inside `data.dat` and is unpacked into
  * `extracted/assets` instead.
  */
-const GAME_ALLOWED_FILES = new Set(['stats.dat']);
+const GAME_ALLOWED_FILES = new Set(['stats.dat', 'levelsets.dat']);
 
 /**
  * Folders (matched case-insensitively at the root of the install) that are

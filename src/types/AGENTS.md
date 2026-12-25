@@ -35,6 +35,8 @@ global and picked up by `tsc --noEmit` and by editors.
 | `mascot.d.ts`           | `MascotAnimation` (`.Animation.txt`).                                                                              |
 | `module.d.ts`           | `ModuleInfo` (`.modinfo` / `.modDB`).                                                                              |
 | `achievement.d.ts`      | `Achievement` (`.Achievement.txt`).                                                                                |
+| `stats.d.ts`            | `Stats` (`Stats.dat`).                                                                                             |
+| `levelsets.d.ts`        | `Levelsets` (`Levelsets.dat`).                                                                                     |
 
 ### Document formats
 

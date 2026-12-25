@@ -25,6 +25,7 @@ for (const { round } of pack) {
 | `Brick.js`       | One object of a round: geometry, style, name, local variables. |
 | `BrickLayout.js` | One round: the brick list, the name index and the play state.  |
 | `LevelPack.js`   | A `CRoundSetUserMade`: the rounds, in play order.              |
+| `Levelset.js`    | The `Levelsets.dat` cache (`CRoundSetInfoCache`).              |
 | `BrickPlugIn.js` | The behaviour tree a brick carries in `PlugIns`.               |
 | `Expression.js`  | The `CExpression*` interpreter.                                |
 | `index.js`       | The public API.                                                |

@@ -1,7 +1,7 @@
 /**
  * A party of players on one machine.
  *
- * `Mouse Party` is the mode where two or three people take turns with one
+ * `Multiplayer` is the mode where two or three people take turns with one
  * mouse, and the game keeps a score for each of them. The profile does not
  * store a party — a party is a session — so the class lives here and the
  * caller owns the lifetime.

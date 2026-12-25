@@ -388,6 +388,11 @@ export const DOCUMENT_KINDS = Object.freeze({
     description: 'The player profile (CStats).',
     roots: ['CStats'],
   },
+  /** The `Levelsets.dat` level set cache. */
+  levelsets: {
+    description: 'The level set cache (CRoundSetInfoCache).',
+    roots: ['CRoundSetInfoCache'],
+  },
   /** A `vssver2.scc` source-control index. */
   scc: {
     description: 'A source-control index.',

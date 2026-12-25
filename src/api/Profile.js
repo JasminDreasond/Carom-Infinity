@@ -341,29 +341,313 @@ export class Profile {
   /**
    * The best run of a round, as the scoreboard keeps it.
    *
+   * `Stats.dat` stores three `CGameStats` blocks per round set: the career
+   * totals, the career best and the last game played. The scoreboard reads the
+   * career best, falling back to the totals for an older save that never wrote
+   * one.
+   *
    * @param {string} roundSet Round set the round belongs to.
    * @param {number} [index] Round to read; defaults to the first.
    * @returns {RoundStats} The counters.
    */
   statsFor(roundSet, index = 0) {
     const stats = new RoundStats();
-    const entry = this.roundSets.get(roundSet);
-    const win = entry?.['Best Game Stats'] ?? entry?.['Standard Quest Win Stats'];
+    const entry = this.roundSet(roundSet);
+    const win =
+      entry?.['Career Best'] ??
+      entry?.['Career Totals'] ??
+      entry?.['Last Game Played'] ??
+      entry?.['Best Game Stats'] ??
+      entry?.['Standard Quest Win Stats'];
 
     if (win === undefined) return stats;
 
     const best = Array.isArray(win) ? win[index] : win;
     if (best === undefined) return stats;
 
-    stats.bricksDestroyed = Number(best.BricksDestroyed ?? 0);
-    stats.ballsLost = Number(best.BallsLost ?? 0);
-    stats.ballsRemaining = Number(best.BallsRemaining ?? 0);
-    stats.ringsFound = Number(best.RingsFound ?? 0);
-    stats.totalRings = Number(best.TotalRings ?? 0);
-    stats.totalTimePlayed = Number(best.TotalTimePlayed ?? 0);
-    stats.score = Number(best.TournamentScore ?? 0);
+    /**
+     * Reads the first numeric field present.
+     *
+     * @param {...string} keys Keys to try, in order.
+     * @returns {number} The value, or `0`.
+     */
+    const value = (...keys) => {
+      for (const key of keys) {
+        if (best[key] !== undefined) return Number(best[key]) || 0;
+      }
+
+      return 0;
+    };
+
+    stats.bricksDestroyed = value('Bricks Destroyed', 'BricksDestroyed');
+    stats.ballsLost = value('Balls Lost', 'BallsLost');
+    stats.ballsRemaining = value('Num Lives Left', 'BallsRemaining', 'Balls Remaining');
+    stats.ringsFound = value('Rings Found', 'RingsFound');
+    stats.totalRings = value('Total Rings', 'TotalRings');
+    stats.totalTimePlayed = value('Seconds Played', 'Total Time Played', 'TotalTimePlayed');
+    stats.score = value('Points Scored', 'Tournament Score', 'TournamentScore');
 
     return stats;
+  }
+
+  /**
+   * The raw `CStats` tree.
+   *
+   * @returns {Record<string, any>} The parsed document.
+   */
+  toJSON() {
+    return this.raw;
+  }
+
+  /**
+   * The player's dynamic properties.
+   *
+   * @returns {Record<string, any>} The `Dynamic Properties` node.
+   */
+  get dynamicProperties() {
+    const raw = this.player['Dynamic Properties'];
+
+    return raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  }
+
+  /**
+   * The achievement work variables, as stored.
+   *
+   * @returns {Record<string, any>} The `CAchievementWorkVariables` node.
+   */
+  get workVariables() {
+    const raw = this.dynamicProperties['Achievement Work Variables'];
+
+    return raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  }
+
+  /**
+   * The tutorial pages the player has seen.
+   *
+   * @returns {unknown[]} The raw history list.
+   */
+  get tutorialHistory() {
+    const raw =
+      this.dynamicProperties['Tutorial History']?.['Have Been Displayed']?.['Has Been Displayed'];
+
+    if (raw === undefined) return [];
+
+    return Array.isArray(raw) ? raw : [raw];
+  }
+
+  /**
+   * The achievement history, as stored.
+   *
+   * @returns {Record<string, any>} The `CAchievementHistory` node.
+   */
+  get achievementHistory() {
+    const raw = this.dynamicProperties['Achievement History'];
+
+    return raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  }
+
+  /**
+   * The per-quest lives, keyed by quest name.
+   *
+   * @returns {Map<string, Record<string, any>>} The quest stats.
+   */
+  get quests() {
+    const list = this.player['Stats For Quests']?.Quest;
+    const out = new Map();
+
+    if (list === undefined) return out;
+
+    for (const entry of Array.isArray(list) ? list : [list]) {
+      const name = entry?.['Quest Name'];
+      if (typeof name === 'string') out.set(name, entry);
+    }
+
+    return out;
+  }
+
+  /**
+   * The campaign the player last selected.
+   *
+   * @returns {string} The quest path.
+   */
+  get selectedQuest() {
+    return String(this.player['Quest Selected'] ?? '');
+  }
+
+  /**
+   * The round set the player last selected.
+   *
+   * @returns {string} The round set path.
+   */
+  get selectedRoundSet() {
+    return String(this.player['Selected Round Set'] ?? '');
+  }
+
+  /**
+   * Whether the game has a round set selected.
+   *
+   * @returns {boolean} `true` when a round set is selected.
+   */
+  get hasSelectedRoundSet() {
+    return Number(this.player['A RoundSet Has Been Selected'] ?? 0) !== 0;
+  }
+
+  /**
+   * The win stats of a quest, as stored.
+   *
+   * @param {string} [name] Quest name; the standard quest when omitted.
+   * @returns {Record<string, any>} The `CWinStats` node.
+   */
+  winStats(name) {
+    const key = name === undefined ? 'Standard Quest Win Stats' : `${name} Win Stats`;
+    const raw = this.player[key];
+
+    return raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  }
+
+  /**
+   * Whether the game already suggested the other modes.
+   *
+   * @returns {boolean} `true` when the suggestion was shown.
+   */
+  get hasSeenSuggestOtherModes() {
+    return Number(this.player['Has Seen Suggest Other Modes'] ?? 0) !== 0;
+  }
+
+  /**
+   * The game type the player last picked.
+   *
+   * @returns {string} The game type path.
+   */
+  get lastGameType() {
+    return String(this.player['Last Selected Game Type'] ?? '');
+  }
+
+  /**
+   * Index of the current player.
+   *
+   * @returns {number} The zero-based index.
+   */
+  get currentPlayer() {
+    return Number(this.raw['Current Player'] ?? 0);
+  }
+
+  /**
+   * Extra demo time granted by the installation.
+   *
+   * @returns {number} The seconds.
+   */
+  get demoTimeExtensions() {
+    return Number(this.raw['Demo Time Extensions'] ?? 0);
+  }
+
+  /**
+   * Launches since the last version check.
+   *
+   * @returns {number} The count.
+   */
+  get programLaunchesSinceVersionCheck() {
+    return Number(this.raw['Program Launches Since Version Check'] ?? 0);
+  }
+
+  /**
+   * Totals across every player.
+   *
+   * @returns {Record<string, any>} The `CGameStats` node.
+   */
+  get allPlayersTotals() {
+    const raw = this.raw['All Players Totals'];
+
+    return raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  }
+
+  /**
+   * Best run across every player.
+   *
+   * @returns {Record<string, any>} The `CGameStats` node.
+   */
+  get allPlayersBest() {
+    const raw = this.raw['All Players Best'];
+
+    return raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  }
+
+  /**
+   * The game in progress.
+   *
+   * @returns {Record<string, any>} The `CGameStats` node.
+   */
+  get currentGame() {
+    const raw = this.raw['Current Game'];
+
+    return raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  }
+
+  /**
+   * Session identifier the server assigned.
+   *
+   * @returns {number} The session id.
+   */
+  get sessionId() {
+    return Number(this.raw.SessionID ?? 0);
+  }
+
+  /**
+   * How many times the game was launched.
+   *
+   * @returns {number} The count.
+   */
+  get programLaunches() {
+    return Number(this.raw['Program Launches'] ?? 0);
+  }
+
+  /**
+   * Frames the game has drawn.
+   *
+   * @returns {number} The count.
+   */
+  get framesRunning() {
+    return Number(this.raw['Frames Running'] ?? 0);
+  }
+
+  /**
+   * Frames played in any mode.
+   *
+   * @returns {number} The count.
+   */
+  get framesPlayed() {
+    return Number(this.raw['Frames Played'] ?? 0);
+  }
+
+  /**
+   * Frames played in the old Mouse Party mode.
+   *
+   * The key keeps the original name from `Stats.dat`.
+   *
+   * @returns {number} The count.
+   */
+  get framesPlayedMouseParty() {
+    return Number(this.raw['Frames Played Mouse Party'] ?? 0);
+  }
+
+  /**
+   * Frames played in multiplayer.
+   *
+   * @returns {number} The count.
+   */
+  get framesPlayedMultiplayer() {
+    return this.framesPlayedMouseParty;
+  }
+
+  /**
+   * The catalog endpoints the game last talked to.
+   *
+   * @returns {Record<string, any>} The `CCatalogWebResponse` node.
+   */
+  get urlDirectory() {
+    const raw = this.raw['URL Directory'];
+
+    return raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   }
 
   /**

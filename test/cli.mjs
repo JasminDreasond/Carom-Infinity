@@ -210,6 +210,23 @@ export async function run() {
     assertThrows('stats missing file', () => parseCli(['stats', 'decode']));
   });
 
+  // --------------------------------------------------------------- levelsets
+  test('parseCli parses levelsets decode', () => {
+    const cli = parseCli(['levelsets', 'decode', 'Levelsets.dat', '-o', 'out.json']);
+    if (cli.command !== 'levelsets' || cli.action !== 'decode') {
+      throw new Error('not levelsets decode');
+    }
+    if (cli.out !== 'out.json') throw new Error('out');
+  });
+
+  test('parseCli rejects an unknown levelsets sub-command', () => {
+    assertThrows('unknown levelsets', () => parseCli(['levelsets', 'nope']));
+  });
+
+  test('parseCli rejects levelsets without a file', () => {
+    assertThrows('levelsets missing file', () => parseCli(['levelsets', 'decode']));
+  });
+
   // --------------------------------------------------------------- ricochet
   test('parseCli parses ricochet encode --no-compress', () => {
     const cli = parseCli(['ricochet', 'encode', 'in.json', '--no-compress']);

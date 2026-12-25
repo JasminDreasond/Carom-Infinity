@@ -38,6 +38,13 @@ import { Ship, ShipAccessory } from '../src/data/Ship.js';
 import { faceAngle, legDuration, orbitAngle, scaleOf } from '../src/data/Strategy.js';
 import { BrickLayout } from '../src/data/BrickLayout.js';
 import { LevelPack } from '../src/data/LevelPack.js';
+import { Levelset, LevelsetCatalogue } from '../src/data/Levelset.js';
+import { Profile } from '../src/api/Profile.js';
+import {
+  encodeLevelsets,
+  levelsetsToJson,
+  jsonToLevelsets,
+} from '../src/builders/utils/levelsets.js';
 import { BOARD, Vector } from '../src/data/Vector.js';
 import { evaluate, evaluateNumber, formatDuration } from '../src/data/Expression.js';
 import { coerceTree } from '../src/builders/utils/coerce.js';
@@ -1255,6 +1262,146 @@ function progressionAssertions() {
 }
 
 /**
+ * Asserts the level set cache and the profile fields the save covers.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function saveAssertions() {
+  const text = [
+    'CRoundSetInfoCache',
+    '{',
+    '\tLevel Sets=Array',
+    '\t{',
+    '\t\tItem Count=2',
+    '\t\tLevel Set=CRoundSetInfoCacheItem',
+    '\t\t{',
+    '\t\t\tFile Name=1 Main 1 Ricochet Station',
+    '\t\t\tAuthor=Reflexive',
+    '\t\t\tDescription=',
+    '\t\t\tTotal Rounds In Set=14',
+    '\t\t}',
+    '\t\tLevel Set=CRoundSetInfoCacheItem',
+    '\t\t{',
+    '\t\t\tFile Name=1 Main 2 Planet',
+    '\t\t\tAuthor=',
+    '\t\t\tDescription=',
+    '\t\t\tTotal Rounds In Set=11',
+    '\t\t}',
+    '\t}',
+    '}',
+    '',
+  ].join('\r\n');
+
+  return [
+    [
+      'Levelsets.dat round-trips through the shared container',
+      () => {
+        const buffer = encodeLevelsets(text);
+        const json = levelsetsToJson(buffer, { coerce: false });
+        const catalogue = LevelsetCatalogue.from(json);
+
+        if (catalogue.size !== 2) throw new Error(String(catalogue.size));
+        if (catalogue.names[1] !== '1 Main 2 Planet') throw new Error(catalogue.names.join());
+        if (catalogue.get('1 Main 1 Ricochet Station')?.totalRounds !== 14) {
+          throw new Error('totalRounds');
+        }
+        if (Levelset.from(undefined).fileName !== '') throw new Error('blank');
+
+        const back = levelsetsToJson(jsonToLevelsets(json), { coerce: false });
+        if (JSON.stringify(back) !== JSON.stringify(json)) throw new Error('round-trip');
+      },
+    ],
+    [
+      'the profile exposes every Stats.dat block',
+      () => {
+        const profile = new Profile({
+          'Current Player': 0,
+          'Demo Time Extensions': 1,
+          'Program Launches Since Version Check': 2,
+          'All Players Totals': { 'Bricks Destroyed': 3 },
+          'All Players Best': { 'Bricks Destroyed': 4 },
+          'Current Game': { 'Bricks Destroyed': 5 },
+          SessionID: 6,
+          'Program Launches': 7,
+          'Frames Running': 8,
+          'Frames Played': 9,
+          'Frames Played Mouse Party': 10,
+          Players: {
+            Player: {
+              Name: 'Pilot',
+              'Experience Points': 10,
+              'Quest Selected': 'Rounds/Episode 2',
+              'Selected Round Set': 'Rounds/Planet',
+              'A RoundSet Has Been Selected': 1,
+              'Last Selected Game Type': 'GameTypes/Quest',
+              'Has Seen Suggest Other Modes': 1,
+              'Stats For Quests': {
+                Quest: [{ 'Quest Name': 'Ricochet Infinity', 'Num Lives Left': 2 }],
+              },
+              'Stats For Round Sets': {
+                'Round Set': {
+                  'Round Set Name': 'Planet',
+                  'Career Best': {
+                    'Bricks Destroyed': 12,
+                    'Balls Lost': 2,
+                    'Num Lives Left': 1,
+                    'Seconds Played': 30,
+                    'Points Scored': 99,
+                  },
+                },
+              },
+              'Dynamic Properties': {
+                'Tutorial History': {
+                  'Have Been Displayed': { 'Has Been Displayed': ['Editor'] },
+                },
+                'Achievement History': { 'Have Been Earned': { __class__: 'Array' } },
+                'Achievement Work Variables': { 'Powerups Caught': 1 },
+              },
+            },
+          },
+        });
+
+        if (profile.currentPlayer !== 0) throw new Error('currentPlayer');
+        if (profile.demoTimeExtensions !== 1) throw new Error('demoTimeExtensions');
+        if (profile.programLaunchesSinceVersionCheck !== 2) throw new Error('version check');
+        if (profile.programLaunches !== 7) throw new Error('programLaunches');
+        if (profile.framesRunning !== 8) throw new Error('framesRunning');
+        if (profile.framesPlayed !== 9) throw new Error('framesPlayed');
+        if (profile.framesPlayedMouseParty !== 10) throw new Error('framesPlayedMouseParty');
+        if (profile.framesPlayedMultiplayer !== 10) throw new Error('framesPlayedMultiplayer');
+        if (profile.sessionId !== 6) throw new Error('sessionId');
+        if (profile.allPlayersTotals['Bricks Destroyed'] !== 3) throw new Error('totals');
+        if (profile.allPlayersBest['Bricks Destroyed'] !== 4) throw new Error('best');
+        if (profile.currentGame['Bricks Destroyed'] !== 5) throw new Error('currentGame');
+        if (Object.keys(profile.urlDirectory).length !== 0) throw new Error('urlDirectory');
+        if (profile.selectedQuest !== 'Rounds/Episode 2') throw new Error('selectedQuest');
+        if (profile.selectedRoundSet !== 'Rounds/Planet') throw new Error('selectedRoundSet');
+        if (!profile.hasSelectedRoundSet) throw new Error('hasSelectedRoundSet');
+        if (profile.lastGameType !== 'GameTypes/Quest') throw new Error('lastGameType');
+        if (!profile.hasSeenSuggestOtherModes) throw new Error('hasSeenSuggestOtherModes');
+        if (profile.quests.get('Ricochet Infinity')?.['Num Lives Left'] !== 2) {
+          throw new Error('quests');
+        }
+        if (profile.tutorialHistory[0] !== 'Editor') throw new Error('tutorialHistory');
+        if (profile.workVariables['Powerups Caught'] !== 1) throw new Error('workVariables');
+        if (Object.keys(profile.achievementHistory).length === 0) {
+          throw new Error('achievementHistory');
+        }
+        if (Object.keys(profile.winStats()).length !== 0) throw new Error('winStats');
+        if (profile.toJSON() !== profile.raw) throw new Error('toJSON');
+
+        const best = profile.statsFor('Planet');
+        if (best.bricksDestroyed !== 12) throw new Error('statsFor bricks');
+        if (best.ballsLost !== 2) throw new Error('statsFor balls');
+        if (best.ballsRemaining !== 1) throw new Error('statsFor lives');
+        if (best.totalTimePlayed !== 30) throw new Error('statsFor time');
+        if (best.score !== 99) throw new Error('statsFor score');
+      },
+    ],
+  ];
+}
+
+/**
  * Asserts the audio graph.
  *
  * @returns {Array<[string, () => void]>} The assertions.
@@ -2137,6 +2284,7 @@ export async function run() {
     ...particleAssertions(),
     ...musicAssertions(),
     ...progressionAssertions(),
+    ...saveAssertions(),
     ...audioAssertions(),
     ...backgroundAssertions(),
     ...hudAssertions(),

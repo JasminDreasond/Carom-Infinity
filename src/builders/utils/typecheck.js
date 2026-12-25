@@ -61,6 +61,14 @@ export const DUMP_TYPES = Object.freeze({
   particle_systems: 'ParticleSystem',
   particles: 'ParticleGenerator',
   powerups: 'PowerUp',
+  // `data/profile/` holds the two save documents, which have different roots.
+  profile: (file) => {
+    const name = file.slice(file.lastIndexOf('/') + 1);
+
+    if (name === 'Stats.dat.json') return 'Stats';
+    if (name === 'Levelsets.dat.json') return 'Levelsets';
+    return null;
+  },
   scc: 'SccManifestEntry',
   ship_controls: 'ShipControl',
   ships: 'Ship',
@@ -90,6 +98,7 @@ export const EXPECTED_TYPES = Object.freeze([
   'GameType',
   'LevelPack',
   'LevelPackSummary[]',
+  'Levelsets',
   'MascotAnimation',
   'ModuleInfo',
   'ParticleGenerator',
@@ -102,6 +111,7 @@ export const EXPECTED_TYPES = Object.freeze([
   'Ship',
   'ShipControl',
   'SpriteEntry',
+  'Stats',
   'Texture',
   'Tutorial',
   'WindowSkin',

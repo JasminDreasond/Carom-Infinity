@@ -43,11 +43,14 @@ CClassName
 - [`ricochet.js`](ricochet.js) — codec for level files. `ricochetToJson()`
   accepts `{ coerce }`; the `ricochet` command disables it.
 - [`stats.js`](stats.js) — codec for `Stats.dat`. Same `{ coerce }` switch.
+- [`levelsets.js`](levelsets.js) — codec for `Levelsets.dat`, the level set
+  cache. Same `{ coerce }` switch.
 - [`scc.js`](scc.js) — parser for `vssver2.scc` source-control indexes.
 - [`extract.js`](extract.js) — unpacks `data.dat` into `extracted/assets` and
-  copies the loose game files the CLIs read (`Rounds/`, `Stats.dat`) into
-  `extracted/game`. `.red` mods are **not** unpacked here; that is the
-  standalone `mods` command (see [`../mods/AGENTS.md`](../mods/AGENTS.md)).
+  copies the loose game files the CLIs read (`Rounds/`, `Stats.dat`,
+  `Levelsets.dat`) into `extracted/game`. `.red` mods are **not** unpacked
+  here; that is the standalone `mods` command (see
+  [`../mods/AGENTS.md`](../mods/AGENTS.md)).
 - [`tree.js`](tree.js) — turns a manifest `Record<key, value>` into one JSON
   file per entry, mirroring the key as a path.
 - [`validate.js`](validate.js) — cross-checks manifests against `dump/assets`
@@ -110,6 +113,7 @@ const pack = decodeDocument('levelPack', text, { label: 'Choices.RicochetI' });
 | `quest`      | `.Quest.txt`                             |
 | `tutorial`   | `.Tutorial.txt`                          |
 | `stats`      | `Stats.dat`                              |
+| `levelsets`  | `Levelsets.dat`                          |
 | `scc`        | `vss2ver2.scc`                           |
 | `reflexive`  | every other document (`ReflexiveObject`) |
 
