@@ -185,14 +185,20 @@ loaded, total)` and finish with `await done()`. Never build a second loading
 - **Tiny Essentials integrations have one owner each.** Keep the vendor class
   behind the module named below instead of importing it directly from screens:
   - **Gameplay input — `input/gamepad.ts` (`TinyGamepad`).** `gameInput` owns
-    the single `TinyGamepad` instance. `readControlSchemes()` parses the
+    the single `TinyGamepad` instance with keyboard, gamepad **and mouse**
+    enabled (`allowMouse: true`). `readControlSchemes()` parses the
     `shipControls` dump documents, maps `Which Button` values to physical
-    inputs (`Button A` → `Button0`, triggers → `Button6`/`Button7`, …) and
-    exposes the logical actions `shoot`, `rotate`, `pull` and `move`.
-    `main.ts` calls `gameInput.load(game)` after `settings.load(game)` and
-    re-applies the scheme whenever `controlScheme` changes; Control Options
-    calls `readControlSchemes()` and `gameInput.setScheme()` instead of
-    parsing the dump itself. A new control or action belongs in this module.
+    inputs (`Button A` → `Button0`, triggers → `Button6`/`Button7`, `Mouse
+left` → `Mouse0`, `Mouse right` → `Mouse2`, …) and exposes the logical
+    actions `shoot`, `rotate`, `pull`, `move` and `pointer`. `Mouse0`,
+    `Mouse1`, `Mouse2` and `MouseMove` are mapped in `DEFAULT_MOUSE_BINDINGS`
+    and merged with the dump controls, so a new action must be wired through
+    `gameInput.onAction()` (start/end) or `gameInput.onPointerMove()` instead
+    of adding DOM listeners in a screen. `main.ts` calls
+    `gameInput.load(game)` after `settings.load(game)` and re-applies the
+    scheme whenever `controlScheme` changes; Control Options calls
+    `readControlSchemes()` and `gameInput.setScheme()` instead of parsing the
+    dump itself. A new control or action belongs in this module.
   - **Player level — `utils/level.ts` (`TinyLevelUp`).** `Profile#experience`
     remains the single source of truth for EXP; `playerLevel` is only the
     calculator in front of it and also exposes the current/next rank from the

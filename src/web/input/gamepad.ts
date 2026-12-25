@@ -18,7 +18,32 @@ import { logLoad } from '#web/utils/log.js';
 import { settings } from '#web/utils/settings.js';
 
 /** One logical action the game can bind to physical inputs. */
-export type GameAction = 'shoot' | 'rotate' | 'pull' | 'move' | (string & {});
+export type GameAction = 'shoot' | 'rotate' | 'pull' | 'move' | 'pointer' | (string & {});
+
+/** Phase of a gameplay action. */
+export type GameActionPhase = 'start' | 'end';
+
+/** Payload delivered to {@link GameInput.onAction} listeners. */
+export interface GameActionEvent {
+  /** Logical action that changed. */
+  readonly action: GameAction;
+  /** Whether the action started or ended. */
+  readonly phase: GameActionPhase;
+}
+
+/** Relative pointer movement delivered to {@link GameInput.onPointerMove} listeners. */
+export interface GamePointerMovement {
+  /** Horizontal movement reported by `TinyGamepad` (`MouseMove`). */
+  readonly x: number;
+  /** Vertical movement reported by `TinyGamepad` (`MouseMove`). */
+  readonly y: number;
+}
+
+/** Listener for gameplay actions. */
+export type GameActionHandler = (event: GameActionEvent) => void;
+
+/** Listener for relative pointer movement. */
+export type GamePointerHandler = (movement: GamePointerMovement) => void;
 
 /** One control entry of a `ShipControlMethod` document. */
 export interface ParsedControl {
@@ -49,6 +74,19 @@ export interface ControlScheme {
 /** Keyboard fallback for the left/right module, which has no button. */
 const MOVE_INPUTS = ['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'] as const;
 
+/**
+ * Mouse bindings that are always merged with the dump controls.
+ *
+ * `TinyGamepad` only reports `Mouse0`/`Mouse1`/`Mouse2`/`MouseMove` when
+ * `allowMouse` is on; keeping the defaults here makes the mouse part of the
+ * same action map as the keyboard and the gamepad.
+ */
+export const DEFAULT_MOUSE_BINDINGS: Readonly<Record<string, readonly string[]>> = {
+  shoot: ['Mouse0'],
+  pull: ['Mouse2'],
+  pointer: ['MouseMove'],
+};
+
 /** Dump button names mapped to the standard gamepad button indices. */
 const DUMP_BUTTONS: Readonly<Record<string, string>> = {
   'button a': 'Button0',
@@ -67,6 +105,14 @@ const DUMP_BUTTONS: Readonly<Record<string, string>> = {
   'd-pad down': 'Button13',
   'd-pad left': 'Button14',
   'd-pad right': 'Button15',
+  'mouse left': 'Mouse0',
+  'left click': 'Mouse0',
+  'mouse middle': 'Mouse1',
+  'middle click': 'Mouse1',
+  'mouse right': 'Mouse2',
+  'right click': 'Mouse2',
+  'mouse move': 'MouseMove',
+  'mouse movement': 'MouseMove',
 };
 
 /**
@@ -82,6 +128,7 @@ export function mapDumpButton(button: string | undefined): string | undefined {
 
   if (value.length === 0) return undefined;
   if (/^(Button|Axis)\d+$/.test(value)) return value;
+  if (/^Mouse([0-2]|Move)$/.test(value)) return value;
 
   return DUMP_BUTTONS[value.toLowerCase()];
 }
@@ -190,6 +237,8 @@ export class GameInput {
   private gamepad: TinyGamepad | undefined;
   private current: ControlScheme | undefined;
   private game: Game | undefined;
+  private readonly actionHandlers = new Set<GameActionHandler>();
+  private readonly pointerHandlers = new Set<GamePointerHandler>();
 
   /**
    * The active control scheme, when one was loaded.
@@ -210,12 +259,64 @@ export class GameInput {
       this.gamepad = new TinyGamepad({
         inputMode: 'both',
         deadZone: 0.15,
-        allowMouse: false,
+        allowMouse: true,
         elementBase: window,
+      });
+
+      this.gamepad.onMappedInputStart(({ logicalName }) => {
+        this.emitAction({ action: logicalName, phase: 'start' });
+      });
+      this.gamepad.onMappedInputEnd(({ logicalName }) => {
+        this.emitAction({ action: logicalName, phase: 'end' });
+      });
+      this.gamepad.onInputMove('pointer', (payload) => {
+        const movement: GamePointerMovement = { x: payload.value, y: payload.value2 };
+
+        for (const handler of this.pointerHandlers) handler(movement);
       });
     }
 
     return this.gamepad;
+  }
+
+  /**
+   * Subscribes to gameplay action start/end events.
+   *
+   * This is the single entry point for keyboard, gamepad and mouse actions.
+   *
+   * @param handler Callback invoked with the logical action and phase.
+   * @returns Function that removes the listener.
+   */
+  onAction(handler: GameActionHandler): () => void {
+    this.actionHandlers.add(handler);
+
+    return () => {
+      this.actionHandlers.delete(handler);
+    };
+  }
+
+  /**
+   * Subscribes to relative pointer movement.
+   *
+   * @param handler Callback invoked with the movement reported by `TinyGamepad`.
+   * @returns Function that removes the listener.
+   */
+  onPointerMove(handler: GamePointerHandler): () => void {
+    this.pointerHandlers.add(handler);
+
+    return () => {
+      this.pointerHandlers.delete(handler);
+    };
+  }
+
+  /**
+   * Dispatches one action to every listener.
+   *
+   * @param event Action and phase.
+   * @returns Nothing.
+   */
+  private emitAction(event: GameActionEvent): void {
+    for (const handler of this.actionHandlers) handler(event);
   }
 
   /**
@@ -250,6 +351,10 @@ export class GameInput {
   apply(scheme: ControlScheme): ControlScheme {
     const gamepad = this.instance;
     const inputs = new Map<string, string[]>();
+
+    for (const [action, physical] of Object.entries(DEFAULT_MOUSE_BINDINGS)) {
+      inputs.set(action, [...physical]);
+    }
 
     for (const control of scheme.controls) {
       if (control.inputs.length === 0) continue;
@@ -295,6 +400,8 @@ export class GameInput {
     this.gamepad = undefined;
     this.current = undefined;
     this.game = undefined;
+    this.actionHandlers.clear();
+    this.pointerHandlers.clear();
   }
 }
 
