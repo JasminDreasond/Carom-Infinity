@@ -72,6 +72,70 @@ console.log(await sharp(Buffer.from(bytes)).metadata());
 "
 ```
 
+### 2.1. Inspect overlays and effects with scripts
+
+Many screens are described by overlay JSON files under `dump/data/overlays/`.
+Start by reading the raw document and finding every reference:
+
+```bash
+# Read an overlay and list matching interface assets.
+cat "dump/data/overlays/Interface/ShipSpecialtyOverlay.FOO.json" | head -120
+cat "dump/data/overlays/Interface/ShipSpecialtyBackgroundOverlay.FOO.json" | head -120
+ls dump/data/overlays/Interface/ | grep -i "special\|ship\|menu"
+ls dump/assets/sprites/Resources/Interface | grep -i "special\|ship"
+
+# Find every document that mentions a label or class.
+grep -rln "Ship Specialty\|ShipSpecialty" dump/data | head -20
+```
+
+Overlay files point at sprite names. Effect sprites live in two places:
+
+- Metadata: `dump/data/sprites/Effects/<Name>.Sequence.json`
+- Image: `dump/assets/sprites/Resources/Effects/<Name>.png`
+
+The `Frame Info` array may contain empty strings; always `.filter(Boolean)`
+before reading frames. A quick contact sheet of every effect is often the
+fastest way to discover which effect a screen uses:
+
+```bash
+node .opencode/skills/carom-game-decoder/scripts/effects-sheet.cjs
+# Or only the ones you care about:
+node .opencode/skills/carom-game-decoder/scripts/effects-sheet.cjs /tmp/effects-sheet.png "Ball Unlock" "Ship Unlock" "Hud Effect"
+```
+
+When an effect matters, render a frame grid to see its timing and hot spots:
+
+```bash
+node .opencode/skills/carom-game-decoder/scripts/effect-grid.cjs "Ship Unlock" 2 /tmp/ship-unlock.png
+node .opencode/skills/carom-game-decoder/scripts/effect-grid.cjs "Ball Unlock" 2 /tmp/ball-unlock.png
+```
+
+The scripts use `sharp` from the repository's `node_modules`, extract each
+frame with `Left/Top/Right/Bottom`, and scale with `kernel: 'nearest'` so pixel
+art stays readable. Reuse that pattern for any new inspection script: crop by
+frame metadata, composite on a labelled grid, then open the PNG. It is much
+faster and more reliable than guessing from the sprite sheet.
+
+To compare a user-provided reference screenshot with the game's effects, recover
+attached images from the local OpenCode database (read-only) when needed:
+
+```bash
+node --input-type=module -e "
+import { DatabaseSync } from 'node:sqlite';
+import { writeFileSync } from 'node:fs';
+const db = new DatabaseSync(process.env.HOME + '/.local/share/opencode/opencode.db', { readonly: true });
+const row = db.prepare(\"select data from session_message where type='user' and data like '%<snippet>%' order by seq desc limit 1\").get();
+const data = JSON.parse(row.data);
+console.log(data.files?.map((file) => file.filename || file.name));
+data.files?.forEach((file, index) => {
+  writeFileSync('/tmp/user-img-' + (index + 1) + '.jpg', Buffer.from(file.data, 'base64'));
+});
+"
+```
+
+Only use that to inspect files the user actually attached; do not assume the
+paths or files exist.
+
 ### 3. Understand animation in the data, not just by eye
 
 Game sprites are sequences (`CSequence`). Each frame has `Left`, `Top`,
