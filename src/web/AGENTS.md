@@ -142,6 +142,14 @@ loaded, total)` and finish with `await done()`. Never build a second loading
   `sprites.ts` for images, `fonts.ts` for `@font-face`, `cursors.ts` for the
   pointer, `music.ts` (under `audio/`) for music, `preload.ts` for the boot
   assets. Do not duplicate a lookup that already exists there.
+- **Animated sprites go through `utils/sprites.ts`.** Never animate a sheet
+  with raw CSS `steps()`/`background-position` hacks or stretch a sheet with
+  `background-size: 100% 100%`. Read the sequence with `spriteSequence()` /
+  `spriteFrameInfo()`, get the blob URL with `spriteUrl()`, and let
+  `createAnimatedSprite()`, `fitSprite()` and `paintSprite()` do the framing.
+  That is the same path the main menu tooltip uses, so offsets, DPI scaling and
+  frame boundaries stay identical everywhere. A new animated element must reuse
+  these helpers (or extend them) instead of writing a second sprite player.
 - **No inline style on `<html>`.** Dynamic CSS variables live in their own
   `<style>` in the document head, named after the concern
   (`carom-cursors`, `carom-fonts`, `carom-font-variables`).

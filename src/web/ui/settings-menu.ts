@@ -16,7 +16,7 @@ import { playSound } from '#web/audio/sfx.js';
 import { isFullscreen, setFullscreen } from '#web/input/shortcuts.js';
 import { logLoad } from '#web/utils/log.js';
 import { settings, type SettingKey } from '#web/utils/settings.js';
-import { spriteUrl } from '#web/utils/sprites.js';
+import { createAnimatedSprite, spriteSequence, spriteUrl } from '#web/utils/sprites.js';
 
 /** Every tab of the Options dialog. */
 type SettingsTab =
@@ -508,8 +508,20 @@ export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
       .document('uiOptions', 'Interface/HelpMenu/Help Menu Options')
       .catch(() => undefined);
     const optionsData = options?.data ?? options;
-    const pageList = optionsData?.['Page Frame Overlays List']?.['Page Frame Overlay'];
-    const pages = (Array.isArray(pageList) ? pageList : pageList ? [pageList] : []).map(String);
+    const structureKey = optionsData?.['Structure Overlay'];
+    const structure =
+      typeof structureKey === 'string'
+        ? await game.document('overlays', structureKey).catch(() => undefined)
+        : undefined;
+    const structureItems = (structure?.data ?? structure)?.['Text Overlays']?.['Array Item'];
+    const structureList = (
+      Array.isArray(structureItems) ? structureItems : structureItems ? [structureItems] : []
+    ) as Array<Record<string, any>>;
+    const buttonImage = (id: string, fallback: string): string => {
+      const button = structureList.find((item) => item?.ID === id);
+
+      return typeof button?.['Normal Image'] === 'string' ? button['Normal Image'] : fallback;
+    };
 
     if (typeof productData?.['Product Name'] === 'string') {
       const info = document.createElement('p');
@@ -519,14 +531,45 @@ export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
       wrapper.body.append(info);
     }
 
+    const pageList = optionsData?.['Page Frame Overlays List']?.['Page Frame Overlay'];
+    let pages = (Array.isArray(pageList) ? pageList : pageList ? [pageList] : []).map(String);
+
+    if (pages.length === 0) {
+      pages = (await game.keys('overlays')).filter((key) => key.startsWith('Interface/HelpMenu/'));
+    }
+
     const pagesHost = document.createElement('div');
     const nav = document.createElement('div');
     const prev = document.createElement('button');
     const next = document.createElement('button');
+    const prevIcon = document.createElement('img');
+    const nextIcon = document.createElement('img');
     const indicator = document.createElement('span');
+    const sprites: Array<{ destroy(): void }> = [];
     let current = 0;
 
+    const previousCleanup = cleanupTab;
+    cleanupTab = () => {
+      for (const sprite of sprites) sprite.destroy();
+      sprites.length = 0;
+      previousCleanup?.();
+    };
+
+    const [prevUrl, nextUrl] = await Promise.all([
+      spriteUrl(game, buttonImage('PrevButton', 'Interface/HelpMenu/LeftNormal')),
+      spriteUrl(game, buttonImage('NextButton', 'Interface/HelpMenu/RightNormal')),
+    ]);
+
+    if (prevUrl !== undefined) prevIcon.src = prevUrl;
+    if (nextUrl !== undefined) nextIcon.src = nextUrl;
+    prevIcon.alt = 'Previous page';
+    nextIcon.alt = 'Next page';
+    prevIcon.draggable = false;
+    nextIcon.draggable = false;
+
     const renderPage = async (): Promise<void> => {
+      for (const sprite of sprites) sprite.destroy();
+      sprites.length = 0;
       pagesHost.replaceChildren();
       const key = pages[current];
 
@@ -545,57 +588,104 @@ export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
       const raw = data?.['Text Overlays']?.['Array Item'];
       const items = (Array.isArray(raw) ? raw : raw ? [raw] : []).filter(
         (item: unknown) => item !== null && typeof item === 'object',
-      );
+      ) as Array<Record<string, any>>;
+      const grid = document.createElement('div');
+      const title = document.createElement('h4');
 
-      for (const item of items as Array<Record<string, any>>) {
+      grid.className = 'settings__help-grid';
+      title.className = 'settings__help-title';
+      title.textContent = `Page ${current + 1} of ${pages.length}`;
+
+      let entry: HTMLElement | undefined;
+
+      for (const item of items) {
         if (
-          item.__class === 'CFrameOverlayTextOverlay' &&
-          typeof item['Text String'] === 'string'
-        ) {
-          const text = document.createElement('p');
-
-          text.className = 'settings__help-text';
-          text.textContent = item['Text String'];
-          pagesHost.append(text);
-        } else if (
-          item.__class === 'CFrameOverlaySequenceOverlay' &&
+          item.__class__ === 'CFrameOverlaySequenceOverlay' &&
           typeof item.Sequence === 'string'
         ) {
-          const image = document.createElement('img');
-          const url = await spriteUrl(game, item.Sequence);
+          const card = document.createElement('article');
+          const [url, sequence] = await Promise.all([
+            spriteUrl(game, item.Sequence),
+            spriteSequence(game, item.Sequence),
+          ]);
+          const sprite = createAnimatedSprite({
+            width: 64,
+            height: 48,
+            className: 'settings__help-image',
+          });
 
-          if (url === undefined) continue;
-          image.className = 'settings__help-image';
-          image.src = url;
-          image.alt = '';
-          image.draggable = false;
-          pagesHost.append(image);
+          sprite.set(url, sequence);
+          sprites.push(sprite);
+          card.className = 'settings__help-entry';
+          card.append(sprite.element);
+          grid.append(card);
+          entry = card;
+          continue;
         }
+
+        if (
+          item.__class__ !== 'CFrameOverlayTextOverlay' ||
+          typeof item['Text String'] !== 'string'
+        ) {
+          continue;
+        }
+
+        const font = String(item['Text Font'] ?? '');
+        const text = item['Text String'].trim();
+
+        if (text.length === 0) continue;
+
+        if (font.includes('Header')) {
+          const heading = document.createElement('h5');
+
+          heading.className = 'settings__help-heading';
+          heading.textContent = text;
+          grid.append(heading);
+          entry = undefined;
+          continue;
+        }
+
+        if (entry === undefined) {
+          const paragraph = document.createElement('p');
+
+          paragraph.className = 'settings__help-text';
+          paragraph.textContent = text;
+          grid.append(paragraph);
+          continue;
+        }
+
+        const paragraph = document.createElement('p');
+
+        paragraph.className = 'settings__help-description';
+        paragraph.textContent = text;
+        entry.append(paragraph);
+        entry = undefined;
       }
 
+      pagesHost.replaceChildren(title, grid);
       indicator.textContent = `${current + 1} / ${pages.length}`;
       prev.disabled = current === 0;
       next.disabled = current >= pages.length - 1;
     };
 
     prev.type = 'button';
-    prev.className = 'settings__filter';
-    prev.textContent = 'Previous';
+    prev.className = 'settings__help-nav';
+    prev.append(prevIcon);
     prev.addEventListener('click', () => {
       if (current <= 0) return;
       current -= 1;
       void renderPage();
     });
     next.type = 'button';
-    next.className = 'settings__filter';
-    next.textContent = 'Next';
+    next.className = 'settings__help-nav';
+    next.append(nextIcon);
     next.addEventListener('click', () => {
       if (current >= pages.length - 1) return;
       current += 1;
       void renderPage();
     });
     indicator.className = 'settings__hint';
-    nav.className = 'settings__filters';
+    nav.className = 'settings__help-nav-row';
     nav.append(prev, indicator, next);
     wrapper.body.append(pagesHost, nav);
     await renderPage();

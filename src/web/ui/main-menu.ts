@@ -27,6 +27,8 @@ import { isTauri } from '#web/utils/environment.js';
 import { logLoad } from '#web/utils/log.js';
 import {
   findSpriteKey,
+  fitSprite,
+  paintSprite,
   spriteFrameInfo,
   spriteSequence,
   spriteUrl,
@@ -469,16 +471,9 @@ export async function showMainMenu(
       if (row.row.hidden || row.state === undefined) continue;
 
       const { sequence, scale } = row.state;
-      const frame =
-        sequence.frames[Math.floor((time / 1000) * sequence.fps) % sequence.frames.length];
+      const frameIndex = Math.floor((time / 1000) * sequence.fps) % sequence.frames.length;
 
-      // Keep the sheet at its natural pixel size and scale the element with a
-      // constant transform. Scaling the coordinates instead lands every frame
-      // on a different subpixel boundary and makes the sprite jitter.
-      row.sprite.style.width = `${frame.width}px`;
-      row.sprite.style.height = `${frame.height}px`;
-      row.sprite.style.backgroundPosition = `${-frame.left}px ${-frame.top}px`;
-      row.sprite.style.transform = `scale(${scale}) translate(${frame.offsetX}px, ${frame.offsetY}px)`;
+      paintSprite(row.sprite, sequence, frameIndex, scale);
     }
 
     specialtyRaf = window.requestAnimationFrame(animateSpecialty);
@@ -586,18 +581,10 @@ export async function showMainMenu(
 
       const { sequence } = row.state;
       const box = row.icon.getBoundingClientRect();
-      const minX = Math.min(...sequence.frames.map((frame) => frame.offsetX));
-      const maxX = Math.max(...sequence.frames.map((frame) => frame.offsetX + frame.width));
-      const minY = Math.min(...sequence.frames.map((frame) => frame.offsetY));
-      const maxY = Math.max(...sequence.frames.map((frame) => frame.offsetY + frame.height));
-      const width = Math.max(1, maxX - minX);
-      const height = Math.max(1, maxY - minY);
-      const scale = Math.min(box.width / width, box.height / height);
-      const hotspotX = box.width / 2 - ((minX + maxX) / 2) * scale;
-      const hotspotY = box.height / 2 - ((minY + maxY) / 2) * scale;
+      const { scale, left, top } = fitSprite(sequence, box.width, box.height);
 
-      row.sprite.style.left = `${hotspotX}px`;
-      row.sprite.style.top = `${hotspotY}px`;
+      row.sprite.style.left = `${left}px`;
+      row.sprite.style.top = `${top}px`;
       row.state = { sequence, scale };
     }
 

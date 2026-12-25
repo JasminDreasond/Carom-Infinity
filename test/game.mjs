@@ -529,7 +529,7 @@ function catalogue() {
       [
         'Blaster.PowerUp',
         {
-          __class: 'CPowerUpAddAccessoryToShip',
+          __class__: 'CPowerUpAddAccessoryToShip',
           Name: 'Blaster',
           'Occurrence Frequency Weighting': 10,
           'Ship Accessory': {
@@ -881,7 +881,9 @@ function animationAssertions() {
           throw new Error('pixels');
         }
 
-        if (legDuration({ __class: 'CSecondsPerLegMoveBetweenPointsSpeed', Speed: 3 }, 100) !== 3) {
+        if (
+          legDuration({ __class__: 'CSecondsPerLegMoveBetweenPointsSpeed', Speed: 3 }, 100) !== 3
+        ) {
           throw new Error('seconds');
         }
 
@@ -2103,7 +2105,7 @@ function noDataAssertions() {
         const brick = { __class__: 'CBrickDoFuturo', 'Brick Position': [0, 0], 'Style Sheet': 'x' };
 
         if (!isBrick(brick)) throw new Error('a class the table never heard of is a brick');
-        if (isBrick({ __class: 'CBrickNormal' })) throw new Error('a brick needs a position');
+        if (isBrick({ __class__: 'CBrickNormal' })) throw new Error('a brick needs a position');
       },
     ],
     [

@@ -381,7 +381,7 @@ export class SkinBorder {
 
     return new SkinBorder({
       size: Number(node.Size ?? 0),
-      alpha: node.__class === 'CAlphaSkinBorder' || Number(node.Alpha ?? 0) !== 0,
+      alpha: node.__class__ === 'CAlphaSkinBorder' || Number(node.Alpha ?? 0) !== 0,
       source: String(node.Source ?? ''),
     });
   }

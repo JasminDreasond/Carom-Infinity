@@ -100,7 +100,7 @@ function fixture() {
     'data/levels/_quests.json': JSON.stringify({}),
     'data/brick_styles.json': JSON.stringify({ 'Test/Wall': 'Test/Wall.BrickStyleSheet.json' }),
     'data/brick_styles/Test/Wall.BrickStyleSheet.json': JSON.stringify({
-      __class: 'CBrickStyleSheet',
+      __class__: 'CBrickStyleSheet',
     }),
     'data/sprites.json': JSON.stringify({ 'Test/Wall': 'Test/Wall.Sequence.json' }),
     'data/sprites/Test/Wall.Sequence.json': JSON.stringify({ metadata: {} }),

@@ -308,7 +308,7 @@ export function stringifyReflexiveObjectText(node, options = {}) {
    * @returns {void}
    */
   const emitRoot = (key, value) => {
-    const className = value.__class !== undefined ? String(value.__class__) : key;
+    const className = value.__class__ !== undefined ? String(value.__class__) : key;
     lines.push(className);
     lines.push('{');
 

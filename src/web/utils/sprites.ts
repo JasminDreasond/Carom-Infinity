@@ -153,6 +153,148 @@ export async function spriteSequence(game: Game, key: string): Promise<SpriteSeq
 }
 
 /**
+ * Fits a sequence inside a box and centres its hotspot.
+ *
+ * @param sequence Sequence to fit.
+ * @param width Box width.
+ * @param height Box height.
+ * @returns The scale and the top-left of the hotspot.
+ */
+export function fitSprite(
+  sequence: SpriteSequence,
+  width: number,
+  height: number,
+): { scale: number; left: number; top: number } {
+  const minX = Math.min(...sequence.frames.map((frame) => frame.offsetX));
+  const maxX = Math.max(...sequence.frames.map((frame) => frame.offsetX + frame.width));
+  const minY = Math.min(...sequence.frames.map((frame) => frame.offsetY));
+  const maxY = Math.max(...sequence.frames.map((frame) => frame.offsetY + frame.height));
+  const scale = Math.min(width / Math.max(1, maxX - minX), height / Math.max(1, maxY - minY));
+
+  return {
+    scale,
+    left: width / 2 - ((minX + maxX) / 2) * scale,
+    top: height / 2 - ((minY + maxY) / 2) * scale,
+  };
+}
+
+/**
+ * Paints one frame of a sequence on an element.
+ *
+ * The sheet stays at its natural pixel size and the element is scaled with a
+ * single transform, so the browser never resamples frames on different
+ * subpixel boundaries.
+ *
+ * @param element Element that receives the background.
+ * @param sequence Sequence being drawn.
+ * @param frameIndex Frame to draw.
+ * @param scale Scale previously returned by {@link fitSprite}.
+ * @returns Nothing.
+ */
+export function paintSprite(
+  element: HTMLElement,
+  sequence: SpriteSequence,
+  frameIndex: number,
+  scale: number,
+): void {
+  const frame = sequence.frames[frameIndex % sequence.frames.length];
+
+  if (frame === undefined) return;
+
+  element.style.width = `${frame.width}px`;
+  element.style.height = `${frame.height}px`;
+  element.style.backgroundPosition = `${-frame.left}px ${-frame.top}px`;
+  element.style.transform = `scale(${scale}) translate(${frame.offsetX}px, ${frame.offsetY}px)`;
+}
+
+/** A running sprite animation. */
+export interface AnimatedSprite {
+  /** Element to append to the DOM. */
+  readonly element: HTMLSpanElement;
+  /**
+   * Starts playing a sequence.
+   *
+   * @param url Blob URL of the sheet.
+   * @param sequence Sequence to play.
+   */
+  set(url: string | undefined, sequence: SpriteSequence | undefined): void;
+  /** Stops the animation loop. */
+  destroy(): void;
+}
+
+/**
+ * Builds an animated sprite element using the same per-frame painting as the
+ * main menu.
+ *
+ * @param options Box size and optional class for the frame.
+ * @returns The animated sprite handle.
+ */
+export function createAnimatedSprite(options: {
+  width: number;
+  height: number;
+  className?: string;
+}): AnimatedSprite {
+  const element = document.createElement('span');
+  const sheet = document.createElement('span');
+  let current: { sequence: SpriteSequence; scale: number } | undefined;
+  let raf: number | undefined;
+
+  element.className = options.className ?? 'sprite';
+  element.style.position = 'relative';
+  element.style.display = 'inline-flex';
+  element.style.alignItems = 'center';
+  element.style.justifyContent = 'center';
+  element.style.overflow = 'hidden';
+  element.style.width = `${options.width}px`;
+  element.style.height = `${options.height}px`;
+  sheet.style.position = 'absolute';
+  sheet.style.left = '0';
+  sheet.style.top = '0';
+  sheet.style.backgroundRepeat = 'no-repeat';
+  sheet.style.imageRendering = 'pixelated';
+  sheet.style.transformOrigin = '0 0';
+  element.append(sheet);
+
+  const tick = (time: number): void => {
+    if (current === undefined) return;
+
+    const { sequence, scale } = current;
+    const index = Math.floor((time / 1000) * sequence.fps) % sequence.frames.length;
+
+    paintSprite(sheet, sequence, index, scale);
+    raf = window.requestAnimationFrame(tick);
+  };
+
+  return {
+    element,
+    set(url, sequence) {
+      if (raf !== undefined) {
+        window.cancelAnimationFrame(raf);
+        raf = undefined;
+      }
+
+      current = undefined;
+      sheet.style.backgroundImage = url === undefined ? '' : `url("${url}")`;
+
+      if (url === undefined || sequence === undefined || sequence.frames.length === 0) return;
+
+      const { scale, left, top } = fitSprite(sequence, options.width, options.height);
+
+      sheet.style.left = `${left}px`;
+      sheet.style.top = `${top}px`;
+      current = { sequence, scale };
+      paintSprite(sheet, sequence, 0, scale);
+      raf = window.requestAnimationFrame(tick);
+    },
+    destroy() {
+      if (raf !== undefined) window.cancelAnimationFrame(raf);
+      raf = undefined;
+      current = undefined;
+    },
+  };
+}
+
+/**
  * Creates a `blob:` URL for a sprite key already present in the manifest.
  *
  * @param game Game whose sprite manifest is searched.
