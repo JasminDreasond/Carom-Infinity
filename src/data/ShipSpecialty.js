@@ -20,6 +20,11 @@ import { Vector } from '#data/Vector.js';
  * @property {number} [iconRotate] `Rotate` of the icon overlay, in degrees.
  * @property {number} [iconOpacity] `Opacity` of the icon overlay.
  * @property {string} [iconSequence] `Sequence` of the icon overlay.
+ * @property {string} [textFont] `Text Font` of the label overlay.
+ * @property {string} [textJustification] `Justification` of the label overlay.
+ * @property {number} [textPixelsBetweenLines] `Pixels Between Lines` of the label overlay.
+ * @property {boolean} [textCenterVertically] `m_CenterVertically` of the label overlay.
+ * @property {number} [textOpacity] `Opacity` of the label overlay.
  */
 
 /**
@@ -84,7 +89,7 @@ export class ShipSpecialty {
    * @param {number} [options.hoverRotate] `Rotate` of the hovered ship overlay.
    * @param {number} [options.hoverOpacity] `Opacity` of the hovered ship overlay.
    * @param {string} [options.hoverSequence] `Sequence` of the hovered ship overlay.
-   * @param {{ text: string; position: Vector; width: number }} [options.title] Title.
+   * @param {{ text: string; position: Vector; width: number; height?: unknown; font?: string; justification?: string; pixelsBetweenLines?: number; centerVertically?: boolean; opacity?: number }} [options.title] Title.
    * @param {ShipSpecialtyItem[]} [options.items] Power-up rows.
    * @param {string} [options.font] `Text Font` of the overlay, when present.
    * @param {string} [options.frameToPreview] `Frame To Preview On`, when present.
@@ -142,7 +147,7 @@ export class ShipSpecialty {
     let hoverSequence;
     /** @type {{ text: string; position: Vector; width: number; height?: unknown; font?: string; justification?: string; pixelsBetweenLines?: number; centerVertically?: boolean; opacity?: number } | undefined} */
     let title;
-    /** @type {Map<number, { icon?: Vector; text?: Vector; iconScale?: number; iconRotate?: number; iconOpacity?: number; iconSequence?: string }>} */
+    /** @type {Map<number, { icon?: Vector; text?: Vector; iconScale?: number; iconRotate?: number; iconOpacity?: number; iconSequence?: string; textFont?: string; textJustification?: string; textPixelsBetweenLines?: number; textCenterVertically?: boolean; textOpacity?: number }>} */
     const rows = new Map();
     const backgroundRoot = readRoot(backgroundRaw);
     const overlayRoot = readRoot(overlayRaw);
@@ -210,7 +215,18 @@ export class ShipSpecialty {
       if (text !== null && position !== undefined) {
         const index = Number(text[1]);
 
-        rows.set(index, { ...rows.get(index), text: position });
+        rows.set(index, {
+          ...rows.get(index),
+          text: position,
+          textFont: typeof item['Text Font'] === 'string' ? item['Text Font'] : undefined,
+          textJustification:
+            typeof item.Justification === 'string' ? item.Justification : undefined,
+          textPixelsBetweenLines: Number.isFinite(Number(item['Pixels Between Lines']))
+            ? Number(item['Pixels Between Lines'])
+            : undefined,
+          textCenterVertically: Number(item.m_CenterVertically ?? 0) !== 0,
+          textOpacity: Number.isFinite(Number(item.Opacity)) ? Number(item.Opacity) : 1,
+        });
         continue;
       }
 

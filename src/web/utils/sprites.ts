@@ -10,6 +10,7 @@
 
 import type { Game } from '#api/Game.js';
 
+import { logLoad } from '#web/utils/log.js';
 import { cacheMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
 
 /** Normalizes a sprite key for a case-insensitive comparison. */
@@ -229,7 +230,18 @@ export async function spriteSequence(game: Game, key: string): Promise<SpriteSeq
     const offsetX = Number(sequence['X Offset'] ?? 0);
     const offsetY = Number(sequence['Y Offset'] ?? 0);
     const raw = frameInfoList['Frame Infos']?.['Frame Info'];
-    const list = (Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]).filter(
+    const rawFrames = Array.isArray(raw) ? raw : raw === undefined ? [] : [raw];
+    const declaredFrameCount = Number(
+      frameInfoList['Frame Infos']?.['Item Count'] ?? rawFrames.length,
+    );
+
+    if (Number.isFinite(declaredFrameCount) && declaredFrameCount !== rawFrames.length) {
+      logLoad(
+        `sprites: ${key} declares ${declaredFrameCount} frame(s) but has ${rawFrames.length}`,
+      );
+    }
+
+    const list = rawFrames.filter(
       (frame): frame is Record<string, unknown> => frame !== null && typeof frame === 'object',
     );
 
@@ -277,7 +289,9 @@ export async function spriteSequence(game: Game, key: string): Promise<SpriteSeq
       wasRLE: Number(frameInfoList.WasRLE ?? 0) !== 0,
       flags: Number(frameInfoList.Flags ?? 0),
       blitType: Number(frameInfoList.BlitType ?? 0),
-      declaredFrameCount: Number(frameInfoList['Frame Infos']?.['Item Count'] ?? list.length),
+      declaredFrameCount: Number.isFinite(declaredFrameCount)
+        ? declaredFrameCount
+        : rawFrames.length,
       codec: {
         blitType: String(sequence['Blit Type'] ?? ''),
         blendedWithBlack: Number(sequence['Blended With Black'] ?? 0) !== 0,

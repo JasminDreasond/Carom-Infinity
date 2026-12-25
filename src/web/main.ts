@@ -176,6 +176,8 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
         void showSelectableMenu(game, action);
       } else if (action === 'options') {
         void showSettingsMenu(game);
+      } else if (action === 'trophies') {
+        void showSettingsMenu(game, 'trophies');
       } else if (action === 'exit') {
         void closeWindow();
       }

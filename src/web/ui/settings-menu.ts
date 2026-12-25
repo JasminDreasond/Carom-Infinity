@@ -240,9 +240,13 @@ function describeControl(control: Record<string, any>): string {
  * Opens the Options dialog over the menu.
  *
  * @param game Game the menu belongs to.
+ * @param initialTab Tab to open on.
  * @returns The overlay element.
  */
-export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
+export async function showSettingsMenu(
+  game: Game,
+  initialTab: SettingsTab = 'sound',
+): Promise<HTMLElement> {
   const overlay = document.createElement('div');
   const panel = document.createElement('section');
   const header = document.createElement('header');
@@ -256,7 +260,7 @@ export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
   const reset = document.createElement('button');
   const back = document.createElement('button');
 
-  let activeTab: SettingsTab = 'sound';
+  let activeTab: SettingsTab = initialTab;
   let renderId = 0;
   let testTimer: number | undefined;
   let cleanupTab: (() => void) | undefined;
@@ -559,9 +563,13 @@ export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
       previousCleanup?.();
     };
 
-    const [prevUrl, nextUrl] = await Promise.all([
-      spriteUrl(game, buttonImage('PrevButton', 'Interface/HelpMenu/LeftNormal')),
-      spriteUrl(game, buttonImage('NextButton', 'Interface/HelpMenu/RightNormal')),
+    const prevKey = buttonImage('PrevButton', 'Interface/HelpMenu/LeftNormal');
+    const nextKey = buttonImage('NextButton', 'Interface/HelpMenu/RightNormal');
+    const [prevUrl, nextUrl, prevHotspot, nextHotspot] = await Promise.all([
+      spriteUrl(game, prevKey),
+      spriteUrl(game, nextKey),
+      spriteHotspot(game, prevKey),
+      spriteHotspot(game, nextKey),
     ]);
 
     const syncNav = (): void => {
@@ -593,6 +601,12 @@ export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
       nextIcon.alt = 'Next page';
       prevIcon.draggable = false;
       nextIcon.draggable = false;
+      if (prevHotspot !== undefined) {
+        prevIcon.style.transform = `translate(${-prevHotspot.x}px, ${-prevHotspot.y}px)`;
+      }
+      if (nextHotspot !== undefined) {
+        nextIcon.style.transform = `translate(${-nextHotspot.x}px, ${-nextHotspot.y}px)`;
+      }
 
       prev.type = 'button';
       prev.className = 'settings__help-nav';

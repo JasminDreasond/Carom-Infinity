@@ -186,6 +186,33 @@ export class Cursor {
   }
 
   /**
+   * `CSequenceFrameInfoList.WasRLE`.
+   *
+   * @returns {boolean} Whether the sequence was RLE encoded.
+   */
+  get wasRLE() {
+    return Number(this.sequence?.metadata?.CSequenceFrameInfoList?.WasRLE ?? 0) !== 0;
+  }
+
+  /**
+   * `CSequenceFrameInfoList.Flags`.
+   *
+   * @returns {number} The frame-list flags.
+   */
+  get flags() {
+    return Number(this.sequence?.metadata?.CSequenceFrameInfoList?.Flags ?? 0);
+  }
+
+  /**
+   * `CSequenceFrameInfoList.BlitType`.
+   *
+   * @returns {number} The frame-list blit type.
+   */
+  get blitType() {
+    return Number(this.sequence?.metadata?.CSequenceFrameInfoList?.BlitType ?? 0);
+  }
+
+  /**
    * Whether the cursor animates.
    *
    * @returns {boolean} `true` when the sequence has more than one frame.

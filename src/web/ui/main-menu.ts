@@ -39,7 +39,7 @@ import {
 } from '#web/utils/sprites.js';
 
 /** The actions the menu exposes. */
-export type MenuAction = 'play' | 'ship' | 'ball' | 'multiplayer' | 'options' | 'exit';
+export type MenuAction = 'play' | 'ship' | 'ball' | 'multiplayer' | 'options' | 'trophies' | 'exit';
 
 /** Entry of the main menu, in the order they are drawn. */
 const ITEMS: ReadonlyArray<{ action: MenuAction; label: string }> = [
@@ -264,6 +264,7 @@ export async function showMainMenu(
   if (layout.shipOverlay !== undefined) {
     shipPreview.style.opacity = String(layout.shipOverlay.opacity);
     shipPreview.style.transform = `rotate(${layout.shipOverlay.rotate}deg) scale(${layout.shipOverlay.scale})`;
+    if (layout.shipOverlay.toolTip.length > 0) shipPreview.title = layout.shipOverlay.toolTip;
   }
   shipImage.alt = '';
   shipImage.draggable = false;
@@ -274,6 +275,7 @@ export async function showMainMenu(
   if (layout.ballOverlay !== undefined) {
     ballPreview.style.opacity = String(layout.ballOverlay.opacity);
     ballPreview.style.transform = `rotate(${layout.ballOverlay.rotate}deg) scale(${layout.ballOverlay.scale})`;
+    if (layout.ballOverlay.toolTip.length > 0) ballPreview.title = layout.ballOverlay.toolTip;
   }
   const ballPreviewSheet = document.createElement('img');
   ballPreviewSheet.className = 'menu__ball-sheet';
@@ -308,6 +310,9 @@ export async function showMainMenu(
       if (!shipCache.has(option.path)) {
         const key =
           (await findSpriteKey(game, `Player Ship/Main Menu Ships/Big ${option.name}`)) ??
+          (layout.shipOverlay?.sequence === undefined
+            ? undefined
+            : await findSpriteKey(game, layout.shipOverlay.sequence)) ??
           (specialty.hoverSequence === undefined
             ? undefined
             : await findSpriteKey(game, specialty.hoverSequence)) ??
@@ -323,10 +328,17 @@ export async function showMainMenu(
     }
 
     if (!ballCache.has(option.path)) {
-      const [url, info] = await Promise.all([
+      let [url, info] = await Promise.all([
         spriteUrl(game, option.path),
         spriteFrameInfo(game, option.path),
       ]);
+
+      if (url === undefined && layout.ballOverlay?.sequence !== undefined) {
+        [url, info] = await Promise.all([
+          spriteUrl(game, layout.ballOverlay.sequence),
+          spriteFrameInfo(game, layout.ballOverlay.sequence),
+        ]);
+      }
 
       ballCache.set(
         option.path,
@@ -409,7 +421,12 @@ export async function showMainMenu(
     );
     if (!option.unlocked) button.classList.add('menu__slot--locked');
     if (icon !== undefined) button.append(icon);
-    place(button, slot.position.x, slot.position.y, slot.size.x, slot.size.y);
+    if (slot.sizeAutomatically === true) {
+      button.style.left = `${(slot.position.x / FRAME_WIDTH) * 100}%`;
+      button.style.top = `${(slot.position.y / FRAME_HEIGHT) * 100}%`;
+    } else {
+      place(button, slot.position.x, slot.position.y, slot.size.x, slot.size.y);
+    }
     button.addEventListener('click', () => {
       void pick(kind, option);
     });
@@ -538,13 +555,21 @@ export async function showMainMenu(
     ...tooltipRows.map((row) => row.row),
   );
 
-  const overlayFont = fontVariable(specialty.font ?? overlay.font ?? layout.font);
+  const menuFont = fontVariable(overlay.font ?? layout.font);
 
-  if (overlayFont !== undefined) {
-    tooltip.style.fontFamily = overlayFont;
-    menu.style.fontFamily = overlayFont;
+  if (menuFont !== undefined) {
+    menu.style.fontFamily = menuFont;
   }
-  tooltip.dataset.frameToPreview = specialty.frameToPreview ?? overlay.frameToPreview ?? '';
+  const tooltipFont = fontVariable(specialty.font) ?? menuFont;
+
+  if (tooltipFont !== undefined) {
+    tooltip.style.fontFamily = tooltipFont;
+  }
+  const frameToPreview =
+    specialty.frameToPreview ?? layout.frameToPreview ?? overlay.frameToPreview ?? '';
+
+  menu.dataset.frameToPreview = frameToPreview;
+  tooltip.dataset.frameToPreview = frameToPreview;
 
   if (specialty.background !== undefined) {
     const { position } = specialty.background;
@@ -574,10 +599,31 @@ export async function showMainMenu(
   }
 
   if (specialty.title !== undefined) {
-    tooltipTitle.textContent = specialty.title.text;
-    tooltipTitle.style.left = `${(specialty.title.position.x / FRAME_WIDTH) * 100}%`;
-    tooltipTitle.style.top = `${(specialty.title.position.y / FRAME_HEIGHT) * 100}%`;
-    tooltipTitle.style.width = `${(specialty.title.width / FRAME_WIDTH) * 100}%`;
+    const title = specialty.title;
+    const justification = String(title.justification ?? '').toLowerCase();
+    const titleFont = fontVariable(title.font);
+
+    tooltipTitle.textContent = title.text;
+    tooltipTitle.style.left = `${(title.position.x / FRAME_WIDTH) * 100}%`;
+    tooltipTitle.style.top = `${(title.position.y / FRAME_HEIGHT) * 100}%`;
+    tooltipTitle.style.width = `${(title.width / FRAME_WIDTH) * 100}%`;
+    tooltipTitle.style.opacity = String(title.opacity ?? 1);
+    if (titleFont !== undefined) tooltipTitle.style.fontFamily = titleFont;
+    if (justification.includes('center')) tooltipTitle.style.textAlign = 'center';
+    else if (justification.includes('right')) tooltipTitle.style.textAlign = 'right';
+    else if (justification.length > 0) tooltipTitle.style.textAlign = 'left';
+    if (title.pixelsBetweenLines !== undefined) {
+      tooltipTitle.style.lineHeight = `calc(1em + ${title.pixelsBetweenLines}px)`;
+    }
+    if (title.centerVertically === true) {
+      tooltipTitle.style.display = 'flex';
+      tooltipTitle.style.alignItems = 'center';
+    }
+    if (typeof title.height === 'number') {
+      tooltipTitle.style.height = `${title.height}px`;
+    } else if (typeof title.height === 'string' && /^\d+(\.\d+)?px$/.test(title.height)) {
+      tooltipTitle.style.height = title.height;
+    }
   }
 
   specialty.items.forEach((item, index) => {
@@ -635,6 +681,22 @@ export async function showMainMenu(
       row.icon.style.transform = `rotate(${style?.iconRotate ?? 0}deg) scale(${style?.iconScale ?? 1})`;
       row.label.textContent = truncateText(powerUp.name, SPECIALTY_NAME_LIMIT);
       row.label.title = powerUp.name;
+      row.label.style.opacity = String(style?.textOpacity ?? 1);
+      if (style?.textFont !== undefined) {
+        row.label.style.fontFamily = fontVariable(style.textFont) ?? '';
+      }
+      if (style?.textJustification !== undefined) {
+        const justification = style.textJustification.toLowerCase();
+        row.label.style.textAlign = justification.includes('center')
+          ? 'center'
+          : justification.includes('right')
+            ? 'right'
+            : 'left';
+      }
+      if (style?.textPixelsBetweenLines !== undefined) {
+        row.label.style.lineHeight = `calc(1em + ${style.textPixelsBetweenLines}px)`;
+      }
+      row.row.style.alignItems = style?.textCenterVertically === true ? 'center' : 'flex-start';
       row.count.textContent = powerUp.count > 1 ? `${powerUp.count}x` : '';
       row.sprite.style.backgroundImage = `url("${icon.url}")`;
       row.state = { sequence: icon.sequence, scale: 1 };
@@ -699,16 +761,80 @@ export async function showMainMenu(
   nav.className = 'menu__nav';
   nav.setAttribute('aria-label', 'Main menu');
 
-  // A tab has no window to close: Exit only makes sense in the desktop app.
-  const items = isTauri() ? ITEMS : ITEMS.filter(({ action }) => action !== 'exit');
+  const buttonActions: Record<string, { action: MenuAction; label: string }> = {
+    Continue: { action: 'play', label: 'Play Game' },
+    Trophies: { action: 'trophies', label: 'Trophy Room' },
+    Stop: { action: 'exit', label: 'Exit' },
+  };
+  type DumpButton = (typeof layout.buttons)[number];
+  const dumpButtons = new Map<string, { action: MenuAction; label: string; button: DumpButton }>();
 
-  for (const { action, label } of items) {
+  for (const button of layout.buttons) {
+    const mapped = buttonActions[button.id];
+
+    if (mapped === undefined) continue;
+
+    dumpButtons.set(button.id, {
+      ...mapped,
+      label: button.title.length > 0 ? button.title : mapped.label,
+      button,
+    });
+  }
+
+  const defaultByAction = new Map(ITEMS.map((item) => [item.action, item]));
+  const navItems: Array<{
+    action: MenuAction;
+    label: string;
+    button?: DumpButton;
+  }> = [];
+  const pushAction = (action: MenuAction): void => {
+    const mapped = [...dumpButtons.values()].find((entry) => entry.action === action);
+    const fallback = defaultByAction.get(action);
+
+    if (action === 'trophies' && mapped === undefined) return;
+    if (mapped === undefined && fallback === undefined) return;
+
+    navItems.push({
+      action,
+      label: mapped?.label ?? fallback!.label,
+      button: mapped?.button,
+    });
+  };
+
+  pushAction('play');
+  pushAction('ship');
+  pushAction('ball');
+  pushAction('multiplayer');
+  pushAction('options');
+  pushAction('trophies');
+  if (isTauri() || dumpButtons.has('Stop')) pushAction('exit');
+
+  for (const { action, label, button: dumpButton } of navItems) {
     const button = document.createElement('button');
 
     button.type = 'button';
     button.className = 'menu__item';
     button.dataset.action = action;
     button.textContent = label;
+    if (dumpButton !== undefined) {
+      button.dataset.overlayId = dumpButton.id;
+      button.dataset.skinTheme = dumpButton.skinTheme;
+      button.style.opacity = String(dumpButton.opacity);
+      button.title = dumpButton.toolTip || dumpButton.title || label;
+      if (dumpButton.toggleable) button.setAttribute('aria-pressed', 'false');
+      if (dumpButton.normalImage && dumpButton.normalImage !== '!None') {
+        button.dataset.normalImage = dumpButton.normalImage;
+      }
+      if (dumpButton.hoverImage && dumpButton.hoverImage !== '!None') {
+        button.dataset.hoverImage = dumpButton.hoverImage;
+      }
+      if (dumpButton.pressedImage && dumpButton.pressedImage !== '!None') {
+        button.dataset.pressedImage = dumpButton.pressedImage;
+      }
+      if (dumpButton.maximumSize.x > 0) {
+        button.style.maxWidth = `${(dumpButton.maximumSize.x / FRAME_WIDTH) * 100}%`;
+      }
+    }
     button.addEventListener('click', () => {
       logLoad(`menu: ${action}`);
       handlers.onAction?.(action);
