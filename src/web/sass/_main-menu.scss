@@ -199,6 +199,26 @@
     transform-origin: 0 0;
   }
 
+  &__specialty-count {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 1;
+    padding: 0 0.2em;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.75);
+    color: #ffd84a;
+    font-size: 0.75em;
+    font-weight: 700;
+    line-height: 1.2;
+    transform: translate(35%, -35%);
+    pointer-events: none;
+
+    &:empty {
+      display: none;
+    }
+  }
+
   &__ball {
     display: block;
     width: 78%;

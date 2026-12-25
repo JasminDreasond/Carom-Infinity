@@ -15,6 +15,8 @@
 
 import type { Game } from '#api/Game.js';
 
+import { truncateText } from 'tiny-essentials/basics/text';
+
 import {
   SELECTABLE_EVENT,
   type SelectableEventDetail,
@@ -52,6 +54,16 @@ const FRAME_HEIGHT = 600;
 /** How many ship sockets the frame draws in its top grid. */
 const SHIP_GRID_SLOTS = 24;
 
+/** Longest power-up name the tooltip shows before truncating it. */
+const SPECIALTY_NAME_LIMIT = 13;
+
+/** One row of the "Ship Specialty" tooltip. */
+interface SpecialtyEntry {
+  readonly name: string;
+  readonly sequence: string;
+  count: number;
+}
+
 /** One selectable ship or ball. */
 interface MenuOption {
   readonly name: string;
@@ -67,6 +79,7 @@ interface TooltipRow {
   readonly icon: HTMLSpanElement;
   readonly sprite: HTMLSpanElement;
   readonly label: HTMLSpanElement;
+  readonly count: HTMLSpanElement;
   state: { sequence: SpriteSequence; scale: number } | undefined;
 }
 
@@ -350,15 +363,30 @@ export async function showMainMenu(
   }
 
   const sheets = new Map([...shipSheets.values()].map((sheet) => [sheet.sequence, sheet]));
-  const specialties = new Map<string, ReadonlyArray<{ name: string; sequence: string }>>();
+  const specialties = new Map<string, ReadonlyArray<SpecialtyEntry>>();
   const hoverIcons = new Map<string, string | undefined>();
   const specialtyIcons = new Map<string, { url: string; sequence: SpriteSequence } | undefined>();
 
   await Promise.all(
     options.ship.map(async (option) => {
       const sheet = sheets.get(option.path);
+      const merged = new Map<string, SpecialtyEntry>();
 
-      specialties.set(option.path, sheet === undefined ? [] : await game.specialtiesOf(sheet));
+      for (const powerUp of sheet === undefined ? [] : await game.specialtiesOf(sheet)) {
+        const existing = merged.get(powerUp.name);
+
+        if (existing === undefined) {
+          merged.set(powerUp.name, {
+            name: powerUp.name,
+            sequence: powerUp.sequence,
+            count: 1,
+          });
+        } else {
+          existing.count += 1;
+        }
+      }
+
+      specialties.set(option.path, [...merged.values()]);
       hoverIcons.set(option.path, await shipIconUrl(game, option));
     }),
   );
@@ -392,15 +420,17 @@ export async function showMainMenu(
     const icon = document.createElement('span');
     const sprite = document.createElement('span');
     const label = document.createElement('span');
+    const count = document.createElement('span');
 
     row.className = 'menu__specialty-row';
     icon.className = 'menu__specialty-icon';
     sprite.className = 'menu__specialty-sprite';
     label.className = 'menu__specialty-label';
-    icon.append(sprite);
+    count.className = 'menu__specialty-count';
+    icon.append(sprite, count);
     row.append(icon, label);
 
-    return { row, icon, sprite, label, state: undefined };
+    return { row, icon, sprite, label, count, state: undefined };
   });
   let specialtyRaf: number | undefined;
 
@@ -504,13 +534,17 @@ export async function showMainMenu(
       if (powerUp === undefined || icon === undefined) {
         row.row.hidden = true;
         row.label.textContent = '';
+        row.label.title = '';
+        row.count.textContent = '';
         row.state = undefined;
         return;
       }
 
       row.row.hidden = false;
       row.icon.hidden = false;
-      row.label.textContent = powerUp.name;
+      row.label.textContent = truncateText(powerUp.name, SPECIALTY_NAME_LIMIT);
+      row.label.title = powerUp.name;
+      row.count.textContent = powerUp.count > 1 ? `${powerUp.count}x` : '';
       row.sprite.style.backgroundImage = `url("${icon.url}")`;
       row.state = { sequence: icon.sequence, scale: 1 };
     });
