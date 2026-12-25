@@ -12,33 +12,19 @@ import type { Game } from '#api/Game.js';
 
 import { playSound } from '#web/audio/sfx.js';
 import { logLoad } from '#web/utils/log.js';
-import { findSpriteKey, releaseSpriteUrl, spriteUrlByKey } from '#web/utils/sprites.js';
+import {
+  findSpriteKey,
+  releaseSpriteUrl,
+  spriteSequence,
+  spriteUrlByKey,
+  type SpriteSequence,
+} from '#web/utils/sprites.js';
 
 /** What the player picked. */
 export type EffectKind = 'ship' | 'ball';
 
 /** Which effect to play. */
 export type EffectMode = 'select' | 'unlock';
-
-/** One frame of a sprite sheet. */
-interface EffectFrame {
-  readonly left: number;
-  readonly top: number;
-  readonly width: number;
-  readonly height: number;
-  /** Horizontal offset from the effect anchor to the frame's left edge. */
-  readonly offsetX: number;
-  /** Vertical offset from the effect anchor to the frame's top edge. */
-  readonly offsetY: number;
-}
-
-/** A horizontal sprite sheet and the timing of its frames. */
-interface EffectSequence {
-  readonly fps: number;
-  readonly width: number;
-  readonly height: number;
-  readonly frames: readonly EffectFrame[];
-}
 
 /** Sound and sprite of every effect, keyed by what triggers it. */
 const SOUNDS: Record<EffectKind, Record<EffectMode, string>> = {
@@ -63,43 +49,6 @@ const SPRITES: Record<EffectKind, Record<EffectMode, string>> = {
   },
 };
 
-/**
- * Reads the frames of a sprite sequence from the dump.
- *
- * @param game Game whose sprite manifest is searched.
- * @param key Exact manifest key of the sequence.
- * @returns The sequence, or `undefined` when the dump has no metadata for it.
- */
-async function readSequence(game: Game, key: string): Promise<EffectSequence | undefined> {
-  const document = await game.document('sprites', key).catch(() => undefined);
-  const metadata = document?.metadata ?? document?.data?.metadata;
-  const fps = Math.max(1, Number(metadata?.CSequence?.['Frames Per Second'] ?? 30));
-  const raw = metadata?.CSequenceFrameInfoList?.['Frame Infos']?.['Frame Info'];
-  const list = (Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]).filter(
-    (frame) => frame !== null && typeof frame === 'object',
-  );
-
-  if (list.length === 0) return undefined;
-
-  const frames = list.map((frame) => {
-    const width = Math.max(1, Number(frame.Right ?? 0) - Number(frame.Left ?? 0));
-    const height = Math.max(1, Number(frame.Bottom ?? 0) - Number(frame.Top ?? 0));
-
-    return {
-      left: Number(frame.Left ?? 0),
-      top: Number(frame.Top ?? 0),
-      width,
-      height,
-      offsetX: Number(frame.UpperLeftXOffset ?? -width / 2),
-      offsetY: Number(frame.UpperLeftYOffset ?? -height / 2),
-    };
-  });
-  const width = Math.max(...list.map((frame) => Number(frame.Right ?? 0)));
-  const height = Math.max(...list.map((frame) => Number(frame.Bottom ?? 0)));
-
-  return { fps, width, height, frames };
-}
-
 /** Cancels the effect that is currently playing, if any. */
 let cancelActiveEffect: (() => void) | undefined;
 
@@ -113,7 +62,7 @@ let cancelActiveEffect: (() => void) | undefined;
  */
 function playFrames(
   url: string,
-  sequence: EffectSequence,
+  sequence: SpriteSequence,
   anchor: DOMRect | null | undefined,
   release: () => void,
 ): Promise<void> {
@@ -191,9 +140,9 @@ function playFrames(
         sprite.style.backgroundImage = `url("${url}")`;
         sprite.style.backgroundSize = `${sequence.width * scale}px ${sequence.height * scale}px`;
         sprite.style.backgroundPosition = `${-current.left * scale}px ${-current.top * scale}px`;
-        sprite.style.transform = `translate3d(${anchorX + current.offsetX * scale}px, ${
-          anchorY + current.offsetY * scale
-        }px, 0)`;
+        sprite.style.transform = `translate3d(${
+          anchorX + (sequence.offsetX + current.offsetX) * scale
+        }px, ${anchorY + (sequence.offsetY + current.offsetY) * scale}px, 0)`;
       }
 
       raf = window.requestAnimationFrame(draw);
@@ -232,7 +181,7 @@ export async function playEffect(
 
     const [url, sequence] = await Promise.all([
       spriteUrlByKey(game, resolved),
-      readSequence(game, resolved),
+      spriteSequence(game, resolved),
     ]);
 
     if (url === undefined || sequence === undefined) {

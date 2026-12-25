@@ -106,6 +106,13 @@ table; the short version:
 - **The Reflexive text format is the source of truth.** Builders keep the raw
   tree (key order, casing, values). Only `coerce.js` may convert scalars, and
   only when the value is unambiguous. See `src/builders/utils/AGENTS.md`.
+- **Use every official document field; never recompute or hardcode it.** If a
+  document exposes `sheetW`/`sheetH`, `CSequence` (`Frames Per Second`,
+  `Use Every`, `Always Include Last Frame`, `Center Hot Spot`, `X`/`Y Offset`)
+  or frame rectangles, consume those values instead of guessing or deriving
+  them again. `src/web/utils/sprites.ts` is the single reader for sprite
+  sequences; a new field must be honoured there and documented in
+  [`src/web/AGENTS.md`](src/web/AGENTS.md).
 - **Round-trips must be lossless.** If you touch anything under
   `src/builders/utils/`, run `npm test` — it decodes and re-encodes every level
   file, the player profile (`Stats.dat`) and the level set cache

@@ -90,7 +90,7 @@ src/web/
   audio/music.ts          Owns the background music currently playing.
   audio/sfx.ts            Plays one-shot sounds from the dump.
   utils/settings.ts       Live settings store shared by Options and audio.
-  utils/sprites.ts        Finds sprites by path and turns them into blob URLs.
+  utils/sprites.ts        Finds sprites, reads CSequence/sheetW/sheetH and paints frames.
   ui/effect.ts            Plays the select and unlock effects over the menu.
   ui/dump-prompt.ts       The panel a client with no game shows.
   ui/build-panel.ts       The "build it for me" console of the desktop window.
@@ -151,6 +151,23 @@ loaded, total)` and finish with `await done()`. Never build a second loading
   That is the same path the main menu tooltip uses, so offsets, DPI scaling and
   frame boundaries stay identical everywhere. A new animated element must reuse
   these helpers (or extend them) instead of writing a second sprite player.
+- **Use every official document field; never recompute or hardcode it.**
+  Sprite documents already carry `sheetW`/`sheetH`, and every `.Sequence`
+  carries `CSequence` (`Frames Per Second`, `Use Every`,
+  `Always Include Last Frame`, `Center Hot Spot`, `X Offset`, `Y Offset`) plus
+  `CSequenceFrameInfoList` (`Left`, `Top`, `Right`, `Bottom`,
+  `UpperLeftXOffset`, `UpperLeftYOffset`). `utils/sprites.ts` is the single
+  reader of that document and must keep honouring all of them:
+  `sheetW`/`sheetH` are the native sheet size, `Use Every` is the frame
+  stride, `Always Include Last Frame` appends the last frame when the stride
+  skips it, `Center Hot Spot` is the fallback hotspot when an offset is
+  missing, and `X`/`Y Offset` are applied by one-shot effects. When adding a
+  new field from the dump, consume it here instead of duplicating metadata
+  parsing in a screen. The remaining `CSequence` keys
+  (`Blit Type`, `Blended With Black`, `Crop Clor 0`, `Use 8 Bit Alpha`,
+  `Run Length Encode`, `Do Dither`, `Loss Less 2`, `JPEG Quality 2`) are
+  image-stream settings already applied by the builder when it writes the PNG;
+  they are not re-interpreted at runtime.
 - **Every object URL goes through `utils/media-cache.ts`.** Never call
   `URL.createObjectURL()` or `URL.revokeObjectURL()` directly in `src/web/`.
   `media-cache.ts` wraps `TinyMediaCache` and reference-counts each cache key:

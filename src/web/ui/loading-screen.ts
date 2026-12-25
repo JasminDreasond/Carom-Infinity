@@ -11,7 +11,12 @@
 import type { Game } from '#api/Game.js';
 
 import { logLoad } from '#web/utils/log.js';
-import { findSpriteKey, releaseSpriteUrl, spriteUrlByKey } from '#web/utils/sprites.js';
+import {
+  findSpriteKey,
+  releaseSpriteUrl,
+  spriteFrameInfo,
+  spriteUrlByKey,
+} from '#web/utils/sprites.js';
 
 /** Handle of the screen currently covering the page. */
 export interface LoadingScreen {
@@ -63,29 +68,6 @@ function viewportTier(width = window.innerWidth, height = window.innerHeight): V
   return 'hd';
 }
 
-/** Reads the frame count and size of a sequence from the sprite metadata. */
-async function ballFrames(
-  game: Game,
-  key: string,
-): Promise<{ frames: number; width: number; height: number }> {
-  try {
-    const document = await game.document('sprites', key);
-    const list = document?.metadata?.CSequenceFrameInfoList?.['Frame Infos']?.['Frame Info'];
-    const frames = Array.isArray(list) ? list : list === undefined ? [] : [list];
-    const first = frames[0];
-
-    if (first === undefined) return { frames: 1, width: 21, height: 22 };
-
-    return {
-      frames: frames.length,
-      width: Number(first.Right ?? 21) - Number(first.Left ?? 0),
-      height: Number(first.Bottom ?? 22) - Number(first.Top ?? 0),
-    };
-  } catch {
-    return { frames: 1, width: 21, height: 22 };
-  }
-}
-
 /** Finds the ball used by the loading screen, with a few fallbacks. */
 async function loadBall(game: Game): Promise<BallSprite | undefined> {
   const candidates = [
@@ -106,7 +88,7 @@ async function loadBall(game: Game): Promise<BallSprite | undefined> {
     const url = await spriteUrlByKey(game, key);
     if (url === undefined) continue;
 
-    const { frames, width, height } = await ballFrames(game, key);
+    const { frames, width, height } = await spriteFrameInfo(game, key);
 
     return { key, url, frames, width, height };
   }

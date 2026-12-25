@@ -97,11 +97,22 @@ export class Cursor {
    *   relative to the hot spot.
    */
   get frames() {
+    const sequence = this.sequence?.metadata?.CSequence ?? {};
     const list = this.sequence?.metadata?.CSequenceFrameInfoList?.['Frame Infos']?.['Frame Info'];
 
     if (list === undefined || list === null) return [];
 
-    return (Array.isArray(list) ? list : [list]).map((frame) => {
+    const raw = (Array.isArray(list) ? list : [list]).filter(
+      (frame) => frame !== null && typeof frame === 'object',
+    );
+    const useEvery = Math.max(1, Math.floor(Number(sequence['Use Every'] ?? 1)) || 1);
+    const frames = raw.filter((_, index) => index % useEvery === 0);
+
+    if (Number(sequence['Always Include Last Frame'] ?? 0) !== 0 && raw.length > 0) {
+      if ((raw.length - 1) % useEvery !== 0) frames.push(raw[raw.length - 1]);
+    }
+
+    return frames.map((frame) => {
       const left = Number(frame.Left ?? 0);
       const top = Number(frame.Top ?? 0);
 

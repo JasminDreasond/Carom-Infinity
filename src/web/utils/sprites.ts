@@ -60,26 +60,29 @@ export interface SpriteFrameInfo {
  *   sequence metadata for the key.
  */
 export async function spriteFrameInfo(game: Game, key: string): Promise<SpriteFrameInfo> {
+  const sequence = await spriteSequence(game, key);
+  const first = sequence?.frames[0];
+
+  if (sequence !== undefined && first !== undefined) {
+    return {
+      frames: sequence.frames.length,
+      width: first.width,
+      height: first.height,
+      fps: sequence.fps,
+    };
+  }
+
   try {
     const document = await game.document('sprites', key);
-    const metadata = document?.metadata ?? document?.data?.metadata;
-    const raw = metadata?.CSequenceFrameInfoList?.['Frame Infos']?.['Frame Info'];
-    const frames = (Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]).filter(
-      (frame) => frame !== null && typeof frame === 'object',
-    );
-    const first = frames[0];
+    const width = Number(document?.sheetW ?? 0);
+    const height = Number(document?.sheetH ?? 0);
 
-    if (first === undefined) return { width: 21, height: 22, frames: 1, fps: 25 };
-
-    return {
-      frames: frames.length,
-      width: Math.max(1, Number(first.Right ?? 21) - Number(first.Left ?? 0)),
-      height: Math.max(1, Number(first.Bottom ?? 22) - Number(first.Top ?? 0)),
-      fps: Math.max(1, Number(metadata?.CSequence?.['Frames Per Second'] ?? 25)),
-    };
+    if (width > 0 && height > 0) return { width, height, frames: 1, fps: 25 };
   } catch {
-    return { width: 21, height: 22, frames: 1, fps: 25 };
+    // Fall through to the historical fallback below.
   }
+
+  return { width: 21, height: 22, frames: 1, fps: 25 };
 }
 
 /** One frame of a sprite sequence. */
@@ -100,18 +103,39 @@ export interface SpriteFrame {
 
 /** A sprite sequence with its timing and frames. */
 export interface SpriteSequence {
-  /** Frames per second. */
+  /** Frames per second (`CSequence.Frames Per Second`). */
   readonly fps: number;
-  /** Sheet width in pixels. */
+  /**
+   * Native sheet width in pixels (`sheetW` from the sprite document, falling
+   * back to the frame bounds when the document has no decoded image).
+   */
   readonly width: number;
-  /** Sheet height in pixels. */
+  /**
+   * Native sheet height in pixels (`sheetH` from the sprite document, falling
+   * back to the frame bounds when the document has no decoded image).
+   */
   readonly height: number;
-  /** Frames in draw order. */
+  /** `CSequence.Use Every`: frame stride applied to the sequence. */
+  readonly useEvery: number;
+  /** `CSequence.Always Include Last Frame`. */
+  readonly alwaysIncludeLastFrame: boolean;
+  /** `CSequence.Center Hot Spot`. */
+  readonly centerHotSpot: boolean;
+  /** `CSequence.X Offset` (sequence-space horizontal offset). */
+  readonly offsetX: number;
+  /** `CSequence.Y Offset` (sequence-space vertical offset). */
+  readonly offsetY: number;
+  /** Frames in draw order, after applying `Use Every` and `Always Include Last Frame`. */
   readonly frames: readonly SpriteFrame[];
 }
 
 /**
  * Reads the frames and timing of a sprite sequence.
+ *
+ * Every relevant field of the official `CSequence` document is honoured:
+ * `Frames Per Second`, `Use Every`, `Always Include Last Frame`,
+ * `Center Hot Spot` and `X`/`Y Offset`, plus the native `sheetW`/`sheetH`
+ * dimensions of the decoded sheet.
  *
  * @param game Game whose dump holds the sequence.
  * @param key Exact manifest key.
@@ -121,32 +145,58 @@ export async function spriteSequence(game: Game, key: string): Promise<SpriteSeq
   try {
     const document = await game.document('sprites', key);
     const metadata = document?.metadata ?? document?.data?.metadata;
-    const fps = Math.max(1, Number(metadata?.CSequence?.['Frames Per Second'] ?? 30));
+    const sequence = metadata?.CSequence ?? {};
+    const fps = Math.max(1, Number(sequence['Frames Per Second'] ?? 30));
+    const useEvery = Math.max(1, Math.floor(Number(sequence['Use Every'] ?? 1)) || 1);
+    const alwaysIncludeLastFrame = Number(sequence['Always Include Last Frame'] ?? 0) !== 0;
+    const centerHotSpot = Number(sequence['Center Hot Spot'] ?? 0) !== 0;
+    const offsetX = Number(sequence['X Offset'] ?? 0);
+    const offsetY = Number(sequence['Y Offset'] ?? 0);
     const raw = metadata?.CSequenceFrameInfoList?.['Frame Infos']?.['Frame Info'];
     const list = (Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]).filter(
-      (frame) => frame !== null && typeof frame === 'object',
+      (frame): frame is Record<string, unknown> => frame !== null && typeof frame === 'object',
     );
 
     if (list.length === 0) return undefined;
 
-    const frames = list.map((frame) => {
+    const selected = list.filter((_, index) => index % useEvery === 0);
+
+    if (alwaysIncludeLastFrame && (list.length - 1) % useEvery !== 0) {
+      selected.push(list[list.length - 1]!);
+    }
+
+    const frames = selected.map((frame) => {
       const width = Math.max(1, Number(frame.Right ?? 0) - Number(frame.Left ?? 0));
       const height = Math.max(1, Number(frame.Bottom ?? 0) - Number(frame.Top ?? 0));
+      const fallbackX = centerHotSpot ? -width / 2 : 0;
+      const fallbackY = centerHotSpot ? -height / 2 : 0;
 
       return {
         left: Number(frame.Left ?? 0),
         top: Number(frame.Top ?? 0),
         width,
         height,
-        offsetX: Number(frame.UpperLeftXOffset ?? -width / 2),
-        offsetY: Number(frame.UpperLeftYOffset ?? -height / 2),
+        offsetX: Number(frame.UpperLeftXOffset ?? fallbackX),
+        offsetY: Number(frame.UpperLeftYOffset ?? fallbackY),
       };
     });
 
+    const sheetWidth = Number(document?.sheetW ?? 0);
+    const sheetHeight = Number(document?.sheetH ?? 0);
+
     return {
       fps,
-      width: Math.max(...frames.map((frame) => frame.left + frame.width)),
-      height: Math.max(...frames.map((frame) => frame.top + frame.height)),
+      width:
+        sheetWidth > 0 ? sheetWidth : Math.max(...frames.map((frame) => frame.left + frame.width)),
+      height:
+        sheetHeight > 0
+          ? sheetHeight
+          : Math.max(...frames.map((frame) => frame.top + frame.height)),
+      useEvery,
+      alwaysIncludeLastFrame,
+      centerHotSpot,
+      offsetX,
+      offsetY,
       frames,
     };
   } catch {
