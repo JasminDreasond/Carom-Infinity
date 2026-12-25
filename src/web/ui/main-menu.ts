@@ -283,14 +283,6 @@ export async function showMainMenu(
   }
   shipImage.alt = '';
   shipImage.draggable = false;
-  const syncShipPreviewSize = (): void => {
-    if (shipImage.naturalWidth === 0 || shipImage.naturalHeight === 0) return;
-
-    shipPreview.style.width = `${(shipImage.naturalWidth / FRAME_WIDTH) * 100}%`;
-    shipPreview.style.height = `${(shipImage.naturalHeight / FRAME_HEIGHT) * 100}%`;
-  };
-
-  shipImage.addEventListener('load', syncShipPreviewSize);
   shipPreview.append(shipImage);
 
   ballPreview.className = 'menu__preview menu__preview--ball';
@@ -348,7 +340,6 @@ export async function showMainMenu(
 
       if (url !== undefined && selected.ship === option.path) {
         shipImage.src = url;
-        if (shipImage.complete) syncShipPreviewSize();
       }
 
       const shipKey =
@@ -364,6 +355,8 @@ export async function showMainMenu(
       const frame = sequence?.frames[0];
 
       if (frame !== undefined && layout.ship !== undefined && selected.ship === option.path) {
+        shipPreview.style.width = `${(frame.width / FRAME_WIDTH) * 100}%`;
+        shipPreview.style.height = `${(frame.height / FRAME_HEIGHT) * 100}%`;
         shipPreview.style.left = `${((layout.ship.x + frame.offsetX) / FRAME_WIDTH) * 100}%`;
         shipPreview.style.top = `${((layout.ship.y + frame.offsetY) / FRAME_HEIGHT) * 100}%`;
         shipPreview.style.transform = shipOverlayTransform();
@@ -599,12 +592,7 @@ export async function showMainMenu(
     ...tooltipRows.map((row) => row.row),
   );
 
-  const menuFont = fontVariable(overlay.font ?? layout.font);
-
-  if (menuFont !== undefined) {
-    menu.style.fontFamily = menuFont;
-  }
-  const tooltipFont = fontVariable(specialty.font) ?? menuFont;
+  const tooltipFont = fontVariable(specialty.font) ?? fontVariable(overlay.font ?? layout.font);
 
   if (tooltipFont !== undefined) {
     tooltip.style.fontFamily = tooltipFont;
