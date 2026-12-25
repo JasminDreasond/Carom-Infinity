@@ -47,6 +47,8 @@ export const DEFAULTS = Object.freeze({
   showTutorials: true,
   /** Whether the HUD shows the ball trail. */
   ballTrail: true,
+  /** Control scheme selected in the Options screen. */
+  controlScheme: '',
 });
 
 /**

@@ -1,9 +1,10 @@
 /**
  * The Options screen.
  *
- * Every control writes straight to the shared settings store, which saves the
- * file and notifies the audio engine. Closing the dialog therefore never loses
- * a change, and the defaults button puts everything back in one click.
+ * The dialog is split into the same categories as the original game: sound,
+ * controls, the trophy room, help, editor defaults and the credits. Every
+ * value that belongs to the player comes from the shared settings store; the
+ * read-only tabs read the dump directly.
  *
  * @module web/ui/settings-menu
  */
@@ -15,6 +16,35 @@ import { playSound } from '#web/audio/sfx.js';
 import { isFullscreen, setFullscreen } from '#web/input/shortcuts.js';
 import { logLoad } from '#web/utils/log.js';
 import { settings, type SettingKey } from '#web/utils/settings.js';
+import { spriteUrl } from '#web/utils/sprites.js';
+
+/** Every tab of the Options dialog. */
+type SettingsTab =
+  'sound' | 'controls' | 'gameplay' | 'display' | 'editors' | 'trophies' | 'help' | 'credits';
+
+/** The categories shown in the tab bar, in order. */
+const TABS: ReadonlyArray<{ id: SettingsTab; label: string }> = [
+  { id: 'sound', label: 'Sound Options' },
+  { id: 'controls', label: 'Control Options' },
+  { id: 'gameplay', label: 'Gameplay' },
+  { id: 'display', label: 'Display' },
+  { id: 'editors', label: 'Level Editor' },
+  { id: 'trophies', label: 'Trophy Room' },
+  { id: 'help', label: 'Help and Information' },
+  { id: 'credits', label: 'Credits' },
+];
+
+/** Settings owned by each tab, so Reset only touches the active one. */
+const TAB_SETTINGS: Readonly<Record<SettingsTab, readonly SettingKey[]>> = {
+  sound: ['musicEnabled', 'music', 'soundEnabled', 'sound'],
+  controls: ['controlScheme'],
+  gameplay: ['difficulty', 'showTutorials'],
+  display: ['ballTrail'],
+  editors: ['showHandles', 'snapToGrid'],
+  trophies: [],
+  help: [],
+  credits: [],
+};
 
 /** A row builder shared by the checkbox and range controls. */
 interface ToggleControl {
@@ -68,8 +98,8 @@ function toggle(label: string, key: SettingKey, hint?: string): ToggleControl {
  *
  * @param label Visible label.
  * @param key Setting the range writes.
- * @param disabled When true the range is shown disabled.
- * @returns The row and its input.
+ * @param onCommit Called after the value changes (used for the test sound).
+ * @returns The row and its refresh callback.
  */
 function range(
   label: string,
@@ -159,9 +189,52 @@ function difficulty(): { row: HTMLElement; select: HTMLSelectElement } {
 }
 
 /**
+ * Builds a titled section.
+ *
+ * @param title Section heading.
+ * @returns The section and its body.
+ */
+function section(title: string): { section: HTMLElement; body: HTMLElement } {
+  const wrapper = document.createElement('section');
+  const heading = document.createElement('h3');
+  const body = document.createElement('div');
+
+  wrapper.className = 'settings__section';
+  heading.className = 'settings__section-title';
+  heading.textContent = title;
+  body.className = 'settings__section-body';
+  wrapper.append(heading, body);
+
+  return { section: wrapper, body };
+}
+
+/**
+ * Formats one control module from a ship control stylesheet.
+ *
+ * @param control Parsed control module.
+ * @returns A human readable line.
+ */
+function describeControl(control: Record<string, any>): string {
+  const button = typeof control['Which Button'] === 'string' ? control['Which Button'] : '';
+
+  switch (control.__class__) {
+    case 'CShootButtonModule':
+      return `Shoot${button.length > 0 ? ` — ${button}` : ''}`;
+    case 'CRotateAllBallsInDirectionModule':
+      return `Rotate ball${button.length > 0 ? ` — ${button}` : ''}`;
+    case 'CPullAllBallsInDirectionModule':
+      return `Pull ball${button.length > 0 ? ` — ${button}` : ''}`;
+    case 'CSimpleLeftRightModule':
+      return 'Move left / right';
+    default:
+      return `${String(control.__class__ ?? 'Control').replace(/^C/, '')}${button.length > 0 ? ` — ${button}` : ''}`;
+  }
+}
+
+/**
  * Opens the Options dialog over the menu.
  *
- * @param _game Game the menu belongs to.
+ * @param game Game the menu belongs to.
  * @returns The overlay element.
  */
 export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
@@ -170,12 +243,450 @@ export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
   const header = document.createElement('header');
   const title = document.createElement('h2');
   const subtitle = document.createElement('p');
+  const tabs = document.createElement('nav');
   const body = document.createElement('div');
   const footer = document.createElement('footer');
   const status = document.createElement('p');
   const actions = document.createElement('div');
   const reset = document.createElement('button');
   const back = document.createElement('button');
+
+  let activeTab: SettingsTab = 'sound';
+  let renderId = 0;
+  let testTimer: number | undefined;
+
+  const tabButtons = new Map<SettingsTab, HTMLButtonElement>();
+
+  const setStatus = (message: string): void => {
+    status.textContent = message;
+  };
+
+  const playTestSound = (): void => {
+    if (testTimer !== undefined) window.clearTimeout(testTimer);
+
+    testTimer = window.setTimeout(() => {
+      testTimer = undefined;
+      void playSound(game, 'Sounds/UI/Button Switch').catch((error: unknown) => {
+        logLoad('settings: could not play test sound', error);
+      });
+    }, 100);
+  };
+
+  const soundTab = (): HTMLElement => {
+    const fragment = document.createDocumentFragment();
+    const audio = section('Audio');
+    const musicToggle = toggle('Music', 'musicEnabled', 'Play the background music.');
+    const musicRange = range('Music volume', 'music');
+    const soundToggle = toggle('Sound effects', 'soundEnabled', 'Play interface and game effects.');
+
+    soundToggle.input.addEventListener('change', () => {
+      if (soundToggle.input.checked) playTestSound();
+    });
+
+    const soundRange = range('Sound volume', 'sound', playTestSound);
+    audio.body.append(musicToggle.row, musicRange.row, soundToggle.row, soundRange.row);
+    fragment.append(audio.section);
+    return fragment as unknown as HTMLElement;
+  };
+
+  const controlsTab = async (): Promise<HTMLElement> => {
+    const fragment = document.createDocumentFragment();
+    const controls = section('Control scheme');
+    const documents = await game.documents('shipControls');
+    const entries = [...documents.entries()];
+
+    if (entries.length === 0) {
+      const empty = document.createElement('p');
+
+      empty.className = 'settings__hint';
+      empty.textContent = 'No control schemes were found in this dump.';
+      controls.body.append(empty);
+    }
+
+    for (const [key, raw] of entries) {
+      const data = raw?.data ?? raw;
+      const row = document.createElement('label');
+      const text = document.createElement('span');
+      const name = document.createElement('span');
+      const hint = document.createElement('span');
+      const input = document.createElement('input');
+      const list = data?.['Controls List']?.Controls ?? [];
+      const modules = (Array.isArray(list) ? list : list === undefined ? [] : [list]).filter(
+        (entry: unknown) => entry !== null && typeof entry === 'object',
+      );
+
+      row.className = 'settings__row settings__row--toggle settings__control-option';
+      text.className = 'settings__text';
+      name.className = 'settings__label';
+      name.textContent = String(data?.Description || key);
+      hint.className = 'settings__hint';
+      hint.textContent =
+        modules.length > 0
+          ? modules.map((control: Record<string, any>) => describeControl(control)).join(' • ')
+          : key;
+      text.append(name, hint);
+
+      input.type = 'radio';
+      input.name = 'control-scheme';
+      input.className = 'settings__checkbox';
+      input.value = key;
+      input.checked = (settings.get('controlScheme') || entries[0]?.[0]) === key;
+      input.addEventListener('change', () => {
+        if (!input.checked) return;
+        settings.set('controlScheme', key);
+        setStatus(`${String(data?.Description || key)} selected.`);
+        logLoad(`settings: controlScheme = ${key}`);
+      });
+
+      row.append(text, input);
+      controls.body.append(row);
+    }
+
+    fragment.append(controls.section);
+    return fragment as unknown as HTMLElement;
+  };
+
+  const gameplayTab = (): HTMLElement => {
+    const fragment = document.createDocumentFragment();
+    const gameplay = section('Gameplay');
+    const difficultyRow = difficulty();
+
+    gameplay.body.append(
+      difficultyRow.row,
+      toggle('Show tutorials', 'showTutorials', 'Show the tutorial pages during play.').row,
+    );
+    fragment.append(gameplay.section);
+    return fragment as unknown as HTMLElement;
+  };
+
+  const displayTab = async (): Promise<HTMLElement> => {
+    const fragment = document.createDocumentFragment();
+    const display = section('Display');
+    const fullscreenRow = document.createElement('label');
+    const fullscreenText = document.createElement('span');
+    const fullscreenTitle = document.createElement('span');
+    const fullscreenHint = document.createElement('span');
+    const fullscreenInput = document.createElement('input');
+
+    fullscreenRow.className = 'settings__row settings__row--toggle';
+    fullscreenText.className = 'settings__text';
+    fullscreenTitle.className = 'settings__label';
+    fullscreenTitle.textContent = 'Fullscreen';
+    fullscreenHint.className = 'settings__hint';
+    fullscreenHint.textContent = 'Play in full screen. You can also press F11 to toggle it.';
+    fullscreenText.append(fullscreenTitle, fullscreenHint);
+    fullscreenInput.type = 'checkbox';
+    fullscreenInput.className = 'settings__checkbox';
+    fullscreenInput.checked = await isFullscreen();
+    fullscreenInput.addEventListener('change', () => {
+      void setFullscreen(fullscreenInput.checked).catch((error: unknown) => {
+        fullscreenInput.checked = !fullscreenInput.checked;
+        logLoad('settings: could not change fullscreen', error);
+      });
+    });
+    fullscreenRow.append(fullscreenText, fullscreenInput);
+    display.body.append(
+      fullscreenRow,
+      toggle('Ball trail', 'ballTrail', 'Draw the trail behind the ball.').row,
+    );
+    fragment.append(display.section);
+    return fragment as unknown as HTMLElement;
+  };
+
+  const trophiesTab = async (): Promise<HTMLElement> => {
+    const fragment = document.createDocumentFragment();
+    const room = await game.trophies();
+    const summary = section('Trophy Room');
+    const progress = document.createElement('p');
+    const filters = document.createElement('div');
+    const list = document.createElement('div');
+    const percent = Math.round(room.percent * 100);
+
+    progress.className = 'settings__hint';
+    progress.textContent = `${room.earned.length} of ${room.size} trophies earned (${percent}%).`;
+    filters.className = 'settings__filters';
+    list.className = 'settings__trophies';
+
+    const render = async (filter: 'all' | 'earned' | 'locked'): Promise<void> => {
+      list.replaceChildren();
+
+      const trophies = room.trophies.filter((trophy) => {
+        if (filter === 'earned') return trophy.earned;
+        if (filter === 'locked') return !trophy.earned;
+        return true;
+      });
+
+      if (trophies.length === 0) {
+        const empty = document.createElement('p');
+
+        empty.className = 'settings__hint';
+        empty.textContent = 'No trophies in this view.';
+        list.append(empty);
+        return;
+      }
+
+      for (const trophy of trophies) {
+        const card = document.createElement('article');
+        const icon = document.createElement('img');
+        const copy = document.createElement('div');
+        const name = document.createElement('h4');
+        const description = document.createElement('p');
+        const meta = document.createElement('span');
+        const image = await spriteUrl(
+          game,
+          trophy.earned ? trophy.achievement.earnedImage : trophy.achievement.lockedImage,
+        );
+
+        card.className = `settings__trophy${trophy.earned ? ' settings__trophy--earned' : ''}`;
+        if (image !== undefined) icon.src = image;
+        icon.alt = '';
+        icon.draggable = false;
+        copy.className = 'settings__trophy-copy';
+        name.textContent = trophy.achievement.name;
+        description.textContent = trophy.achievement.description;
+        meta.className = 'settings__hint';
+        meta.textContent = trophy.earned
+          ? 'Earned'
+          : trophy.locked
+            ? 'Blocked on this difficulty'
+            : 'Locked';
+        copy.append(name, description, meta);
+        card.append(icon, copy);
+        list.append(card);
+      }
+    };
+
+    for (const [id, label] of [
+      ['all', 'All'],
+      ['earned', 'Earned'],
+      ['locked', 'Locked'],
+    ] as const) {
+      const button = document.createElement('button');
+
+      button.type = 'button';
+      button.className = 'settings__filter';
+      button.textContent = label;
+      button.addEventListener('click', () => {
+        for (const item of filters.querySelectorAll('button')) item.classList.remove('is-active');
+        button.classList.add('is-active');
+        void render(id);
+      });
+      if (id === 'all') button.classList.add('is-active');
+      filters.append(button);
+    }
+
+    await render('all');
+    summary.body.append(progress, filters, list);
+    fragment.append(summary.section);
+    return fragment as unknown as HTMLElement;
+  };
+
+  const helpTab = async (): Promise<HTMLElement> => {
+    const fragment = document.createDocumentFragment();
+    const wrapper = section('Help and Information');
+    const product = await game.document('uiOptions', 'Product Info').catch(() => undefined);
+    const productData = product?.data ?? product;
+    const options = await game
+      .document('uiOptions', 'Interface/HelpMenu/Help Menu Options')
+      .catch(() => undefined);
+    const optionsData = options?.data ?? options;
+    const pageList = optionsData?.['Page Frame Overlays List']?.['Page Frame Overlay'];
+    const pages = (Array.isArray(pageList) ? pageList : pageList ? [pageList] : []).map(String);
+
+    if (typeof productData?.['Product Name'] === 'string') {
+      const info = document.createElement('p');
+
+      info.className = 'settings__hint';
+      info.textContent = `${productData['Product Name']} — ${String(productData['Number of Levels'] ?? 0)} levels.`;
+      wrapper.body.append(info);
+    }
+
+    const pagesHost = document.createElement('div');
+    const nav = document.createElement('div');
+    const prev = document.createElement('button');
+    const next = document.createElement('button');
+    const indicator = document.createElement('span');
+    let current = 0;
+
+    const renderPage = async (): Promise<void> => {
+      pagesHost.replaceChildren();
+      const key = pages[current];
+
+      if (key === undefined) {
+        const empty = document.createElement('p');
+
+        empty.className = 'settings__hint';
+        empty.textContent = 'No help pages were found in this dump.';
+        pagesHost.append(empty);
+        indicator.textContent = '0 / 0';
+        return;
+      }
+
+      const page = await game.document('overlays', key).catch(() => undefined);
+      const data = page?.data ?? page;
+      const raw = data?.['Text Overlays']?.['Array Item'];
+      const items = (Array.isArray(raw) ? raw : raw ? [raw] : []).filter(
+        (item: unknown) => item !== null && typeof item === 'object',
+      );
+
+      for (const item of items as Array<Record<string, any>>) {
+        if (
+          item.__class === 'CFrameOverlayTextOverlay' &&
+          typeof item['Text String'] === 'string'
+        ) {
+          const text = document.createElement('p');
+
+          text.className = 'settings__help-text';
+          text.textContent = item['Text String'];
+          pagesHost.append(text);
+        } else if (
+          item.__class === 'CFrameOverlaySequenceOverlay' &&
+          typeof item.Sequence === 'string'
+        ) {
+          const image = document.createElement('img');
+          const url = await spriteUrl(game, item.Sequence);
+
+          if (url === undefined) continue;
+          image.className = 'settings__help-image';
+          image.src = url;
+          image.alt = '';
+          image.draggable = false;
+          pagesHost.append(image);
+        }
+      }
+
+      indicator.textContent = `${current + 1} / ${pages.length}`;
+      prev.disabled = current === 0;
+      next.disabled = current >= pages.length - 1;
+    };
+
+    prev.type = 'button';
+    prev.className = 'settings__filter';
+    prev.textContent = 'Previous';
+    prev.addEventListener('click', () => {
+      if (current <= 0) return;
+      current -= 1;
+      void renderPage();
+    });
+    next.type = 'button';
+    next.className = 'settings__filter';
+    next.textContent = 'Next';
+    next.addEventListener('click', () => {
+      if (current >= pages.length - 1) return;
+      current += 1;
+      void renderPage();
+    });
+    indicator.className = 'settings__hint';
+    nav.className = 'settings__filters';
+    nav.append(prev, indicator, next);
+    wrapper.body.append(pagesHost, nav);
+    await renderPage();
+    fragment.append(wrapper.section);
+    return fragment as unknown as HTMLElement;
+  };
+
+  const editorsTab = (): HTMLElement => {
+    const fragment = document.createDocumentFragment();
+    const editor = section('Level editor');
+
+    editor.body.append(
+      toggle('Show handles', 'showHandles', 'Show the rotate and scale handles.').row,
+      toggle('Snap to grid', 'snapToGrid', 'Snap bricks to the grid while dragging.').row,
+    );
+    fragment.append(editor.section);
+    return fragment as unknown as HTMLElement;
+  };
+
+  const creditsTab = async (): Promise<HTMLElement> => {
+    const fragment = document.createDocumentFragment();
+    const wrapper = section('Credits');
+    const entries = await game.credits();
+    const list = document.createElement('div');
+
+    list.className = 'settings__credits';
+    for (const entry of entries) {
+      if (entry.type === 'frame') {
+        const url = await spriteUrl(game, `Interface/Credits Art/${entry.value}`);
+
+        if (url === undefined) continue;
+        const image = document.createElement('img');
+
+        image.className = 'settings__credit-logo';
+        image.src = url;
+        image.alt = entry.value;
+        image.draggable = false;
+        list.append(image);
+        continue;
+      }
+
+      const line = document.createElement('p');
+
+      if (entry.value.startsWith('_')) {
+        line.className = 'settings__credit-heading';
+        line.textContent = entry.value.slice(1);
+      } else if (entry.value.startsWith('+')) {
+        line.className = 'settings__credit-role';
+        line.textContent = entry.value.slice(1);
+      } else {
+        line.className = 'settings__credit-name';
+        line.textContent = entry.value;
+      }
+      list.append(line);
+    }
+
+    wrapper.body.append(list);
+    fragment.append(wrapper.section);
+    return fragment as unknown as HTMLElement;
+  };
+
+  const builders: Record<SettingsTab, () => HTMLElement | Promise<HTMLElement>> = {
+    sound: soundTab,
+    controls: controlsTab,
+    gameplay: gameplayTab,
+    display: displayTab,
+    editors: editorsTab,
+    trophies: trophiesTab,
+    help: helpTab,
+    credits: creditsTab,
+  };
+
+  const renderTab = async (tab: SettingsTab): Promise<void> => {
+    activeTab = tab;
+    const id = ++renderId;
+    const resettable = TAB_SETTINGS[tab].length > 0;
+
+    reset.disabled = !resettable;
+    reset.title = resettable ? '' : 'This tab has no saved defaults.';
+
+    for (const [key, button] of tabButtons) {
+      const active = key === tab;
+
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-selected', String(active));
+      button.tabIndex = active ? 0 : -1;
+    }
+
+    body.replaceChildren();
+    const loading = document.createElement('p');
+
+    loading.className = 'settings__hint';
+    loading.textContent = 'Loading…';
+    body.append(loading);
+
+    try {
+      const content = await builders[tab]();
+
+      if (id !== renderId) return;
+      body.replaceChildren(content);
+    } catch (error) {
+      if (id !== renderId) return;
+      const message = document.createElement('p');
+
+      message.className = 'settings__hint';
+      message.textContent = error instanceof Error ? error.message : String(error);
+      body.replaceChildren(message);
+    }
+  };
 
   overlay.className = 'settings';
   overlay.setAttribute('role', 'dialog');
@@ -188,113 +699,28 @@ export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
   title.id = 'settings-title';
   title.textContent = 'Options';
   subtitle.className = 'settings__subtitle';
-  subtitle.textContent = 'Adjust the sound, gameplay and editor defaults.';
+  subtitle.textContent = 'Adjust the game, controls and information screens.';
   header.append(title, subtitle);
 
-  body.className = 'settings__body';
+  tabs.className = 'settings__tabs';
+  tabs.setAttribute('role', 'tablist');
+  for (const tab of TABS) {
+    const button = document.createElement('button');
 
-  const toggleInputs: Array<[HTMLInputElement, SettingKey]> = [];
-  const track = (control: ToggleControl, key: SettingKey): ToggleControl => {
-    toggleInputs.push([control.input, key]);
-
-    return control;
-  };
-
-  const audio = document.createElement('section');
-  const audioTitle = document.createElement('h3');
-  audio.className = 'settings__section';
-  audioTitle.className = 'settings__section-title';
-  audioTitle.textContent = 'Audio';
-  const musicToggle = track(
-    toggle('Music', 'musicEnabled', 'Play the background music.'),
-    'musicEnabled',
-  );
-  const musicRange = range('Music volume', 'music');
-  let testTimer: number | undefined;
-  const playTestSound = (): void => {
-    if (testTimer !== undefined) window.clearTimeout(testTimer);
-
-    testTimer = window.setTimeout(() => {
-      testTimer = undefined;
-      void playSound(game, 'Sounds/UI/Button Switch').catch((error: unknown) => {
-        logLoad('settings: could not play test sound', error);
-      });
-    }, 100);
-  };
-
-  const soundToggle = track(
-    toggle('Sound effects', 'soundEnabled', 'Play interface and game effects.'),
-    'soundEnabled',
-  );
-  soundToggle.input.addEventListener('change', () => {
-    if (soundToggle.input.checked) playTestSound();
-  });
-  const soundRange = range('Sound volume', 'sound', playTestSound);
-  audio.append(audioTitle, musicToggle.row, musicRange.row, soundToggle.row, soundRange.row);
-
-  const display = document.createElement('section');
-  const displayTitle = document.createElement('h3');
-  const fullscreenRow = document.createElement('label');
-  const fullscreenText = document.createElement('span');
-  const fullscreenTitle = document.createElement('span');
-  const fullscreenHint = document.createElement('span');
-  const fullscreenInput = document.createElement('input');
-  display.className = 'settings__section';
-  displayTitle.className = 'settings__section-title';
-  displayTitle.textContent = 'Display';
-  fullscreenRow.className = 'settings__row settings__row--toggle';
-  fullscreenText.className = 'settings__text';
-  fullscreenTitle.className = 'settings__label';
-  fullscreenTitle.textContent = 'Fullscreen';
-  fullscreenHint.className = 'settings__hint';
-  fullscreenHint.textContent = 'Play in full screen. You can also press F11 to toggle it.';
-  fullscreenText.append(fullscreenTitle, fullscreenHint);
-  fullscreenInput.type = 'checkbox';
-  fullscreenInput.className = 'settings__checkbox';
-  fullscreenInput.checked = await isFullscreen();
-  fullscreenInput.addEventListener('change', () => {
-    void setFullscreen(fullscreenInput.checked).catch((error: unknown) => {
-      fullscreenInput.checked = !fullscreenInput.checked;
-      logLoad('settings: could not change fullscreen', error);
+    button.type = 'button';
+    button.className = 'settings__tab';
+    button.textContent = tab.label;
+    button.setAttribute('role', 'tab');
+    button.setAttribute('aria-selected', String(tab.id === activeTab));
+    button.addEventListener('click', () => {
+      if (tab.id !== activeTab) void renderTab(tab.id);
     });
-  });
-  fullscreenRow.append(fullscreenText, fullscreenInput);
-  display.append(displayTitle, fullscreenRow);
+    tabButtons.set(tab.id, button);
+    tabs.append(button);
+  }
 
-  const gameplay = document.createElement('section');
-  const gameplayTitle = document.createElement('h3');
-  const difficultyRow = difficulty();
-  gameplay.className = 'settings__section';
-  gameplayTitle.className = 'settings__section-title';
-  gameplayTitle.textContent = 'Gameplay';
-  gameplay.append(
-    gameplayTitle,
-    difficultyRow.row,
-    track(
-      toggle('Show tutorials', 'showTutorials', 'Show the tutorial pages during play.'),
-      'showTutorials',
-    ).row,
-    track(toggle('Ball trail', 'ballTrail', 'Draw the trail behind the ball.'), 'ballTrail').row,
-  );
-
-  const editor = document.createElement('section');
-  const editorTitle = document.createElement('h3');
-  editor.className = 'settings__section';
-  editorTitle.className = 'settings__section-title';
-  editorTitle.textContent = 'Level editor';
-  editor.append(
-    editorTitle,
-    track(
-      toggle('Show handles', 'showHandles', 'Show the rotate and scale handles.'),
-      'showHandles',
-    ).row,
-    track(
-      toggle('Snap to grid', 'snapToGrid', 'Snap bricks to the grid while dragging.'),
-      'snapToGrid',
-    ).row,
-  );
-
-  body.append(audio, display, gameplay, editor);
+  body.className = 'settings__body';
+  body.setAttribute('role', 'tabpanel');
 
   footer.className = 'settings__footer';
   status.className = 'settings__status';
@@ -307,18 +733,14 @@ export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
   reset.className = 'settings__button settings__button--ghost';
   reset.textContent = 'Reset defaults';
   reset.addEventListener('click', () => {
-    const values = settings.reset();
+    const keys = TAB_SETTINGS[activeTab];
 
-    musicToggle.input.checked = Boolean(values.musicEnabled);
-    soundToggle.input.checked = Boolean(values.soundEnabled);
-    musicRange.sync();
-    soundRange.sync();
-    difficultyRow.select.value = String(values.difficulty);
+    if (keys.length === 0) return;
 
-    for (const [input, key] of toggleInputs) input.checked = Boolean(values[key]);
-
-    status.textContent = 'Defaults restored.';
-    logLoad('settings: reset to defaults');
+    settings.reset(keys);
+    setStatus('Defaults restored for this tab.');
+    logLoad(`settings: reset ${activeTab} to defaults`);
+    void renderTab(activeTab);
   });
 
   back.type = 'button';
@@ -328,25 +750,13 @@ export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
 
   actions.append(reset, back);
   footer.append(status, actions);
-  panel.append(header, body, footer);
+  panel.append(header, tabs, body, footer);
   overlay.append(panel);
   document.body.append(overlay);
-
-  const syncFullscreen = (): void => {
-    void isFullscreen()
-      .then((active) => {
-        fullscreenInput.checked = active;
-      })
-      .catch(() => {
-        // The checkbox keeps its last known state when the platform refuses.
-      });
-  };
 
   function close(): void {
     if (testTimer !== undefined) window.clearTimeout(testTimer);
     window.removeEventListener('keydown', onKeyDown);
-    window.removeEventListener('carom:fullscreen', syncFullscreen);
-    document.removeEventListener('fullscreenchange', syncFullscreen);
     overlay.remove();
 
     document.body.classList.add('cursor-default');
@@ -360,9 +770,8 @@ export async function showSettingsMenu(game: Game): Promise<HTMLElement> {
   }
 
   window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('carom:fullscreen', syncFullscreen);
-  document.addEventListener('fullscreenchange', syncFullscreen);
   window.requestAnimationFrame(() => back.focus({ preventScroll: true }));
+  await renderTab(activeTab);
 
   return overlay;
 }

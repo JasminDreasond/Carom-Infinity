@@ -60,6 +60,8 @@ export function normalizeSetting<K extends SettingKey>(key: K, value: unknown): 
 
   if (BOOLEAN_KEYS.has(key)) return Boolean(value) as SettingValues[K];
 
+  if (key === 'controlScheme') return String(value ?? '') as SettingValues[K];
+
   if (key === 'difficulty') {
     const number = Number(value);
 
@@ -143,12 +145,13 @@ export class SettingsStore {
   }
 
   /**
-   * Restores every setting to its default and persists the result.
+   * Restores settings to their defaults and persists the result.
    *
+   * @param keys Settings to reset; omitted resets every setting.
    * @returns The defaults.
    */
-  reset(): SettingValues {
-    for (const key of Object.keys(DEFAULTS) as SettingKey[]) {
+  reset(keys?: Iterable<SettingKey>): SettingValues {
+    for (const key of keys ?? (Object.keys(DEFAULTS) as SettingKey[])) {
       const value = DEFAULTS[key];
 
       this.values[key] = value;
