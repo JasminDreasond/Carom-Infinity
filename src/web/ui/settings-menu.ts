@@ -15,6 +15,7 @@ import { LEVELS } from '#data/Difficulty.js';
 import { playSound } from '#web/audio/sfx.js';
 import { isFullscreen, setFullscreen } from '#web/input/shortcuts.js';
 import { logLoad } from '#web/utils/log.js';
+import { closeModal } from '#web/utils/modal.js';
 import { settings, type SettingKey } from '#web/utils/settings.js';
 import {
   createAnimatedSprite,
@@ -741,7 +742,12 @@ export async function showSettingsMenu(
   const creditsTab = async (): Promise<HTMLElement> => {
     const fragment = document.createDocumentFragment();
     const wrapper = section('Credits');
+    const requestId = renderId;
     const entries = await game.credits();
+
+    if (requestId !== renderId) return fragment as unknown as HTMLElement;
+
+    wrapper.section.classList.add('settings__section--credits');
     const list = document.createElement('div');
 
     list.className = 'settings__credits';
@@ -781,6 +787,41 @@ export async function showSettingsMenu(
 
     wrapper.body.append(list);
     fragment.append(wrapper.section);
+
+    // Credits scroll down automatically. The wheel is the only thing that
+    // stops the animation; leaving the tab also cleans it up and the next
+    // visit starts from the top again.
+    let frame = 0;
+    let last = 0;
+    let stopped = false;
+    const speed = 32;
+
+    const stop = (): void => {
+      if (stopped) return;
+      stopped = true;
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('wheel', onWheel);
+    };
+
+    const onWheel = (event: WheelEvent): void => {
+      if (event.deltaY !== 0) stop();
+    };
+
+    const tick = (now: number): void => {
+      if (stopped) return;
+      if (last !== 0) body.scrollTop += (speed * (now - last)) / 1000;
+      last = now;
+      const max = body.scrollHeight - body.clientHeight;
+
+      if (max > 0 && body.scrollTop >= max) body.scrollTop = 0;
+      frame = window.requestAnimationFrame(tick);
+    };
+
+    body.scrollTop = 0;
+    window.addEventListener('wheel', onWheel, { passive: true });
+    cleanupTab = stop;
+    frame = window.requestAnimationFrame(tick);
+
     return fragment as unknown as HTMLElement;
   };
 
@@ -902,12 +943,16 @@ export async function showSettingsMenu(
   overlay.append(panel);
   document.body.append(overlay);
 
+  let closing = false;
+
   function close(): void {
+    if (closing) return;
+    closing = true;
     if (testTimer !== undefined) window.clearTimeout(testTimer);
     cleanupTab?.();
     cleanupTab = undefined;
     window.removeEventListener('keydown', onKeyDown);
-    overlay.remove();
+    closeModal(overlay, () => overlay.remove());
 
     document.body.classList.add('cursor-default');
     window.requestAnimationFrame(() => {

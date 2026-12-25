@@ -12,6 +12,16 @@
   padding: 1.5rem;
   background: radial-gradient(circle at center, rgba(4, 20, 30, 0.82), rgba(0, 0, 0, 0.94));
   font-family: var(--font-menu, var(--font-game, #{$font-family}));
+  animation: modal-fade-in 180ms ease-out both;
+
+  &.is-closing {
+    pointer-events: none;
+    animation: modal-fade-out 160ms ease-in both;
+  }
+
+  &.is-closing .player-name__panel {
+    animation: modal-panel-out 160ms ease-in both;
+  }
 
   &__panel {
     display: flex;
@@ -25,6 +35,7 @@
       inset 0 0 0 1px rgba(0, 0, 0, 0.6),
       0 0 2rem rgba(0, 190, 255, 0.22);
     color: #e9fbff;
+    animation: modal-panel-in 180ms ease-out both;
   }
 
   &__title {

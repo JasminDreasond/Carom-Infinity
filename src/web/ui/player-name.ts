@@ -12,6 +12,7 @@ import type { Game } from '#api/Game.js';
 import type { Profile } from '#api/Profile.js';
 
 import { logLoad } from '#web/utils/log.js';
+import { closeModal } from '#web/utils/modal.js';
 
 /** Longest name the prompt accepts. */
 export const MAX_PLAYER_NAME = 24;
@@ -123,8 +124,10 @@ export async function promptForPlayerName(game: Game): Promise<Profile> {
         .createProfile(name)
         .then((profile) => {
           logLoad(`profile: save created for ${profile.name}`);
-          overlay.remove();
-          resolve(profile);
+          closeModal(overlay, () => {
+            overlay.remove();
+            resolve(profile);
+          });
         })
         .catch((cause: unknown) => {
           saving = false;

@@ -13,6 +13,7 @@ import type { Game } from '#api/Game.js';
 import { playSelectSound } from '#web/ui/effect.js';
 import { createShipSpecialtyTooltip } from '#web/ui/ship-specialty.js';
 import { logLoad } from '#web/utils/log.js';
+import { closeModal } from '#web/utils/modal.js';
 import { findSpriteKey, spriteFrameInfo, spriteUrlByKey } from '#web/utils/sprites.js';
 
 /** Which list the picker shows. */
@@ -222,10 +223,14 @@ export async function showSelectableMenu(game: Game, kind: SelectableKind): Prom
   overlay.append(panel);
   document.body.append(overlay);
 
+  let closing = false;
+
   function close(): void {
+    if (closing) return;
+    closing = true;
     shipTooltip?.destroy();
     window.removeEventListener('keydown', onKeyDown);
-    overlay.remove();
+    closeModal(overlay, () => overlay.remove());
 
     // If the overlay closes while a locked card is hovered, the browser can
     // keep the not-allowed cursor until the pointer moves. Toggle the default

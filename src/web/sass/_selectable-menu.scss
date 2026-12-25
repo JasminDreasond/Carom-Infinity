@@ -12,6 +12,16 @@
   padding: 1.5rem;
   background: rgba(0, 0, 0, 0.82);
   font-family: var(--font-menu, var(--font-game, #{$font-family}));
+  animation: modal-fade-in 180ms ease-out both;
+
+  &.is-closing {
+    pointer-events: none;
+    animation: modal-fade-out 160ms ease-in both;
+  }
+
+  &.is-closing .selectable-menu__panel {
+    animation: modal-panel-out 160ms ease-in both;
+  }
 
   &__panel {
     display: flex;
@@ -26,6 +36,7 @@
       inset 0 0 0 1px rgba(0, 0, 0, 0.6),
       0 0 2rem rgba(0, 190, 255, 0.22);
     color: #e9fbff;
+    animation: modal-panel-in 180ms ease-out both;
   }
 
   &__header {
