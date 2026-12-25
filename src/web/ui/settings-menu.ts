@@ -565,11 +565,9 @@ export async function showSettingsMenu(
 
     const prevKey = buttonImage('PrevButton', 'Interface/HelpMenu/LeftNormal');
     const nextKey = buttonImage('NextButton', 'Interface/HelpMenu/RightNormal');
-    const [prevUrl, nextUrl, prevHotspot, nextHotspot] = await Promise.all([
+    const [prevUrl, nextUrl] = await Promise.all([
       spriteUrl(game, prevKey),
       spriteUrl(game, nextKey),
-      spriteHotspot(game, prevKey),
-      spriteHotspot(game, nextKey),
     ]);
 
     const syncNav = (): void => {
@@ -601,12 +599,6 @@ export async function showSettingsMenu(
       nextIcon.alt = 'Next page';
       prevIcon.draggable = false;
       nextIcon.draggable = false;
-      if (prevHotspot !== undefined) {
-        prevIcon.style.transform = `translate(${-prevHotspot.x}px, ${-prevHotspot.y}px)`;
-      }
-      if (nextHotspot !== undefined) {
-        nextIcon.style.transform = `translate(${-nextHotspot.x}px, ${-nextHotspot.y}px)`;
-      }
 
       prev.type = 'button';
       prev.className = 'settings__help-nav';
