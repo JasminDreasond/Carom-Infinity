@@ -5,6 +5,7 @@ import { BrickStyle } from '#data/BrickStyle.js';
 import { GameType } from '#data/Progression.js';
 import { Hud } from '#data/Hud.js';
 import { LevelPack } from '#data/LevelPack.js';
+import { MainMenu } from '#data/MainMenu.js';
 import { Mascot } from '#data/Mascot.js';
 import { MyStuff } from '#data/MyStuff.js';
 import { PowerUpCatalogue } from '#data/PowerUp.js';
@@ -413,6 +414,17 @@ export class Game {
   }
 
   /**
+   * The main menu overlay: the images drawn over the frame.
+   *
+   * @returns {Promise<MainMenu>} The overlay, empty when the dump has none.
+   */
+  async mainMenu() {
+    const raw = await this.dump.entry('overlays', 'Interface/Main Menu').catch(() => undefined);
+
+    return MainMenu.from(raw);
+  }
+
+  /**
    * The "My Stuff" screen layout.
    *
    * The positions come from the game's own overlay so the menu never drifts
@@ -633,22 +645,63 @@ export class Game {
    * @returns {Promise<Selectables>} The two lists.
    */
   async selectables() {
-    const [profile, ships, balls, ranks] = await Promise.all([
+    const [profile, ships, balls, ranks, preUnlocked] = await Promise.all([
       this.profile(),
       this.ships(),
       this.balls(),
       this.progressionRanks(),
+      this.preUnlocked(),
     ]);
 
+    // The rank table names the ship style sheet, while the profile (and the
+    // rest of the API) uses the `Ship Sequence` path. They are usually the
+    // same, but the game ships at least one typo (`Blackk`), so resolve the
+    // rank through the style sheet name before matching.
+    const sequences = new Map([...ships.entries()].map(([name, ship]) => [name, ship.sequence]));
+    /** @param {string} path @returns {string} */
+    const resolve = (path) => {
+      const leaf = path.split('/').pop() ?? path;
+
+      return sequences.get(leaf) ?? path;
+    };
+    const normalizedRanks = ranks.map((rank) => ({
+      ...rank,
+      ship: rank.ship === undefined ? undefined : resolve(rank.ship),
+    }));
+
     return Selectables.build(
-      ranks,
+      normalizedRanks,
       { ship: profile.ship || DEFAULT_SHIP, ball: profile.ball || DEFAULT_BALL },
       {
         ships: [...ships.values()].map((ship) => ship.sequence).filter((path) => path.length > 0),
         balls: balls.all.map((ball) => ball.path),
+        preUnlocked: {
+          ships: preUnlocked.ships.map(resolve),
+          balls: preUnlocked.balls,
+        },
         sheets: ships,
       },
     ).unlockAt(profile.experience);
+  }
+
+  /**
+   * The ships and balls the player has before any rank.
+   *
+   * The rank table lists them in the original display order, before the
+   * ranked unlocks.
+   *
+   * @returns {Promise<{ ships: string[]; balls: string[] }>} The paths.
+   */
+  async preUnlocked() {
+    const document = await this.dump.entry('uiOptions', 'Ranks/Ranks').catch(() => undefined);
+    const data = document?.data ?? {};
+    /** @param {unknown} value @returns {unknown[]} */
+    const list = (value) => (value === undefined ? [] : Array.isArray(value) ? value : [value]);
+
+    return {
+      ships: list(data['PreUnlocked Ships']?.['PreUnlocked Ship']).map(String),
+      balls: list(data['PreUnlocked Balls']?.['PreUnlocked Ball']).map(String),
+    };
   }
 
   /**

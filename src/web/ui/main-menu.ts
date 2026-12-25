@@ -41,6 +41,9 @@ const ITEMS: ReadonlyArray<{ action: MenuAction; label: string }> = [
 const FRAME_WIDTH = 800;
 const FRAME_HEIGHT = 600;
 
+/** How many ship sockets the frame draws in its top grid. */
+const SHIP_GRID_SLOTS = 24;
+
 /** One selectable ship or ball. */
 interface MenuOption {
   readonly name: string;
@@ -68,6 +71,35 @@ function place(element: HTMLElement, x: number, y: number, width: number, height
 function center(element: HTMLElement, x: number, y: number): void {
   element.style.left = `${(x / FRAME_WIDTH) * 100}%`;
   element.style.top = `${(y / FRAME_HEIGHT) * 100}%`;
+}
+
+/** Builds one decorative image the menu draws over the frame. */
+async function decoration(
+  game: Game,
+  image: { image: string; position: { x: number; y: number } },
+): Promise<HTMLImageElement | undefined> {
+  const url = await spriteUrl(game, image.image);
+
+  if (url === undefined) return undefined;
+
+  const element = document.createElement('img');
+
+  element.className = 'menu__decoration';
+  element.alt = '';
+  element.draggable = false;
+  element.src = url;
+  element.style.left = `${(image.position.x / FRAME_WIDTH) * 100}%`;
+  element.style.top = `${(image.position.y / FRAME_HEIGHT) * 100}%`;
+
+  try {
+    await element.decode();
+    element.style.width = `${(element.naturalWidth / FRAME_WIDTH) * 100}%`;
+    element.style.height = `${(element.naturalHeight / FRAME_HEIGHT) * 100}%`;
+  } catch {
+    // Keep the natural size when the browser cannot decode the image.
+  }
+
+  return element;
 }
 
 /** Builds the first frame of a ball sequence as a CSS sprite. */
@@ -116,11 +148,12 @@ export async function showMainMenu(
   game: Game,
   handlers: MainMenuHandlers = {},
 ): Promise<HTMLElement> {
-  const [backgroundUrl, frameUrl, selectables, layout] = await Promise.all([
+  const [backgroundUrl, frameUrl, selectables, layout, overlay] = await Promise.all([
     spriteUrl(game, 'Interface/Main Menu Background'),
     spriteUrl(game, 'Interface/Main Menu'),
     game.selectables(),
     game.myStuff(),
+    game.mainMenu(),
   ]);
 
   const options: Record<SelectableKind, readonly MenuOption[]> = {
@@ -274,12 +307,17 @@ export async function showMainMenu(
     return button;
   }
 
-  const [shipIcons, ballIcons] = await Promise.all([
+  const [shipIcons, ballIcons, decorations] = await Promise.all([
     Promise.all(options.ship.map((option) => shipIcon(game, option))),
     Promise.all(options.ball.map((option) => ballIcon(game, option))),
+    Promise.all(overlay.images.map((image) => decoration(game, image))),
   ]);
 
-  options.ship.forEach((option, index) => {
+  for (const image of decorations) {
+    if (image !== undefined) selection.append(image);
+  }
+
+  options.ship.slice(0, SHIP_GRID_SLOTS).forEach((option, index) => {
     const slot = layout.ships[index];
 
     if (slot === undefined) return;

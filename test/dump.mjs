@@ -47,6 +47,7 @@ import {
 import { FILTER, TRANSFORM, Frame, Palette, SkinBorder } from '../src/data/Frame.js';
 import { FrameSelector } from '../src/data/FrameSelector.js';
 import { overlayKind, Overlay, Hud } from '../src/data/Hud.js';
+import { MainMenu } from '../src/data/MainMenu.js';
 import { MyStuff } from '../src/data/MyStuff.js';
 import { LevelPack } from '../src/data/LevelPack.js';
 import { Lottery } from '../src/data/Lottery.js';
@@ -110,6 +111,7 @@ export const VALIDATED = {
   'src/data/Hud.js': false,
   'src/data/LevelPack.js': false,
   'src/data/Lottery.js': false,
+  'src/data/MainMenu.js': false,
   'src/data/Mascot.js': false,
   'src/data/Music.js': false,
   'src/data/MyStuff.js': false,
@@ -775,6 +777,18 @@ function validateHud(game) {
 /**
  * @returns {void}
  */
+function validateMainMenu() {
+  const overlay = MainMenu.from(entry('overlays', manifest('overlays')['Interface/Main Menu']));
+
+  assert(overlay.images.length > 0, 'the main menu has no images');
+  assert(overlay.images[0].image.startsWith('Interface/'), 'the main menu image is not a path');
+  assert(overlay.isEmpty === false, 'isEmpty');
+  assert(MainMenu.from(undefined).isEmpty === true, 'from(undefined)');
+}
+
+/**
+ * @returns {void}
+ */
 function validateMyStuff() {
   const layout = MyStuff.from(entry('overlays', manifest('overlays')['Interface/MyStuff/MyStuff']));
 
@@ -1144,6 +1158,7 @@ const VALIDATORS = {
   'src/data/Hud.js': validateHud,
   'src/data/LevelPack.js': validateLevelPack,
   'src/data/Lottery.js': validateLottery,
+  'src/data/MainMenu.js': validateMainMenu,
   'src/data/Mascot.js': validateMascot,
   'src/data/Music.js': validateMusic,
   'src/data/MyStuff.js': validateMyStuff,

@@ -43,6 +43,7 @@ import { Hud, Overlay, overlayKind } from '../../src/data/Hud.js';
 import { LevelPack } from '../../src/data/LevelPack.js';
 import { Lottery } from '../../src/data/Lottery.js';
 import { Mascot, MascotClip, Tutorial, TutorialHistory } from '../../src/data/Mascot.js';
+import { MainMenu } from '../../src/data/MainMenu.js';
 import { MusicMixer, MusicMixerData, MusicPicker } from '../../src/data/Music.js';
 import { MyStuff } from '../../src/data/MyStuff.js';
 import { ParticleGenerator, ParticleSystem } from '../../src/data/Particle.js';
@@ -111,6 +112,7 @@ export const CLASS_NAMES = Object.freeze([
   'Hud',
   'LevelPack',
   'Lottery',
+  'MainMenu',
   'TutorialHistory',
   'MascotClip',
   'Mascot',
@@ -642,6 +644,29 @@ export const CLASS_VALIDATORS = {
     assert(hud.isEmpty === false, 'isEmpty');
     assert(hud.toString().startsWith('Hud('), 'toString');
     assert(Hud.from(undefined).isEmpty === true, 'from(undefined)');
+  },
+
+  MainMenu() {
+    const overlay = MainMenu.from({
+      data: {
+        'Text Overlays': {
+          'Array Item': [
+            {
+              __class__: 'CFrameOverlayFrameOverlay',
+              Image: 'Interface/MainMenuShipShield',
+              Position: [333, 150],
+            },
+          ],
+        },
+      },
+    });
+
+    assert(overlay.images.length === 1, 'images');
+    assert(overlay.images[0].image === 'Interface/MainMenuShipShield', 'image');
+    assert(overlay.images[0].position.x === 333, 'position');
+    assert(overlay.isEmpty === false, 'isEmpty');
+    assert(overlay.toString().startsWith('MainMenu('), 'toString');
+    assert(MainMenu.from(undefined).isEmpty === true, 'from(undefined)');
   },
 
   MyStuff() {

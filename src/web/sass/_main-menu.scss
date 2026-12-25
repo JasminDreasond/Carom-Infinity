@@ -47,6 +47,12 @@
     pointer-events: none;
   }
 
+  &__decoration {
+    position: absolute;
+    pointer-events: none;
+    image-rendering: pixelated;
+  }
+
   &__preview {
     position: absolute;
     transform: translate(-50%, -50%);

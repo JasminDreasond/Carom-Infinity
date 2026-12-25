@@ -42,6 +42,7 @@
  * | `Audio`           | What does it sound like?                             |
  * | `Background`      | What drifts behind the bricks?                       |
  * | `Hud`             | What does the overlay draw?                          |
+ * | `MainMenu`        | What does the main menu draw over its frame?         |
  * | `MyStuff`         | Where do the ship grid and ball ring live?           |
  * | `Mascot`          | What does the mascot say, and which tutorial page?   |
  * | `Achievement`     | Which badge did the player earn?                     |
@@ -81,6 +82,7 @@ export { FrameSelector } from '#data/FrameSelector.js';
 export { Hud, Overlay, overlayKind } from '#data/Hud.js';
 export { LevelPack } from '#data/LevelPack.js';
 export { Lottery } from '#data/Lottery.js';
+export { MainMenu } from '#data/MainMenu.js';
 export { Mascot, MascotClip, Tutorial, TutorialHistory } from '#data/Mascot.js';
 export { MyStuff } from '#data/MyStuff.js';
 export { MusicMixer, MusicMixerData, MusicPicker } from '#data/Music.js';

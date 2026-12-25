@@ -54,8 +54,8 @@ export class Selectable {
    *
    * The catalogue (the ship style sheets and the ball sequences) is what the
    * player can pick; the rank table only says when each option unlocks. The
-   * first rank that unlocks a path wins: a duplicate would be a bug in the
-   * data, not a reason to show it twice.
+   * display order is the pre-unlocked items first, then the ranked ones in
+   * rank order, then anything the dump ships that neither list mentions.
    *
    * @param {string} label What the list is.
    * @param {Iterable<string>} paths Every path the dump ships, in file order.
@@ -63,38 +63,54 @@ export class Selectable {
    *   The rank table, lowest experience first.
    * @param {'ship' | 'ball'} kind Which of the two the rank unlocks.
    * @param {string} [selected] Path the profile has.
+   * @param {Iterable<string>} [preUnlocked] Paths unlocked before any rank.
    * @returns {Selectable} The list.
    */
-  static fromCatalogue(label, paths, ranks, kind, selected = '') {
+  static fromCatalogue(label, paths, ranks, kind, selected = '', preUnlocked = []) {
     const unlocks = new Map();
+    const ranked = [];
 
     for (const rank of ranks) {
       const path = kind === 'ship' ? rank.ship : rank.ball;
       if (path === undefined || path.length === 0 || unlocks.has(path)) continue;
 
       unlocks.set(path, rank.experience);
+      ranked.push(path);
     }
 
-    /** @type {Option[]} */
-    const options = [];
+    const catalogue = [...paths];
+    const available = new Set(catalogue);
+    const preUnlockedList = [...preUnlocked];
+    const preUnlockedSet = new Set(preUnlockedList);
+    /** @type {string[]} */
+    const ordered = [];
     const seen = new Set();
-
-    for (const path of paths) {
-      if (seen.has(path)) continue;
+    /** @param {string} path */
+    const push = (path) => {
+      if (!available.has(path) || seen.has(path)) return;
 
       seen.add(path);
+      ordered.push(path);
+    };
 
+    for (const path of preUnlockedList) push(path);
+    for (const path of ranked) push(path);
+    for (const path of catalogue) push(path);
+
+    /** @type {Option[]} */
+    const options = ordered.map((path) => {
       const experience = unlocks.get(path);
       const starter = path === selected && experience === undefined;
 
-      options.push({
+      return {
         name: path.split('/').pop() ?? path,
         path,
         unlocked: false,
-        experience: experience ?? (starter ? 0 : Number.POSITIVE_INFINITY),
+        experience:
+          experience ?? (preUnlockedSet.has(path) || starter ? 0 : Number.POSITIVE_INFINITY),
         ...(starter ? { starter: true } : {}),
-      });
-    }
+      };
+    });
 
     // The profile points at a path the dump no longer ships: keep it pickable
     // instead of silently falling back to the starter.
@@ -249,15 +265,32 @@ export class Selectables {
    * @param {object} [catalogue] Everything the dump ships.
    * @param {Iterable<string>} [catalogue.ships] Ship paths, in file order.
    * @param {Iterable<string>} [catalogue.balls] Ball paths, in file order.
+   * @param {{ ships?: Iterable<string>; balls?: Iterable<string> }} [catalogue.preUnlocked]
+   *   Paths unlocked before any rank, in display order.
    * @param {Map<string, Ship>} [catalogue.sheets] Ship style sheets, keyed by name.
    * @returns {Selectables} The lists.
    */
   static build(ranks, selected = {}, catalogue = {}) {
     const list = [...ranks];
+    const preUnlocked = catalogue.preUnlocked ?? {};
 
     return new Selectables(
-      Selectable.fromCatalogue('ship', catalogue.ships ?? [], list, 'ship', selected.ship ?? ''),
-      Selectable.fromCatalogue('ball', catalogue.balls ?? [], list, 'ball', selected.ball ?? ''),
+      Selectable.fromCatalogue(
+        'ship',
+        catalogue.ships ?? [],
+        list,
+        'ship',
+        selected.ship ?? '',
+        preUnlocked.ships ?? [],
+      ),
+      Selectable.fromCatalogue(
+        'ball',
+        catalogue.balls ?? [],
+        list,
+        'ball',
+        selected.ball ?? '',
+        preUnlocked.balls ?? [],
+      ),
       catalogue.sheets ?? new Map(),
     );
   }
