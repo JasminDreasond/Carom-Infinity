@@ -12,6 +12,7 @@
 import type { Game } from '#api/Game.js';
 
 import { findAudioKey } from '#web/audio/library.js';
+import { whenUserActivated } from '#web/utils/activation.js';
 import { logLoad } from '#web/utils/log.js';
 import { loadMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
 import { musicVolume, settings } from '#web/utils/settings.js';
@@ -45,9 +46,11 @@ function applyVolume(): void {
   audio.volume = volume;
 
   if (volume > 0 && audio.paused) {
-    void audio.play().catch((error: unknown) => {
-      logLoad(`music: could not resume ${current?.key ?? 'track'}`, error);
-    });
+    void whenUserActivated()
+      .then(() => audio.play())
+      .catch((error: unknown) => {
+        logLoad(`music: could not resume ${current?.key ?? 'track'}`, error);
+      });
   }
 }
 
@@ -90,6 +93,7 @@ export async function playMusic(game: Game, name: string): Promise<void> {
     current = { key, audio, url };
 
     if (audio.volume > 0) {
+      await whenUserActivated();
       await audio.play().catch((error: unknown) => {
         logLoad(`music: could not play ${name}`, error);
       });

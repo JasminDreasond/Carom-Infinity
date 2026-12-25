@@ -11,6 +11,7 @@
 import type { Game } from '#api/Game.js';
 
 import { findAudioKey } from '#web/audio/library.js';
+import { whenUserActivated } from '#web/utils/activation.js';
 import { loadMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
 import { soundVolume } from '#web/utils/settings.js';
 
@@ -54,6 +55,7 @@ export async function playSound(game: Game, name: string, volume = VOLUME): Prom
   audio.addEventListener('error', cleanup, { once: true });
 
   try {
+    await whenUserActivated();
     await audio.play();
   } catch (error) {
     cleanup();

@@ -18,7 +18,7 @@ list and `main.ts` in sync.
 1. **Open the dump** — `installErrorScreen()` is installed first, then
    `locateDump()` / `promptForDump()` and `openGame()` resolve the archive or
    folder into a `Game`. `settings.load(game)` restores `save/settings.json`
-   before anything is drawn.
+   and `gameInput.load(game)` applies the selected `shipControls` scheme.
 2. **Opening movie** — `ui/intro-movie.ts` plays `Movies/*.mp4` before anything
    else is decoded. Any key or click skips it.
 3. **Cursors** — `utils/cursors.ts` (`loadCursors()`) publishes the game's
@@ -37,7 +37,8 @@ list and `main.ts` in sync.
 7. **Preload** — `utils/preload.ts` decodes every cursor and menu sprite into
    memory and loads the player save (`Game#profile()`) before the loading
    screen is allowed to fade out, reporting progress to it.
-8. **First run** — when there is no save profile yet (or it has no player
+8. **First run** — `loadPlayerLevel(game)` syncs `TinyLevelUp` with the
+   profile experience. When there is no save profile yet (or it has no player
    name), `ui/player-name.ts` blocks on a mandatory name prompt and writes the
    first save with `Game#createProfile()` before the menu is mounted. In
    development, the live `Game` is published to `window.carom.game` just before
@@ -73,22 +74,29 @@ src/web/
   sass/_loading.scss        The animated loading screen.
   sass/_main-menu.scss      The main menu and its previews/tooltip.
   sass/_movie.scss          The opening movie overlay.
+  sass/_notify.scss         TinyToastNotify overrides matching the modal palette.
   sass/_player-name.scss    The mandatory first-run prompt.
   sass/_selectable-menu.scss The chooser, ship/ball pickers and ship tooltip.
   sass/_settings-menu.scss  The Options dialog.
   sass/_splash.scss         The publisher splash.
+  input/context-menu.ts     The right button, which belongs to the board.
+  input/gamepad.ts          TinyGamepad owner: loads `shipControls` and applies Control Options.
+  input/shortcuts.ts        F5 (dev), F11 full screen and F12 developer tools.
+  utils/activation.ts       Browser-only TinyUserActivationDetector gate for audio.
   utils/builder.ts          Runs the builder, and picks the folder it runs on.
   utils/cursors.ts          Publishes `Game#cursors()` as `--cursor-*`.
   utils/dump.ts             Where `r-dump.dat` is, on both platforms.
   utils/environment.ts      `isTauri()`, `isTestEnvironment()`, `closeWindow()`, `notifyReady()`.
   utils/fonts.ts            Publishes the dump's font families as `@font-face`.
   utils/game.ts             Opens the game from a path (`openGame()`).
+  utils/level.ts            TinyLevelUp adapter over Profile#experience and the rank table.
   utils/log.ts              Writes each file loading step to the console.
   utils/media-cache.ts      Owns every blob: URL through TinyMediaCache.
   utils/modal.ts            Plays the shared close animation of every modal.
   utils/preload.ts          Decodes cursors and menu assets into memory.
   utils/settings.ts         Live settings store shared by Options and audio.
   utils/sprites.ts          Finds sprites, reads CSequence/sheetW/sheetH and paints frames.
+  utils/text.ts             Single wrapper around tiny-essentials truncateText.
   audio/library.ts          Finds a sound in the audio manifest.
   audio/music.ts            Owns the background music currently playing.
   audio/sfx.ts              Plays one-shot sounds from the dump.
@@ -106,8 +114,6 @@ src/web/
   ui/ship-specialty.ts      The ship hover/focus power-up tooltip.
   ui/sound.ts               Plays the client's own error sound.
   ui/splash-screen.ts       Shows and fades out the Reflexive logo.
-  input/context-menu.ts     The right button, which belongs to the board.
-  input/shortcuts.ts        F5 (dev), F11 full screen and F12 developer tools.
   test/test-api.ts          `window.carom`, the hooks a test drives.
   favicon*.png, icon-*.png, favicon.ico, apple-touch-icon.png
                             Rendered from `images/logo.png` by `npm run icons`.
@@ -176,6 +182,38 @@ loaded, total)` and finish with `await done()`. Never build a second loading
   `sprites.ts` for images, `fonts.ts` for `@font-face`, `cursors.ts` for the
   pointer, `music.ts` (under `audio/`) for music, `preload.ts` for the boot
   assets. Do not duplicate a lookup that already exists there.
+- **Tiny Essentials integrations have one owner each.** Keep the vendor class
+  behind the module named below instead of importing it directly from screens:
+  - **Gameplay input — `input/gamepad.ts` (`TinyGamepad`).** `gameInput` owns
+    the single `TinyGamepad` instance. `readControlSchemes()` parses the
+    `shipControls` dump documents, maps `Which Button` values to physical
+    inputs (`Button A` → `Button0`, triggers → `Button6`/`Button7`, …) and
+    exposes the logical actions `shoot`, `rotate`, `pull` and `move`.
+    `main.ts` calls `gameInput.load(game)` after `settings.load(game)` and
+    re-applies the scheme whenever `controlScheme` changes; Control Options
+    calls `readControlSchemes()` and `gameInput.setScheme()` instead of
+    parsing the dump itself. A new control or action belongs in this module.
+  - **Player level — `utils/level.ts` (`TinyLevelUp`).** `Profile#experience`
+    remains the single source of truth for EXP; `playerLevel` is only the
+    calculator in front of it and also exposes the current/next rank from the
+    original `Ranks.Object.txt` table. Call `loadPlayerLevel(game)` after the
+    profile is loaded and `playerLevel.setExperience(profile.experience)` when
+    a tool changes the save directly. Never persist a second EXP value.
+  - **User activation — `utils/activation.ts` (`TinyUserActivationDetector`).**
+    The detector is browser-only: inside Tauri `whenUserActivated()` resolves
+    immediately and the detector is never even imported. Every audio entry
+    point (`audio/music.ts`, `audio/sfx.ts`, `ui/sound.ts`) must
+    `await whenUserActivated()` before `audio.play()`; do not import the
+    detector anywhere else. This is what keeps browser autoplay rules from
+    swallowing the first sound.
+  - **Text truncation — `utils/text.ts` (`truncateText`).** Every visible label
+    that needs shortening calls `truncate()` from this module; components
+    never import `tiny-essentials/basics/text` directly. Keep the full string
+    in `title` when the shortened text would otherwise hide it.
+  - **Toasts — `sass/_notify.scss`.** `TinyNotify.min.css` is imported by
+    `main.ts`; the `_notify.scss` partial overrides its custom properties and
+    `.notify` surface to match the modal palette (deep blue gradient, cyan
+    border, light text). Change both together if the modal palette changes.
 - **Animated sprites go through `utils/sprites.ts`.** Never animate a sheet
   with raw CSS `steps()`/`background-position` hacks or stretch a sheet with
   `background-size: 100% 100%`. Read the sequence with `spriteSequence()` /
@@ -367,8 +405,9 @@ When creating UI components, use the following classes to apply the appropriate 
 implementation detail: `_variables` holds what the others are allowed to name (a
 colour, a font, the size of the board), and `_base` (including the shared
 modal keyframes), `_cursors`, `_dialog`, `_effect`, `_loading`, `_main-menu`,
-`_movie`, `_player-name`, `_selectable-menu`, `_settings-menu` and `_splash`
-are the rules. A partial starts with an underscore and is never linked.
+`_movie`, `_notify`, `_player-name`, `_selectable-menu`, `_settings-menu` and
+`_splash` are the rules. A partial starts with an underscore and is never
+linked.
 
 ## Where the game comes from
 

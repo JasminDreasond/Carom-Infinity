@@ -15,8 +15,6 @@
 
 import type { Game } from '#api/Game.js';
 
-import { truncateText } from 'tiny-essentials/basics/text';
-
 import {
   SELECTABLE_EVENT,
   type SelectableEventDetail,
@@ -37,6 +35,7 @@ import {
   spriteUrlByKey,
   type SpriteSequence,
 } from '#web/utils/sprites.js';
+import { truncate } from '#web/utils/text.js';
 
 /** The actions the menu exposes. */
 export type MenuAction = 'play' | 'select' | 'multiplayer' | 'options' | 'exit';
@@ -707,7 +706,7 @@ export async function showMainMenu(
       row.icon.hidden = false;
       row.icon.style.opacity = String(style?.iconOpacity ?? 1);
       row.icon.style.transform = `rotate(${style?.iconRotate ?? 0}deg) scale(${style?.iconScale ?? 1})`;
-      row.label.textContent = truncateText(powerUp.name, SPECIALTY_NAME_LIMIT);
+      row.label.textContent = truncate(powerUp.name, SPECIALTY_NAME_LIMIT);
       row.label.title = powerUp.name;
       row.label.style.opacity = String(style?.textOpacity ?? 1);
       if (style?.textFont !== undefined) {

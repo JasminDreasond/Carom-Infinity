@@ -15,6 +15,7 @@ import { createShipSpecialtyTooltip } from '#web/ui/ship-specialty.js';
 import { logLoad } from '#web/utils/log.js';
 import { closeModal } from '#web/utils/modal.js';
 import { findSpriteKey, spriteFrameInfo, spriteUrlByKey } from '#web/utils/sprites.js';
+import { truncate } from '#web/utils/text.js';
 
 /** Which list the picker shows. */
 export type SelectableKind = 'ship' | 'ball';
@@ -151,7 +152,8 @@ export async function showSelectableMenu(game: Game, kind: SelectableKind): Prom
     if (image !== undefined) art.append(image);
 
     name.className = 'selectable-menu__name';
-    name.textContent = option.name;
+    name.textContent = truncate(option.name, 32, { wholeWords: true });
+    name.title = option.name;
 
     meta.className = 'selectable-menu__meta';
     if (option.unlocked) {

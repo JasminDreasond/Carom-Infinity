@@ -35,6 +35,7 @@ import { Catalog, Rating } from '#data/Catalog.js';
 import { playSelectEffect, playUnlockEffect, type EffectKind } from '#web/ui/effect.js';
 import { createLoadingScreen, type LoadingScreen } from '#web/ui/loading-screen.js';
 import { isTestEnvironment } from '#web/utils/environment.js';
+import { playerLevel } from '#web/utils/level.js';
 
 /** Property of `window` the API is installed under. */
 export const TEST_API = 'carom';
@@ -273,6 +274,8 @@ export function createTestApi(): TestApi {
           if (!(await game.save())) {
             throw new Error('carom.unlock.experience: could not save the profile.');
           }
+
+          playerLevel.setExperience(profile.experience);
         }
 
         return profile.experience;
@@ -296,6 +299,7 @@ export function createTestApi(): TestApi {
             throw new Error('carom.unlock.unlock: could not save the profile.');
           }
 
+          playerLevel.setExperience(profile.experience);
           await playUnlockEffect(game, kind);
 
           const updated = await game.selectables();
@@ -323,6 +327,8 @@ export function createTestApi(): TestApi {
         if (!(await game.save())) {
           throw new Error('carom.unlock.unlockAll: could not save the profile.');
         }
+
+        playerLevel.setExperience(profile.experience);
 
         return profile.experience;
       },

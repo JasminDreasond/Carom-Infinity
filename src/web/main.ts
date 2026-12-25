@@ -17,6 +17,7 @@ import { setDefaultCatalogUrl } from '#api/Catalog.js';
 
 import { playMusic } from '#web/audio/music.js';
 import { installContextMenu } from '#web/input/context-menu.js';
+import { gameInput } from '#web/input/gamepad.js';
 import { installShortcuts } from '#web/input/shortcuts.js';
 import { promptForDump } from '#web/ui/dump-prompt.js';
 import { installErrorScreen } from '#web/ui/error-screen.js';
@@ -32,6 +33,7 @@ import { forgetDump, locateDump } from '#web/utils/dump.js';
 import { closeWindow, notifyReady } from '#web/utils/environment.js';
 import { loadFonts } from '#web/utils/fonts.js';
 import { openGame } from '#web/utils/game.js';
+import { loadPlayerLevel } from '#web/utils/level.js';
 import { logLoad } from '#web/utils/log.js';
 import { preloadGame } from '#web/utils/preload.js';
 import { settings } from '#web/utils/settings.js';
@@ -126,6 +128,14 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
   });
 
   await settings.load(game);
+  await gameInput.load(game);
+  settings.subscribe((values) => {
+    const controlScheme = String(values.controlScheme ?? '');
+
+    if (controlScheme.length > 0 && controlScheme !== (gameInput.scheme?.key ?? '')) {
+      void gameInput.setScheme(controlScheme);
+    }
+  });
 
   // The intro plays before anything else is decoded: the loading screen is
   // the next thing the player sees, not the first. The pointer stays hidden
@@ -170,6 +180,8 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
   }
 
   const profile = await game.profile();
+
+  await loadPlayerLevel(game);
 
   if (needsPlayerName(profile)) {
     await promptForPlayerName(game);

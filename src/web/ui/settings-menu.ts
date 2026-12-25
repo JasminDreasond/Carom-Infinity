@@ -13,10 +13,12 @@ import type { Game } from '#api/Game.js';
 import { LEVELS } from '#data/Difficulty.js';
 
 import { playSound } from '#web/audio/sfx.js';
+import { gameInput, readControlSchemes } from '#web/input/gamepad.js';
 import { isFullscreen, setFullscreen } from '#web/input/shortcuts.js';
 import { logLoad } from '#web/utils/log.js';
 import { closeModal } from '#web/utils/modal.js';
 import { settings, type SettingKey } from '#web/utils/settings.js';
+import { truncate } from '#web/utils/text.js';
 import {
   createAnimatedSprite,
   spriteHotspot,
@@ -215,29 +217,6 @@ function section(title: string): { section: HTMLElement; body: HTMLElement } {
 }
 
 /**
- * Formats one control module from a ship control stylesheet.
- *
- * @param control Parsed control module.
- * @returns A human readable line.
- */
-function describeControl(control: Record<string, any>): string {
-  const button = typeof control['Which Button'] === 'string' ? control['Which Button'] : '';
-
-  switch (control.__class__) {
-    case 'CShootButtonModule':
-      return `Shoot${button.length > 0 ? ` — ${button}` : ''}`;
-    case 'CRotateAllBallsInDirectionModule':
-      return `Rotate ball${button.length > 0 ? ` — ${button}` : ''}`;
-    case 'CPullAllBallsInDirectionModule':
-      return `Pull ball${button.length > 0 ? ` — ${button}` : ''}`;
-    case 'CSimpleLeftRightModule':
-      return 'Move left / right';
-    default:
-      return `${String(control.__class__ ?? 'Control').replace(/^C/, '')}${button.length > 0 ? ` — ${button}` : ''}`;
-  }
-}
-
-/**
  * Opens the Options dialog over the menu.
  *
  * @param game Game the menu belongs to.
@@ -303,10 +282,9 @@ export async function showSettingsMenu(
   const controlsTab = async (): Promise<HTMLElement> => {
     const fragment = document.createDocumentFragment();
     const controls = section('Control scheme');
-    const documents = await game.documents('shipControls');
-    const entries = [...documents.entries()];
+    const schemes = await readControlSchemes(game);
 
-    if (entries.length === 0) {
+    if (schemes.length === 0) {
       const empty = document.createElement('p');
 
       empty.className = 'settings__hint';
@@ -314,39 +292,38 @@ export async function showSettingsMenu(
       controls.body.append(empty);
     }
 
-    for (const [key, raw] of entries) {
-      const data = raw?.data ?? raw;
+    const active = gameInput.scheme?.key ?? settings.get('controlScheme');
+
+    for (const scheme of schemes) {
       const row = document.createElement('label');
       const text = document.createElement('span');
       const name = document.createElement('span');
       const hint = document.createElement('span');
       const input = document.createElement('input');
-      const list = data?.['Controls List']?.Controls ?? [];
-      const modules = (Array.isArray(list) ? list : list === undefined ? [] : [list]).filter(
-        (entry: unknown) => entry !== null && typeof entry === 'object',
-      );
 
       row.className = 'settings__row settings__row--toggle settings__control-option';
       text.className = 'settings__text';
       name.className = 'settings__label';
-      name.textContent = String(data?.Description || key);
+      name.textContent = truncate(scheme.description || scheme.key, 48, { wholeWords: true });
+      name.title = scheme.description || scheme.key;
       hint.className = 'settings__hint';
       hint.textContent =
-        modules.length > 0
-          ? modules.map((control: Record<string, any>) => describeControl(control)).join(' • ')
-          : key;
+        scheme.controls.length > 0
+          ? scheme.controls.map((control) => control.label).join(' • ')
+          : scheme.key;
       text.append(name, hint);
 
       input.type = 'radio';
       input.name = 'control-scheme';
       input.className = 'settings__checkbox';
-      input.value = key;
-      input.checked = (settings.get('controlScheme') || entries[0]?.[0]) === key;
+      input.value = scheme.key;
+      input.checked = (active || schemes[0]?.key) === scheme.key;
       input.addEventListener('change', () => {
         if (!input.checked) return;
-        settings.set('controlScheme', key);
-        setStatus(`${String(data?.Description || key)} selected.`);
-        logLoad(`settings: controlScheme = ${key}`);
+        settings.set('controlScheme', scheme.key);
+        void gameInput.setScheme(scheme.key);
+        setStatus(`${scheme.description || scheme.key} selected.`);
+        logLoad(`settings: controlScheme = ${scheme.key}`);
       });
 
       row.append(text, input);

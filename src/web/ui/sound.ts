@@ -17,9 +17,7 @@
  * @module web/ui/sound
  */
 
-import TinyUserActivationDetector from 'tiny-essentials/libs/utils/TinyUserActivationDetector.js';
-
-import { isTauri } from '#web/utils/environment.js';
+import { whenUserActivated } from '#web/utils/activation.js';
 import { getMediaUrl, loadMediaBlob, releaseMedia } from '#web/utils/media-cache.js';
 import { settings, soundVolume } from '#web/utils/settings.js';
 
@@ -27,9 +25,6 @@ import errorSound from '../../audio/344687__korground__error-sound.wav';
 
 /** How loud the client is, from `0` to `1`. */
 const VOLUME = 0.5;
-
-/** Waits for the first gesture of a browser tab before playing. */
-const activation = new TinyUserActivationDetector();
 
 /**
  * Whether the platform can play a sound.
@@ -116,18 +111,7 @@ export async function play(source: string): Promise<void> {
     return;
   }
 
-  const needsActivation =
-    !isTauri() && typeof navigator !== 'undefined' && 'userActivation' in navigator;
-
-  if (needsActivation) {
-    await new Promise<void>((resolve, reject) => {
-      activation.whenReady(() => {
-        void playNow(source).then(resolve).catch(reject);
-      });
-    });
-    return;
-  }
-
+  await whenUserActivated();
   await playNow(source);
 }
 

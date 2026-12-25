@@ -15,6 +15,7 @@
 //   _settings    the Options dialog
 //   _effect      one-shot select and unlock effects
 //   _dialog      the panel a client with no game shows
+//   _notify      TinyToastNotify matched to the modal palette
 //
 // A partial starts with an underscore and is never linked directly.
 
@@ -30,3 +31,4 @@
 @use 'settings-menu';
 @use 'effect';
 @use 'dialog';
+@use 'notify';

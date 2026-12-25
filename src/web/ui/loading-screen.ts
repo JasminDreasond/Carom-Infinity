@@ -11,6 +11,7 @@
 import type { Game } from '#api/Game.js';
 
 import { logLoad } from '#web/utils/log.js';
+import { truncate } from '#web/utils/text.js';
 import {
   findSpriteKey,
   releaseSpriteUrl,
@@ -198,7 +199,8 @@ export async function createLoadingScreen(game: Game): Promise<LoadingScreen> {
       const percent = total > 0 ? Math.min(100, Math.round((loaded / total) * 100)) : 0;
 
       fill.style.width = `${percent}%`;
-      label.textContent = message;
+      label.textContent = truncate(message, 64, { wholeWords: true });
+      label.title = message;
       screen.setAttribute('aria-valuenow', String(percent));
     },
     async done(): Promise<void> {
