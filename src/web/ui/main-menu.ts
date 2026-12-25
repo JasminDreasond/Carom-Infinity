@@ -274,13 +274,23 @@ export async function showMainMenu(
 
   shipPreview.className = 'menu__preview menu__preview--ship';
   if (layout.ship !== undefined) center(shipPreview, layout.ship.x, layout.ship.y);
+  const shipOverlayTransform = (): string =>
+    `rotate(${layout.shipOverlay?.rotate ?? 0}deg) scale(${layout.shipOverlay?.scale ?? 1})`;
   if (layout.shipOverlay !== undefined) {
     shipPreview.style.opacity = String(layout.shipOverlay.opacity);
-    shipPreview.style.transform = `translate(-50%, -50%) rotate(${layout.shipOverlay.rotate}deg) scale(${layout.shipOverlay.scale})`;
+    shipPreview.style.transform = `translate(-50%, -50%) ${shipOverlayTransform()}`;
     if (layout.shipOverlay.toolTip.length > 0) shipPreview.title = layout.shipOverlay.toolTip;
   }
   shipImage.alt = '';
   shipImage.draggable = false;
+  const syncShipPreviewSize = (): void => {
+    if (shipImage.naturalWidth === 0 || shipImage.naturalHeight === 0) return;
+
+    shipPreview.style.width = `${(shipImage.naturalWidth / FRAME_WIDTH) * 100}%`;
+    shipPreview.style.height = `${(shipImage.naturalHeight / FRAME_HEIGHT) * 100}%`;
+  };
+
+  shipImage.addEventListener('load', syncShipPreviewSize);
   shipPreview.append(shipImage);
 
   ballPreview.className = 'menu__preview menu__preview--ball';
@@ -336,7 +346,28 @@ export async function showMainMenu(
 
       const url = shipCache.get(option.path);
 
-      if (url !== undefined && selected.ship === option.path) shipImage.src = url;
+      if (url !== undefined && selected.ship === option.path) {
+        shipImage.src = url;
+        if (shipImage.complete) syncShipPreviewSize();
+      }
+
+      const shipKey =
+        (await findSpriteKey(game, `Player Ship/Main Menu Ships/Big ${option.name}`)) ??
+        (layout.shipOverlay?.sequence === undefined
+          ? undefined
+          : await findSpriteKey(game, layout.shipOverlay.sequence)) ??
+        (specialty.hoverSequence === undefined
+          ? undefined
+          : await findSpriteKey(game, specialty.hoverSequence)) ??
+        option.path;
+      const sequence = await spriteSequence(game, shipKey);
+      const frame = sequence?.frames[0];
+
+      if (frame !== undefined && layout.ship !== undefined && selected.ship === option.path) {
+        shipPreview.style.left = `${((layout.ship.x + frame.offsetX) / FRAME_WIDTH) * 100}%`;
+        shipPreview.style.top = `${((layout.ship.y + frame.offsetY) / FRAME_HEIGHT) * 100}%`;
+        shipPreview.style.transform = shipOverlayTransform();
+      }
       return;
     }
 

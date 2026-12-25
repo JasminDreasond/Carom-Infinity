@@ -126,6 +126,13 @@ loaded, total)` and finish with `await done()`. Never build a second loading
 - **Screens are modules under `ui/`.** Each one owns its DOM, its stylesheet
   partial (`sass/_<name>.scss`, imported from `main.scss`) and its cleanup.
   A screen never reaches into another screen's elements.
+- **The game screen is always responsive.** The stage is a 4:3 canvas scaled
+  with the viewport (`min(100vw, 100vh * 4 / 3)`), so every overlay, preview,
+  icon, label and effect must use `%`, `clamp()` or the `800x600` coordinate
+  helpers (`place()`, `center()`, `placeTopLeft()`) instead of fixed pixel
+  positions/sizes. When adding a sprite preview, size it from its native
+  dimensions relative to the `800x600` frame and let the stage scale it; never
+  hardcode a viewport pixel size that only works at one resolution.
 - **A new save must be named first.** `main.ts` never opens the main menu
   while `needsPlayerName(profile)` is true: `ui/player-name.ts` is modal and
   saves through `Game#createProfile()`, which also seeds the starter ship and
