@@ -542,6 +542,11 @@ export async function showMainMenu(
   });
 
   const showSpecialty = (option: MenuOption): void => {
+    if (!option.unlocked) {
+      tooltip.hidden = true;
+      return;
+    }
+
     if (suppressedHover === option.path) return;
 
     suppressedHover = undefined;
