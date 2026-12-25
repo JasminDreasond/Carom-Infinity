@@ -64,17 +64,23 @@ async function preview(
 
   if (url === undefined) return undefined;
 
-  const { width, height, frames } = await spriteFrameInfo(game, option.path);
+  const { width, height, frames, fps } = await spriteFrameInfo(game, option.path);
   const size = 64;
   const scale = size / height;
   const frameWidth = width * scale;
   const frame = document.createElement('div');
+  const sheet = document.createElement('img');
 
   frame.className = 'selectable-menu__ball';
   frame.style.width = `${frameWidth}px`;
   frame.style.height = `${size}px`;
-  frame.style.backgroundImage = `url("${url}")`;
-  frame.style.backgroundSize = `${frameWidth * frames}px ${size}px`;
+  sheet.className = 'selectable-menu__ball-sheet';
+  sheet.src = url;
+  sheet.alt = '';
+  sheet.draggable = false;
+  sheet.style.setProperty('--ball-frames', String(Math.max(1, frames)));
+  sheet.style.setProperty('--ball-duration', `${Math.max(1, frames) / Math.max(1, fps)}s`);
+  frame.append(sheet);
 
   return frame;
 }

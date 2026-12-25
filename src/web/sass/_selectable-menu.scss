@@ -112,10 +112,18 @@
   }
 
   &__ball {
-    background-repeat: no-repeat;
-    background-position: 0 0;
+    overflow: hidden;
     image-rendering: pixelated;
     transform: scale(1.4);
+
+    &-sheet {
+      display: block;
+      width: auto;
+      max-width: none;
+      height: 100%;
+      image-rendering: pixelated;
+      animation: selectable-ball var(--ball-duration, 1.2s) steps(var(--ball-frames, 1)) infinite;
+    }
   }
 
   &__name {
@@ -166,5 +174,14 @@
     border-color: #7fe9ff;
     box-shadow: 0 0 0.9rem rgba(0, 200, 255, 0.5);
     outline: none;
+  }
+}
+@keyframes selectable-ball {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-100%);
   }
 }

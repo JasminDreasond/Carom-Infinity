@@ -132,7 +132,21 @@ async function decoration(
   return element;
 }
 
-/** Builds the first frame of a ball sequence as a CSS sprite. */
+/** Builds the animated sprite sheet of a ball. */
+function ballSheet(url: string, frames: number, fps: number): HTMLImageElement {
+  const sheet = document.createElement('img');
+
+  sheet.className = 'menu__ball-sheet';
+  sheet.src = url;
+  sheet.alt = '';
+  sheet.draggable = false;
+  sheet.style.setProperty('--ball-frames', String(Math.max(1, frames)));
+  sheet.style.setProperty('--ball-duration', `${Math.max(1, frames) / Math.max(1, fps)}s`);
+
+  return sheet;
+}
+
+/** Builds the animated icon of a ball. */
 async function ballIcon(game: Game, option: MenuOption): Promise<HTMLElement | undefined> {
   const [url, info] = await Promise.all([
     spriteUrl(game, option.path),
@@ -144,8 +158,7 @@ async function ballIcon(game: Game, option: MenuOption): Promise<HTMLElement | u
   const icon = document.createElement('span');
 
   icon.className = 'menu__ball';
-  icon.style.backgroundImage = `url("${url}")`;
-  icon.style.backgroundSize = `${info.frames * 100}% 100%`;
+  icon.append(ballSheet(url, info.frames, info.fps));
 
   return icon;
 }
@@ -240,10 +253,15 @@ export async function showMainMenu(
 
   ballPreview.className = 'menu__preview menu__preview--ball';
   if (layout.ball !== undefined) center(ballPreview, layout.ball.x - 0.15, layout.ball.y);
+  const ballPreviewSheet = document.createElement('img');
+  ballPreviewSheet.className = 'menu__ball-sheet';
+  ballPreviewSheet.alt = '';
+  ballPreviewSheet.draggable = false;
+  ballPreview.append(ballPreviewSheet);
 
   const slots: Array<{ kind: SelectableKind; option: MenuOption; button: HTMLButtonElement }> = [];
   const shipCache = new Map<string, string | undefined>();
-  const ballCache = new Map<string, { url: string; frames: number } | undefined>();
+  const ballCache = new Map<string, { url: string; frames: number; fps: number } | undefined>();
   let tooltip: HTMLDivElement;
   let suppressedHover: string | undefined;
 
@@ -285,14 +303,21 @@ export async function showMainMenu(
         spriteFrameInfo(game, option.path),
       ]);
 
-      ballCache.set(option.path, url === undefined ? undefined : { url, frames: info.frames });
+      ballCache.set(
+        option.path,
+        url === undefined ? undefined : { url, frames: info.frames, fps: info.fps },
+      );
     }
 
     const entry = ballCache.get(option.path);
 
     if (entry !== undefined && selected.ball === option.path) {
-      ballPreview.style.backgroundImage = `url("${entry.url}")`;
-      ballPreview.style.backgroundSize = `${entry.frames * 100}% 100%`;
+      ballPreviewSheet.style.setProperty('--ball-frames', String(Math.max(1, entry.frames)));
+      ballPreviewSheet.style.setProperty(
+        '--ball-duration',
+        `${Math.max(1, entry.frames) / Math.max(1, entry.fps)}s`,
+      );
+      ballPreviewSheet.src = entry.url;
     }
   }
 

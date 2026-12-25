@@ -45,6 +45,8 @@ export interface SpriteFrameInfo {
   readonly height: number;
   /** How many frames the horizontal sheet holds. */
   readonly frames: number;
+  /** Frames per second declared by the sequence. */
+  readonly fps: number;
 }
 
 /**
@@ -58,19 +60,23 @@ export interface SpriteFrameInfo {
 export async function spriteFrameInfo(game: Game, key: string): Promise<SpriteFrameInfo> {
   try {
     const document = await game.document('sprites', key);
-    const list = document?.metadata?.CSequenceFrameInfoList?.['Frame Infos']?.['Frame Info'];
-    const frames = Array.isArray(list) ? list : list === undefined ? [] : [list];
+    const metadata = document?.metadata ?? document?.data?.metadata;
+    const raw = metadata?.CSequenceFrameInfoList?.['Frame Infos']?.['Frame Info'];
+    const frames = (Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]).filter(
+      (frame) => frame !== null && typeof frame === 'object',
+    );
     const first = frames[0];
 
-    if (first === undefined) return { width: 21, height: 22, frames: 1 };
+    if (first === undefined) return { width: 21, height: 22, frames: 1, fps: 25 };
 
     return {
-      frames: Math.max(1, frames.length),
+      frames: frames.length,
       width: Math.max(1, Number(first.Right ?? 21) - Number(first.Left ?? 0)),
       height: Math.max(1, Number(first.Bottom ?? 22) - Number(first.Top ?? 0)),
+      fps: Math.max(1, Number(metadata?.CSequence?.['Frames Per Second'] ?? 25)),
     };
   } catch {
-    return { width: 21, height: 22, frames: 1 };
+    return { width: 21, height: 22, frames: 1, fps: 25 };
   }
 }
 

@@ -61,8 +61,7 @@
     &--ball {
       width: 2.7%;
       aspect-ratio: 1;
-      background-repeat: no-repeat;
-      background-position: 0 0;
+      overflow: hidden;
       image-rendering: pixelated;
     }
   }
@@ -96,7 +95,7 @@
       filter 120ms ease,
       transform 120ms ease;
 
-    img {
+    > img {
       width: 60%;
       height: 60%;
       object-fit: contain;
@@ -223,10 +222,17 @@
     display: block;
     width: 78%;
     height: 78%;
-    background-repeat: no-repeat;
-    background-position: 0 0;
-    image-rendering: pixelated;
+    overflow: hidden;
     pointer-events: none;
+  }
+
+  &__ball-sheet {
+    display: block;
+    width: auto;
+    max-width: none;
+    height: 100%;
+    image-rendering: pixelated;
+    animation: menu-ball var(--ball-duration, 1.2s) steps(var(--ball-frames, 1)) infinite;
   }
 
   &__nav {
@@ -308,5 +314,15 @@
     font-size: clamp(0.4rem, 1.05vh, 0.65rem);
     line-height: 1;
     text-shadow: 0 1px 2px #000000;
+  }
+}
+
+@keyframes menu-ball {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-100%);
   }
 }
