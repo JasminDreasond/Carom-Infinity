@@ -192,7 +192,7 @@ const allowed = new Set(['builders/utils/document.js', 'builders/utils/reflexive
 ```
 
 The kinds are declared in `DOCUMENT_KINDS` (`levelPack`, `levelRound`, `quest`,
-`stats`, `scc`, `reflexive`). `reflexive` is the escape hatch for the catch-all
+`stats`, `levelsets`, `scc`, `reflexive`). `reflexive` is the escape hatch for the catch-all
 builders: their interface is `ReflexiveObject`, so "an object" is all that is
 promised — but it still goes through the same gateway, which is what makes the
 rule enforceable.

@@ -42,7 +42,8 @@ src/
     image/                  CFrame image-stream decoder (sharp-backed).
     zip/                    Dependency-free ZIP reader/writer.
     mods/                   `.red` mods (list/extract/pack, --editable).
-    ricochet/ stats/ scc/   Standalone sub-commands (no nested guide).
+    ricochet/ stats/        Standalone sub-commands (no nested guide).
+    levelsets/ scc/         Standalone sub-commands (no nested guide).
     catalog/                Level server client (`catalog` command).
   data/                     The game model: documents with behaviour (layer 2).
   api/                      The loader: a dump in, a Game out (layer 3).
@@ -69,9 +70,12 @@ docs/                       User-facing documentation.
 1. **Build pipeline** (`npm run build`) — `src/builders/index.js` runs every
    builder in `BUILDERS`, writing one JSON file per entry under `dump/data/`.
    See [`src/builders/AGENTS.md`](src/builders/AGENTS.md).
-2. **Standalone commands** — `ricochet`, `stats`, `scc`, `mods`. They never run
-   as part of a build; they are invoked explicitly and are the only place that
-   round-trips data back to a binary format.
+2. **Standalone commands** — `ricochet`, `stats`, `levelsets`, `scc`, `mods`.
+   They never run as part of a build; they are invoked explicitly and are the
+   only place that round-trips data back to a binary format. `Stats.dat` and
+   `Levelsets.dat` are a pair: `SaveGame` joins them in `src/api/` and
+   `game.importSave()` / `game.exportOriginalSave()` move between the original
+   files and our save format.
 
 ## The six layers
 
@@ -104,7 +108,8 @@ table; the short version:
   only when the value is unambiguous. See `src/builders/utils/AGENTS.md`.
 - **Round-trips must be lossless.** If you touch anything under
   `src/builders/utils/`, run `npm test` — it decodes and re-encodes every level
-  file and the player profile and asserts the bytes/content survive.
+  file, the player profile (`Stats.dat`) and the level set cache
+  (`Levelsets.dat`) and asserts the bytes/content survive.
 - **One hash implementation.** Every content comparison (round-trip tests,
   coverage validation) goes through [`src/builders/utils/hash.js`](src/builders/utils/hash.js),
   which is built **only** on the Web Crypto API (`globalThis.crypto.subtle`) —

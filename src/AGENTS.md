@@ -22,7 +22,7 @@ wrote. Nothing skips a step, and no layer reaches back to the one before it.
         │
         ▼
   ┌─────────────────┐   loads a dump and hands out the model
-  │    src/api/     │   (Dump, Game, Profile, Simulation, …)
+  │    src/api/     │   (Dump, Game, Profile, SaveGame, …)
   └─────────────────┘
         │
         ▼
@@ -91,7 +91,7 @@ only layer that knows about files, archives and the save file.
 
 - Entry point: [`src/api/index.js`](api/index.js).
 - Guide: [`src/api/AGENTS.md`](api/AGENTS.md).
-- May import: `src/data/` and `node:*`.
+- May import: `src/data/`, pure `#builders/utils/` codecs and `node:*`.
 - Must **not** be imported by `src/data/` or `src/builders/`.
 
 ### 4. `src/canvas/` — the renderer

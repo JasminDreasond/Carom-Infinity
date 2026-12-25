@@ -129,8 +129,8 @@ ricochetToJson(buffer, label, { coerce: false }); // lossless (CLI round-trip)
 ```
 
 - **Build pipeline** wants typed values → leave `coerce` on.
-- **`ricochet` / `stats` CLIs** must reproduce the source bytes → pass
-  `{ coerce: false }`.
+- **`ricochet` / `stats` / `levelsets` CLIs** must reproduce the source bytes
+  → pass `{ coerce: false }`.
 
 ## Binary blocks
 
@@ -143,10 +143,10 @@ and `coerceTree()` leaves it untouched. `0 bytes of binary in ASCII esc` has
 ## Golden rules
 
 - **Never break the round-trip.** After any change run `npm test`; it decodes
-  and re-encodes every level file (byte-identical) and the player profile
-  (content-identical).
-- **No I/O in the codecs.** `reflexive*.js`, `coerce.js`, `ricochet.js` and
-  `stats.js` take/return Buffers and strings only.
+  and re-encodes every level file (byte-identical), the player profile
+  (`Stats.dat`) and the level set cache (`Levelsets.dat`) (content-identical).
+- **No I/O in the codecs.** `reflexive*.js`, `coerce.js`, `ricochet.js`,
+  `stats.js` and `levelsets.js` take/return Buffers and strings only.
 - **Preserve order.** Never sort object keys; the game relies on file order.
 - **Keep the `{ coerce }` switch.** It is the difference between a lossy build
   tree and a lossless CLI.

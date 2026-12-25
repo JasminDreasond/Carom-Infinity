@@ -174,6 +174,32 @@ the `Image` / `Sequence` values it prints to `sprite-sheet.cjs`. Use
 sound, power-up, tutorial or sprite key. Use `level-info.cjs` to connect a
 round to its background, brick count and power-up restrictions.
 
+### 2.3. Inspect saves (`Stats.dat` + `Levelsets.dat`)
+
+The original save is a pair of files, and both are exposed through the API:
+
+- `Stats.dat` (`CStats`): player, experience, per-round-set `Career Totals`,
+  `Career Best`, `Last Game Played`, rings and achievements.
+- `Levelsets.dat` (`CRoundSetInfoCache`): cached level set metadata
+  (`File Name`, `Author`, `Description`, `Total Rounds In Set`).
+- `Stats.dat` keys progress by `Round Set Name`; `Levelsets.dat` keys the same
+  names by `File Name`. `SaveGame` joins them.
+
+```js
+const save = await game.saveGame();
+const profile = await game.profile();
+
+save.entries;   // merged cache order + extra Stats.dat entries
+save.selected;  // resolved from Selected Round Set
+save.progressFor('1 Main 1 Ricochet Station');
+await game.importSave({ stats, levelsets }); // Buffer/Uint8Array/JSON/tree
+await game.exportOriginalSave();             // { stats, levelsets } bytes
+```
+
+From the CLI, use `stats decode|encode` and `levelsets decode|encode` for
+lossless JSON round-trips. Dump output lives in `dump/data/profile/`
+(`Stats.dat.json` and `Levelsets.dat.json`).
+
 ### 3. Understand animation in the data, not just by eye
 
 Game sprites are sequences (`CSequence`). Each frame has `Left`, `Top`,

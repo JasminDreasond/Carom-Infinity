@@ -45,14 +45,17 @@ source is.
 
 ## Files
 
-| File                  | Responsibility                                             |
-| :-------------------- | :--------------------------------------------------------- |
-| `source.js`           | `Source`, `FolderSource`, `ArchiveSource`, `openSource()`. |
-| `storage.platform.js` | Where the settings and the save live, per platform.        |
-| `Dump.js`             | `Dump`: the manifests, the assets and the digest.          |
-| `Catalog.js`          | `CatalogService`: the level server, over HTTP.             |
-| `Simulation.js`       | `Simulation`: a headless round.                            |
-| `index.js`            | `Game`, `load()`, and the public surface.                  |
+| File                  | Responsibility                                                          |
+| :-------------------- | ----------------------------------------------------------------------- |
+| `source.js`           | `Source`, `FolderSource`, `ArchiveSource`, `openSource()`.              |
+| `storage.platform.js` | Where the settings and the save live, per platform.                     |
+| `Dump.js`             | `Dump`: the manifests, the assets and the digest.                       |
+| `Profile.js`          | `Profile`: reads `Stats.dat` (round sets, quests, rings, achievements). |
+| `SaveGame.js`         | Joins `Stats.dat` + `Levelsets.dat`; imports/exports the original pair. |
+| `Levelset.js` (data)  | `Levelset` / `LevelsetCatalogue`: reads `Levelsets.dat`.                |
+| `Catalog.js`          | `CatalogService`: the level server, over HTTP.                          |
+| `Simulation.js`       | `Simulation`: a headless round.                                         |
+| `index.js`            | `Game`, `load()`, and the public surface.                               |
 
 ## `Dump` — what the builder wrote
 
@@ -70,18 +73,19 @@ await dump.sprite('Achievements/Delta Cup'); // the PNG
 `dump.load()` reads everything at once, which is what a game wants and a script
 does not.
 
-## `Profile` — the save file
+## `Profile` and `SaveGame` — the save pair
 
-`Stats.dat` is the only save the game has, and the only document that is about
-the player rather than about the game. It is also the one that may be missing:
-an installation that was never played has none, and every accessor works on a
-blank profile.
+The original game saves two files: `Stats.dat` (the player) and
+`Levelsets.dat` (the level set cache). Neither is complete without the other:
+`Stats.dat` keys progress by `Round Set Name`, while `Levelsets.dat` keys the
+same names by `File Name`. Both may be missing on an installation that was
+never played; every accessor still works on a blank profile.
 
-The dump ships the profile the builder found and is never written: `game.save()`
-writes the profile to the storage of the platform (a file on a server, a
-`localStorage` entry in a tab, through
-[`storage.platform.js`](storage.platform.js)), `game.forget()` deletes it, and
-the save wins over the dump when both exist.
+`SaveGame` is the pair. `game.profile()` and `game.levelsets()` read from the
+same `SaveGame`; `game.save()` persists `{ version, stats, levelsets }` to the
+storage of the platform (a file on a server, a `localStorage` entry in a tab,
+through [`storage.platform.js`](storage.platform.js)); `game.forget()` deletes
+it, and the save wins over the dump when both exist.
 
 ```js
 const profile = await game.profile();
@@ -227,8 +231,10 @@ give the same run, which is what a replay and a regression test need.
   paths and identifiers come from the dump as they are. Converting them to CSS,
   canvas coordinates, labels or any other modern-environment representation is
   the responsibility of `src/web/` and `src/canvas/`.
-- **Nothing here parses the game's binary formats.** By the time a file reaches
-  this folder it is JSON; `src/builders/` did the decoding.
+- **The API only unwraps the save container.** `SaveGame` inflates the 9-byte
+  header + zlib container of `Stats.dat` and `Levelsets.dat` with Web Streams
+  and validates the tree through `document.js`; every other binary format is
+  decoded by `src/builders/` before it reaches this folder.
 - **`src/data/` never imports `src/api/`.** The model does not know where it
   came from.
 - **A `Source` returns bytes and nothing else.** No caching, no parsing — that

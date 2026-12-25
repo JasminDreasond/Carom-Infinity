@@ -2,12 +2,12 @@
 
 Reusable, self-contained test harnesses for the parts of the builder that are
 sensitive to byte-level details (the Reflexive container, the text codec, the
-level/quest parser and the `stats`/`ricochet` CLIs).
+level/quest parser and the `stats`/`levelsets`/`ricochet` CLIs).
 
 Run these whenever you touch `src/builders/utils/reflexive.js`,
 `src/builders/utils/reflexive-container.js`, `src/builders/utils/ricochet.js`,
-`src/builders/utils/stats.js`, `src/builders/utils/coerce.js` or the
-`ricochet`/`stats` commands.
+`src/builders/utils/stats.js`, `src/builders/utils/levelsets.js`,
+`src/builders/utils/coerce.js` or the `ricochet`/`stats`/`levelsets` commands.
 
 ## Golden rules
 
@@ -32,7 +32,7 @@ folder on every run and removes it afterwards:
 temp/sandbox-<pid>/
   extracted/
     assets/            data.dat, unpacked by the regular build pipeline
-    game/              Rounds/ + Stats.dat (only what the CLI reads)
+    game/              Rounds/ + Stats.dat + Levelsets.dat (what the CLI reads)
   mods/<name>/         every .red archive, unpacked
 ```
 
@@ -95,7 +95,7 @@ first check in `run-all.mjs`. The module is built only on the Web Crypto API
 ### `cli.mjs`
 
 Exercises `parseCli()` for every command (`build`, `mods`, `scc`, `stats`,
-`ricochet`, `catalog`), the aliases and flags, the error paths, `USAGE` and
+`levelsets`, `ricochet`, `catalog`), the aliases and flags, the error paths, `USAGE` and
 `LEGAL_NOTICE`, and the `resolveConfig()` precedence (`CLI > env > file >
 default`) plus `assertConfig()`. It needs no game data.
 
@@ -249,10 +249,14 @@ Builds the sandbox and then round-trips **two** sources:
 2. `stats encode <sandbox>/stats.json -o <sandbox>/stats_rt.dat`
 3. Inflate both files and assert the **decompressed text is identical**.
 
+`Levelsets.dat` uses the same container and the same contract through the
+`levelsets decode` / `levelsets encode` commands (`SaveGame` in `src/api/`
+round-trips both files together).
+
 The zlib stream itself is not compared: the retail file was produced by a
 2007-era zlib and no modern `deflate` level reproduces it bit-for-bit. The
 contract is that the _content_ survives the round-trip, which is what matters
-for editing a profile.
+for editing a profile or the level set cache.
 
 ### `roundtrip-mods.mjs`
 
