@@ -145,14 +145,31 @@ function truncate(value, width) {
  * @returns {ReturnType<typeof TinyDebugger.prototype.toConsole>} Console wrapper.
  */
 function createLogger(id) {
-  const logger = new TinyDebugger({
-    logger: {},
+  // `TinyDebugger` prints two informational lines from its constructor. They
+  // are noise in a CLI, so they are dropped before reaching the console.
+  const noise = new Set([
+    'Emit logs of debug mode set to: ON',
+    'Emit logs of debug mode set to: OFF',
+    'Custom logger assigned.',
+  ]);
+  /** @type {Record<string, (...args: any[]) => void>} */
+  const logger = {};
+
+  for (const method of /** @type {const} */ (['log', 'info', 'warn', 'error', 'debug'])) {
+    logger[method] = (...args) => {
+      if (typeof args[1] === 'string' && noise.has(args[1])) return;
+      console[method](...args);
+    };
+  }
+
+  const instance = new TinyDebugger({
+    logger,
     id: `[_main_class_${id}_reset_]`,
     debugMode: !quiet,
     useLogColors: colorEnabled,
   });
 
-  return logger.toConsole();
+  return instance.toConsole();
 }
 
 export const blogger = createLogger('build');

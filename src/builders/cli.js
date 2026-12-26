@@ -137,6 +137,8 @@ Legal:
   Ricochet Infinity; every file it produces is generated locally from your own
   installation and must not be redistributed. See NOTICE.md.`;
 
+const USAGE_HINT = 'Run with --help to see the available options.';
+
 export const LEGAL_NOTICE = `Carom Infinity does not include, host or distribute any Ricochet Infinity
 asset. You must own a legitimately obtained copy of the game. All output is
 generated locally from your own installation — do not redistribute it.`;
@@ -389,7 +391,7 @@ export function parseCli(argv) {
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`${message}\n\n${USAGE}`);
+    throw new Error(`${message}\n${USAGE_HINT}`);
   }
 }
 
@@ -404,11 +406,11 @@ function parseMods(argv) {
   const action = argv[0];
 
   if (action === undefined || action.startsWith('-')) {
-    throw new Error(`mods requires a sub-command: list, extract, pack or check.\n\n${USAGE}`);
+    throw new Error(`mods requires a sub-command: list, extract, pack or check.`);
   }
 
   if (!['list', 'extract', 'pack', 'check'].includes(action)) {
-    throw new Error(`Unknown mods sub-command: ${action}\n\n${USAGE}`);
+    throw new Error(`Unknown mods sub-command: ${action}`);
   }
 
   const { values, positionals } = parseArgs({
@@ -460,7 +462,7 @@ function parseSccCommand(argv) {
   });
 
   if (positionals.length === 0) {
-    throw new Error(`scc requires the path to a .scc file or folder.\n\n${USAGE}`);
+    throw new Error(`scc requires the path to a .scc file or folder.`);
   }
 
   return {
@@ -500,11 +502,11 @@ function parseStatsCommand(argv) {
   const action = argv[0];
 
   if (action === undefined || action.startsWith('-')) {
-    throw new Error(`stats requires a sub-command: decode or encode.\n\n${USAGE}`);
+    throw new Error(`stats requires a sub-command: decode or encode.`);
   }
 
   if (!['decode', 'encode'].includes(action)) {
-    throw new Error(`Unknown stats sub-command: ${action}\n\n${USAGE}`);
+    throw new Error(`Unknown stats sub-command: ${action}`);
   }
 
   const { values, positionals } = parseArgs({
@@ -515,7 +517,7 @@ function parseStatsCommand(argv) {
   });
 
   if (positionals.length === 0) {
-    throw new Error(`stats ${action} requires the path to a file.\n\n${USAGE}`);
+    throw new Error(`stats ${action} requires the path to a file.`);
   }
 
   return {
@@ -555,11 +557,11 @@ function parseLevelsetsCommand(argv) {
   const action = argv[0];
 
   if (action === undefined || action.startsWith('-')) {
-    throw new Error(`levelsets requires a sub-command: decode or encode.\n\n${USAGE}`);
+    throw new Error(`levelsets requires a sub-command: decode or encode.`);
   }
 
   if (!['decode', 'encode'].includes(action)) {
-    throw new Error(`Unknown levelsets sub-command: ${action}\n\n${USAGE}`);
+    throw new Error(`Unknown levelsets sub-command: ${action}`);
   }
 
   const { values, positionals } = parseArgs({
@@ -570,7 +572,7 @@ function parseLevelsetsCommand(argv) {
   });
 
   if (positionals.length === 0) {
-    throw new Error(`levelsets ${action} requires the path to a file.\n\n${USAGE}`);
+    throw new Error(`levelsets ${action} requires the path to a file.`);
   }
 
   return {
@@ -610,11 +612,11 @@ function parseRicochetCommand(argv) {
   const action = argv[0];
 
   if (action === undefined || action.startsWith('-')) {
-    throw new Error(`ricochet requires a sub-command: decode or encode.\n\n${USAGE}`);
+    throw new Error(`ricochet requires a sub-command: decode or encode.`);
   }
 
   if (!['decode', 'encode'].includes(action)) {
-    throw new Error(`Unknown ricochet sub-command: ${action}\n\n${USAGE}`);
+    throw new Error(`Unknown ricochet sub-command: ${action}`);
   }
 
   const { values, positionals } = parseArgs({
@@ -625,7 +627,7 @@ function parseRicochetCommand(argv) {
   });
 
   if (positionals.length === 0) {
-    throw new Error(`ricochet ${action} requires the path to a file.\n\n${USAGE}`);
+    throw new Error(`ricochet ${action} requires the path to a file.`);
   }
 
   return {
@@ -666,11 +668,11 @@ function parseCatalogCommand(argv) {
   const action = argv[0];
 
   if (action === undefined || action.startsWith('-')) {
-    throw new Error(`catalog requires a sub-command.\n\n${USAGE}`);
+    throw new Error(`catalog requires a sub-command.`);
   }
 
   if (!CATALOG_ACTIONS.includes(action)) {
-    throw new Error(`Unknown catalog sub-command: ${action}\n\n${USAGE}`);
+    throw new Error(`Unknown catalog sub-command: ${action}`);
   }
 
   const { values, positionals } = parseArgs({
