@@ -309,6 +309,18 @@ function writeModules(outDir, groups) {
 }
 
 /**
+ * Whether this runtime can run `tsc`.
+ *
+ * The browser build of the desktop CLI has no Node.js, so the TypeScript
+ * compiler cannot be spawned there.
+ *
+ * @returns {boolean} `true` when the runtime is Node.js.
+ */
+export function supportsTypecheck() {
+  return typeof process !== 'undefined' && typeof process.versions?.node === 'string';
+}
+
+/**
  * Resolves the `tsc` entry point of the local TypeScript installation.
  *
  * The build must not depend on `npx` (it can reach the network) nor on a global
@@ -348,6 +360,10 @@ function resolveTsc(cwd) {
  * @returns {TypeCheckResult} The result of the check.
  */
 export function checkTypes(groups, options) {
+  if (!supportsTypecheck()) {
+    throw new Error('checkTypes: the TypeScript compiler is not available in this environment.');
+  }
+
   const outDir = options.outDir ?? mkdtempSync(join(tmpdir(), 'carom-typecheck-'));
 
   rmSync(outDir, { recursive: true, force: true });

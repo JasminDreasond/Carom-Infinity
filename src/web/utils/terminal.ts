@@ -90,9 +90,14 @@ function joinHost(directory: string, name: string): string {
  *
  * @param hostPath Directory to register.
  * @param recursive Whether to descend into subdirectories.
+ * @param loadContents Whether to read every file into memory.
  * @returns Resolves when the metadata is registered.
  */
-async function preloadDirectory(hostPath: string, recursive: boolean): Promise<void> {
+async function preloadDirectory(
+  hostPath: string,
+  recursive: boolean,
+  loadContents: boolean,
+): Promise<void> {
   registerHostEntry(toVirtualPath(hostPath), { directory: true });
 
   let entries;
@@ -107,7 +112,7 @@ async function preloadDirectory(hostPath: string, recursive: boolean): Promise<v
     const child = joinHost(hostPath, entry.name);
 
     if (entry.isDirectory) {
-      if (recursive) await preloadDirectory(child, true);
+      if (recursive) await preloadDirectory(child, true, loadContents);
       else registerHostEntry(toVirtualPath(child), { directory: true });
       continue;
     }
@@ -118,7 +123,7 @@ async function preloadDirectory(hostPath: string, recursive: boolean): Promise<v
 
     registerHostEntry(virtual, {});
 
-    if (SYNC_FILES.test(child)) await preloadFile(virtual).catch(() => {});
+    if (loadContents || SYNC_FILES.test(child)) await preloadFile(virtual).catch(() => {});
   }
 }
 
@@ -127,9 +132,14 @@ async function preloadDirectory(hostPath: string, recursive: boolean): Promise<v
  *
  * @param hostPath Path to register.
  * @param recursive Whether to descend into directories.
+ * @param loadContents Whether to read every file into memory.
  * @returns Resolves when the path is registered.
  */
-async function preloadPath(hostPath: string, recursive: boolean): Promise<void> {
+async function preloadPath(
+  hostPath: string,
+  recursive: boolean,
+  loadContents = false,
+): Promise<void> {
   let info;
 
   try {
@@ -139,7 +149,7 @@ async function preloadPath(hostPath: string, recursive: boolean): Promise<void> 
   }
 
   if (info.isDirectory) {
-    await preloadDirectory(hostPath, recursive);
+    await preloadDirectory(hostPath, recursive, loadContents);
     return;
   }
 
@@ -147,7 +157,7 @@ async function preloadPath(hostPath: string, recursive: boolean): Promise<void> 
 
   registerHostEntry(virtual, { size: info.size });
 
-  if (SYNC_FILES.test(hostPath)) await preloadFile(virtual).catch(() => {});
+  if (loadContents || SYNC_FILES.test(hostPath)) await preloadFile(virtual).catch(() => {});
 }
 
 /**
@@ -168,7 +178,13 @@ async function runRequest(id: number, args: string[], cwd: string): Promise<void
     resetVfs({ backend: createTauriFsBackend(), mount: '/' });
     registerHostEntry('/', { directory: true });
 
-    await preloadPath(cwd, false);
+    // `mods pack` / `mods check` copy and read every file synchronously, so
+    // the whole directory has to be in memory before the command starts.
+    const loadContents =
+      args[0] === 'mods' &&
+      (args[1] === 'pack' || args[1] === 'check' || args.includes('--editable'));
+
+    await preloadPath(cwd, false, loadContents);
 
     /** @type {Set<string>} */
     const candidates = new Set([resolveHostPath(cwd, 'game')]);
@@ -196,7 +212,7 @@ async function runRequest(id: number, args: string[], cwd: string): Promise<void
       }
     }
 
-    for (const candidate of candidates) await preloadPath(candidate, true);
+    for (const candidate of candidates) await preloadPath(candidate, true, loadContents);
 
     const info = await hostInfo();
     const result = await runCli(args, {

@@ -7,6 +7,7 @@ import { resolveGameDir, resolveRoot } from '#builders/config.js';
 import { mlogger, style, symbols } from '#utils/logger.js';
 import { extractMod, findMods, packMod, readMod } from '#builders/mods/mods.js';
 import { checkModTypes, validateModDirectory } from '#builders/mods/typecheck.js';
+import { supportsTypecheck } from '#builders/utils/typecheck.js';
 
 /**
  * The parsed command line.
@@ -52,6 +53,13 @@ function stripExtension(value) {
  * @throws {Error} When a document does not match its interface.
  */
 function validateOrThrow(dir, cli, label) {
+  if (!supportsTypecheck()) {
+    mlogger.log(
+      `${style.yellow(symbols.warning)} ${label}: skipping the type check (TypeScript is not available in this environment).`,
+    );
+    return;
+  }
+
   const root = cli.root ?? process.cwd();
   const result = validateModDirectory(dir, {
     typesDir: join(root, 'src/types'),
@@ -280,6 +288,12 @@ function resolveModArchives(root, positionals) {
  * @throws {Error} When no archive is given or one of them cannot be read.
  */
 async function checkModsCommand(cli) {
+  if (!supportsTypecheck()) {
+    throw new Error(
+      'mods check needs the TypeScript compiler and is only available in the Node.js CLI.',
+    );
+  }
+
   if (cli.positionals.length === 0) {
     throw new Error('mods check requires at least one .red file or directory.');
   }

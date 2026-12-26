@@ -46,7 +46,12 @@ import { createDocumentBuilders } from '#builders/json/documents.js';
 import { writeManifestIndex, writeManifestTree } from '#builders/utils/tree.js';
 import { zipDirectory } from '#builders/zip/archive.js';
 import { reportValidation } from '#builders/utils/validate.js';
-import { checkTypes, groupDumpByType, typeCoverage } from '#builders/utils/typecheck.js';
+import {
+  checkTypes,
+  groupDumpByType,
+  supportsTypecheck,
+  typeCoverage,
+} from '#builders/utils/typecheck.js';
 import {
   assertDumpComplete,
   reportDumpVerification,
@@ -143,7 +148,7 @@ export const BUILDERS = [
  *
  * @typedef {object} BuildOptions
  * @property {boolean} [typecheck] Run `tsc` over the generated dump. Defaults
- *   to `true`; the browser builder turns it off because there is no `tsc`.
+ *   to `true`; it is skipped automatically when the runtime has no `tsc`.
  */
 
 /**
@@ -288,7 +293,11 @@ export async function buildProject(config, options = {}) {
   await reportValidation(config);
 
   if (options.typecheck !== false) {
-    reportTypes(config);
+    if (supportsTypecheck()) {
+      reportTypes(config);
+    } else {
+      logWarn('Skipping the type check: TypeScript is not available in this environment.');
+    }
   }
 
   if (config.isProduction) {

@@ -138,15 +138,9 @@ export async function runCli(argv, options = {}) {
         // There is no ffmpeg in the window: the movies step would fail on the
         // missing binary, so it is always skipped here.
         cli.skipMovies = true;
-        await runBuild(cli, { typecheck: false });
+        await runBuild(cli);
         break;
       case 'mods':
-        if (cli.action === 'check') {
-          throw new Error(
-            'mods check needs the TypeScript compiler and is only available in the Node.js CLI.',
-          );
-        }
-
         await runMods(cli);
         break;
       case 'scc':
