@@ -55,6 +55,7 @@
     "test:unit": "node test/hash.mjs && node test/cli.mjs && node test/scc.mjs && node test/image-stream.mjs && node test/zip.mjs && node test/build.mjs && node test/browser-builder.mjs && node test/catalog-client.mjs && node test/catalog-command.mjs && node test/catalog-dates.mjs && node test/mods-command.mjs && node test/catalog-schema.mjs && node test/schema.mjs && node test/schemas.mjs && node test/logger.mjs && node test/export-hashes.mjs && node test/docs.mjs && node test/drm.mjs && node test/dump-guard.mjs && node test/robustness.mjs && node test/web.mjs",
     "test:coverage": "node scripts/coverage.mjs",
     "test:build": "node test/build-fresh.mjs",
+    "test:browser": "node test/browser-build.mjs",
     "hashes": "node scripts/export-hashes.mjs",
     "icons": "node scripts/icons.mjs",
     "manifest": "node scripts/manifest.mjs",

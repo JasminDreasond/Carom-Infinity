@@ -72,3 +72,9 @@ and its files live in the Origin Private File System through
 `tiny-essentials`' `TinyOPFSFileSystem`. The resulting `r-dump.dat` is written
 back with the same plugin. The movie transcode (`ffmpeg`) and the `tsc` type
 check are skipped in that mode.
+
+`npm run test:browser` (also part of `npm test`) builds the same game folder
+with Node and in headless Chromium and compares every digest of `hash.json`
+between the two runs. It skips when the game folder or a Chromium/Chrome binary
+is not available; set `CHROMIUM_PATH` (or `CHROME_PATH`) to point at a browser
+that is not on the `PATH`.

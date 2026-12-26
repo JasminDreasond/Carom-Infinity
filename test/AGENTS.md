@@ -61,6 +61,9 @@ test/
   zip.mjs                 ZIP writer/reader, manifest tree, fs-utils (no game data).
   build.mjs               CLI dispatch, asset validator, mod type checker (no game data).
   browser-builder.mjs     Virtual file system of the browser builder (no game data).
+  browser-build.mjs       Runs the browser build in headless Chromium and compares
+                          its hash manifest with the Node build (needs the game
+                          install and a Chromium/Chrome binary).
   catalog-client.mjs      Level-server client and session cache (local HTTP server).
   catalog-command.mjs     The 12 `catalog` sub-commands (local HTTP server).
 catalog-dates.mjs       Publication-date filters of the catalog (no game data).

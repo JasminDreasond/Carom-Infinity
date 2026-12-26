@@ -18,6 +18,7 @@ import { printBanner, printSummary } from './lib/report.mjs';
 import { withCleanTemp } from './lib/temp.mjs';
 import { run as runApi } from './api.mjs';
 import { run as runBuild } from './build.mjs';
+import { run as runBrowserBuild } from './browser-build.mjs';
 import { run as runBrowserBuilder } from './browser-builder.mjs';
 import { run as runBuildFresh } from './build-fresh.mjs';
 import { run as runCatalogCommand } from './catalog-command.mjs';
@@ -82,6 +83,8 @@ const CHECKS = [
   runTypes,
   // The build itself (needs the game install).
   runBuildFresh,
+  // The browser build must produce the same hashes as the Node one.
+  runBrowserBuild,
 ];
 
 async function main() {
