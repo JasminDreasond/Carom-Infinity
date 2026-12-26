@@ -108,6 +108,7 @@ src/web/
   ui/intro-movie.ts         Plays the opening movie, skippable with any key.
   ui/loading-screen.ts      The animated loading screen of the boot.
   ui/main-menu.ts           The main menu, with direct ship and ball selection.
+  ui/mobile-controls.ts     Opt-in touch HUD; enabled from the console only.
   ui/player-name.ts         The mandatory first-run prompt that names the save.
   ui/select-menu.ts         The "Select Ship or Ball" chooser.
   ui/selectable-menu.ts     The ship and ball pickers opened from the chooser.
@@ -231,6 +232,12 @@ left` → `Mouse0`, `Mouse right` → `Mouse2`, …) and exposes the logical
     that needs shortening calls `truncate()` from this module; components
     never import `tiny-essentials/basics/text` directly. Keep the full string
     in `title` when the shortened text would otherwise hide it.
+  - **Mobile HUD — `ui/mobile-controls.ts`.** The touch controls are mounted
+    hidden and must stay disabled by default while gameplay is under
+    development. They emit `move`, `shoot`, `rotate` and `pull` through
+    `gameInput.setVirtualAction()` and are enabled only from the console with
+    `window.carom.mobile.show()` / `toggle()` / `hide()`. Do not auto-enable
+    them on touch devices until the gameplay loop is ready.
   - **Toasts — `sass/_notify.scss`.** `TinyNotify.min.css` is imported by
     `main.ts`; the `_notify.scss` partial overrides its custom properties and
     `.notify` surface to match the modal palette (deep blue gradient, cyan

@@ -180,6 +180,11 @@ export async function run() {
     if (typeof window.carom?.unlock?.list !== 'function') throw new Error('no unlock.list');
     if (typeof window.carom?.unlock?.unlock !== 'function') throw new Error('no unlock.unlock');
     if (typeof window.carom?.unlock?.effect !== 'function') throw new Error('no unlock.effect');
+    if (typeof window.carom?.mobile?.show !== 'function') throw new Error('no mobile.show');
+    if (typeof window.carom?.mobile?.hide !== 'function') throw new Error('no mobile.hide');
+    if (typeof window.carom?.mobile?.toggle !== 'function') throw new Error('no mobile.toggle');
+    if (typeof window.carom?.mobile?.isVisible !== 'function')
+      throw new Error('no mobile.isVisible');
     if (window.carom?.game !== undefined) throw new Error('a game appeared before boot');
 
     const game = { id: 'live' };

@@ -34,6 +34,12 @@ import { Catalog, Rating } from '#data/Catalog.js';
 
 import { playSelectEffect, playUnlockEffect, type EffectKind } from '#web/ui/effect.js';
 import { createLoadingScreen, type LoadingScreen } from '#web/ui/loading-screen.js';
+import {
+  hideMobileControls,
+  isMobileControlsVisible,
+  showMobileControls,
+  toggleMobileControls,
+} from '#web/ui/mobile-controls.js';
 import { isTestEnvironment } from '#web/utils/environment.js';
 import { playerLevel } from '#web/utils/level.js';
 
@@ -132,6 +138,18 @@ export interface LoadingTestApi {
   hide(): Promise<void>;
 }
 
+/** Manual control of the optional touch HUD. */
+export interface MobileTestApi {
+  /** Shows the mobile controls. */
+  show(): void;
+  /** Hides the mobile controls. */
+  hide(): void;
+  /** Toggles the mobile controls and returns the new state. */
+  toggle(): boolean;
+  /** Whether the mobile controls are currently visible. */
+  isVisible(): boolean;
+}
+
 /** The live game the client booted with. */
 let currentGame: Game | undefined;
 
@@ -160,6 +178,8 @@ export interface TestApi {
   readonly loading: LoadingTestApi;
   /** The unlock tools, for testing the ship and ball pickers. */
   readonly unlock: UnlockTestApi;
+  /** The optional touch HUD, hidden until enabled from the console. */
+  readonly mobile: MobileTestApi;
 }
 
 /**
@@ -259,6 +279,12 @@ export function createTestApi(): TestApi {
         activeLoading = undefined;
         if (screen !== undefined) await screen.done();
       },
+    },
+    mobile: {
+      show: showMobileControls,
+      hide: hideMobileControls,
+      toggle: toggleMobileControls,
+      isVisible: isMobileControlsVisible,
     },
     unlock: {
       async list() {

@@ -25,6 +25,7 @@ import { installErrorScreen } from '#web/ui/error-screen.js';
 import { playIntroMovie } from '#web/ui/intro-movie.js';
 import { createLoadingScreen } from '#web/ui/loading-screen.js';
 import { showMainMenu } from '#web/ui/main-menu.js';
+import { mountMobileControls } from '#web/ui/mobile-controls.js';
 import { needsPlayerName, promptForPlayerName } from '#web/ui/player-name.js';
 import { showSelectKindMenu } from '#web/ui/select-menu.js';
 import { showSettingsMenu } from '#web/ui/settings-menu.js';
@@ -78,6 +79,7 @@ setDefaultCatalogUrl(__CATALOG_URL__);
 installContextMenu(canvas);
 installShortcuts((error) => notify.show(`Shortcut failed: ${String(error)}`));
 installMenuNavigation();
+mountMobileControls();
 
 // `__TEST_API__` is the constant `vite.config.ts` injects, and it is read
 // directly (instead of through a helper) on purpose: a release build has to be

@@ -29,6 +29,10 @@ export interface GameActionEvent {
   readonly action: GameAction;
   /** Whether the action started or ended. */
   readonly phase: GameActionPhase;
+  /** Optional analog value (for example joystick X). */
+  readonly value?: number;
+  /** Optional secondary analog value (for example joystick Y). */
+  readonly value2?: number;
 }
 
 /** Relative pointer movement delivered to {@link GameInput.onPointerMove} listeners. */
@@ -367,6 +371,7 @@ export class GameInput {
   private readonly actionHandlers = new Set<GameActionHandler>();
   private readonly pointerHandlers = new Set<GamePointerHandler>();
   private readonly rawInputHandlers = new Set<GameRawInputHandler>();
+  private readonly virtualActions = new Set<string>();
 
   constructor() {
     settings.subscribe(() => {
@@ -723,6 +728,51 @@ export class GameInput {
   }
 
   /**
+   * Injects a virtual gameplay action, used by the mobile touch controls.
+   *
+   * The event follows the same `onAction()` path as keyboard, gamepad and
+   * mouse, so game code never needs to know the input came from a touch
+   * screen.
+   *
+   * @param action Logical action to press or release.
+   * @param active Whether the action is active.
+   * @param value Optional analog value.
+   * @param value2 Optional secondary analog value.
+   * @returns Nothing.
+   */
+  setVirtualAction(
+    action: GameAction,
+    active: boolean,
+    value?: number,
+    value2?: number,
+  ): void {
+    if (active) {
+      this.virtualActions.add(action);
+    } else {
+      if (!this.virtualActions.has(action)) return;
+      this.virtualActions.delete(action);
+    }
+
+    this.emitAction({
+      action,
+      phase: active ? 'start' : 'end',
+      ...(value === undefined ? {} : { value }),
+      ...(value2 === undefined ? {} : { value2 }),
+    });
+  }
+
+  /**
+   * Releases every virtual action currently held by the mobile controls.
+   *
+   * @returns Nothing.
+   */
+  releaseVirtualActions(): void {
+    for (const action of [...this.virtualActions]) {
+      this.setVirtualAction(action, false);
+    }
+  }
+
+  /**
    * Loads the selected scheme, or the first one when none is saved.
    *
    * @param game Game whose `shipControls` manifest is read.
@@ -790,6 +840,7 @@ export class GameInput {
     this.actionHandlers.clear();
     this.pointerHandlers.clear();
     this.rawInputHandlers.clear();
+    this.virtualActions.clear();
   }
 }
 

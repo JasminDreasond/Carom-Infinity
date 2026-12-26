@@ -16,6 +16,7 @@
 //   _effect      one-shot select and unlock effects
 //   _dialog      the panel a client with no game shows
 //   _notify      TinyToastNotify matched to the modal palette
+//   _mobile-controls optional touch HUD, hidden until enabled from the console
 //
 // A partial starts with an underscore and is never linked directly.
 
@@ -32,3 +33,4 @@
 @use 'effect';
 @use 'dialog';
 @use 'notify';
+@use 'mobile-controls';
