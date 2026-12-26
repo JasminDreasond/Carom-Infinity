@@ -207,8 +207,6 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
         showSelectKindMenu(game);
       } else if (action === 'options') {
         void showSettingsMenu(game);
-      } else if (action === 'cli') {
-        openCli();
       } else if (action === 'exit') {
         void closeWindow();
       }

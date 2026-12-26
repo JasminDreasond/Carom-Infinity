@@ -106,7 +106,7 @@ src/web/
   audio/music.ts            Owns the background music currently playing.
   audio/sfx.ts              Plays one-shot sounds from the dump.
   ui/effect.ts              Plays the select and unlock effects over the menu.
-  ui/cli-console.ts         The Developer CLI console (F10 / main menu).
+  ui/cli-console.ts         The Developer CLI console (F10 only).
   ui/dump-prompt.ts         The panel a client with no game shows.
   ui/build-panel.ts         The "build it for me" console of the desktop window.
   ui/error-screen.ts        The screen of last resort, and the global handlers.

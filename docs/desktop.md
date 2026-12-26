@@ -81,15 +81,14 @@ that is not on the `PATH`.
 
 ## Developer CLI
 
-The main menu of the desktop window has a **Developer CLI** entry (also
-available with <kbd>F10</kbd>). It runs the same `carom-infinity-builder`
-commands as the Node CLI in the webview: `build`, `mods`, `scc`, `stats`,
-`levelsets`, `ricochet` and `catalog`, with the same flags. Files added to the
-workspace live under `/workspace` and are stored in OPFS. The official Tauri
-plugins fill the gaps a webview has: `plugin-os` reports the real platform,
-`plugin-shell` reads the Windows registry for the licence gate and
-`plugin-process` closes the window, so the DRM check behaves exactly like the
-Node build.
+Press <kbd>F10</kbd> in the desktop window to open the **Developer CLI**. It
+runs the same `carom-infinity-builder` commands as the Node CLI in the
+webview: `build`, `mods`, `scc`, `stats`, `levelsets`, `ricochet` and
+`catalog`, with the same flags. Files added to the workspace live under
+`/workspace` and are stored in OPFS. The official Tauri plugins fill the gaps a
+webview has: `plugin-os` reports the real platform, `plugin-shell` reads the
+Windows registry for the licence gate and `plugin-process` closes the window,
+so the DRM check behaves exactly like the Node build.
 
 ```text
 > --help
