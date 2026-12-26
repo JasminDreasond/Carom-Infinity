@@ -189,11 +189,11 @@ The original save is a pair of files, and both are exposed through the API:
 const save = await game.saveGame();
 const profile = await game.profile();
 
-save.entries;   // merged cache order + extra Stats.dat entries
-save.selected;  // resolved from Selected Round Set
+save.entries; // merged cache order + extra Stats.dat entries
+save.selected; // resolved from Selected Round Set
 save.progressFor('1 Main 1 Ricochet Station');
 await game.importSave({ stats, levelsets }); // Buffer/Uint8Array/JSON/tree
-await game.exportOriginalSave();             // { stats, levelsets } bytes
+await game.exportOriginalSave(); // { stats, levelsets } bytes
 ```
 
 From the CLI, use `stats decode|encode` and `levelsets decode|encode` for

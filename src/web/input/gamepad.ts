@@ -740,12 +740,7 @@ export class GameInput {
    * @param value2 Optional secondary analog value.
    * @returns Nothing.
    */
-  setVirtualAction(
-    action: GameAction,
-    active: boolean,
-    value?: number,
-    value2?: number,
-  ): void {
+  setVirtualAction(action: GameAction, active: boolean, value?: number, value2?: number): void {
     if (active) {
       this.virtualActions.add(action);
     } else {
