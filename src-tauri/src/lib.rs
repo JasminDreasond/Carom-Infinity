@@ -11,6 +11,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::{AppHandle, Emitter, Manager};
 
+mod cli;
+
+use cli::CliBridge;
+
 /// Name of the archive the client plays.
 ///
 /// The builder writes it (`npm run build`). An AppImage keeps it next to the
@@ -129,6 +133,34 @@ async fn read_dump(app: AppHandle) -> Result<tauri::ipc::Response, String> {
     .map_err(|error| error.to_string())??;
 
     Ok(tauri::ipc::Response::new(bytes))
+}
+
+/// Tells the webview whether the executable was started as a CLI.
+///
+/// `tauri-plugin-cli` is deliberately not used here: it parses a fixed set of
+/// application flags (and handles `--help` itself), while `--cli` has to
+/// forward arbitrary sub-commands and flags to the JavaScript CLI verbatim.
+#[tauri::command]
+fn cli_mode() -> Option<cli::CliInvocation> {
+    cli::invocation()
+}
+
+/// Tells the bridge the webview is ready to receive `cli://run` events.
+#[tauri::command]
+fn cli_ready(app: AppHandle, bridge: tauri::State<'_, CliBridge>) {
+    bridge.ready(&app);
+}
+
+/// Writes to the standard streams of a `--cli` run.
+#[tauri::command]
+fn cli_write(bridge: tauri::State<'_, CliBridge>, id: u64, text: String, error: bool) {
+    bridge.write(id, &text, error);
+}
+
+/// Finishes the client that asked for `id`.
+#[tauri::command]
+fn cli_exit(bridge: tauri::State<'_, CliBridge>, id: u64, code: i32) {
+    bridge.exit(id, code);
 }
 
 /// Builds the archive of a game folder, streaming the output to the client.
@@ -455,6 +487,10 @@ fn toggle_devtools(window: tauri::WebviewWindow) {
 /// `openGame`.
 #[tauri::command]
 fn app_ready(app: AppHandle) {
+    if cli::invocation().is_some() {
+        return;
+    }
+
     if let Some(window) = app.get_webview_window("main") {
         show_main_window(&window);
     }
@@ -548,8 +584,60 @@ pub fn run() {
         stabilize_webkit_renderer();
     }
 
-    tauri::Builder::default()
-        .setup(|app| {
+    let initial_cli = cli::invocation();
+
+    // If the game (or a previous `--cli` host) is already running, the whole
+    // command runs there and this process only streams its output and exits.
+    if let Some(invocation) = &initial_cli {
+        if let Some(code) = cli::forward(&invocation.args, &invocation.cwd) {
+            std::process::exit(code);
+        }
+    }
+
+    // `--cli` runs the JavaScript CLI in a hidden webview and never shows the
+    // game window: the window-state plugin would restore and focus it, so it is
+    // only registered for the normal desktop run.
+    let cli = initial_cli.is_some();
+    let bridge = CliBridge::new();
+    let bridge_for_setup = bridge.clone();
+
+    let mut builder = tauri::Builder::default();
+
+    if !cli {
+        // Remembers the window position and size between runs.
+        builder = builder.plugin(tauri_plugin_window_state::Builder::default().build());
+    }
+
+    builder
+        .manage(bridge)
+        .setup(move |app| {
+            let handle = app.handle().clone();
+            let server = bridge_for_setup.clone();
+
+            std::thread::spawn(move || {
+                if let Err(error) = server.start(handle) {
+                    eprintln!("cli: {error}");
+                }
+            });
+
+            if let Some(invocation) = initial_cli {
+                std::thread::spawn(move || loop {
+                    if let Some(code) = cli::forward(&invocation.args, &invocation.cwd) {
+                        std::process::exit(code);
+                    }
+
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                });
+            }
+
+            if cli {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.hide();
+                }
+
+                return Ok(());
+            }
+
             #[cfg(target_os = "linux")]
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.with_webview(|webview| dock_devtools_right(webview.inner()));
@@ -559,15 +647,17 @@ pub fn run() {
         })
         // Must be the first plugin registered. A second launch asks the running
         // instance to focus its window instead of opening a duplicate one.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(move |app, _args, _cwd| {
+            if cli {
+                return;
+            }
+
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
                 let _ = window.show();
                 let _ = window.set_focus();
             }
         }))
-        // Remembers the window position and size between runs.
-        .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_opener::init())
         // The folder picker of the "build the game" panel: a webview cannot
         // read a folder of the disk, and the player should not type a path.
@@ -587,6 +677,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_ready,
             build_dump,
+            cli_exit,
+            cli_mode,
+            cli_ready,
+            cli_write,
             dump_directory,
             dump_file,
             read_dump,

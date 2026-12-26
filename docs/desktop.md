@@ -90,6 +90,28 @@ webview has: `plugin-os` reports the real platform, `plugin-shell` reads the
 Windows registry for the licence gate and `plugin-process` closes the window,
 so the DRM check behaves exactly like the Node build.
 
+### `--cli` (unrestricted mode)
+
+The desktop executable also accepts the whole CLI as a regular command line
+argument:
+
+```sh
+carom-infinity --cli --help
+carom-infinity --cli stats decode /path/to/Stats.dat
+carom-infinity --cli mods list "/path/to/game"
+carom-infinity --cli --game "/path/to/game" --dump /tmp/dump --mode development
+```
+
+In this mode the host file system is mounted at `/` instead of the OPFS
+workspace, so any path on the computer can be read or written and the exit code
+is the one of the command, just like the Node.js CLI. The window is never
+shown.
+
+When the game (or another `--cli` host) is already running, the new process
+forwards the command to it over a loopback port and streams the output back, so
+the game window is reused instead of opening and closing another one. Commands
+are queued and run one at a time.
+
 ```text
 > --help
 > stats decode /workspace/Stats.dat

@@ -36,6 +36,10 @@
       "allow": [{ "path": "**" }]
     },
     {
+      "identifier": "fs:allow-remove",
+      "allow": [{ "path": "**" }]
+    },
+    {
       "identifier": "http:default",
       "allow": [{ "url": "http://*" }, { "url": "https://*" }]
     }

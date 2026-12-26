@@ -94,6 +94,8 @@ src/web/
   utils/fonts.ts            Publishes the dump's font families as `@font-face`.
   utils/game.ts             Opens the game from a path (`openGame()`).
   utils/host.ts             Host platform/registry for the Developer CLI (OS/shell plugins).
+  utils/tauri-fs.ts         Host file system backend for the `--cli` mode.
+  utils/terminal.ts         Runs the `--cli` bridge and reuses the running window.
   utils/level.ts            TinyLevelUp adapter over Profile#experience and the rank table.
   utils/log.ts              Writes each file loading step to the console.
   utils/media-cache.ts      Owns every blob: URL through TinyMediaCache.

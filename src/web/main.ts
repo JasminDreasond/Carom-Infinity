@@ -32,7 +32,7 @@ import { showSettingsMenu } from '#web/ui/settings-menu.js';
 import { playSplashScreen } from '#web/ui/splash-screen.js';
 import { loadCursors } from '#web/utils/cursors.js';
 import { forgetDump, locateDump } from '#web/utils/dump.js';
-import { closeWindow, notifyReady } from '#web/utils/environment.js';
+import { closeWindow, isTauri, notifyReady } from '#web/utils/environment.js';
 import { loadFonts } from '#web/utils/fonts.js';
 import { openGame } from '#web/utils/game.js';
 import { loadPlayerLevel } from '#web/utils/level.js';
@@ -215,8 +215,18 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
   notify.show(`Ready — ${width}x${height}.`);
 }
 
-boot(canvas)
-  .catch((error: unknown) => {
-    fail(error, 'The game could not be loaded');
-  })
-  .finally(notifyReady);
+async function start(screen: HTMLCanvasElement): Promise<void> {
+  if (isTauri()) {
+    const { installCliBridge } = await import('#web/utils/terminal.js');
+
+    if (await installCliBridge()) return;
+  }
+
+  await boot(screen)
+    .catch((error: unknown) => {
+      fail(error, 'The game could not be loaded');
+    })
+    .finally(notifyReady);
+}
+
+void start(canvas);

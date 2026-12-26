@@ -142,11 +142,17 @@ function normalize(target) {
 function toBackend(target) {
   const path = normalize(target);
 
-  return path === '/' ? mount : `${mount}${path}`;
+  if (mount === '/') return path;
+  if (path === '/') return mount;
+
+  return `${mount}${path}`;
 }
 
 /**
  * Clears the OPFS mount folder once after {@link resetVfs}.
+ *
+ * A mount of `/` is the host file system of the desktop CLI: it is never
+ * cleared.
  *
  * @returns {Promise<void>} Resolves when the backend is ready.
  */
@@ -155,10 +161,13 @@ async function ensureReady() {
     const current = backend;
     const base = mount;
 
-    ready = (async () => {
-      await current.rm(base, { recursive: true, force: true }).catch(() => {});
-      await current.mkdir(base, { recursive: true }).catch(() => {});
-    })();
+    ready =
+      base === '/'
+        ? Promise.resolve()
+        : (async () => {
+            await current.rm(base, { recursive: true, force: true }).catch(() => {});
+            await current.mkdir(base, { recursive: true }).catch(() => {});
+          })();
   }
 
   await ready;
@@ -335,6 +344,57 @@ export function mountFile(target, options) {
     size: options.size ?? 0,
     loader: options.loader,
   });
+}
+
+/**
+ * Registers a file or folder of the host file system in the metadata tree.
+ *
+ * The bytes are not read: the async functions of this module ask the backend
+ * for them when the build opens the file. The desktop CLI uses it to mirror
+ * the paths it was given on the command line before running a command.
+ *
+ * @param {string} target Absolute path inside the virtual file system.
+ * @param {{ directory?: boolean, size?: number, mtimeMs?: number }} [options] Entry metadata.
+ * @returns {void}
+ */
+export function registerHostEntry(target, options = {}) {
+  const path = normalize(target);
+
+  if (path === '/') return;
+
+  if (options.directory === true) {
+    mkdirSync(path, { recursive: true });
+    return;
+  }
+
+  const { parent, name } = parentOf(path);
+
+  parent.children.set(name, {
+    type: 'file',
+    mtimeMs: options.mtimeMs ?? Date.now(),
+    data: null,
+    size: options.size ?? 0,
+  });
+}
+
+/**
+ * Loads a host file into memory so the synchronous API can read it.
+ *
+ * Only the few files the licence gate reads synchronously need this.
+ *
+ * @param {string} target File to load.
+ * @returns {Promise<void>} Resolves once the file is cached.
+ */
+export async function preloadFile(target) {
+  const path = normalize(target);
+  const node = lookup(path);
+
+  if (node === undefined || node.type !== 'file') throw enoent(path);
+
+  const data = await readBackend(path);
+
+  node.data = data;
+  node.size = data.length;
 }
 
 /**
