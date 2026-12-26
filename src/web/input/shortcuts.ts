@@ -22,6 +22,49 @@ import { isTauri } from '#web/utils/environment.js';
 /** A shortcut the client answers to. */
 export type Shortcut = 'reload' | 'fullscreen' | 'devtools';
 
+/** Inputs that are allowed to keep their native browser shortcuts. */
+const SPECIAL_INPUT_SELECTOR = [
+  'input:not([type="button"]):not([type="submit"]):not([type="reset"])',
+  'textarea',
+  'select',
+  '[contenteditable="true"]',
+].join(',');
+
+/**
+ * Whether the event target is a field where the browser shortcuts should work.
+ *
+ * @param target Event target to inspect.
+ * @returns `true` for text/number/range inputs and other editable controls.
+ */
+export function isSpecialInput(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  if (target instanceof HTMLElement && target.isContentEditable) return true;
+
+  return target.closest(SPECIAL_INPUT_SELECTOR) !== null;
+}
+
+/**
+ * Whether a key event is a browser shortcut that must not reach the webview.
+ *
+ * @param event Keyboard event to inspect.
+ * @returns `true` when the browser default should be prevented.
+ */
+export function isBlockedBrowserShortcut(
+  event: KeyboardEvent,
+  dev: boolean = import.meta.env.DEV,
+): boolean {
+  if (event.isComposing) return false;
+  if (event.key === 'F11' || event.key === 'F12') return false;
+  // F5 is only a development convenience. In a release it is a browser
+  // shortcut like any other and must be blocked.
+  if (event.key === 'F5') return !dev;
+
+  if (event.ctrlKey || event.metaKey || event.altKey) return true;
+  if (/^F\d{1,2}$/.test(event.key)) return true;
+
+  return event.key === 'Backspace';
+}
+
 /**
  * Which shortcut a key is, if it is one.
  *
@@ -150,6 +193,10 @@ export function installShortcuts(onError: (error: unknown) => void = () => {}): 
 
     if (shortcut === undefined || !isShortcutEnabled(shortcut)) return;
 
+    // A browser tab owns F12: calling preventDefault() here would swallow the
+    // key without opening the browser developer tools.
+    if (shortcut === 'devtools' && !isTauri()) return;
+
     event.preventDefault();
 
     // A shortcut that fails silently is a bug report that says "it does not
@@ -157,7 +204,18 @@ export function installShortcuts(onError: (error: unknown) => void = () => {}): 
     void run(shortcut).catch(onError);
   };
 
-  window.addEventListener('keydown', onKeyDown);
+  const onBrowserShortcut = (event: KeyboardEvent): void => {
+    if (!isBlockedBrowserShortcut(event)) return;
+    if (isSpecialInput(event.target) || isSpecialInput(document.activeElement)) return;
 
-  return () => window.removeEventListener('keydown', onKeyDown);
+    event.preventDefault();
+  };
+
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keydown', onBrowserShortcut, true);
+
+  return () => {
+    window.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('keydown', onBrowserShortcut, true);
+  };
 }
