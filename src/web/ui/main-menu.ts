@@ -442,7 +442,7 @@ export async function showMainMenu(
     button.tabIndex = -1;
     button.dataset.menuNavigation = 'ignore';
     button.setAttribute('aria-disabled', String(!option.unlocked));
-    button.style.opacity = String(slot.opacity ?? 1);
+    button.style.opacity = String(option.unlocked ? (slot.opacity ?? 1) : 0);
     button.dataset.sizeAutomatically = String(slot.sizeAutomatically ?? false);
     button.title =
       toolTip.length > 0
