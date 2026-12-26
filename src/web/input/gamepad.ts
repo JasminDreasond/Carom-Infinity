@@ -45,6 +45,17 @@ export type GameActionHandler = (event: GameActionEvent) => void;
 /** Listener for relative pointer movement. */
 export type GamePointerHandler = (movement: GamePointerMovement) => void;
 
+/** Raw physical input event, before it is mapped to a gameplay action. */
+export interface GameRawInputEvent {
+  /** Physical input identifier (`ArrowDown`, `Button0`, `Mouse0`, …). */
+  readonly key: string;
+  /** Whether the input was pressed or released. */
+  readonly phase: 'start' | 'end';
+}
+
+/** Listener for raw physical input events. */
+export type GameRawInputHandler = (event: GameRawInputEvent) => void;
+
 /** One control entry of a `ShipControlMethod` document. */
 export interface ParsedControl {
   /** Logical action the control maps to. */
@@ -355,6 +366,7 @@ export class GameInput {
   private configSnapshot = JSON.stringify(this.config);
   private readonly actionHandlers = new Set<GameActionHandler>();
   private readonly pointerHandlers = new Set<GamePointerHandler>();
+  private readonly rawInputHandlers = new Set<GameRawInputHandler>();
 
   constructor() {
     settings.subscribe(() => {
@@ -432,6 +444,16 @@ export class GameInput {
         const movement: GamePointerMovement = { x: payload.value, y: payload.value2 };
 
         for (const handler of this.pointerHandlers) handler(movement);
+      });
+      this.gamepad.onMappedKeyStart((payload) => {
+        const { key } = payload as unknown as { key: string };
+
+        this.emitRawInput({ key, phase: 'start' });
+      });
+      this.gamepad.onMappedKeyEnd((payload) => {
+        const { key } = payload as unknown as { key: string };
+
+        this.emitRawInput({ key, phase: 'end' });
       });
     }
 
@@ -665,6 +687,32 @@ export class GameInput {
   }
 
   /**
+   * Subscribes to raw physical inputs, before gameplay mapping.
+   *
+   * Menu navigation uses this so keyboard and gamepad can drive every screen.
+   *
+   * @param handler Callback invoked for every physical input.
+   * @returns Function that removes the listener.
+   */
+  onRawInput(handler: GameRawInputHandler): () => void {
+    this.rawInputHandlers.add(handler);
+
+    return () => {
+      this.rawInputHandlers.delete(handler);
+    };
+  }
+
+  /**
+   * Dispatches one raw physical input to every listener.
+   *
+   * @param event Raw input event.
+   * @returns Nothing.
+   */
+  private emitRawInput(event: GameRawInputEvent): void {
+    for (const handler of this.rawInputHandlers) handler(event);
+  }
+
+  /**
    * Dispatches one action to every listener.
    *
    * @param event Action and phase.
@@ -741,6 +789,7 @@ export class GameInput {
     this.game = undefined;
     this.actionHandlers.clear();
     this.pointerHandlers.clear();
+    this.rawInputHandlers.clear();
   }
 }
 

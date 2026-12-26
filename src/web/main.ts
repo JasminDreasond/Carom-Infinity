@@ -18,6 +18,7 @@ import { setDefaultCatalogUrl } from '#api/Catalog.js';
 import { playMusic } from '#web/audio/music.js';
 import { installContextMenu } from '#web/input/context-menu.js';
 import { gameInput } from '#web/input/gamepad.js';
+import { installMenuNavigation } from '#web/input/menu-navigation.js';
 import { installShortcuts } from '#web/input/shortcuts.js';
 import { promptForDump } from '#web/ui/dump-prompt.js';
 import { installErrorScreen } from '#web/ui/error-screen.js';
@@ -76,6 +77,7 @@ setDefaultCatalogUrl(__CATALOG_URL__);
 // keys the browser keeps for itself are the two a game needs.
 installContextMenu(canvas);
 installShortcuts((error) => notify.show(`Shortcut failed: ${String(error)}`));
+installMenuNavigation();
 
 // `__TEST_API__` is the constant `vite.config.ts` injects, and it is read
 // directly (instead of through a helper) on purpose: a release build has to be

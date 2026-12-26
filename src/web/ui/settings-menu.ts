@@ -21,6 +21,7 @@ import {
   readControlSchemes,
   type GameInputDevice,
 } from '#web/input/gamepad.js';
+import { onMenuCaptureChange, setMenuCapture } from '#web/input/menu-navigation.js';
 import { isFullscreen, setFullscreen } from '#web/input/shortcuts.js';
 import { logLoad } from '#web/utils/log.js';
 import { closeModal } from '#web/utils/modal.js';
@@ -642,9 +643,31 @@ export async function showSettingsMenu(
     const pointerReadout = document.createElement('p');
     const eventCleanups: Array<() => void> = [];
 
+    eventSection.section.classList.add('settings__test-controls');
+    eventSection.section.tabIndex = 0;
+    eventSection.section.setAttribute('role', 'button');
+    eventSection.section.setAttribute('aria-label', 'Start test controls mode');
     eventHint.className = 'settings__hint';
     eventHint.textContent =
-      'Press a key, a gamepad button or move the mouse to confirm the input is reaching the game.';
+      'Press Enter/A or click here, then press a key, a gamepad button or move the mouse. Press Esc or the gamepad back button to return to the menu.';
+    eventSection.section.addEventListener('click', () => {
+      setMenuCapture(true);
+    });
+    const offCapture = onMenuCaptureChange((active) => {
+      eventSection.section.classList.toggle('is-capturing', active);
+      eventHint.textContent = active
+        ? 'Test mode active: keyboard and gamepad are captured. Press Esc or the gamepad back button to return to the menu.'
+        : 'Press Enter/A or click here, then press a key, a gamepad button or move the mouse. Press Esc or the gamepad back button to return to the menu.';
+    });
+    const exitCapture = document.createElement('button');
+
+    exitCapture.type = 'button';
+    exitCapture.className = 'settings__button settings__button--ghost settings__button--small';
+    exitCapture.textContent = 'Exit test mode';
+    exitCapture.addEventListener('click', (event) => {
+      event.stopPropagation();
+      setMenuCapture(false);
+    });
     gamepadStatus.className = 'settings__hint';
     actionGrid.className = 'settings__input-actions';
     eventLog.className = 'settings__event-log';
@@ -749,11 +772,20 @@ export async function showSettingsMenu(
     eventCleanups.push(unsubscribe);
     cleanupTab = () => {
       if (pointerTimer !== undefined) window.clearTimeout(pointerTimer);
+      offCapture();
+      setMenuCapture(false);
       for (const cleanup of eventCleanups.splice(0)) cleanup();
       for (const cleanup of bindingCleanups.splice(0)) cleanup();
     };
 
-    eventSection.body.append(eventHint, gamepadStatus, actionGrid, pointerReadout, eventLog);
+    eventSection.body.append(
+      eventHint,
+      gamepadStatus,
+      actionGrid,
+      pointerReadout,
+      eventLog,
+      exitCapture,
+    );
     bindingsSection.body.append(bindingsHint, bindingsList, bindingsReset);
     fragment.append(
       schemeSection.section,

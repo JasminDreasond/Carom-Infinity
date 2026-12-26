@@ -81,6 +81,7 @@ src/web/
   sass/_splash.scss         The publisher splash.
   input/context-menu.ts     The right button, which belongs to the board.
   input/gamepad.ts          TinyGamepad owner: loads `shipControls` and applies Control Options.
+  input/menu-navigation.ts  Keyboard/gamepad focus navigation for every screen.
   input/shortcuts.ts        F5 (dev), F11 full screen and F12 developer tools.
   utils/activation.ts       Browser-only TinyUserActivationDetector gate for audio.
   utils/builder.ts          Runs the builder, and picks the folder it runs on.
@@ -234,6 +235,24 @@ left` → `Mouse0`, `Mouse right` → `Mouse2`, …) and exposes the logical
     `main.ts`; the `_notify.scss` partial overrides its custom properties and
     `.notify` surface to match the modal palette (deep blue gradient, cyan
     border, light text). Change both together if the modal palette changes.
+- **Keyboard and gamepad drive every menu.** `input/menu-navigation.ts` turns
+  arrows/D-pad/left stick into spatial focus movement and scrolls the nearest
+  scrollable ancestor so the focused control stays visible, Enter/Space/A into
+  activation and Escape/B into back. The Options dialog follows a strict region
+  order: tabs first, then the active tab content, then the footer buttons, so
+  Up/Down never jumps between those regions out of order. Form controls (text inputs, selects,
+  checkboxes, ranges) are only focused after Enter/A; until then the navigation
+  cursor is a visual highlight so typing cannot be interrupted by accident.
+  Pressing Escape/B while a form control is focused leaves that control first
+  instead of closing the dialog, and focused range inputs accept both keyboard
+  arrows and gamepad directions. Every new screen must use real focusable
+  controls (`button`, `input`, `select`, `[tabindex]`) so it works without a
+  mouse. The one exception is the ship/ball icons on the main menu frame: they
+  are marked `data-menu-navigation="ignore"` because choosing a ship or ball is
+  the job of the "Select Ship / Ball" screen, so menu navigation skips and
+  never activates them. The Test Controls panel enters capture mode with
+  Enter/A or a click (`setMenuCapture(true)`) so inputs can be verified without
+  moving focus; Escape or the gamepad back button releases capture.
 - **Animated sprites go through `utils/sprites.ts`.** Never animate a sheet
   with raw CSS `steps()`/`background-position` hacks or stretch a sheet with
   `background-size: 100% 100%`. Read the sequence with `spriteSequence()` /

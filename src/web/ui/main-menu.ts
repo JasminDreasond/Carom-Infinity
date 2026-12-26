@@ -439,6 +439,8 @@ export async function showMainMenu(
 
     button.type = 'button';
     button.className = `menu__slot menu__slot--${kind}`;
+    button.tabIndex = -1;
+    button.dataset.menuNavigation = 'ignore';
     button.setAttribute('aria-disabled', String(!option.unlocked));
     button.style.opacity = String(slot.opacity ?? 1);
     button.dataset.sizeAutomatically = String(slot.sizeAutomatically ?? false);

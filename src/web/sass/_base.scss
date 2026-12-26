@@ -99,6 +99,16 @@ canvas {
   background-color: $accent;
 }
 
+:where(button, a, input, select, textarea, [tabindex]):focus-visible,
+.menu-navigation-focus {
+  outline: 2px solid #7fe9ff;
+  outline-offset: 2px;
+}
+
+.menu-navigation-focus {
+  box-shadow: 0 0 0.9rem rgba(0, 200, 255, 0.45);
+}
+
 html,
 body {
   margin: 0;
