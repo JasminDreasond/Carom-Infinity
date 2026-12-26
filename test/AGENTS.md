@@ -60,6 +60,7 @@ test/
   image-stream.mjs        CFrame image decoder, modes 0 and 1 (no game data).
   zip.mjs                 ZIP writer/reader, manifest tree, fs-utils (no game data).
   build.mjs               CLI dispatch, asset validator, mod type checker (no game data).
+  browser-builder.mjs     Virtual file system of the browser builder (no game data).
   catalog-client.mjs      Level-server client and session cache (local HTTP server).
   catalog-command.mjs     The 12 `catalog` sub-commands (local HTTP server).
 catalog-dates.mjs       Publication-date filters of the catalog (no game data).

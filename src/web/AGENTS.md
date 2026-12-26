@@ -84,6 +84,7 @@ src/web/
   input/menu-navigation.ts  Keyboard/gamepad focus navigation for every screen.
   input/shortcuts.ts        F5 (dev), F11 full screen and F12 developer tools.
   utils/activation.ts       Browser-only TinyUserActivationDetector gate for audio.
+  utils/browser-builder.ts  Runs the builder in the webview when Node.js is missing.
   utils/builder.ts          Runs the builder, and picks the folder it runs on.
   utils/cursors.ts          Publishes `Game#cursors()` as `--cursor-*`.
   utils/dump.ts             Where `r-dump.dat` is, on both platforms.
@@ -474,8 +475,16 @@ knows what a dump looks like.
 The desktop window goes one step further: `ui/build-panel.ts` asks for the
 folder the game is installed in and runs `src/builders/index.js` on it
 (`utils/builder.ts`, and the `build_dump` command), streaming every line of the
-CLI into the panel. A build that works presses the "try again" of the page; one
-that does not says so and plays the error sound.
+CLI into the panel. When Node.js is not installed, `utils/builder.ts` falls
+back to `utils/browser-builder.ts`, which reads the game folder and saves the
+result through the Tauri file system plugin (`@tauri-apps/plugin-fs`) while the
+pipeline (`src/builders/browser/`) keeps its files in OPFS through
+`TinyOPFSFileSystem`. A build that works presses the "try again" of the page;
+one that does not says so and plays the error sound. The browser builder is a
+lazy chunk of its own and the only place in the client that imports Node
+built-ins: `vite.config.ts` polyfills them, so keep `test/web.mjs` filtering
+the `browser-builder-*` chunk when it asserts the client ships no raw `node:`
+import.
 
 The import of `#api/` in `utils/game.ts` is dynamic on purpose: it reads the
 dump through the platform file system, and a static import would drag the

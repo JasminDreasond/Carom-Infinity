@@ -1,14 +1,66 @@
 import { defineConfig } from 'vite';
+import { nodePolyfills } from 'vite-plugin-node-polyfills';
+
 // @ts-expect-error type error without @types/node package
 import { existsSync, readFileSync } from 'node:fs';
 // @ts-expect-error type error without @types/node package
 import { join } from 'node:path';
 // @ts-expect-error type error without @types/node package
 import process from 'node:process';
+// @ts-expect-error type error without @types/node package
+import { fileURLToPath } from 'node:url';
 
 import { caromManifest } from './scripts/manifest.mjs';
 
 const host = process.env.TAURI_DEV_HOST;
+
+/**
+ * Absolute path of a browser shim under `src/builders/browser/`.
+ *
+ * @param {string} name File name inside the folder.
+ * @returns {string} Absolute path.
+ */
+function browserShim(name) {
+  return fileURLToPath(new URL(`./src/builders/browser/${name}`, import.meta.url));
+}
+
+/**
+ * Node built-ins the builder imports that have to be replaced instead of
+ * polyfilled.
+ *
+ * They go through the `overrides` option of `nodePolyfills()` so the plugin
+ * swaps them before its own mock.
+ */
+const BROWSER_SHIMS = {
+  // `fs` is a folder: the plugin appends `/promises` to the override, which
+  // resolves to `fs/promises.js` next to `fs/index.js`.
+  fs: browserShim('fs'),
+  child_process: browserShim('child-process.js'),
+  module: browserShim('module.js'),
+};
+
+/**
+ * Node built-ins the browser builder uses. Only these are polyfilled so the
+ * client bundle stays small.
+ */
+const POLYFILLS = [
+  'assert',
+  'buffer',
+  'child_process',
+  'crypto',
+  'events',
+  'fs',
+  'module',
+  'os',
+  'path',
+  'process',
+  'stream',
+  'string_decoder',
+  'timers',
+  'url',
+  'util',
+  'zlib',
+];
 
 /**
  * Reads `catalog_url` out of `ricochet.config.json`.
@@ -84,7 +136,24 @@ export default defineConfig(({ command }) => ({
     __APP_VERSION__: JSON.stringify(readAppVersion()),
   },
 
+  resolve: {
+    alias: [
+      // `sharp` is a native module; the browser build only needs the two
+      // operations `src/builders/browser/sharp.js` implements with a canvas.
+      { find: /^sharp$/, replacement: browserShim('sharp.js') },
+    ],
+  },
+
   plugins: [
+    nodePolyfills({
+      // Only the built-ins the builder (and its dependencies) import.
+      include: POLYFILLS,
+      overrides: BROWSER_SHIMS,
+      globals: {
+        Buffer: true,
+        process: true,
+      },
+    }),
     // The web app manifest and the favicons are derived from `package.json` and
     // `src-tauri/tauri.conf.json`, so `vite` and `vite build` cannot disagree
     // with the desktop bundle about what the app is called.

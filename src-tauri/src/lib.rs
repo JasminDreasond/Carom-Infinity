@@ -134,8 +134,9 @@ async fn read_dump(app: AppHandle) -> Result<tauri::ipc::Response, String> {
 /// Builds the archive of a game folder, streaming the output to the client.
 ///
 /// The build is the CLI of the project (`src/builders/index.js`), which needs a
-/// `node` on the `PATH`: the window is a webview, and unpacking `data.dat` is
-/// not something a webview can do.
+/// `node` on the `PATH`. When Node.js is not installed the client falls back to
+/// the browser builder, which reads the folder and writes the archive through
+/// the Tauri file system plugin.
 #[tauri::command]
 async fn build_dump(app: AppHandle, game: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || run_build(&app, Path::new(&game)))
@@ -571,6 +572,9 @@ pub fn run() {
         // The folder picker of the "build the game" panel: a webview cannot
         // read a folder of the disk, and the player should not type a path.
         .plugin(tauri_plugin_dialog::init())
+        // Reading the game folder and writing the archive from the browser
+        // builder when Node.js is not installed.
+        .plugin(tauri_plugin_fs::init())
         // The level server only answers the retail game agent, which a webview
         // is not allowed to send. The HTTP plugin hands the request to Rust,
         // so `src/builders/catalog/transport.browser.js` gets its

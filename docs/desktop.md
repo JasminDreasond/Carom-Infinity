@@ -62,3 +62,13 @@ The "Game data not found" panel shows the folder it is looking in.
 `node src/builders/index.js --game <folder> --zip <archive> --mode production`
 and forwards every line to the window as a `dump://line` event. The archive is
 written straight to the folder the client reads it from.
+
+When Node.js is not installed, `build_dump` fails with `Node.js was not found`
+and the window falls back to the same pipeline bundled for the browser
+(`src/builders/browser/`). The game folder is read through the
+[`@tauri-apps/plugin-fs`](https://v2.tauri.app/plugin/file-system/) plugin, the
+build runs with the Node built-ins polyfilled by `vite-plugin-node-polyfills`,
+and its files live in the Origin Private File System through
+`tiny-essentials`' `TinyOPFSFileSystem`. The resulting `r-dump.dat` is written
+back with the same plugin. The movie transcode (`ffmpeg`) and the `tsc` type
+check are skipped in that mode.

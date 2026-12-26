@@ -1,8 +1,28 @@
 # `src/builders/` — build pipeline & CLI
 
 Everything the `carom-infinity-builder` binary runs lives here. The entry point
-is [`index.js`](index.js); everything else is either a builder, a codec or a
-sub-command.
+is [`index.js`](index.js); the pipeline itself lives in
+[`pipeline.js`](pipeline.js) so the browser build can run it too, and
+everything else is either a builder, a codec or a sub-command.
+
+## Running in the window (no Node.js)
+
+When Node.js is not installed, the Tauri window builds the archive itself with
+the same pipeline. `src/builders/browser/` holds the pieces that only exist for
+that path:
+
+- `vfs.js` — file system backed by the Origin Private File System through
+  `TinyOPFSFileSystem` (`tiny-essentials/libs/fs/plugins/OPFS`), exposed as
+  `node:fs` / `node:fs/promises` by the shims in `fs/`. Game files are mounted
+  lazily; everything the build produces is stored in OPFS.
+- `sharp.js` — the two image operations the builder needs, on top of a canvas.
+- `child-process.js` / `module.js` — explicit failures for the steps the
+  browser build skips.
+- `index.js` — mounts the folder, runs `buildProject()` and returns the ZIP.
+
+`vite.config.ts` wires those modules into Vite with `vite-plugin-node-polyfills`.
+Keep the `fs/` folder layout: the plugin appends `/promises` to the `fs`
+override, so `fs/promises.js` is what `node:fs/promises` resolves to.
 
 ## Entry point (`index.js`)
 

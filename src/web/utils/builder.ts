@@ -7,8 +7,10 @@
  * prints is forwarded to the panel that called us.
  *
  * The build itself is `src/builders/index.js`, run by the window (see
- * `src-tauri/src/lib.rs`): a webview cannot read a folder of the disk, and
- * unpacking `data.dat` is not something a webview can do.
+ * `src-tauri/src/lib.rs`). When Node.js is not installed the window falls back
+ * to the same pipeline bundled for the browser (`utils/browser-builder.ts`):
+ * the folder is read through the Tauri file system plugin and the build runs
+ * in the webview.
  *
  * @module web/utils/builder
  */
@@ -56,11 +58,35 @@ export async function buildDump(game: string, onLine: BuildListener): Promise<vo
   });
 
   try {
-    await invoke('build_dump', { game });
+    try {
+      await invoke('build_dump', { game });
+    } catch (reason) {
+      if (!isMissingNode(reason)) throw reason;
+
+      // No Node.js on the machine: the same pipeline runs in the webview with
+      // the Node built-ins polyfilled by Vite.
+      logLoad('build: Node.js not found, using the built-in builder');
+      onLine({ line: 'Node.js was not found; using the built-in builder…', error: false });
+
+      const { runBrowserBuild } = await import('#web/utils/browser-builder.js');
+
+      await runBrowserBuild(game, onLine);
+    }
+
     logLoad('build: finished');
   } finally {
     stop();
   }
+}
+
+/**
+ * Whether a rejected `build_dump` means Node.js is not installed.
+ *
+ * @param {unknown} reason Error thrown by Tauri.
+ * @returns {boolean} `true` when the window should build in the webview.
+ */
+function isMissingNode(reason: unknown): boolean {
+  return String(reason).includes('Node.js was not found');
 }
 
 /**

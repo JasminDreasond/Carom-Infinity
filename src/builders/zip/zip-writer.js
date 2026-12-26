@@ -1,4 +1,4 @@
-import { crc32, deflateRawSync } from 'node:zlib';
+import { deflateRawSync } from 'node:zlib';
 
 /**
  * Minimal, dependency-free ZIP writer.
@@ -7,6 +7,46 @@ import { crc32, deflateRawSync } from 'node:zlib';
  * archive uses the `stored` method, so that is the default here. `deflate` is
  * available for hand-authored mods that would rather save space.
  */
+
+/**
+ * CRC-32 lookup table, built once on first use.
+ *
+ * `zlib.crc32` only exists in Node 20.15+, and the browser polyfill does not
+ * ship it at all, so the checksum is computed here.
+ *
+ * @type {Uint32Array | null}
+ */
+let crcTable = null;
+
+/**
+ * Computes the CRC-32 of a buffer, as the ZIP format expects.
+ *
+ * @param {Uint8Array} data Bytes to checksum.
+ * @returns {number} The unsigned 32-bit checksum.
+ */
+function crc32(data) {
+  if (crcTable === null) {
+    crcTable = new Uint32Array(256);
+
+    for (let index = 0; index < 256; index += 1) {
+      let value = index;
+
+      for (let bit = 0; bit < 8; bit += 1) {
+        value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
+      }
+
+      crcTable[index] = value >>> 0;
+    }
+  }
+
+  let crc = 0xffffffff;
+
+  for (let index = 0; index < data.length; index += 1) {
+    crc = /** @type {Uint32Array} */ (crcTable)[(crc ^ data[index]) & 0xff] ^ (crc >>> 8);
+  }
+
+  return (crc ^ 0xffffffff) >>> 0;
+}
 
 const LOCAL_SIGNATURE = 0x04034b50;
 const CENTRAL_SIGNATURE = 0x02014b50;

@@ -18,6 +18,7 @@ import { printBanner, printSummary } from './lib/report.mjs';
 import { withCleanTemp } from './lib/temp.mjs';
 import { run as runApi } from './api.mjs';
 import { run as runBuild } from './build.mjs';
+import { run as runBrowserBuilder } from './browser-builder.mjs';
 import { run as runBuildFresh } from './build-fresh.mjs';
 import { run as runCatalogCommand } from './catalog-command.mjs';
 import { run as runCatalogDates } from './catalog-dates.mjs';
@@ -54,6 +55,7 @@ const CHECKS = [
   runImageStream,
   runZip,
   runBuild,
+  runBrowserBuilder,
   runCatalogClient,
   runCatalogCommand,
   runCatalogDates,

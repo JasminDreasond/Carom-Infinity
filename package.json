@@ -52,7 +52,7 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "test": "node test/run-all.mjs",
-    "test:unit": "node test/hash.mjs && node test/cli.mjs && node test/scc.mjs && node test/image-stream.mjs && node test/zip.mjs && node test/build.mjs && node test/catalog-client.mjs && node test/catalog-command.mjs && node test/catalog-dates.mjs && node test/mods-command.mjs && node test/catalog-schema.mjs && node test/schema.mjs && node test/schemas.mjs && node test/logger.mjs && node test/export-hashes.mjs && node test/docs.mjs && node test/drm.mjs && node test/dump-guard.mjs && node test/robustness.mjs && node test/web.mjs",
+    "test:unit": "node test/hash.mjs && node test/cli.mjs && node test/scc.mjs && node test/image-stream.mjs && node test/zip.mjs && node test/build.mjs && node test/browser-builder.mjs && node test/catalog-client.mjs && node test/catalog-command.mjs && node test/catalog-dates.mjs && node test/mods-command.mjs && node test/catalog-schema.mjs && node test/schema.mjs && node test/schemas.mjs && node test/logger.mjs && node test/export-hashes.mjs && node test/docs.mjs && node test/drm.mjs && node test/dump-guard.mjs && node test/robustness.mjs && node test/web.mjs",
     "test:coverage": "node scripts/coverage.mjs",
     "test:build": "node test/build-fresh.mjs",
     "hashes": "node scripts/export-hashes.mjs",
@@ -69,6 +69,7 @@
     "@tauri-apps/api": "^2",
     "@tauri-apps/cli": "^2",
     "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-fs": "^2",
     "@tauri-apps/plugin-http": "^2.10.0",
     "@tauri-apps/plugin-opener": "^2",
     "@types/lodash": "^4.17.16",
@@ -79,7 +80,8 @@
     "tslib": "^2.8.1",
     "type-fest": "^5.7.0",
     "typescript": "^7.0.2",
-    "vite": "^8.0.16"
+    "vite": "^8.0.16",
+    "vite-plugin-node-polyfills": "^0.28.0"
   },
   "devDependencies": {
     "lodash": "^4.17.21",

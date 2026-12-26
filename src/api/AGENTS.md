@@ -121,9 +121,9 @@ it in `save/Stats.json` with both trees.
 // Original files (Buffer, Uint8Array, JSON string or parsed tree).
 const save = await game.importSave({ stats, levelsets });
 
-save.entries;          // cache order, then any extra level set only Stats.dat has
+save.entries; // cache order, then any extra level set only Stats.dat has
 save.entry('1 Main 1 Ricochet Station').progress;
-save.selected;         // resolved from Selected Round Set
+save.selected; // resolved from Selected Round Set
 await game.exportOriginalSave(); // { stats: Uint8Array, levelsets: Uint8Array }
 ```
 
