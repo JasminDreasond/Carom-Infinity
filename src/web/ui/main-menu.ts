@@ -38,7 +38,7 @@ import {
 import { truncate } from '#web/utils/text.js';
 
 /** The actions the menu exposes. */
-export type MenuAction = 'play' | 'select' | 'multiplayer' | 'options' | 'exit';
+export type MenuAction = 'play' | 'select' | 'multiplayer' | 'options' | 'cli' | 'exit';
 
 /** Entry of the main menu, in the order they are drawn. */
 const ITEMS: ReadonlyArray<{ action: MenuAction; label: string }> = [
@@ -46,6 +46,7 @@ const ITEMS: ReadonlyArray<{ action: MenuAction; label: string }> = [
   { action: 'select', label: 'Select Ship / Ball' },
   { action: 'multiplayer', label: 'Multiplayer' },
   { action: 'options', label: 'Options' },
+  { action: 'cli', label: 'Developer CLI' },
   { action: 'exit', label: 'Exit' },
 ];
 
@@ -840,6 +841,7 @@ export async function showMainMenu(
   pushAction('select');
   pushAction('multiplayer');
   pushAction('options');
+  if (isTauri()) pushAction('cli');
   if (isTauri() || dumpButtons.has('Stop')) pushAction('exit');
 
   const buttonArt = new Map<string, { normal?: string; hover?: string; pressed?: string }>();

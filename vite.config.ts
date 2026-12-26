@@ -37,6 +37,7 @@ const BROWSER_SHIMS = {
   fs: browserShim('fs'),
   child_process: browserShim('child-process.js'),
   module: browserShim('module.js'),
+  os: browserShim('os.js'),
 };
 
 /**

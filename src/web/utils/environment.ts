@@ -51,9 +51,9 @@ export function isTestEnvironment(): boolean {
 export async function closeWindow(): Promise<void> {
   if (!isTauri()) return;
 
-  const { getCurrentWindow } = await import('@tauri-apps/api/window');
+  const { exit } = await import('@tauri-apps/plugin-process');
 
-  await getCurrentWindow().close();
+  await exit(0);
 }
 
 /**

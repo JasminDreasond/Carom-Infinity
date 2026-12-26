@@ -46,6 +46,7 @@ import { createDocumentBuilders } from '#builders/json/documents.js';
 import { writeManifestIndex, writeManifestTree } from '#builders/utils/tree.js';
 import { zipDirectory } from '#builders/zip/archive.js';
 import { reportValidation } from '#builders/utils/validate.js';
+import { checkTypes, groupDumpByType, typeCoverage } from '#builders/utils/typecheck.js';
 import {
   assertDumpComplete,
   reportDumpVerification,
@@ -287,7 +288,7 @@ export async function buildProject(config, options = {}) {
   await reportValidation(config);
 
   if (options.typecheck !== false) {
-    await reportTypes(config);
+    reportTypes(config);
   }
 
   if (config.isProduction) {
@@ -356,13 +357,10 @@ function reportLicense(report) {
  * same way whether it came from the installation or from a community archive.
  *
  * @param {import('#builders/config.js').BuildConfig} config The resolved build configuration.
- * @returns {Promise<void>} Resolves once the report is printed.
+ * @returns {void}
  * @throws {Error} When a document does not match its interface.
  */
-async function reportTypes(config) {
-  const { checkTypes, groupDumpByType, typeCoverage } =
-    await import('#builders/utils/typecheck.js');
-
+function reportTypes(config) {
   const groups = groupDumpByType(config.dataDir);
 
   if (groups.length === 0) return;

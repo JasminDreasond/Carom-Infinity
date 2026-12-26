@@ -22,7 +22,8 @@ const INTERACTIVE =
 const IGNORED_SELECTOR = '[data-menu-navigation="ignore"]';
 
 /** Topmost overlays that should trap focus while they are open. */
-const MODAL_SELECTOR = '.settings, .selectable-menu, .select-kind, .player-name, .dump, .crash';
+const MODAL_SELECTOR =
+  '.settings, .selectable-menu, .select-kind, .player-name, .dump, .cli, .crash';
 
 /** Keys that scroll or activate while navigating. */
 const NAVIGATION_KEYS = new Set([

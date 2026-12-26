@@ -55,9 +55,12 @@ const STATE_FILE = 'bfgstate.xml';
  * A 32-bit manager on a 64-bit Windows lands in `WOW6432Node`; a Wine prefix
  * keeps everything under `Software`. Both are the same shop.
  *
- * @type {string[]}
+ * @type {readonly string[]}
  */
-const MACHINE = ['HKLM\\Software\\Big Fish Games', 'HKLM\\Software\\WOW6432Node\\Big Fish Games'];
+export const MACHINE_KEYS = Object.freeze([
+  'HKLM\\Software\\Big Fish Games',
+  'HKLM\\Software\\WOW6432Node\\Big Fish Games',
+]);
 
 /**
  * Per-user key. Nothing removes it but the player, which is why an uninstall
@@ -65,7 +68,17 @@ const MACHINE = ['HKLM\\Software\\Big Fish Games', 'HKLM\\Software\\WOW6432Node\
  *
  * @type {string}
  */
-const USER = 'HKCU\\Software\\Big Fish Games';
+export const USER_KEY = 'HKCU\\Software\\Big Fish Games';
+
+/**
+ * Every registry root the licence gate reads, in the order it checks them.
+ *
+ * The Developer CLI snapshots exactly these keys through `@tauri-apps/plugin-shell`
+ * so the browser build sees the same registry as the Node one.
+ *
+ * @type {readonly string[]}
+ */
+export const REGISTRY_KEYS = Object.freeze([...MACHINE_KEYS, USER_KEY]);
 
 /**
  * Value the manager writes once the game is paid for.
@@ -154,9 +167,9 @@ export const bigFishGames = {
       readRegistryValue(key, name, settings);
 
     // Everything the manager ever wrote, machine-wide and per user.
-    const roots = [...MACHINE, USER].filter((key) => hasRegistryKey(key, settings));
+    const roots = REGISTRY_KEYS.filter((key) => hasRegistryKey(key, settings));
 
-    const games = MACHINE.flatMap((root) => {
+    const games = MACHINE_KEYS.flatMap((root) => {
       const db = `${root}\\Persistence\\GameDB`;
 
       return listRegistryKeys(db, settings).map((id) => ({

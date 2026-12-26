@@ -192,12 +192,23 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
   }
 
   logLoad('boot: ready');
+  const openCli = (): void => {
+    void import('#web/ui/cli-console.js').then(({ showCliConsole }) => showCliConsole());
+  };
+  window.addEventListener('keydown', (event) => {
+    if (event.key !== 'F10' || event.repeat) return;
+
+    event.preventDefault();
+    openCli();
+  });
   await showMainMenu(game, {
     onAction: (action) => {
       if (action === 'select') {
         showSelectKindMenu(game);
       } else if (action === 'options') {
         void showSettingsMenu(game);
+      } else if (action === 'cli') {
+        openCli();
       } else if (action === 'exit') {
         void closeWindow();
       }

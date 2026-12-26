@@ -1,4 +1,10 @@
-import { parseArgs } from 'node:util';
+import { parseArgs as nodeParseArgs } from 'node:util';
+
+import { parseArgs as fallbackParseArgs } from '#builders/browser/parse-args.js';
+
+// `util.parseArgs` only exists in Node 18.3+, and the browser polyfill does
+// not have it at all. The fallback implements the same subset the CLI uses.
+const parseArgs = nodeParseArgs ?? fallbackParseArgs;
 
 export const USAGE = `Carom Infinity — Asset & Level Extractor
 
@@ -138,7 +144,7 @@ generated locally from your own installation — do not redistribute it.`;
 /**
  * Options accepted by every sub-command.
  *
- * @satisfies {import('node:util').ParseArgsOptionsConfig}
+ * @satisfies {import('util').ParseArgsOptionsConfig}
  */
 const SHARED_OPTIONS = {
   root: { type: 'string' },
@@ -148,7 +154,7 @@ const SHARED_OPTIONS = {
 /**
  * Options accepted by the build command.
  *
- * @satisfies {import('node:util').ParseArgsOptionsConfig}
+ * @satisfies {import('util').ParseArgsOptionsConfig}
  */
 const BUILD_OPTIONS = {
   ...SHARED_OPTIONS,
@@ -175,7 +181,7 @@ const BUILD_OPTIONS = {
 /**
  * Options accepted by the mods command.
  *
- * @satisfies {import('node:util').ParseArgsOptionsConfig}
+ * @satisfies {import('util').ParseArgsOptionsConfig}
  */
 const MODS_OPTIONS = {
   ...SHARED_OPTIONS,
@@ -191,7 +197,7 @@ const MODS_OPTIONS = {
 /**
  * Options accepted by the scc command.
  *
- * @satisfies {import('node:util').ParseArgsOptionsConfig}
+ * @satisfies {import('util').ParseArgsOptionsConfig}
  */
 const SCC_OPTIONS = {
   ...SHARED_OPTIONS,
@@ -204,7 +210,7 @@ const SCC_OPTIONS = {
 /**
  * Options accepted by the stats command.
  *
- * @satisfies {import('node:util').ParseArgsOptionsConfig}
+ * @satisfies {import('util').ParseArgsOptionsConfig}
  */
 const STATS_OPTIONS = {
   ...SHARED_OPTIONS,
@@ -216,7 +222,7 @@ const STATS_OPTIONS = {
 /**
  * Options accepted by the ricochet command.
  *
- * @satisfies {import('node:util').ParseArgsOptionsConfig}
+ * @satisfies {import('util').ParseArgsOptionsConfig}
  */
 const RICOCHET_OPTIONS = {
   ...SHARED_OPTIONS,
@@ -246,7 +252,7 @@ const CATALOG_ACTIONS = [
 /**
  * Options accepted by the catalog command.
  *
- * @satisfies {import('node:util').ParseArgsOptionsConfig}
+ * @satisfies {import('util').ParseArgsOptionsConfig}
  */
 const CATALOG_OPTIONS = {
   ...SHARED_OPTIONS,

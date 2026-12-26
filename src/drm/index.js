@@ -252,3 +252,4 @@ export function assertLicensed(report) {
 }
 
 export { Installation } from '#drm/installation.js';
+export { REGISTRY_KEYS } from '#drm/big-fish-games/index.js';

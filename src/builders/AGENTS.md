@@ -19,6 +19,12 @@ that path:
 - `child-process.js` / `module.js` — explicit failures for the steps the
   browser build skips.
 - `index.js` — mounts the folder, runs `buildProject()` and returns the ZIP.
+- `cli.js` — runs the whole CLI (`parseCli()` and every sub-command) against the
+  virtual file system, used by the Developer CLI of the desktop window.
+- `parse-args.js` — fallback for `util.parseArgs`, which the browser `util`
+  polyfill does not ship.
+- `child-process.js` — answers the Windows registry reads of the licence gate
+  from the snapshot the `@tauri-apps/plugin-shell` takes before a command runs.
 
 `vite.config.ts` wires those modules into Vite with `vite-plugin-node-polyfills`.
 Keep the `fs/` folder layout: the plugin appends `/promises` to the `fs`

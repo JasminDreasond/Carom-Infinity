@@ -575,6 +575,10 @@ pub fn run() {
         // Reading the game folder and writing the archive from the browser
         // builder when Node.js is not installed.
         .plugin(tauri_plugin_fs::init())
+        // Host details the Developer CLI needs to behave like the Node one.
+        .plugin(tauri_plugin_os::init())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_shell::init())
         // The level server only answers the retail game agent, which a webview
         // is not allowed to send. The HTTP plugin hands the request to Rust,
         // so `src/builders/catalog/transport.browser.js` gets its

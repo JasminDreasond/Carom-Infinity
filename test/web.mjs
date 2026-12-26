@@ -58,11 +58,12 @@ async function bundle(entry, { testApi, catalogUrl = '' }) {
 
   if (!existsSync(file)) throw new Error(`vite did not write ${file}`);
 
-  // The browser builder is a lazy chunk of its own and is the one place that
-  // imports Node built-ins: `vite.config.ts` polyfills them for the real
-  // build, while this bundle runs without the project config.
+  // The builder and the developer CLI are lazy chunks of their own and are the
+  // only places that import Node built-ins: `vite.config.ts` polyfills them for
+  // the real build, while this bundle runs without the project config.
+  const lazy = ['browser-builder-', 'cli-console-', 'pipeline-', 'vfs-'];
   const source = readdirSync(outDir)
-    .filter((chunk) => !chunk.startsWith('browser-builder-'))
+    .filter((chunk) => !lazy.some((prefix) => chunk.startsWith(prefix)))
     .map((chunk) => readFileSync(join(outDir, chunk), 'utf8'))
     .join('\n');
 

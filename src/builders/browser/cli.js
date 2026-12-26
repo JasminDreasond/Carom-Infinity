@@ -1,0 +1,191 @@
+/**
+ * The Node CLI, in the window.
+ *
+ * Every sub-command of `src/builders/index.js` is available here with the same
+ * arguments: the parser is the same (`parseCli`), the dispatch is the same and
+ * the files live in the virtual file system mounted on OPFS. The Tauri shell
+ * exposes it as a console so the desktop executable is enough to run the whole
+ * tool.
+ *
+ * @module builders/browser/cli
+ */
+
+import { USAGE } from '#builders/cli.js';
+import { parseCli } from '#builders/cli.js';
+import { BUILDERS, runBuild } from '#builders/pipeline.js';
+import { runMods } from '#builders/mods/commands/mods.js';
+import { runScc } from '#builders/scc/commands/scc.js';
+import { runStats } from '#builders/stats/commands/stats.js';
+import { runLevelsets } from '#builders/levelsets/commands/levelsets.js';
+import { runRicochet } from '#builders/ricochet/commands/ricochet.js';
+import { runCatalog } from '#builders/catalog/commands/catalog.js';
+import { setRegistrySnapshot } from '#builders/browser/child-process.js';
+
+/** Working directory every relative path resolves against in the window. */
+export const WORKSPACE = '/workspace';
+
+/**
+ * Captures everything the CLI prints and forwards it to `onLine`.
+ *
+ * @param {(line: string, error: boolean) => void} onLine Sink.
+ * @returns {() => void} Restores the original streams.
+ */
+function captureOutput(onLine) {
+  const methods = /** @type {const} */ (['log', 'info', 'warn', 'error', 'debug']);
+  /** @type {Record<string, (...args: unknown[]) => void>} */
+  const original = {};
+
+  /**
+   * @param {unknown[]} args Console arguments.
+   * @returns {void}
+   */
+  const forward = (args) => {
+    const text = args
+      .map((arg) => (typeof arg === 'string' ? arg : String(arg)))
+      .join(' ')
+      .replace(/\u001b\[[0-9;]*m/g, '');
+
+    for (const line of text.split(/\r?\n/)) onLine(line, false);
+  };
+
+  for (const method of methods) {
+    original[method] = console[method].bind(console);
+    console[method] = (...args) => {
+      original[method](...args);
+      forward(args);
+    };
+  }
+
+  const runtime = /** @type {any} */ (process);
+  const previousStdout = runtime.stdout;
+  const previousStderr = runtime.stderr;
+  const write = (/** @type {unknown} */ chunk) => {
+    for (const line of String(chunk).split(/\r?\n/)) onLine(line, false);
+  };
+
+  // `process` is the browser polyfill: it has no stdout/stderr until someone
+  // creates them.
+  runtime.stdout = { write };
+  runtime.stderr = { write };
+
+  return () => {
+    for (const method of methods) console[method] = original[method];
+
+    if (previousStdout === undefined) delete runtime.stdout;
+    else runtime.stdout = previousStdout;
+
+    if (previousStderr === undefined) delete runtime.stderr;
+    else runtime.stderr = previousStderr;
+  };
+}
+
+/**
+ * Runs a CLI command with the same arguments the binary accepts.
+ *
+ * @param {string[]} argv Arguments, without `node` and the script name.
+ * @param {object} [options] Runtime options.
+ * @param {(line: string, error: boolean) => void} [options.onLine] Receives every line.
+ * @param {string} [options.cwd] Working directory for relative paths.
+ * @param {string} [options.platform] Host platform, for the licence gate.
+ * @param {string} [options.home] Host home directory, for the licence gate.
+ * @param {Record<string, string>} [options.registry] Registry snapshot for Windows.
+ * @returns {Promise<{ code: number, output: string }>} Exit code and full output.
+ */
+export async function runCli(argv, options = {}) {
+  /** @type {string[]} */
+  const lines = [];
+  const onLine = options.onLine ?? (() => {});
+  const push = (/** @type {string} */ line, /** @type {boolean} */ error) => {
+    lines.push(line);
+    onLine(line, error);
+  };
+
+  const restore = captureOutput(push);
+  const runtime = /** @type {any} */ (process);
+  const previousCwd = process.cwd;
+  const previousPlatform = process.platform;
+  const previousHome = process.env.HOME;
+  const previousUserProfile = process.env.USERPROFILE;
+
+  try {
+    process.cwd = () => options.cwd ?? WORKSPACE;
+    if (options.platform !== undefined) runtime.platform = options.platform;
+    if (options.home !== undefined) {
+      process.env.HOME = options.home;
+      process.env.USERPROFILE = options.home;
+    }
+
+    setRegistrySnapshot(options.registry);
+
+    const cli = parseCli(argv);
+
+    if (cli.help) {
+      push(USAGE, false);
+      return { code: 0, output: lines.join('\n') };
+    }
+
+    if (cli.list) {
+      for (const builder of BUILDERS) {
+        const alias = builder.aliases.length > 0 ? ` (alias: ${builder.aliases.join(', ')})` : '';
+        push(`  ${builder.name.padEnd(14)} → data/${builder.dir}/${alias}`, false);
+      }
+
+      return { code: 0, output: lines.join('\n') };
+    }
+
+    switch (cli.command) {
+      case 'build':
+        // There is no ffmpeg in the window: the movies step would fail on the
+        // missing binary, so it is always skipped here.
+        cli.skipMovies = true;
+        await runBuild(cli, { typecheck: false });
+        break;
+      case 'mods':
+        if (cli.action === 'check') {
+          throw new Error(
+            'mods check needs the TypeScript compiler and is only available in the Node.js CLI.',
+          );
+        }
+
+        await runMods(cli);
+        break;
+      case 'scc':
+        await runScc(cli);
+        break;
+      case 'stats':
+        await runStats(cli);
+        break;
+      case 'levelsets':
+        await runLevelsets(cli);
+        break;
+      case 'ricochet':
+        await runRicochet(cli);
+        break;
+      case 'catalog':
+        await runCatalog(cli);
+        break;
+      default:
+        throw new Error(`Unknown command: ${String(cli.command)}`);
+    }
+
+    return { code: 0, output: lines.join('\n') };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+
+    for (const line of message.split(/\r?\n/)) push(line, true);
+
+    return { code: 1, output: lines.join('\n') };
+  } finally {
+    process.cwd = previousCwd;
+    runtime.platform = previousPlatform;
+
+    if (previousHome === undefined) delete process.env.HOME;
+    else process.env.HOME = previousHome;
+
+    if (previousUserProfile === undefined) delete process.env.USERPROFILE;
+    else process.env.USERPROFILE = previousUserProfile;
+
+    setRegistrySnapshot(undefined);
+    restore();
+  }
+}

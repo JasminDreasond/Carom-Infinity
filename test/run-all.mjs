@@ -19,6 +19,7 @@ import { withCleanTemp } from './lib/temp.mjs';
 import { run as runApi } from './api.mjs';
 import { run as runBuild } from './build.mjs';
 import { run as runBrowserBuild } from './browser-build.mjs';
+import { run as runBrowserCli } from './browser-cli.mjs';
 import { run as runBrowserBuilder } from './browser-builder.mjs';
 import { run as runBuildFresh } from './build-fresh.mjs';
 import { run as runCatalogCommand } from './catalog-command.mjs';
@@ -36,6 +37,7 @@ import { run as runHash } from './hash.mjs';
 import { run as runImageStream } from './image-stream.mjs';
 import { run as runLogger } from './logger.mjs';
 import { run as runModsCommand } from './mods-command.mjs';
+import { run as runParseArgs } from './parse-args.mjs';
 import { run as runRobustness } from './robustness.mjs';
 import { run as runCatalog } from './roundtrip-catalog.mjs';
 import { run as runMods } from './roundtrip-mods.mjs';
@@ -57,6 +59,7 @@ const CHECKS = [
   runZip,
   runBuild,
   runBrowserBuilder,
+  runParseArgs,
   runCatalogClient,
   runCatalogCommand,
   runCatalogDates,
@@ -85,6 +88,8 @@ const CHECKS = [
   runBuildFresh,
   // The browser build must produce the same hashes as the Node one.
   runBrowserBuild,
+  // The CLI itself, running inside the window.
+  runBrowserCli,
 ];
 
 async function main() {

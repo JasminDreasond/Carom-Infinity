@@ -68,6 +68,7 @@ src/web/
   sass/main.scss            The stylesheet index.html links.
   sass/_variables.scss      The palette, the type and the board size.
   sass/_base.scss           The document, the board and shared modal keyframes.
+  sass/_cli.scss            The Developer CLI console of the desktop window.
   sass/_cursors.scss        The pointer, in the game's own art.
   sass/_dialog.scss         The panel a client with no game shows.
   sass/_effect.scss         One-shot ship/ball select and unlock effects.
@@ -86,11 +87,13 @@ src/web/
   utils/activation.ts       Browser-only TinyUserActivationDetector gate for audio.
   utils/browser-builder.ts  Runs the builder in the webview when Node.js is missing.
   utils/builder.ts          Runs the builder, and picks the folder it runs on.
+  utils/workspace.ts        Files under /workspace for the Developer CLI.
   utils/cursors.ts          Publishes `Game#cursors()` as `--cursor-*`.
   utils/dump.ts             Where `r-dump.dat` is, on both platforms.
   utils/environment.ts      `isTauri()`, `isTestEnvironment()`, `closeWindow()`, `notifyReady()`.
   utils/fonts.ts            Publishes the dump's font families as `@font-face`.
   utils/game.ts             Opens the game from a path (`openGame()`).
+  utils/host.ts             Host platform/registry for the Developer CLI (OS/shell plugins).
   utils/level.ts            TinyLevelUp adapter over Profile#experience and the rank table.
   utils/log.ts              Writes each file loading step to the console.
   utils/media-cache.ts      Owns every blob: URL through TinyMediaCache.
@@ -103,6 +106,7 @@ src/web/
   audio/music.ts            Owns the background music currently playing.
   audio/sfx.ts              Plays one-shot sounds from the dump.
   ui/effect.ts              Plays the select and unlock effects over the menu.
+  ui/cli-console.ts         The Developer CLI console (F10 / main menu).
   ui/dump-prompt.ts         The panel a client with no game shows.
   ui/build-panel.ts         The "build it for me" console of the desktop window.
   ui/error-screen.ts        The screen of last resort, and the global handlers.

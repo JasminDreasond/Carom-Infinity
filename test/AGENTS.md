@@ -64,6 +64,9 @@ test/
   browser-build.mjs       Runs the browser build in headless Chromium and compares
                           its hash manifest with the Node build (needs the game
                           install and a Chromium/Chrome binary).
+  browser-cli.mjs         Runs the CLI in headless Chromium against real save
+                          files (needs the game install and a browser).
+  parse-args.mjs          The browser fallback of util.parseArgs (no game data).
   catalog-client.mjs      Level-server client and session cache (local HTTP server).
   catalog-command.mjs     The 12 `catalog` sub-commands (local HTTP server).
 catalog-dates.mjs       Publication-date filters of the catalog (no game data).
