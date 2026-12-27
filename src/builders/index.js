@@ -7,7 +7,9 @@ import { runStats } from '#builders/stats/commands/stats.js';
 import { runLevelsets } from '#builders/levelsets/commands/levelsets.js';
 import { runRicochet } from '#builders/ricochet/commands/ricochet.js';
 import { runCatalog } from '#builders/catalog/commands/catalog.js';
+import { resolveRoot } from '#builders/config.js';
 import { BUILDERS, runBuild } from '#builders/pipeline.js';
+import { assertDevEnvironment } from '#builders/utils/dev-guard.js';
 
 async function main() {
   const cli = parseCli(process.argv.slice(2));
@@ -43,6 +45,8 @@ async function main() {
   }
 
   if (cli.command === 'catalog') {
+    if (cli.action === 'fetch') await assertDevEnvironment(resolveRoot(cli));
+
     await runCatalog(cli);
     return;
   }

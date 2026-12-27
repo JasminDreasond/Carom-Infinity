@@ -4,6 +4,7 @@
  *
  * @module test/dev-guard
  */
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,7 +47,7 @@ async function fixture(root) {
 
 export async function run() {
   const started = performance.now();
-  printSection('dev-guard', 'the development server requires a validated dump');
+  printSection('dev-guard', 'the dev guard requires a validated dump');
 
   const root = tempDir('carom-dev-guard-');
 
@@ -78,6 +79,34 @@ export async function run() {
   test('rejects a missing dump', async () => {
     const report = await validateDevEnvironment(join(root, 'missing'));
     if (report.ok) throw new Error('missing folders were accepted');
+  });
+
+  test('runs before catalog fetch in the Node.js CLI', () => {
+    let failed = false;
+
+    try {
+      execFileSync(
+        process.execPath,
+        [
+          fileURLToPath(new URL('../src/builders/index.js', import.meta.url)),
+          'catalog',
+          'fetch',
+          '--root',
+          join(root, 'missing-catalog-root'),
+          '--url',
+          'http://127.0.0.1:1/catalog.php',
+        ],
+        { encoding: 'utf8', stdio: 'pipe' },
+      );
+    } catch (error) {
+      failed = true;
+
+      const output = `${error.stdout ?? ''}${error.stderr ?? ''}`;
+
+      if (!output.includes('Refusing to start')) throw new Error(output);
+    }
+
+    if (!failed) throw new Error('catalog fetch did not run the dev guard');
   });
 
   let passed = 0;
