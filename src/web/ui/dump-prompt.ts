@@ -15,7 +15,7 @@
  * @module web/ui/dump-prompt
  */
 
-import { mountBuildPanel } from '#web/ui/build-panel.js';
+import { createBuildConsole, mountBuildPanel } from '#web/ui/build-panel.js';
 import { playError } from '#web/ui/sound.js';
 import {
   DUMP_FILE,
@@ -58,6 +58,7 @@ function browserPanel(): string {
     <button type="button" class="dump__button" data-build-folder>Build from the game folder…</button>
     <input type="file" webkitdirectory multiple hidden data-folder />
   </div>
+  <pre class="dump__console selectable" data-console hidden></pre>
   <p class="dump__text dump__text--hint" data-build-status hidden></p>
 `
     : '';
@@ -213,6 +214,8 @@ function askInBrowser(dialog: HTMLDialogElement): Promise<string> {
   const folderInput = dialog.querySelector<HTMLInputElement>('[data-folder]');
   const buildButton = dialog.querySelector<HTMLButtonElement>('[data-build-folder]');
   const status = dialog.querySelector<HTMLElement>('[data-build-status]');
+  const output = dialog.querySelector<HTMLElement>('[data-console]');
+  const write = createBuildConsole(output);
 
   return new Promise((resolve) => {
     let building = false;
@@ -269,6 +272,10 @@ function askInBrowser(dialog: HTMLDialogElement): Promise<string> {
       building = true;
       if (buildButton !== null) buildButton.disabled = true;
       if (error !== null) error.hidden = true;
+      if (output !== null) {
+        output.textContent = '';
+        output.hidden = true;
+      }
 
       if (status !== null) {
         status.hidden = false;
@@ -276,10 +283,19 @@ function askInBrowser(dialog: HTMLDialogElement): Promise<string> {
         status.textContent = `Building ${DUMP_FILE}…`;
       }
 
+      const folder = (files[0]?.webkitRelativePath ?? '').split('/')[0] || files[0]?.name;
+
+      if (folder !== undefined && folder.length > 0) write(`> ${folder}`);
+
       void (async () => {
         try {
           const { buildDumpFromFiles } = await import('#web/utils/web-builder.js');
-          const bytes = await buildDumpFromFiles(files, (line) => logLoad('build:', line.line));
+          const bytes = await buildDumpFromFiles(files, (line) => {
+            logLoad('build:', line.line);
+            write(line.line, line.error);
+          });
+
+          write('> done');
 
           if (status !== null) status.textContent = `Saving ${DUMP_FILE}…`;
 
@@ -288,6 +304,7 @@ function askInBrowser(dialog: HTMLDialogElement): Promise<string> {
           resolve(path);
         } catch (reason) {
           logLoad('dump: browser build failed', reason);
+          write(reason instanceof Error ? reason.message : String(reason), true);
 
           if (status !== null) status.hidden = true;
 

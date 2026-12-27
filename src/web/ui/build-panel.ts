@@ -14,6 +14,31 @@ import { playError } from '#web/ui/sound.js';
 import { buildDump, pickGameFolder } from '#web/utils/builder.js';
 
 /**
+ * Builds the line writer of a build console.
+ *
+ * @param output Console element, or `null` when the panel has none.
+ * @returns Function that appends one line and follows the bottom.
+ */
+export function createBuildConsole(
+  output: HTMLElement | null,
+): (text: string, failure?: boolean) => void {
+  return (text, failure = false) => {
+    if (output === null) return;
+
+    const line = document.createElement('span');
+
+    line.className = failure ? 'dump__line dump__line--error' : 'dump__line';
+    line.textContent = `${text}\n`;
+
+    output.hidden = false;
+    output.append(line);
+
+    // A console that does not follow the build is a console nobody reads.
+    output.scrollTop = output.scrollHeight;
+  };
+}
+
+/**
  * Wires the build panel of the desktop dialog.
  *
  * @param dialog The open panel.
@@ -28,25 +53,7 @@ export function mountBuildPanel(dialog: HTMLDialogElement, onBuilt: () => void):
 
   if (build === null || output === null) return;
 
-  /**
-   * Writes a line to the console.
-   *
-   * @param text Text of the line.
-   * @param failure Whether the builder wrote it to its error stream.
-   * @returns Nothing.
-   */
-  const write = (text: string, failure = false): void => {
-    const line = document.createElement('span');
-
-    line.className = failure ? 'dump__line dump__line--error' : 'dump__line';
-    line.textContent = `${text}\n`;
-
-    output.hidden = false;
-    output.append(line);
-
-    // A console that does not follow the build is a console nobody reads.
-    output.scrollTop = output.scrollHeight;
-  };
+  const write = createBuildConsole(output);
 
   /**
    * Locks the panel while the build runs.
