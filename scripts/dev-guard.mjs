@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
- * Refuses to start the development server without a complete, validated dump.
+ * Refuses to start the server or a production build without a complete,
+ * validated dump.
  *
- * The browser build (and the Tauri dev window) runs the same UI as the shipped
+ * The browser build (and the Tauri window) runs the same UI as the shipped
  * client, but it does not have the Node.js CLI around it. Requiring a valid
- * `extracted/` + `dump/` pair before Vite starts keeps a browser tab from
- * being pointed at an arbitrary folder to bypass the Node-only DRM checks.
+ * `extracted/` + `dump/` pair before Vite starts or builds keeps a browser tab
+ * from being pointed at an arbitrary folder to bypass the Node-only DRM checks.
  *
  * The check is intentionally read-only: it never repairs, deletes or writes a
  * file. It verifies that:
@@ -32,7 +33,7 @@ export class DevGuardError extends Error {
   constructor(errors) {
     super(
       [
-        'Refusing to start the development server: extracted/ and dump/ are missing or invalid.',
+        'Refusing to start: extracted/ and dump/ are missing or invalid.',
         '',
         ...errors.map((error) => `  - ${error}`),
         '',

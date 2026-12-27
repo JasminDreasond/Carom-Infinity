@@ -27,11 +27,12 @@ npm run tauri -- dev
 Both watch the sources; a change to `src/web/` or `src/canvas/` reloads the
 page, and a change to `src/data/` or `src/api/` does too.
 
-The development server refuses to start unless both `extracted/` and `dump/`
-exist and pass validation (`dump/hash.json` must match every file in
-`extracted/assets/`, and `dump/data/` + `dump/assets/` must be present). This
-keeps the browser environment from being used to bypass the Node.js DRM
-checks. Run `npm run build -- --development` to produce a valid pair.
+The development server and production builds (`vite build` and Tauri) refuse
+to start unless both `extracted/` and `dump/` exist and pass validation
+(`dump/hash.json` must match every file in `extracted/assets/`, and
+`dump/data/` + `dump/assets/` must be present). This keeps the browser
+environment from being used to bypass the Node.js DRM checks. Run
+`npm run build -- --development` to produce a valid pair.
 
 ## The level server
 

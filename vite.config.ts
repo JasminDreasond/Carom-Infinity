@@ -154,6 +154,9 @@ export default defineConfig(({ command }) => ({
       async configureServer() {
         await assertDevEnvironment(process.cwd());
       },
+      async buildStart() {
+        await assertDevEnvironment(process.cwd());
+      },
     },
     nodePolyfills({
       // Only the built-ins the builder (and its dependencies) import.

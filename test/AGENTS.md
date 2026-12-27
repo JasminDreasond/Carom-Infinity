@@ -78,7 +78,7 @@ test/
   mods-command.mjs        mods list/extract/pack/check (no game data).
   logger.mjs              Console formatting (no game data).
   schemas.mjs             The two JSON Schemas in the repository root.
-  dev-guard.mjs           Validates extracted/ and dump/ before the dev server starts.
+  dev-guard.mjs           Validates extracted/ and dump/ before the dev server or a production build starts.
   docs.mjs                Links, anchors and npm scripts of the docs.
   drm.mjs                 Licence gate for the shops that sold the game.
   export-hashes.mjs       scripts/export-hashes.mjs (no game data).
