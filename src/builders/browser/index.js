@@ -44,6 +44,7 @@ function captureConsole(log) {
   const methods = /** @type {const} */ (['log', 'info', 'warn', 'error', 'debug']);
   /** @type {Record<string, (...args: unknown[]) => void>} */
   const original = {};
+  let emitting = false;
 
   for (const method of methods) {
     original[method] = console[method].bind(console);
@@ -51,13 +52,24 @@ function captureConsole(log) {
     console[method] = (...args) => {
       original[method](...args);
 
-      const text = args
-        .map((arg) => (typeof arg === 'string' ? arg : String(arg)))
-        .join(' ')
-        .replace(/\u001b\[[0-9;]*m/g, '');
+      // A consumer is allowed to log from its own `log` callback (the desktop
+      // panel does exactly that). Re-entering here would recurse until the
+      // stack overflows, so only forward the outermost console call.
+      if (emitting) return;
 
-      for (const line of text.split(/\r?\n/)) {
-        log(line, method === 'error');
+      emitting = true;
+
+      try {
+        const text = args
+          .map((arg) => (typeof arg === 'string' ? arg : String(arg)))
+          .join(' ')
+          .replace(/\u001b\[[0-9;]*m/g, '');
+
+        for (const line of text.split(/\r?\n/)) {
+          log(line, method === 'error');
+        }
+      } finally {
+        emitting = false;
       }
     };
   }
