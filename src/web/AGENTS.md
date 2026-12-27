@@ -17,10 +17,11 @@ list and `main.ts` in sync.
 
 1. **Open the dump** — `installErrorScreen()` is installed first, then
    `hydrateCatalogUrl()` restores the default catalog URL stored in the app
-   data folder (the `Catalog URL` extracted from `data2.dat`), then
-   `locateDump()` / `promptForDump()` and `openGame()` resolve the archive or
-   folder into a `Game`. `settings.load(game)` restores `save/settings.json`
-   and `gameInput.load(game)` applies the selected `shipControls` scheme.
+   data folder (the `Catalog URL` extracted from `data2.dat` by the desktop
+   window build), then `locateDump()` / `promptForDump()` and `openGame()`
+   resolve the archive or folder into a `Game`. `settings.load(game)` restores
+   `save/settings.json` and `gameInput.load(game)` applies the selected
+   `shipControls` scheme.
 2. **Opening movie** — `ui/intro-movie.ts` plays `Movies/*.mp4` before anything
    else is decoded. Any key or click skips it.
 3. **Cursors** — `utils/cursors.ts` (`loadCursors()`) publishes the game's

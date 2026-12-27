@@ -57,6 +57,7 @@ Build options:
                       SWF reels (much faster, no ffmpeg needed).
   --clean             Delete the extracted/ folder when the build finishes.
   --no-clean          Keep the extracted/ folder after the build.
+  --app-data          Store the Catalog URL in the app data folder (desktop window).
   --no-color          Disable ANSI colors in the console output.
   --list              Print available builder names and exit.
 
@@ -175,6 +176,7 @@ const BUILD_OPTIONS = {
   force: { type: 'boolean', default: false },
   clean: { type: 'boolean' },
   'no-clean': { type: 'boolean' },
+  'app-data': { type: 'boolean', default: false },
   color: { type: 'boolean' },
   'no-color': { type: 'boolean' },
   list: { type: 'boolean', default: false },
@@ -301,6 +303,7 @@ const CATALOG_OPTIONS = {
  * @property {boolean} editable
  * @property {boolean} force
  * @property {boolean | undefined} clean
+ * @property {boolean} [appData] Store the catalog URL in the app data folder.
  * @property {boolean | undefined} color
  * @property {boolean} json
  * @property {boolean} [compress]
@@ -384,6 +387,7 @@ export function parseCli(argv) {
       editable: false,
       force: values.force,
       clean: values['no-clean'] === true ? false : values.clean,
+      appData: values['app-data'] === true,
       color: values['no-color'] === true ? false : values.color,
       json: false,
       list: values.list,

@@ -69,15 +69,28 @@ export function catalogConfigPath(options = {}) {
 }
 
 /**
- * Reads the stored catalog URL from the app data folder.
+ * Path of the catalog configuration inside the project cache folder.
  *
- * @param {{ env?: NodeJS.ProcessEnv, platform?: NodeJS.Platform, home?: string, dir?: string }} [options]
- *   Resolution overrides.
+ * CLI builds must never touch the app data file: the user may be using a
+ * different catalog in the desktop client, and a terminal build must not
+ * overwrite it.
+ *
+ * @param {string} root Project root.
+ * @returns {string} Absolute path of `.carominfinity/catalog.json`.
+ */
+export function projectCatalogConfigPath(root) {
+  return join(root, '.carominfinity', CATALOG_CONFIG_FILE);
+}
+
+/**
+ * Reads the catalog URL from a `catalog.json` file.
+ *
+ * @param {string} file File to read.
  * @returns {string | undefined} The stored URL, when there is one.
  */
-export function readStoredCatalogUrl(options = {}) {
+function readCatalogFile(file) {
   try {
-    const raw = readFileSync(catalogConfigPath(options), 'utf8');
+    const raw = readFileSync(file, 'utf8');
     const parsed = JSON.parse(raw);
     const value = parsed?.[CATALOG_URL_KEY];
 
@@ -88,21 +101,19 @@ export function readStoredCatalogUrl(options = {}) {
 }
 
 /**
- * Persists the catalog URL in the app data folder.
+ * Persists the catalog URL in a `catalog.json` file.
  *
+ * @param {string} file Destination file.
  * @param {string} url Catalog URL to store.
- * @param {{ env?: NodeJS.ProcessEnv, platform?: NodeJS.Platform, home?: string, dir?: string }} [options]
- *   Resolution overrides.
  * @returns {string} Path of the file that was written.
  */
-export function writeStoredCatalogUrl(url, options = {}) {
+function writeCatalogFile(file, url) {
   const value = typeof url === 'string' ? url.trim() : '';
 
   if (value.length === 0) {
     throw new TypeError('writeStoredCatalogUrl: "url" must be a non-empty string.');
   }
 
-  const file = catalogConfigPath(options);
   /** @type {Record<string, any>} */
   let document = {};
 
@@ -121,6 +132,52 @@ export function writeStoredCatalogUrl(url, options = {}) {
   setStoredCatalogUrl(value);
 
   return file;
+}
+
+/**
+ * Reads the stored catalog URL from the app data folder.
+ *
+ * @param {{ env?: NodeJS.ProcessEnv, platform?: NodeJS.Platform, home?: string, dir?: string }} [options]
+ *   Resolution overrides.
+ * @returns {string | undefined} The stored URL, when there is one.
+ */
+export function readStoredCatalogUrl(options = {}) {
+  return readCatalogFile(catalogConfigPath(options));
+}
+
+/**
+ * Persists the catalog URL in the app data folder.
+ *
+ * @param {string} url Catalog URL to store.
+ * @param {{ env?: NodeJS.ProcessEnv, platform?: NodeJS.Platform, home?: string, dir?: string }} [options]
+ *   Resolution overrides.
+ * @returns {string} Path of the file that was written.
+ */
+export function writeStoredCatalogUrl(url, options = {}) {
+  return writeCatalogFile(catalogConfigPath(options), url);
+}
+
+/**
+ * Reads the catalog URL stored in `<root>/.carominfinity/catalog.json`.
+ *
+ * @param {string} root Project root.
+ * @returns {string | undefined} The stored URL, when there is one.
+ */
+export function readProjectCatalogUrl(root) {
+  if (typeof root !== 'string' || root.length === 0) return undefined;
+
+  return readCatalogFile(projectCatalogConfigPath(root));
+}
+
+/**
+ * Persists the catalog URL in `<root>/.carominfinity/catalog.json`.
+ *
+ * @param {string} root Project root.
+ * @param {string} url Catalog URL to store.
+ * @returns {string} Path of the file that was written.
+ */
+export function writeProjectCatalogUrl(root, url) {
+  return writeCatalogFile(projectCatalogConfigPath(root), url);
 }
 
 /**
@@ -148,10 +205,15 @@ export function readData2CatalogUrl(gameDir) {
 }
 
 /**
- * Reads `Catalog URL` from the game folder and stores it in the app data folder.
+ * Reads `Catalog URL` from the game folder and stores it.
+ *
+ * By default the value goes to `<root>/.carominfinity/catalog.json`, so a
+ * terminal or in-app CLI build never overwrites the catalog URL the user has
+ * configured for the normal desktop client. Only the desktop window itself
+ * passes `target: 'appdata'` to write the app data folder.
  *
  * @param {string} gameDir Folder of the game installation.
- * @param {{ env?: NodeJS.ProcessEnv, platform?: NodeJS.Platform, home?: string, dir?: string, persist?: boolean }} [options]
+ * @param {{ env?: NodeJS.ProcessEnv, platform?: NodeJS.Platform, home?: string, dir?: string, root?: string, target?: 'project' | 'appdata', persist?: boolean }} [options]
  *   Resolution overrides.
  * @returns {string | undefined} The catalog URL that was found, if any.
  */
@@ -161,7 +223,14 @@ export function storeCatalogUrlFromData2(gameDir, options = {}) {
   if (url === undefined) return undefined;
 
   setStoredCatalogUrl(url);
-  if (options.persist !== false) writeStoredCatalogUrl(url, options);
+
+  if (options.persist !== false) {
+    if (options.target === 'appdata') {
+      writeStoredCatalogUrl(url, options);
+    } else {
+      writeProjectCatalogUrl(options.root ?? process.cwd(), url);
+    }
+  }
 
   return url;
 }

@@ -79,8 +79,9 @@ the prefix stays intact.
 1. `--url <url>`
 2. `RI_CATALOG_URL`
 3. `catalog_url` in `ricochet.config.json`
-4. The `Catalog URL` extracted from the game's `data2.dat` during the build
-   and stored in the desktop app data folder
+4. `.carominfinity/catalog.json` from the project (written by CLI builds)
+5. The `Catalog URL` extracted from the game's `data2.dat` during a build of
+   the desktop window, stored in the app data folder
 
 ```json
 {

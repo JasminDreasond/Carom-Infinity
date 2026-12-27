@@ -153,6 +153,9 @@ export const BUILDERS = [
  * @property {boolean} [persistCatalogUrl] Write the `Catalog URL` from
  *   `data2.dat` to the app data folder. Defaults to `true`; the browser build
  *   turns it off because the shell persists it after saving the archive.
+ * @property {'project' | 'appdata'} [catalogTarget] Where to persist the
+ *   `Catalog URL`. Defaults to `'project'` (`.carominfinity/catalog.json`);
+ *   only the desktop window itself passes `'appdata'`.
  */
 
 /**
@@ -217,7 +220,12 @@ export async function runBuild(cli, options = {}) {
   const config = resolveConfig(cli);
   assertConfig(config);
 
-  await buildProject(config, { ...options, only: cli.only, force: cli.force === true });
+  await buildProject(config, {
+    ...options,
+    only: cli.only,
+    force: cli.force === true,
+    catalogTarget: cli.appData === true ? 'appdata' : 'project',
+  });
 }
 
 /**
@@ -252,6 +260,8 @@ export async function buildProject(config, options = {}) {
   reportLicense(license);
 
   const catalogUrl = storeCatalogUrlFromData2(config.gameDir, {
+    root: config.root,
+    target: options.catalogTarget === 'appdata' ? 'appdata' : 'project',
     persist: options.persistCatalogUrl !== false,
   });
 

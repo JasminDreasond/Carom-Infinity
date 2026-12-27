@@ -196,6 +196,10 @@ export async function run() {
   printSection('catalog-command', 'the catalog sub-commands and their session cache');
 
   const root = tempDir('carom-catalog-cmd-');
+  const previousAppData = process.env.RI_APP_DATA_DIR;
+
+  process.env.RI_APP_DATA_DIR = join(root, 'appdata');
+
   const server = await gateway();
   const catalogUrl = `${server.base}/catalog.php`;
 
@@ -584,6 +588,8 @@ export async function run() {
   }
 
   rmSync(root, { recursive: true, force: true });
+  if (previousAppData === undefined) delete process.env.RI_APP_DATA_DIR;
+  else process.env.RI_APP_DATA_DIR = previousAppData;
   await server.close();
 
   const elapsed = performance.now() - started;

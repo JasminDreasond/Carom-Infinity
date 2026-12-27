@@ -404,21 +404,45 @@ export async function run() {
       });
     });
 
-    configTest('storeCatalogUrlFromData2 saves data2.dat in the app data folder', () => {
+    configTest('CLI builds store data2.dat in .carominfinity, not in appdata', () => {
       const game = join(sandbox, 'game-data2');
+      const root = join(sandbox, 'project-data2');
       const appData = join(sandbox, 'appdata-data2');
       mkdirSync(game, { recursive: true });
+      mkdirSync(root, { recursive: true });
       writeFileSync(
         join(game, 'data2.dat'),
         '[Channel]\r\nCatalog URL=https://data2.test/catalog.php\r\n',
       );
 
       withEnv({ RI_APP_DATA_DIR: appData, RI_CATALOG_URL: undefined }, () => {
-        const url = storeCatalogUrlFromData2(game);
-        const stored = JSON.parse(readFileSync(join(appData, 'catalog.json'), 'utf8'));
+        const url = storeCatalogUrlFromData2(game, { root });
+        const stored = JSON.parse(
+          readFileSync(join(root, '.carominfinity', 'catalog.json'), 'utf8'),
+        );
 
         if (url !== 'https://data2.test/catalog.php') throw new Error(String(url));
         if (stored.catalog_url !== url) throw new Error(JSON.stringify(stored));
+        if (readStoredCatalogUrl() !== undefined)
+          throw new Error('appdata was written by a CLI build');
+        if (resolveCatalogUrl(root) !== url) throw new Error('project fallback');
+      });
+    });
+
+    configTest('only the game itself stores data2.dat in appdata', () => {
+      const game = join(sandbox, 'game-appdata');
+      const appData = join(sandbox, 'appdata-game');
+      mkdirSync(game, { recursive: true });
+      writeFileSync(
+        join(game, 'data2.dat'),
+        '[Channel]\r\nCatalog URL=https://game.test/catalog.php\r\n',
+      );
+
+      withEnv({ RI_APP_DATA_DIR: appData, RI_CATALOG_URL: undefined }, () => {
+        const url = storeCatalogUrlFromData2(game, { target: 'appdata' });
+
+        if (url !== 'https://game.test/catalog.php') throw new Error(String(url));
+        if (readStoredCatalogUrl() !== url) throw new Error('appdata was not written');
       });
     });
 

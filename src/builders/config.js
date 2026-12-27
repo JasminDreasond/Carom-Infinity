@@ -2,15 +2,18 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { getStoredCatalogUrl, parseData2CatalogUrl } from '#builders/catalog/store.js';
-import { readStoredCatalogUrl } from '#builders/utils/app-config.js';
+import { readProjectCatalogUrl, readStoredCatalogUrl } from '#builders/utils/app-config.js';
 
 export {
   APP_IDENTIFIER,
   appDataDir,
   catalogConfigPath,
+  projectCatalogConfigPath,
   readData2CatalogUrl,
+  readProjectCatalogUrl,
   readStoredCatalogUrl,
   storeCatalogUrlFromData2,
+  writeProjectCatalogUrl,
   writeStoredCatalogUrl,
 } from '#builders/utils/app-config.js';
 export { parseData2CatalogUrl };
@@ -164,8 +167,7 @@ export function resolveGameDir(root) {
  * Resolves the level catalog URL (`catalog_url`).
  *
  * Precedence: `--url` > `RI_CATALOG_URL` > `catalog_url` in the config file >
- * `Catalog URL` extracted from the game's `data2.dat` and stored in the app
- * data folder.
+ * `.carominfinity/catalog.json` > app data `catalog.json` > in-memory value.
  *
  * @param {string} root Project root, as returned by {@link resolveRoot}.
  * @param {string} [override] Value of `--url`, when given.
@@ -177,6 +179,7 @@ export function resolveCatalogUrl(root, override) {
     override,
     process.env.RI_CATALOG_URL,
     fileConfig.catalog_url,
+    readProjectCatalogUrl(root),
     readStoredCatalogUrl(),
     getStoredCatalogUrl(),
   );

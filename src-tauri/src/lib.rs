@@ -334,6 +334,7 @@ fn run_build(app: &AppHandle, game: &Path) -> Result<(), String> {
         .arg(&archive)
         .arg("--mode")
         .arg("production")
+        .arg("--app-data")
         .arg("--no-color")
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
