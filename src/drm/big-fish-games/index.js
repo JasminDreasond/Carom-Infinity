@@ -115,6 +115,62 @@ function folderOf(installation) {
 }
 
 /**
+ * Reads the product id from `bfgstate.xml`.
+ *
+ * @param {string | null} text Contents of the state file.
+ * @returns {string | null} The product id, when it is well formed.
+ */
+function productIdOf(text) {
+  if (text === null) return null;
+
+  const match = /<productID>\s*([^<]+?)\s*<\/productID>/i.exec(text);
+  const product = match === null ? '' : match[1].trim();
+
+  return /^[A-Z0-9-]{4,64}$/i.test(product) ? product : null;
+}
+
+/**
+ * Stronger folder-only detection used by the browser build.
+ *
+ * The desktop gate asks the registry, so a folder marker is only a label. The
+ * browser has no registry to ask: it must not trust a single `.bfg` file or a
+ * folder named "Big Fish Games" either. Require a valid `bfgstate.xml` plus
+ * real game data, and report every independent piece of evidence.
+ *
+ * @param {import('#drm/installation.js').Installation} installation Folder to inspect.
+ * @returns {string[]} Evidence that passed the validation.
+ */
+function detectBrowserInstallation(installation) {
+  const state = installation.read(STATE_FILE);
+  const product = productIdOf(state);
+
+  if (product === null) return [];
+
+  const evidence = [`${STATE_FILE} (product ${product})`];
+
+  if (installation.isFile('data.dat')) evidence.push('data.dat');
+  if (installation.isFile('data2.dat')) evidence.push('data2.dat');
+  if (installation.isDirectory('Rounds')) evidence.push('Rounds/');
+  if (installation.isFile('activation_info.xml')) evidence.push('activation_info.xml');
+
+  const launchers = installation.find(/\.bfg$/i);
+  if (launchers.length > 0) evidence.push(`${launchers[0]} (launcher)`);
+
+  const executables = installation.find(/\.exe$/i);
+  if (executables.length > 0) evidence.push(`${executables[0]} (executable)`);
+
+  const hasGameData =
+    evidence.includes('data.dat') || evidence.includes('data2.dat') || evidence.includes('Rounds/');
+
+  // A valid state file plus two independent installation markers is the
+  // minimum for the browser build; a folder with only a copied marker file is
+  // not a Big Fish Games installation.
+  if (!hasGameData || evidence.length < 3) return [];
+
+  return evidence;
+}
+
+/**
  * Reads the product id the installer wrote next to the game.
  *
  * @param {import('#drm/installation.js').Installation} installation Folder to inspect.
@@ -199,12 +255,17 @@ export const bigFishGames = {
   /**
    * Tells whether this folder came from the Big Fish Games installer.
    *
-   * Only used to name the shop in the report.
+   * In the desktop build this only names the shop in the report: the registry
+   * decides. The browser build passes `folderOnly`, so it has no registry to
+   * ask and uses the stronger folder validation instead.
    *
    * @param {import('#drm/installation.js').Installation} installation Folder to inspect.
+   * @param {import('#drm/index.js').InstallationOptions} [options] Detection mode.
    * @returns {string[]} What gave it away, empty when the folder is silent.
    */
-  detect(installation) {
+  detect(installation, options = {}) {
+    if (options.folderOnly === true) return detectBrowserInstallation(installation);
+
     /** @type {string[]} */
     const evidence = [];
 

@@ -72,7 +72,10 @@ allowed to build never reaches `extracted/` or `dump/`.
 - **The browser is folder-only.** When `inspectLicense()` runs with
   `folderOnly: true` (the browser build), it never calls `service.install()`
   or touches the machine: only `service.detect()` over the selected game folder
-  is allowed to draw conclusions.
+  is allowed to draw conclusions. Big Fish Games uses the
+  `detectBrowserInstallation()` validator there: a valid `bfgstate.xml` plus
+  real game data and independent markers, never a single copied file or folder
+  name.
 - **Windows and Linux only.** Those are the platforms the project ships for, and
   the only ones `PLATFORMS` inspects: `reg query` on Windows, a Wine prefix
   everywhere else. Anywhere else the build is not gated at all.

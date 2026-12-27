@@ -124,6 +124,24 @@ export class Installation {
   }
 
   /**
+   * Whether an entry is a regular file.
+   *
+   * @param {string} name Name to look for.
+   * @returns {boolean} `true` when it is there and is a file.
+   */
+  isFile(name) {
+    const actual = this.entries.get(name.toLowerCase());
+
+    if (actual === undefined) return false;
+
+    try {
+      return statSync(join(this.dir, actual)).isFile();
+    } catch {
+      return false;
+    }
+  }
+
+  /**
    * Reads an entry as text.
    *
    * The encoding is `latin1` on purpose: the files read here are receipts and

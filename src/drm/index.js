@@ -89,9 +89,10 @@ import { bigFishGames } from '#drm/big-fish-games/index.js';
  *   What the machine has installed, read from outside the game folder. This is
  *   the only place a folder may reach the network, and only once it has
  *   something to validate.
- * @property {(installation: Installation) => string[]} detect
+ * @property {(installation: Installation, options?: InstallationOptions) => string[]} detect
  *   What makes this folder recognisable, empty when the folder is silent. Reads
- *   the folder and nothing else.
+ *   the folder and nothing else. `options.folderOnly` is set by the browser
+ *   build, which cannot inspect the machine.
  */
 
 /**
@@ -179,7 +180,10 @@ export function inspectLicense(gameDir, options = {}) {
     step('info', 'scope folder');
 
     const detected = (options.services ?? SERVICES)
-      .map((service) => ({ service, detectedBy: service.detect(installation) }))
+      .map((service) => ({
+        service,
+        detectedBy: service.detect(installation, { ...options, folderOnly: true }),
+      }))
       .filter(({ detectedBy }) => detectedBy.length > 0);
 
     if (detected.length === 0) {

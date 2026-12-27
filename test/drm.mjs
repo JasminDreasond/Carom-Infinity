@@ -237,6 +237,55 @@ function cases(root) {
       },
     ],
     [
+      'browser mode requires a complete Big Fish Games folder',
+      () => {
+        const dir = folder(join(root, 'bfg-browser-ok'), {
+          'bfgstate.xml':
+            '<state><name>Ricochet: Infinity</name><productID>F2138T1L1</productID></state>',
+          'data.dat': 'game',
+          'LaunchGame.bfg': 'launcher',
+        });
+        mkdirSync(join(dir, 'Rounds'), { recursive: true });
+
+        const report = inspectLicense(dir, { folderOnly: true });
+
+        assert(report.detected === true, 'a complete Big Fish folder was not detected');
+        assert(report.service === 'big-fish-games', String(report.service));
+        assert(report.activated === true, 'the browser folder was blocked');
+        assert(
+          report.detectedBy.some((entry) => entry.includes('bfgstate.xml')),
+          'the state file evidence is missing',
+        );
+      },
+    ],
+    [
+      'browser mode rejects a lone Big Fish marker',
+      () => {
+        const dir = folder(join(root, 'bfg-browser-fake'), {
+          'LaunchGame.bfg': 'not a game',
+          'bfgstate.xml': '<state><productID>F2138T1L1</productID></state>',
+        });
+        const report = inspectLicense(dir, { folderOnly: true });
+
+        assert(report.detected === false, 'a folder with no game data was accepted');
+        assert(report.activated === true, 'a non-installation was blocked');
+      },
+    ],
+    [
+      'browser mode rejects a folder name with no Big Fish state',
+      () => {
+        const dir = folder(join(root, 'Big Fish Games', 'Ricochet Infinity'), {
+          'data.dat': 'game',
+          'LaunchGame.bfg': 'launcher',
+        });
+        mkdirSync(join(dir, 'Rounds'), { recursive: true });
+
+        const report = inspectLicense(dir, { folderOnly: true });
+
+        assert(report.detected === false, 'the path alone was accepted as evidence');
+      },
+    ],
+    [
       'the folder names the shop, and only the shop',
       () => {
         const silent = shopAt(root, { installed: true, activated: true });
