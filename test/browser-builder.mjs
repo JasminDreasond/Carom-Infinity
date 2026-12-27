@@ -18,6 +18,8 @@ import { fileURLToPath } from 'node:url';
 import {
   access,
   copyFile,
+  createDefaultBackend,
+  detectVfsPlatform,
   mkdir,
   mkdtemp as makeTempDir,
   mountFile,
@@ -168,6 +170,18 @@ export async function run() {
       const folder = await makeTempDir('/tmp/carom-');
 
       if (!statSync(folder).isDirectory()) throw new Error('not a directory');
+    });
+
+    test('uses the Node.js file system outside the browser', async () => {
+      if (detectVfsPlatform() !== 'node') {
+        throw new Error(`unexpected platform: ${detectVfsPlatform()}`);
+      }
+
+      const target = join(sandbox, 'node-backend.txt');
+      const backend = createDefaultBackend('node');
+
+      await backend.writeFile(target, new TextEncoder().encode('node'));
+      if ((await nodeFs.readFile(target, 'utf8')) !== 'node') throw new Error('wrong bytes');
     });
   } finally {
     await rm(sandbox, { recursive: true, force: true });

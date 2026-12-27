@@ -19,7 +19,8 @@
 
 import { Buffer } from 'buffer';
 import { posix } from 'node:path';
-import TinyOPFSFileSystem from 'tiny-essentials/libs/fs/plugins/OPFS.js';
+
+import { createTauriFsBackend } from '#builders/browser/tauri-fs.js';
 
 /**
  * One node of the virtual file system.
@@ -68,12 +69,140 @@ const WORKSPACE_MOUNT = '/carom-build';
 /** Root of the tree. Replaced on {@link resetVfs}. */
 let root = createDirectory();
 
-/** Folder inside OPFS that holds the build. */
+/** Folder inside the backend that holds the build. */
 let mount = WORKSPACE_MOUNT;
 
-/** Backend that stores the build, `TinyOPFSFileSystem` outside of tests. */
+/** @type {Promise<VfsBackend> | undefined} */
+let opfsPromise;
+
+/** @type {Promise<typeof import('node:fs/promises')> | undefined} */
+let nodeFsPromise;
+
+/**
+ * Loads the OPFS backend on first use.
+ *
+ * @returns {Promise<VfsBackend>} The OPFS backend.
+ */
+function loadOpfs() {
+  if (opfsPromise === undefined) {
+    opfsPromise = import('tiny-essentials/libs/fs/plugins/OPFS.js').then(
+      (module) => /** @type {VfsBackend} */ (new module.default()),
+    );
+  }
+
+  return opfsPromise;
+}
+
+/**
+ * Loads `node:fs/promises` on first use.
+ *
+ * The specifier is held in a variable so Vite does not try to bundle the
+ * Node.js built-in into the browser build: this branch only runs under Node.js.
+ *
+ * @returns {Promise<typeof import('node:fs/promises')>} The Node.js file system.
+ */
+function loadNodeFs() {
+  if (nodeFsPromise === undefined) {
+    const specifier = 'node:fs/promises';
+    nodeFsPromise = import(/* @vite-ignore */ specifier);
+  }
+
+  return nodeFsPromise;
+}
+
+/**
+ * Creates the backend that persists files in the origin private file system.
+ *
+ * @returns {VfsBackend} The OPFS backend.
+ */
+function createOpfsBackend() {
+  return {
+    async writeFile(path, data) {
+      return (await loadOpfs()).writeFile(path, data);
+    },
+    async readFile(path, options) {
+      return (await loadOpfs()).readFile(path, options);
+    },
+    async mkdir(path, options) {
+      return (await loadOpfs()).mkdir(path, options);
+    },
+    async rm(path, options) {
+      return (await loadOpfs()).rm(path, options);
+    },
+    async unlink(path) {
+      return (await loadOpfs()).unlink(path);
+    },
+  };
+}
+
+/**
+ * Creates the backend that persists files with `node:fs/promises`.
+ *
+ * @returns {VfsBackend} The Node.js backend.
+ */
+function createNodeFsBackend() {
+  return {
+    async writeFile(path, data) {
+      return (await loadNodeFs()).writeFile(path, data);
+    },
+    async readFile(path, options) {
+      const fs = await loadNodeFs();
+
+      return options === undefined
+        ? fs.readFile(path)
+        : fs.readFile(path, /** @type {any} */ (options));
+    },
+    async mkdir(path, options) {
+      return (await loadNodeFs()).mkdir(path, options);
+    },
+    async rm(path, options) {
+      return (await loadNodeFs()).rm(path, options);
+    },
+    async unlink(path) {
+      return (await loadNodeFs()).unlink(path);
+    },
+  };
+}
+
+/**
+ * Detects which file system backend the current runtime should use.
+ *
+ * @returns {'browser' | 'tauri' | 'node'} The platform name.
+ */
+export function detectVfsPlatform() {
+  const scope = /** @type {any} */ (globalThis);
+  const tauri =
+    scope.isTauri === true ||
+    scope.__TAURI_INTERNALS__ !== undefined ||
+    scope.window?.isTauri === true;
+
+  if (tauri) return 'tauri';
+
+  const node =
+    typeof window === 'undefined' &&
+    typeof process !== 'undefined' &&
+    process.versions !== undefined &&
+    typeof process.versions.node === 'string';
+
+  return node ? 'node' : 'browser';
+}
+
+/**
+ * Creates the backend of the current runtime.
+ *
+ * @param {'browser' | 'tauri' | 'node'} [platform] Runtime override.
+ * @returns {VfsBackend} The backend.
+ */
+export function createDefaultBackend(platform = detectVfsPlatform()) {
+  if (platform === 'tauri') return /** @type {VfsBackend} */ (createTauriFsBackend());
+  if (platform === 'node') return createNodeFsBackend();
+
+  return createOpfsBackend();
+}
+
+/** Backend that stores the build. */
 /** @type {VfsBackend} */
-let backend = /** @type {VfsBackend} */ (new TinyOPFSFileSystem());
+let backend = createDefaultBackend();
 
 /** Resolves once the pending reset is done. */
 /** @type {Promise<void> | null} */
@@ -329,7 +458,7 @@ export function resetVfs(options = {}) {
   root = createDirectory();
   ready = null;
   mount = options.mount !== undefined ? normalize(options.mount) : WORKSPACE_MOUNT;
-  backend = options.backend ?? /** @type {VfsBackend} */ (new TinyOPFSFileSystem());
+  backend = options.backend ?? createDefaultBackend();
 }
 
 /**
