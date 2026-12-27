@@ -59,11 +59,17 @@ import TinyOPFSFileSystem from 'tiny-essentials/libs/fs/plugins/OPFS.js';
  * @property {() => Promise<ReturnType<typeof statSync>>} stat Metadata of the file.
  */
 
+/** Root of the workspace exposed to the in-game Developer CLI. */
+export const WORKSPACE = '/workspace';
+
+/** Default OPFS mount used by the in-game Developer CLI workspace. */
+const WORKSPACE_MOUNT = '/carom-build';
+
 /** Root of the tree. Replaced on {@link resetVfs}. */
 let root = createDirectory();
 
 /** Folder inside OPFS that holds the build. */
-let mount = '/carom-build';
+let mount = WORKSPACE_MOUNT;
 
 /** Backend that stores the build, `TinyOPFSFileSystem` outside of tests. */
 /** @type {VfsBackend} */
@@ -322,7 +328,7 @@ async function load(node, target) {
 export function resetVfs(options = {}) {
   root = createDirectory();
   ready = null;
-  mount = options.mount !== undefined ? normalize(options.mount) : '/carom-build';
+  mount = options.mount !== undefined ? normalize(options.mount) : WORKSPACE_MOUNT;
   backend = options.backend ?? /** @type {VfsBackend} */ (new TinyOPFSFileSystem());
 }
 
@@ -521,6 +527,21 @@ export function mkdirSync(target, options) {
 }
 
 /**
+ * Rejects removals outside the workspace when the VFS is serving the in-game
+ * Developer CLI. The `--cli` terminal mounts the host file system at `/` and is
+ * intentionally unrestricted.
+ *
+ * @param {string} path Normalised virtual path.
+ * @returns {void}
+ */
+function assertRemovable(path) {
+  if (mount !== WORKSPACE_MOUNT) return;
+  if (path === WORKSPACE || path.startsWith(`${WORKSPACE}/`)) return;
+
+  throw new Error(`EACCES: refusing to remove '${path}' outside ${WORKSPACE}.`);
+}
+
+/**
  * Removes a file or a directory.
  *
  * @param {string} target Path to remove.
@@ -529,6 +550,9 @@ export function mkdirSync(target, options) {
  */
 export function rmSync(target, options) {
   const path = normalize(target);
+
+  assertRemovable(path);
+
   const node = lookup(path);
 
   if (node === undefined) {
@@ -737,6 +761,8 @@ export async function mkdir(target, options) {
 export async function rm(target, options) {
   const path = normalize(target);
 
+  assertRemovable(path);
+
   await ensureReady();
 
   const existed = lookup(path) !== undefined;
@@ -755,6 +781,8 @@ export async function rm(target, options) {
  */
 export async function unlink(target) {
   const path = normalize(target);
+
+  assertRemovable(path);
 
   await ensureReady();
 

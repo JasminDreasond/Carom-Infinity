@@ -17,11 +17,43 @@ import {
   readFile,
   rm,
   statSync,
+  WORKSPACE,
 } from '#builders/browser/vfs.js';
 import { isTauri } from '#web/utils/environment.js';
 
 /** Root of the virtual folder. */
-export const WORKSPACE = '/workspace';
+export { WORKSPACE };
+
+/**
+ * Resolves a path against the current directory, keeping it inside the
+ * workspace.
+ *
+ * @param {string} cwd Current directory inside the workspace.
+ * @param {string} input Path typed by the player.
+ * @returns {string} The normalised absolute path inside the workspace.
+ * @throws {Error} When the resolved path escapes the workspace.
+ */
+export function resolveWorkspacePath(cwd: string, input: string): string {
+  const base = input.startsWith('/') ? input : `${cwd.replace(/\/+$/, '')}/${input}`;
+  const parts: string[] = [];
+
+  for (const part of base.split('/')) {
+    if (part.length === 0 || part === '.') continue;
+    if (part === '..') {
+      parts.pop();
+      continue;
+    }
+    parts.push(part);
+  }
+
+  const resolved = `/${parts.join('/')}`;
+
+  if (resolved !== WORKSPACE && !resolved.startsWith(`${WORKSPACE}/`)) {
+    throw new Error(`Access denied: '${input}' is outside ${WORKSPACE}.`);
+  }
+
+  return resolved;
+}
 
 /** One file or folder of the workspace. */
 export interface WorkspaceEntry {
@@ -138,7 +170,13 @@ export async function addBrowserFiles(files: FileList | File[]): Promise<number>
  * @returns Resolves once the entry is gone.
  */
 export async function removeWorkspaceEntry(relative: string): Promise<void> {
-  await rm(`${WORKSPACE}/${relative}`, { recursive: true, force: true });
+  const target = resolveWorkspacePath(WORKSPACE, relative);
+
+  if (target === WORKSPACE) {
+    throw new Error(`Refusing to remove ${WORKSPACE} itself.`);
+  }
+
+  await rm(target, { recursive: true, force: true });
 }
 
 /**

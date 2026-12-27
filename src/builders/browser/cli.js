@@ -20,9 +20,9 @@ import { runLevelsets } from '#builders/levelsets/commands/levelsets.js';
 import { runRicochet } from '#builders/ricochet/commands/ricochet.js';
 import { runCatalog } from '#builders/catalog/commands/catalog.js';
 import { setRegistrySnapshot } from '#builders/browser/child-process.js';
+import { WORKSPACE } from '#builders/browser/vfs.js';
 
-/** Working directory every relative path resolves against in the window. */
-export const WORKSPACE = '/workspace';
+export { WORKSPACE };
 
 /**
  * Captures everything the CLI prints and forwards it to `onLine`.

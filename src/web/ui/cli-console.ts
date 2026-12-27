@@ -11,6 +11,7 @@
 
 import { WORKSPACE } from '#builders/browser/cli.js';
 import { runCli } from '#builders/browser/cli.js';
+import { statSync } from '#builders/browser/vfs.js';
 import { hostInfo } from '#web/utils/host.js';
 import { closeModal } from '#web/utils/modal.js';
 import {
@@ -19,6 +20,7 @@ import {
   formatSize,
   listWorkspace,
   removeWorkspaceEntry,
+  resolveWorkspacePath,
   saveWorkspaceFile,
 } from '#web/utils/workspace.js';
 
@@ -117,7 +119,7 @@ export async function showCliConsole(): Promise<void> {
       </details>
       <pre class="cli__output selectable" data-output></pre>
       <form class="cli__form" data-form>
-        <span class="cli__prompt">&gt;</span>
+        <span class="cli__prompt" data-prompt>workspace &gt;</span>
         <input
           class="cli__input"
           data-input
@@ -145,9 +147,23 @@ export async function showCliConsole(): Promise<void> {
   const pickFiles = overlay.querySelector<HTMLButtonElement>('[data-pick-files]')!;
   const pickFolder = overlay.querySelector<HTMLButtonElement>('[data-pick-folder]')!;
   const clear = overlay.querySelector<HTMLButtonElement>('[data-clear]')!;
+  const prompt = overlay.querySelector<HTMLElement>('[data-prompt]')!;
   const history: string[] = [];
   let historyIndex = 0;
   let busy = false;
+  let cwd = WORKSPACE;
+
+  /**
+   * Updates the prompt with the current directory.
+   *
+   * @returns void
+   */
+  const updatePrompt = (): void => {
+    const relative = cwd === WORKSPACE ? '' : cwd.slice(WORKSPACE.length + 1);
+
+    prompt.textContent = relative.length === 0 ? 'workspace >' : `workspace/${relative} >`;
+    prompt.title = cwd;
+  };
 
   /** Text waiting to be painted on the next animation frame. */
   let pending = '';
@@ -270,6 +286,34 @@ export async function showCliConsole(): Promise<void> {
 
     if (argv.length === 0) return;
 
+    const command = argv[0].toLowerCase();
+
+    if (command === 'clear') {
+      pending = '';
+      pendingError = false;
+      output.replaceChildren();
+      return;
+    }
+
+    if (command === 'cd') {
+      try {
+        const target = resolveWorkspacePath(cwd, argv[1] ?? WORKSPACE);
+        const stats = statSync(target);
+
+        if (!stats.isDirectory()) {
+          write(`cd: not a directory: ${target}`, true);
+          return;
+        }
+
+        cwd = target;
+        updatePrompt();
+      } catch (error) {
+        write(error instanceof Error ? error.message : String(error), true);
+      }
+
+      return;
+    }
+
     write(`> ${line}`, false);
     busy = true;
     input.disabled = true;
@@ -277,6 +321,7 @@ export async function showCliConsole(): Promise<void> {
     try {
       const info = await hostInfo();
       const result = await runCli(argv, {
+        cwd,
         platform: info?.platform,
         home: info?.home,
         registry: info?.registry,
@@ -377,12 +422,15 @@ export async function showCliConsole(): Promise<void> {
 
   clear.addEventListener('click', () => {
     void clearWorkspace().then(() => {
+      cwd = WORKSPACE;
+      updatePrompt();
       write('Workspace cleared.', false);
       refresh();
     });
   });
 
   window.addEventListener('keydown', onKeyDown, true);
+  updatePrompt();
   refresh();
 
   write('Carom Infinity developer CLI. Type --help for the available commands.', false);
