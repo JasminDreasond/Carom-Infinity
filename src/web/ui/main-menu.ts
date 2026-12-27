@@ -841,7 +841,7 @@ export async function showMainMenu(
   pushAction('select');
   pushAction('multiplayer');
   pushAction('options');
-  if (isTauri() || dumpButtons.has('Stop')) pushAction('exit');
+  if (isTauri()) pushAction('exit');
 
   const buttonArt = new Map<string, { normal?: string; hover?: string; pressed?: string }>();
   const resolveButtonArt = async (name: string): Promise<string | undefined> =>
