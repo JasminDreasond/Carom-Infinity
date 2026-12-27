@@ -210,6 +210,7 @@ function showProblem(hint: HTMLElement | null, message: string): void {
  */
 function askInBrowser(dialog: HTMLDialogElement): Promise<string> {
   const input = dialog.querySelector<HTMLInputElement>('[data-file]');
+  const drop = dialog.querySelector<HTMLElement>('[data-drop]');
   const error = dialog.querySelector<HTMLElement>('[data-error]');
   const folderInput = dialog.querySelector<HTMLInputElement>('[data-folder]');
   const buildButton = dialog.querySelector<HTMLButtonElement>('[data-build-folder]');
@@ -219,6 +220,27 @@ function askInBrowser(dialog: HTMLDialogElement): Promise<string> {
 
   return new Promise((resolve) => {
     let building = false;
+
+    /**
+     * Locks the file pickers and the drop zone while a build is running.
+     *
+     * @param busy Whether a build is running.
+     * @returns Nothing.
+     */
+    const setBuilding = (busy: boolean): void => {
+      building = busy;
+
+      if (input !== null) input.disabled = busy;
+      if (folderInput !== null) folderInput.disabled = busy;
+      if (buildButton !== null) buildButton.disabled = busy;
+
+      if (drop !== null) {
+        drop.classList.toggle('dump__drop--disabled', busy);
+        drop.setAttribute('aria-disabled', String(busy));
+      }
+
+      if (busy) dialog.classList.remove('dump--over');
+    };
 
     /**
      * Reports a failure in the panel.
@@ -242,7 +264,7 @@ function askInBrowser(dialog: HTMLDialogElement): Promise<string> {
      * @returns Nothing.
      */
     const accept = (file: File | undefined): void => {
-      if (file === undefined) return;
+      if (file === undefined || building) return;
 
       logLoad('dump: file selected', file.name);
 
@@ -260,7 +282,7 @@ function askInBrowser(dialog: HTMLDialogElement): Promise<string> {
     };
 
     input?.addEventListener('change', () => accept(input.files?.[0]));
-    acceptDrop(dialog, accept);
+    acceptDrop(dialog, accept, () => building);
 
     buildButton?.addEventListener('click', () => folderInput?.click());
 
@@ -269,8 +291,7 @@ function askInBrowser(dialog: HTMLDialogElement): Promise<string> {
 
       if (files === null || files.length === 0 || building) return;
 
-      building = true;
-      if (buildButton !== null) buildButton.disabled = true;
+      setBuilding(true);
       if (error !== null) error.hidden = true;
       if (output !== null) {
         output.textContent = '';
@@ -310,8 +331,7 @@ function askInBrowser(dialog: HTMLDialogElement): Promise<string> {
 
           fail(reason);
         } finally {
-          building = false;
-          if (buildButton !== null) buildButton.disabled = false;
+          setBuilding(false);
           if (folderInput !== null) folderInput.value = '';
         }
       })();
@@ -328,15 +348,22 @@ function askInBrowser(dialog: HTMLDialogElement): Promise<string> {
  *
  * @param dialog The open panel.
  * @param onFile Called with the file that was dropped.
+ * @param isDisabled Whether the drop zone is locked by a running build.
  * @returns Nothing.
  */
-function acceptDrop(dialog: HTMLDialogElement, onFile: (file: File | undefined) => void): void {
+function acceptDrop(
+  dialog: HTMLDialogElement,
+  onFile: (file: File | undefined) => void,
+  isDisabled: () => boolean = () => false,
+): void {
   /**
    * @param {DragEvent} event The drag event.
    * @returns {void}
    */
   const over = (event: DragEvent): void => {
     event.preventDefault();
+
+    if (isDisabled()) return;
 
     if (event.dataTransfer !== null) event.dataTransfer.dropEffect = 'copy';
 
@@ -355,6 +382,9 @@ function acceptDrop(dialog: HTMLDialogElement, onFile: (file: File | undefined) 
   window.addEventListener('drop', (event) => {
     event.preventDefault();
     dialog.classList.remove('dump--over');
+
+    if (isDisabled()) return;
+
     onFile(event.dataTransfer?.files[0]);
   });
 }

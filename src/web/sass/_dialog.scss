@@ -74,6 +74,12 @@
   }
 }
 
+.dump__drop--disabled {
+  opacity: 0.5;
+  pointer-events: none;
+  cursor: var(--cursor-tailgunner-cursor), progress;
+}
+
 .dump__drop-label {
   font-weight: 600;
 }
