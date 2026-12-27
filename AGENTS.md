@@ -32,7 +32,9 @@ npm run tauri -- dev                                    # the game, in a desktop
 ```
 src/
   builders/
-    index.js                CLI entry point + builder registry (see below).
+    index.js                CLI entry point: parses the CLI and dispatches sub-commands.
+    pipeline.js             BUILDERS registry, runBuild() and the build pipeline.
+    browser/                Browser-build shims (fs, sharp, child_process, os, ...).
     cli.js                  Argument parsing (parseCli) and USAGE text.
     config.js               resolveConfig(): merges CLI > env > ricochet.config.json.
     hashes.js               SHA-256 allow-list of a valid installation.
@@ -50,6 +52,7 @@ src/
   canvas/                   The renderer, one folder per engine (layer 4).
     vanilla/                Plain Canvas 2D, no third-party engine.
   web/                      The browser/Tauri shell: DOM, input, screens (layer 5).
+  audio/                    Client-side audio assets (bundled by Vite).
   drm/                      Licence gate for the shops that sold the game.
     <service-name>/         One folder per shop (read its README first).
   types/                    Global `.d.ts` ambient types (JSDoc, checked by tsc).
@@ -67,10 +70,11 @@ docs/                       User-facing documentation.
 
 ## The two pipelines
 
-1. **Build pipeline** (`npm run build`) — `src/builders/index.js` runs every
+1. **Build pipeline** (`npm run build`) — `src/builders/pipeline.js` runs every
    builder in `BUILDERS`, writing one JSON file per entry under `dump/data/`.
    See [`src/builders/AGENTS.md`](src/builders/AGENTS.md).
-2. **Standalone commands** — `ricochet`, `stats`, `levelsets`, `scc`, `mods`.
+2. **Standalone commands** — `ricochet`, `stats`, `levelsets`, `scc`, `mods`,
+   `catalog`.
    They never run as part of a build; they are invoked explicitly and are the
    only place that round-trips data back to a binary format. `Stats.dat` and
    `Levelsets.dat` are a pair: `SaveGame` joins them in `src/api/` and

@@ -54,6 +54,7 @@ test/
   lib/console.mjs         Captures console/process.stdout for the output tests.
   lib/env.mjs             --require-dump and RI_REQUIRE_DUMP.
   lib/temp.mjs            temp/ and the per-process scratch folders.
+  api.mjs                 Runs the src/api/ layer over the real dump.
   hash.mjs                Exercises the shared hash layer (no game data).
   cli.mjs                 parseCli() and the config resolver (no game data).
   scc.mjs                 vssver2.scc parser and command (no game data).
@@ -68,10 +69,11 @@ test/
                           files (needs the game install and a browser).
   browser-codecs.mjs      Compares catalog, levels, stats, levelsets and mods
                           encode/decode between Node.js and the browser.
+  game.mjs                The game model and the real dump, end to end.
   parse-args.mjs          The browser fallback of util.parseArgs (no game data).
   catalog-client.mjs      Level-server client and session cache (local HTTP server).
   catalog-command.mjs     The 12 `catalog` sub-commands (local HTTP server).
-catalog-dates.mjs       Publication-date filters of the catalog (no game data).
+  catalog-dates.mjs       Publication-date filters of the catalog (no game data).
   mods-command.mjs        mods list/extract/pack/check (no game data).
   logger.mjs              Console formatting (no game data).
   schemas.mjs             The two JSON Schemas in the repository root.
@@ -84,6 +86,7 @@ catalog-dates.mjs       Publication-date filters of the catalog (no game data).
   roundtrip-ricochet.mjs  decode→encode every level file and compare bytes.
   roundtrip-stats.mjs     decode→encode Stats.dat and compare the content.
   roundtrip-mods.mjs      extract --editable → pack every .red and compare entries.
+  roundtrip-catalog.mjs   Decode/encode the cached catalog and compare entries.
   catalog-schema.mjs      Schema and validator of the level catalog (no game data).
   build-fresh.mjs         Run the build and compare it with the reference dump.
   dump.mjs                Run every src/data/ reader over every dump/data/ document.
@@ -274,10 +277,11 @@ Exercises the editable mod pipeline on every `.red` archive of the installation:
 
 1. `mods extract <file> -o <sandbox>/mod --editable --force`
 2. `mods pack <sandbox>/mod -o <sandbox>/back.red --force`
-3. Assert every entry of the repacked archive matches the original (same name,
-   same order). Binaries must be **byte-identical**; Reflexive documents are
-   compared **after decoding**, because no modern deflate level reproduces the
-   2007-era zlib stream bit for bit (same caveat as `roundtrip-stats.mjs`).
+3. Assert every entry of the repacked archive matches the original (matched by
+   name, not position). Binaries must be **byte-identical**; Reflexive
+   documents are compared **after decoding**, because no modern deflate level
+   reproduces the 2007-era zlib stream bit for bit (same caveat as
+   `roundtrip-stats.mjs`).
 
 `--editable` turns Reflexive documents into JSON and renames known binaries to
 carry their real extension, so this is the check that proves the manifest can

@@ -17,14 +17,15 @@ that path:
   lazily; everything the build produces is stored in OPFS.
 - `sharp.js` — the two image operations the builder needs, on top of a canvas.
 - `child-process.js` / `module.js` — explicit failures for the steps the
-  browser build skips.
+  browser build skips. `child-process.js` also answers the Windows registry
+  reads of the licence gate from the snapshot the `@tauri-apps/plugin-shell`
+  takes before a command runs.
+- `os.js` — `node:os` shim that reports the host platform and home directory.
 - `index.js` — mounts the folder, runs `buildProject()` and returns the ZIP.
 - `cli.js` — runs the whole CLI (`parseCli()` and every sub-command) against the
   virtual file system, used by the Developer CLI of the desktop window.
 - `parse-args.js` — fallback for `util.parseArgs`, which the browser `util`
   polyfill does not ship.
-- `child-process.js` — answers the Windows registry reads of the licence gate
-  from the snapshot the `@tauri-apps/plugin-shell` takes before a command runs.
 
 `vite.config.ts` wires those modules into Vite with `vite-plugin-node-polyfills`.
 Keep the `fs/` folder layout: the plugin appends `/promises` to the `fs`
@@ -35,8 +36,8 @@ override, so `fs/promises.js` is what `node:fs/promises` resolves to.
 `main()` parses the CLI and dispatches to one of two things:
 
 1. **A standalone sub-command** — `mods`, `scc`, `stats`, `levelsets`,
-   `ricochet`. Each one is fully handled by its `run*()` function and returns
-   early.
+   `ricochet`, `catalog`. Each one is fully handled by its `run*()` function
+   and returns early.
 2. **The build pipeline** — `runBuild(cli)`:
    1. `resolveConfig(cli)` + `assertConfig(config)` ([`config.js`](config.js)).
    2. `extractGameData()` ([`utils/extract.js`](utils/extract.js)) unless
@@ -69,7 +70,9 @@ entry to `BUILDERS`. The tree writer and the validator pick it up automatically.
 
 | File                  | Responsibility                                                                                |
 | :-------------------- | :-------------------------------------------------------------------------------------------- |
-| `index.js`            | CLI dispatch, `BUILDERS` registry, production zip.                                            |
+| `index.js`            | CLI dispatch to the standalone sub-commands or the build pipeline.                            |
+| `pipeline.js`         | `BUILDERS` registry, `runBuild()`, validation/typecheck and the production zip.               |
+| `browser/`            | Shims that run the same pipeline inside the Tauri window without Node.js.                     |
 | `cli.js`              | `parseCli()` wrappers, `USAGE`, `CliOptions` typedef.                                         |
 | `config.js`           | `resolveConfig()` (CLI > env > `ricochet.config.json`), `assertConfig()`.                     |
 | `hashes.js`           | SHA-256 allow-list of a valid installation (see `utils/dump-guard.js`).                       |

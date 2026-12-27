@@ -74,6 +74,7 @@ src/web/
   sass/_effect.scss         One-shot ship/ball select and unlock effects.
   sass/_loading.scss        The animated loading screen.
   sass/_main-menu.scss      The main menu and its previews/tooltip.
+  sass/_mobile-controls.scss Opt-in touch HUD, hidden until enabled.
   sass/_movie.scss          The opening movie overlay.
   sass/_notify.scss         TinyToastNotify overrides matching the modal palette.
   sass/_player-name.scss    The mandatory first-run prompt.
@@ -458,9 +459,9 @@ When creating UI components, use the following classes to apply the appropriate 
 implementation detail: `_variables` holds what the others are allowed to name (a
 colour, a font, the size of the board), and `_base` (including the shared
 modal keyframes), `_cursors`, `_dialog`, `_effect`, `_loading`, `_main-menu`,
-`_movie`, `_notify`, `_player-name`, `_selectable-menu`, `_settings-menu` and
-`_splash` are the rules. A partial starts with an underscore and is never
-linked.
+`_mobile-controls`, `_movie`, `_notify`, `_player-name`, `_selectable-menu`,
+`_settings-menu` and `_splash` are the rules. A partial starts with an
+underscore and is never linked.
 
 ## Where the game comes from
 

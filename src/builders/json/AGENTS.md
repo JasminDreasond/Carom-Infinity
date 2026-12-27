@@ -1,8 +1,8 @@
 # `src/builders/json/` — manifest builders
 
 Each module exports a single `build<Thing>(config)` function that returns a
-`Record<key, value>`. The pipeline in [`../index.js`](../index.js) writes one
-JSON file per entry (see [`../utils/tree.js`](../utils/tree.js)).
+`Record<key, value>`. The pipeline in [`../pipeline.js`](../pipeline.js) writes
+one JSON file per entry (see [`../utils/tree.js`](../utils/tree.js)).
 
 ## The contract
 
@@ -22,7 +22,7 @@ export async function buildSomething(config) { ... }
   extension of the game file the entry was built from is kept before `.json`,
   so every file in the dump can be traced back to its source. A builder that
   mixes formats passes a function instead of a string (see
-  `Builder.extension` in [`../index.js`](../index.js)).
+  `Builder.extension` in [`../pipeline.js`](../pipeline.js)).
 - **Keep the raw tree.** Most builders just `coerceTree(parseReflexiveObjectText(
 text))` and return it untouched. Do not hand-pick fields — see the root
   `AGENTS.md` golden rules.
@@ -42,6 +42,7 @@ text))` and return it untouched. Do not hand-pick fields — see the root
 | `audio.js`        | `Music/`, `Sounds/`              | Copies files, returns URL map.                                                     |
 | `movies.js`       | `Movies/*.swf`                   | Transcodes to MP4 via `ffmpeg`.                                                    |
 | `misc.js`         | `Credits.txt`, `Affiliate.txt`   | Loose metadata.                                                                    |
+| `profile.js`      | `Stats.dat`, `Levelsets.dat`     | Parses the player profile and level set cache (both optional).                     |
 | `scc.js`          | `**/vssver2.scc`                 | Decodes source-control indexes.                                                    |
 
 ## `levels.js` in detail
@@ -53,7 +54,7 @@ a `Round Set` (a level path). `buildQuestsAndLevels()`:
 2. Collects every `Round Set` value — these are the **only** official levels.
 3. For each one, finds the matching `*.RicochetI` / `*.Ricochet` /
    `*.RicochetLW` under `Resources/Rounds` and writes it verbatim to
-   `data/levels/<Round Set>.json`.
+   `data/levels/<Round Set>.<ext>.json`.
 4. Emits `_quests` (the parsed `.Quest.txt` files) and `_packs` (summaries).
    The leading underscore keeps both indexes out of the per-folder item count.
 
@@ -63,6 +64,6 @@ those. See [`../utils/AGENTS.md`](../utils/AGENTS.md).
 ## Adding a builder
 
 1. Create `my-thing.js` exporting `buildMyThing(config)`.
-2. Add it to `BUILDERS` in [`../index.js`](../index.js) with a `dir`.
+2. Add it to `BUILDERS` in [`../pipeline.js`](../pipeline.js) with a `dir`.
 3. Add a matching `interface` in `src/types/` if it is not a raw tree.
 4. Run `npm run build -- --only my-thing --development` and inspect `dump/`.

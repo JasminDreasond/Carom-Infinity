@@ -64,7 +64,7 @@ two disagree.
 
 - Entry point: [`src/builders/index.js`](builders/index.js).
 - Guide: [`src/builders/AGENTS.md`](builders/AGENTS.md).
-- May import: `node:*`, its own `utils/`.
+- May import: `node:*`, `#utils/`, `#drm/` and its own modules.
 - Must **not** import `src/data/` or `src/api/`.
 
 ### 2. `src/data/` — the game model

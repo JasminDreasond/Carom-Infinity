@@ -19,16 +19,44 @@ for (const { round } of pack) {
 
 ## Files
 
-| File             | Responsibility                                                 |
-| :--------------- | :------------------------------------------------------------- |
-| `Vector.js`      | A point on the 800x600 board, and `BOARD`.                     |
-| `Brick.js`       | One object of a round: geometry, style, name, local variables. |
-| `BrickLayout.js` | One round: the brick list, the name index and the play state.  |
-| `LevelPack.js`   | A `CRoundSetUserMade`: the rounds, in play order.              |
-| `Levelset.js`    | The `Levelsets.dat` cache (`CRoundSetInfoCache`).              |
-| `BrickPlugIn.js` | The behaviour tree a brick carries in `PlugIns`.               |
-| `Expression.js`  | The `CExpression*` interpreter.                                |
-| `index.js`       | The public API.                                                |
+| File               | Responsibility                                                    |
+| :----------------- | ----------------------------------------------------------------- |
+| `Achievement.js`   | Achievements and their history (`.Achievement.txt`).              |
+| `Audio.js`         | Audio nodes referenced by a level.                                |
+| `Background.js`    | What moves behind the bricks (`.Background`).                     |
+| `Ball.js`          | Balls and the selectable ball catalogue.                          |
+| `Brick.js`         | One object of a round: geometry, style, name, local variables.    |
+| `BrickLayout.js`   | One round: the brick list, the name index and the play state.     |
+| `BrickPlugIn.js`   | The behaviour tree a brick carries in `PlugIns`.                  |
+| `BrickStyle.js`    | Brick styles and their scores (`.BrickStyleSheet`).               |
+| `Catalog.js`       | The level server catalog (`Catalog` and `Rating`).                |
+| `Cursor.js`        | Cursor sprite sequences and the cursor catalogue.                 |
+| `Difficulty.js`    | The five difficulty settings and their score bonuses.             |
+| `Editor.js`        | Level editor commands and undo/redo history.                      |
+| `Events.js`        | The event bus and `GAME_EVENTS` raised during a round.            |
+| `Expression.js`    | The `CExpression*` interpreter.                                   |
+| `Frame.js`         | The frame/image pipeline and its palettes and borders.            |
+| `FrameSelector.js` | Picks the frame an animated element draws at a point in time.     |
+| `Hud.js`           | HUD overlays around the playfield.                                |
+| `LevelPack.js`     | A `CRoundSetUserMade`: the rounds, in play order.                 |
+| `Levelset.js`      | The `Levelsets.dat` cache (`CRoundSetInfoCache`).                 |
+| `Lottery.js`       | Lottery tables for power-up drops.                                |
+| `MainMenu.js`      | Images drawn over the main menu frame.                            |
+| `Mascot.js`        | The mascot and the tutorial pages it points at.                   |
+| `Music.js`         | Music pickers and mixers for a round.                             |
+| `MyStuff.js`       | The "My Stuff" screen: ship grid and ball ring.                   |
+| `Particle.js`      | Particle generators and systems (`.PGen`, `.ParticleSystem.txt`). |
+| `PowerUp.js`       | Power-ups and their catalogue (`.PowerUp`).                       |
+| `Progression.js`   | Rank tables, progression and suspended games.                     |
+| `Projectile.js`    | What a gun fires and the projectile angle helpers.                |
+| `Quest.js`         | Campaign planets and quests (`.Quest.txt`).                       |
+| `Random.js`        | The deterministic 32-bit xorshift generator used by levels.       |
+| `Scenery.js`       | Vector shapes, decals and groups drawn behind the bricks.         |
+| `Ship.js`          | The player ship and its accessories.                              |
+| `ShipSpecialty.js` | The ship specialty tooltip model.                                 |
+| `Strategy.js`      | The "pick one of these" strategy nodes (orbit, scale, angle).     |
+| `Vector.js`        | A point on the 800x600 board, and `BOARD`.                        |
+| `index.js`         | The public API.                                                   |
 
 ## A view, not a copy
 

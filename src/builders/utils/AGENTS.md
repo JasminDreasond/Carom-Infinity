@@ -114,7 +114,7 @@ const pack = decodeDocument('levelPack', text, { label: 'Choices.RicochetI' });
 | `tutorial`   | `.Tutorial.txt`                          |
 | `stats`      | `Stats.dat`                              |
 | `levelsets`  | `Levelsets.dat`                          |
-| `scc`        | `vss2ver2.scc`                           |
+| `scc`        | `vssver2.scc`                            |
 | `reflexive`  | every other document (`ReflexiveObject`) |
 
 A kind may also be a function `(tree) => kind`, which is how
