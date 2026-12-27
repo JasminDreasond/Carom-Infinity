@@ -238,54 +238,69 @@ async function encodePng(data, width, height) {
  * @returns {SharpInstance} The facade.
  */
 export default function sharp(input, options = {}) {
-  /**
-   * Builds an instance with the requested operations.
-   *
-   * @param {boolean} rawOutput Whether the caller wants raw pixels.
-   * @returns {SharpInstance} The instance.
-   */
-  const create = (rawOutput) => {
-    /** @type {SharpInstance} */
-    const instance = {
-      toColourspace: () => instance,
-      removeAlpha: () => instance,
-      raw: () => create(true),
-      png: () => instance,
-      jpeg: () => instance,
-      async toBuffer() {
-        if (!rawOutput) {
-          throw new Error('sharp: toBuffer() is only implemented for raw output.');
-        }
+  const state = { raw: false, removeAlpha: false };
 
-        const bytes =
-          typeof input === 'string'
-            ? /** @type {Uint8Array} */ (await readFile(input))
-            : toBytes(input);
-        const decoded = await decodeImage(bytes, 'image/jpeg');
+  /** @type {SharpInstance} */
+  const instance = {
+    toColourspace: () => instance,
+    removeAlpha: () => {
+      state.removeAlpha = true;
+      return instance;
+    },
+    raw: () => {
+      state.raw = true;
+      return instance;
+    },
+    png: () => instance,
+    jpeg: () => instance,
+    async toBuffer() {
+      if (!state.raw) {
+        throw new Error('sharp: toBuffer() is only implemented for raw output.');
+      }
 
+      const bytes =
+        typeof input === 'string'
+          ? /** @type {Uint8Array} */ (await readFile(input))
+          : toBytes(input);
+      const decoded = await decodeImage(bytes, 'image/jpeg');
+
+      if (!state.removeAlpha) {
         return {
           data: decoded.data,
           info: { width: decoded.width, height: decoded.height, channels: 4 },
         };
-      },
-      async toFile(target) {
-        const data = typeof input === 'string' ? Buffer.alloc(0) : toBytes(input);
-        const bytes = await encodePng(data, options.raw?.width ?? 0, options.raw?.height ?? 0);
+      }
 
-        await writeFile(target, bytes);
-      },
-      async metadata() {
-        const bytes =
-          typeof input === 'string'
-            ? /** @type {Uint8Array} */ (await readFile(input))
-            : toBytes(input);
+      // `removeAlpha()` asks for RGB, just like the native `sharp` pipeline.
+      const pixels = decoded.width * decoded.height;
+      const rgb = Buffer.allocUnsafe(pixels * 3);
 
-        return imageMetadata(bytes);
-      },
-    };
+      for (let index = 0; index < pixels; index += 1) {
+        rgb[index * 3] = decoded.data[index * 4];
+        rgb[index * 3 + 1] = decoded.data[index * 4 + 1];
+        rgb[index * 3 + 2] = decoded.data[index * 4 + 2];
+      }
 
-    return instance;
+      return {
+        data: rgb,
+        info: { width: decoded.width, height: decoded.height, channels: 3 },
+      };
+    },
+    async toFile(target) {
+      const data = typeof input === 'string' ? Buffer.alloc(0) : toBytes(input);
+      const bytes = await encodePng(data, options.raw?.width ?? 0, options.raw?.height ?? 0);
+
+      await writeFile(target, bytes);
+    },
+    async metadata() {
+      const bytes =
+        typeof input === 'string'
+          ? /** @type {Uint8Array} */ (await readFile(input))
+          : toBytes(input);
+
+      return imageMetadata(bytes);
+    },
   };
 
-  return create(false);
+  return instance;
 }

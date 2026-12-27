@@ -169,9 +169,32 @@ async function preloadPath(
  * @returns Resolves when the command finishes.
  */
 async function runRequest(id: number, args: string[], cwd: string): Promise<void> {
-  const writes: Array<Promise<unknown>> = [];
+  let pending = '';
+  let pendingError = false;
+  let scheduled: ReturnType<typeof setTimeout> | undefined;
+  let writes: Promise<unknown> = Promise.resolve();
+
+  const flush = (): void => {
+    if (scheduled !== undefined) {
+      clearTimeout(scheduled);
+      scheduled = undefined;
+    }
+
+    if (pending.length === 0) return;
+
+    const text = pending;
+    const error = pendingError;
+
+    pending = '';
+    writes = writes.then(() => invoke('cli_write', { id, text, error }));
+  };
+
   const write = (text: string, error: boolean): void => {
-    writes.push(invoke('cli_write', { id, text, error }));
+    if (pending.length > 0 && error !== pendingError) flush();
+
+    pendingError = error;
+    pending += text;
+    scheduled ??= setTimeout(flush, 16);
   };
 
   try {
@@ -223,11 +246,13 @@ async function runRequest(id: number, args: string[], cwd: string): Promise<void
       onLine: (line, error) => write(`${line}\n`, error),
     });
 
-    await Promise.all(writes);
+    flush();
+    await writes;
     await invoke('cli_exit', { id, code: result.code });
   } catch (error) {
     write(`${error instanceof Error ? error.message : String(error)}\n`, true);
-    await Promise.all(writes);
+    flush();
+    await writes;
     await invoke('cli_exit', { id, code: 1 });
   }
 }

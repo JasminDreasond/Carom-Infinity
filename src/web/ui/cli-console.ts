@@ -149,20 +149,47 @@ export async function showCliConsole(): Promise<void> {
   let historyIndex = 0;
   let busy = false;
 
+  /** Text waiting to be painted on the next animation frame. */
+  let pending = '';
+  let pendingError = false;
+  let scheduled = false;
+
   /**
-   * Appends a line to the console.
+   * Appends the buffered output to the console.
+   *
+   * @returns void
+   */
+  const flush = (): void => {
+    scheduled = false;
+
+    if (pending.length === 0) return;
+
+    const line = document.createElement('span');
+
+    line.className = pendingError ? 'cli__line cli__line--error' : 'cli__line';
+    line.textContent = pending;
+    pending = '';
+    output.append(line);
+    output.scrollTop = output.scrollHeight;
+  };
+
+  /**
+   * Appends text to the console, batching DOM updates per frame.
    *
    * @param text Text to print.
    * @param error Whether the line is an error.
    * @returns void
    */
   const write = (text: string, error = false): void => {
-    const line = document.createElement('span');
+    if (pending.length > 0 && error !== pendingError) flush();
 
-    line.className = error ? 'cli__line cli__line--error' : 'cli__line';
-    line.textContent = `${text}\n`;
-    output.append(line);
-    output.scrollTop = output.scrollHeight;
+    pendingError = error;
+    pending += text.endsWith('\n') ? text : `${text}\n`;
+
+    if (!scheduled) {
+      scheduled = true;
+      window.requestAnimationFrame(flush);
+    }
   };
 
   /**
@@ -265,6 +292,7 @@ export async function showCliConsole(): Promise<void> {
     } catch (error) {
       write(error instanceof Error ? error.message : String(error), true);
     } finally {
+      flush();
       busy = false;
       input.disabled = false;
       input.focus();

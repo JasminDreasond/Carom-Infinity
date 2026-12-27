@@ -37,36 +37,36 @@ function captureOutput(onLine) {
 
   /**
    * @param {unknown[]} args Console arguments.
+   * @param {boolean} error Whether the message came from an error stream.
    * @returns {void}
    */
-  const forward = (args) => {
+  const forward = (args, error) => {
     const text = args
       .map((arg) => (typeof arg === 'string' ? arg : String(arg)))
       .join(' ')
       .replace(/\u001b\[[0-9;]*m/g, '');
 
-    for (const line of text.split(/\r?\n/)) onLine(line, false);
+    // Keep the chunk intact: splitting a large JSON payload into one call per
+    // line blocks the UI and creates thousands of DOM nodes.
+    onLine(text, error);
   };
 
   for (const method of methods) {
     original[method] = console[method].bind(console);
     console[method] = (...args) => {
       original[method](...args);
-      forward(args);
+      forward(args, method === 'error' || method === 'warn');
     };
   }
 
   const runtime = /** @type {any} */ (process);
   const previousStdout = runtime.stdout;
   const previousStderr = runtime.stderr;
-  const write = (/** @type {unknown} */ chunk) => {
-    for (const line of String(chunk).split(/\r?\n/)) onLine(line, false);
-  };
 
   // `process` is the browser polyfill: it has no stdout/stderr until someone
   // creates them.
-  runtime.stdout = { write };
-  runtime.stderr = { write };
+  runtime.stdout = { write: (/** @type {unknown} */ chunk) => onLine(String(chunk), false) };
+  runtime.stderr = { write: (/** @type {unknown} */ chunk) => onLine(String(chunk), true) };
 
   return () => {
     for (const method of methods) console[method] = original[method];
@@ -166,7 +166,7 @@ export async function runCli(argv, options = {}) {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
 
-    for (const line of message.split(/\r?\n/)) push(line, true);
+    push(message, true);
 
     return { code: 1, output: lines.join('\n') };
   } finally {
