@@ -11,7 +11,7 @@
 
 import { WORKSPACE } from '#builders/browser/cli.js';
 import { runCli } from '#builders/browser/cli.js';
-import { statSync } from '#builders/browser/vfs.js';
+import { existsSync, mkdir, readdirSync, rm, statSync } from '#builders/browser/vfs.js';
 import { hostInfo } from '#web/utils/host.js';
 import { closeModal } from '#web/utils/modal.js';
 import {
@@ -23,6 +23,14 @@ import {
   resolveWorkspacePath,
   saveWorkspaceFile,
 } from '#web/utils/workspace.js';
+
+/** Help section for the commands handled by the Developer CLI itself. */
+const DEVELOPER_HELP = `Developer commands (sandboxed in ${WORKSPACE}):
+  cd [path]              Change the current directory.
+  ls [path]              List the contents of a directory.
+  mkdir [-p] <path...>   Create one or more directories.
+  rmdir [-r] <path...>   Remove one or more directories (-r for non-empty).
+  clear                  Clear the console.`;
 
 /**
  * Splits a command line into arguments, honouring quotes and backslashes.
@@ -314,6 +322,109 @@ export async function showCliConsole(): Promise<void> {
       return;
     }
 
+    if (command === 'ls') {
+      try {
+        const targets = argv.length > 1 ? argv.slice(1) : ['.'];
+
+        for (const raw of targets) {
+          const target = resolveWorkspacePath(cwd, raw);
+          const stats = statSync(target);
+
+          if (!stats.isDirectory()) {
+            write(target, false);
+            continue;
+          }
+
+          const entries = (
+            readdirSync(target, { withFileTypes: true }) as Array<{
+              name: string;
+              isDirectory: () => boolean;
+            }>
+          ).sort((left, right) => left.name.localeCompare(right.name));
+
+          if (targets.length > 1) write(`${raw}:`, false);
+          for (const entry of entries) {
+            write(entry.isDirectory() ? `${entry.name}/` : entry.name, false);
+          }
+        }
+      } catch (error) {
+        write(error instanceof Error ? error.message : String(error), true);
+      }
+
+      return;
+    }
+
+    if (command === 'mkdir') {
+      const paths = argv.slice(1).filter((arg) => arg !== '-p' && arg !== '--parents');
+
+      if (paths.length === 0) {
+        write('mkdir: missing operand', true);
+        return;
+      }
+
+      try {
+        for (const raw of paths) {
+          const target = resolveWorkspacePath(cwd, raw);
+
+          if (existsSync(target)) {
+            if (!statSync(target).isDirectory()) {
+              throw new Error(`mkdir: cannot create directory '${raw}': File exists`);
+            }
+
+            continue;
+          }
+
+          await mkdir(target, { recursive: true });
+        }
+      } catch (error) {
+        write(error instanceof Error ? error.message : String(error), true);
+      }
+
+      return;
+    }
+
+    if (command === 'rmdir' || command === 'rm') {
+      const args = argv.slice(1);
+      const recursive = args.some((arg) => arg === '-r' || arg === '-rf' || arg === '--recursive');
+      const paths = args.filter((arg) => !arg.startsWith('-'));
+
+      if (paths.length === 0) {
+        write(`${command}: missing operand`, true);
+        return;
+      }
+
+      try {
+        for (const raw of paths) {
+          const target = resolveWorkspacePath(cwd, raw);
+
+          if (target === WORKSPACE) {
+            throw new Error(`${command}: refusing to remove ${WORKSPACE}`);
+          }
+
+          const stats = statSync(target);
+
+          if (!stats.isDirectory()) {
+            throw new Error(`${command}: failed to remove '${raw}': Not a directory`);
+          }
+
+          if (!recursive && (readdirSync(target) as unknown[]).length > 0) {
+            throw new Error(`${command}: failed to remove '${raw}': Directory not empty`);
+          }
+
+          await rm(target, { recursive: true, force: false });
+
+          if (cwd === target || cwd.startsWith(`${target}/`)) {
+            cwd = WORKSPACE;
+            updatePrompt();
+          }
+        }
+      } catch (error) {
+        write(error instanceof Error ? error.message : String(error), true);
+      }
+
+      return;
+    }
+
     write(`> ${line}`, false);
     busy = true;
     input.disabled = true;
@@ -325,6 +436,7 @@ export async function showCliConsole(): Promise<void> {
         platform: info?.platform,
         home: info?.home,
         registry: info?.registry,
+        helpFooter: DEVELOPER_HELP,
         onLine: (text, error) => {
           // The command already echoes its own lines; the output is printed
           // as it arrives so long builds do not look frozen.

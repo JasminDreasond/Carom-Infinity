@@ -25,6 +25,16 @@ import { WORKSPACE } from '#builders/browser/vfs.js';
 export { WORKSPACE };
 
 /**
+ * Formats the `--help` output, optionally appending the host help section.
+ *
+ * @param {string} [footer] Extra help section for a host shell.
+ * @returns {string} The help text.
+ */
+export function formatHelp(footer) {
+  return footer === undefined ? USAGE : `${USAGE}\n\n${footer}`;
+}
+
+/**
  * Captures everything the CLI prints and forwards it to `onLine`.
  *
  * @param {(line: string, error: boolean) => void} onLine Sink.
@@ -89,6 +99,7 @@ function captureOutput(onLine) {
  * @param {string} [options.platform] Host platform, for the licence gate.
  * @param {string} [options.home] Host home directory, for the licence gate.
  * @param {Record<string, string>} [options.registry] Registry snapshot for Windows.
+ * @param {string} [options.helpFooter] Extra text appended to `--help` by a host shell.
  * @returns {Promise<{ code: number, output: string }>} Exit code and full output.
  */
 export async function runCli(argv, options = {}) {
@@ -120,7 +131,7 @@ export async function runCli(argv, options = {}) {
     const cli = parseCli(argv);
 
     if (cli.help) {
-      push(USAGE, false);
+      push(formatHelp(options.helpFooter), false);
       return { code: 0, output: lines.join('\n') };
     }
 

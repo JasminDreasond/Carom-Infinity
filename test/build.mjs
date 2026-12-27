@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { formatHelp } from '../src/builders/browser/cli.js';
 import { validateAssets } from '../src/builders/utils/validate.js';
 import { extractGameData, findArchive } from '../src/builders/utils/extract.js';
 import { createZip } from '../src/builders/zip/zip-writer.js';
@@ -59,6 +60,19 @@ export async function run() {
     const output = cli(['--list']);
     for (const name of ['sprites', 'bricks', 'backgrounds', 'levels', 'audio']) {
       if (!output.includes(name)) throw new Error(`missing ${name}`);
+    }
+  });
+
+  test('formatHelp appends the host footer only when asked', () => {
+    const plain = formatHelp();
+    const developer = formatHelp('Developer commands:');
+
+    if (plain.includes('Developer commands:')) {
+      throw new Error('the footer leaked into the regular CLI');
+    }
+
+    if (!developer.endsWith('\n\nDeveloper commands:')) {
+      throw new Error('the host help footer is missing');
     }
   });
 
