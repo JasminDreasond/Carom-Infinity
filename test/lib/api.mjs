@@ -1378,6 +1378,15 @@ export const API_VALIDATORS = {
     assert(Array.isArray(save.entries), 'entries');
     assert(save.entry('__missing__').progress.totalRounds === 0, 'entry');
     assert(save.progressFor('__missing__').percent === 0, 'progressFor');
+    assert(Array.isArray(save.progressFor('__missing__').ringCrcs), 'progressFor ringCrcs');
+    assert(
+      typeof save.progressFor('__missing__').ratingData === 'object',
+      'progressFor ratingData',
+    );
+    assert(
+      typeof save.progressFor('__missing__').lastSelectedStartingRound === 'number',
+      'progressFor lastSelectedStartingRound',
+    );
     assert(save.toOriginal().stats === save.profile.raw, 'toOriginal');
     assert(typeof save.toJSON().version === 'number', 'toJSON');
     assert((await save.toFiles()).stats instanceof Uint8Array, 'toFiles');

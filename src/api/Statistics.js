@@ -28,13 +28,19 @@
  */
 export const GROUPS = Object.freeze({
   ball: ['Ball Speed Over 200 Duration', 'Ball Speed Over 200 Paddle Hits'],
-  bricks: ['Bricks Shot With Laser Or Missile', 'Bricks Destroyed', 'Powerups Caught'],
+  bricks: ['Bricks Shot With Laser Or Missile', 'Powerups Caught'],
   progress: [
     'Total Level Sets Beaten',
     'Levels Collected All Rings',
     'Has Collected All Rings This Round',
   ],
-  streaks: ['Three Or More Balls Duration', 'Levels Without Dying'],
+  streaks: [
+    'Three Or More Balls Duration',
+    'Consecutive Levels Without Power Ups',
+    'Has Power Up Been Picked Up This Level',
+    'Consecutive Non Easy Levels Beat Total',
+    'Consecutive Mouse Party Levels Beat Total',
+  ],
 });
 
 /**

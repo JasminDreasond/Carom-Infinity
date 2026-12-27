@@ -168,14 +168,22 @@ export class AchievementHistory {
     const node = /** @type {any} */ (raw);
     if (node === null || typeof node !== 'object') return new AchievementHistory();
 
-    const list =
-      node['Have Been Earned']?.['Has Been Earned'] ?? node['Have Been Earned'] ?? node.Achievement;
+    const container = node['Have Been Earned'];
+    let list;
 
+    if (Array.isArray(container) || typeof container === 'string') {
+      list = container;
+    } else if (container !== null && typeof container === 'object') {
+      list = container['Has Been Earned'];
+    }
+
+    if (list === undefined) list = node.Achievement;
     if (list === undefined) return new AchievementHistory();
 
     return new AchievementHistory(
       (Array.isArray(list) ? list : [list])
-        .map((name) => String(name).split('/').pop() ?? '')
+        .filter((name) => typeof name === 'string' && name.length > 0)
+        .map((name) => name.split('/').pop() ?? '')
         .filter((name) => name.length > 0),
     );
   }

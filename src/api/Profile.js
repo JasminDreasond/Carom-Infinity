@@ -62,6 +62,7 @@ export class Profile {
    * @returns {Profile} The profile, blank when `raw` is not one.
    */
   static from(raw) {
+    if (raw instanceof Profile) return raw;
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return new Profile();
 
     return new Profile(/** @type {Record<string, any>} */ (raw));
@@ -270,19 +271,33 @@ export class Profile {
   get suspended() {
     for (const entry of this.roundSets.values()) {
       const raw = entry?.['Suspended Game'];
+      const name = entry?.['Round Set Name'];
 
-      if (raw !== null && typeof raw === 'object') return SuspendedGame.from(raw);
+      if (raw !== null && typeof raw === 'object') {
+        const roundSet = raw['Round Set Name'] ?? name;
+
+        return SuspendedGame.from(
+          roundSet === undefined ? raw : { ...raw, 'Round Set Name': roundSet },
+        );
+      }
+
       if (typeof raw === 'string' && raw.trim().length > 0) {
         try {
           const parsed = JSON.parse(raw);
 
-          if (parsed !== null && typeof parsed === 'object') return SuspendedGame.from(parsed);
+          if (parsed !== null && typeof parsed === 'object') {
+            const roundSet = parsed['Round Set Name'] ?? name;
+
+            return SuspendedGame.from(
+              roundSet === undefined ? parsed : { ...parsed, 'Round Set Name': roundSet },
+            );
+          }
         } catch {
           // Not JSON: the original game stores a path/opaque string here.
         }
 
         return new SuspendedGame({
-          'Round Set Name': entry['Round Set Name'],
+          'Round Set Name': name,
           'Starting Round Number': 0,
         });
       }
@@ -477,7 +492,7 @@ export class Profile {
       entry?.['Career Totals'] ??
       entry?.['Last Game Played'] ??
       entry?.['Best Game Stats'] ??
-      entry?.['Standard Quest Win Stats'];
+      this.player['Standard Quest Win Stats'];
     const best = Array.isArray(win) ? win[index] : win;
 
     return this.#toRoundStats(best);
@@ -780,8 +795,11 @@ export class Profile {
    */
   get catalogFilter() {
     const raw = this.player.CatalogFilter;
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return {};
 
-    return raw !== null && typeof raw === 'object' ? { ...raw, __class__: undefined } : {};
+    const { __class__: _class, ...filter } = raw;
+
+    return filter;
   }
 
   /**

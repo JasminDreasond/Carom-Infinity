@@ -257,6 +257,12 @@ export class GameType {
    * @returns {GameType} The game type.
    */
   static from(raw) {
+    if (typeof raw === 'string') {
+      const name = raw.trim();
+
+      return new GameType(name.length > 0 ? { Name: name } : {});
+    }
+
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return new GameType();
 
     return new GameType(/** @type {Record<string, any>} */ (raw));

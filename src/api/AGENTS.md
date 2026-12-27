@@ -116,7 +116,10 @@ await game.select('ship', 'Player Ship/Selectable Player Ships/Default Player Sh
 
 The rings are the interesting part: the profile does **not** store a count, it
 stores a bitmask per round in `Which Rings Found Each Round`, where bit `n` is
-the ring at position `n`. `62` is five rings, not sixty-two.
+the ring at position `n`. `62` is five rings, not sixty-two. `SaveGame#progressFor()`
+uses the game's `Number Of Rounds Completed` for `completedRounds`, `percent`
+and `completed`, and also exposes `lastSelectedStartingRound`, `ringCrcs` and
+`ratingData`.
 
 `Levelsets.dat` is read the same way through `game.levelsets()`: it returns a
 `LevelsetCatalogue` with one `Levelset` per cached level set (file name,

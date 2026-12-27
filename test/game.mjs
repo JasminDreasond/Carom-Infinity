@@ -40,6 +40,7 @@ import { BrickLayout } from '../src/data/BrickLayout.js';
 import { LevelPack } from '../src/data/LevelPack.js';
 import { Levelset, LevelsetCatalogue } from '../src/data/Levelset.js';
 import { Profile } from '../src/api/Profile.js';
+import { SaveGame } from '../src/api/SaveGame.js';
 import {
   encodeLevelsets,
   levelsetsToJson,
@@ -1337,12 +1338,17 @@ function saveAssertions() {
               'A RoundSet Has Been Selected': 1,
               'Last Selected Game Type': 'GameTypes/Quest',
               'Has Seen Suggest Other Modes': 1,
+              CatalogFilter: {
+                __class__: 'CCatalogFilter',
+                'Game Version': 'All Games',
+              },
               'Stats For Quests': {
                 Quest: [{ 'Quest Name': 'Ricochet Infinity', 'Num Lives Left': 2 }],
               },
               'Stats For Round Sets': {
                 'Round Set': {
                   'Round Set Name': 'Planet',
+                  'Suspended Game': { 'Starting Round Number': 3 },
                   'Career Best': {
                     'Bricks Destroyed': 12,
                     'Balls Lost': 2,
@@ -1380,6 +1386,10 @@ function saveAssertions() {
         if (profile.selectedRoundSet !== 'Rounds/Planet') throw new Error('selectedRoundSet');
         if (!profile.hasSelectedRoundSet) throw new Error('hasSelectedRoundSet');
         if (profile.lastGameType !== 'GameTypes/Quest') throw new Error('lastGameType');
+        if (profile.gameType.name !== 'GameTypes/Quest') throw new Error('gameType');
+        if (profile.suspended.roundSet !== 'Planet') throw new Error('suspended round set');
+        if (profile.suspended.round !== 3) throw new Error('suspended round');
+        if ('__class__' in profile.catalogFilter) throw new Error('catalogFilter class');
         if (!profile.hasSeenSuggestOtherModes) throw new Error('hasSeenSuggestOtherModes');
         if (profile.quests.get('Ricochet Infinity')?.['Num Lives Left'] !== 2) {
           throw new Error('quests');
@@ -1398,6 +1408,75 @@ function saveAssertions() {
         if (best.ballsRemaining !== 1) throw new Error('statsFor lives');
         if (best.totalTimePlayed !== 30) throw new Error('statsFor time');
         if (best.score !== 99) throw new Error('statsFor score');
+      },
+    ],
+    [
+      'SaveGame.progressFor uses the official completion and per-round metadata',
+      () => {
+        const save = new SaveGame({
+          profile: {
+            Players: {
+              Player: {
+                Name: 'Pilot',
+                'Stats For Round Sets': {
+                  'Round Set': [
+                    {
+                      'Round Set Name': 'Planet',
+                      'Last Selected Starting Round': 3,
+                      'Number Of Rounds Completed': 1,
+                      'Which Rings Found Each Round': { 'Which Rings Found': [62, 54] },
+                      'CRC For Ring Found Each Round': { 'CRC For Ring Found': [11, 22] },
+                      'Rating Data': { __class__: 'CRatingData', overall_rating: 5 },
+                      'Has Been Revealed': 1,
+                      'Has Been Check Marked': 1,
+                    },
+                    {
+                      'Round Set Name': 'Save 100',
+                      'Number Of Rounds Completed': 1000,
+                      'Which Rings Found Each Round': { __class__: 'Array' },
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          levelsets: {
+            __class: 'CRoundSetInfoCache',
+            'Level Sets': {
+              __class__: 'Array',
+              'Item Count': 2,
+              'Level Set': [
+                {
+                  __class__: 'CRoundSetInfoCacheItem',
+                  'File Name': 'Planet',
+                  'Total Rounds In Set': 2,
+                },
+                {
+                  __class__: 'CRoundSetInfoCacheItem',
+                  'File Name': 'Save 100',
+                  'Total Rounds In Set': 14,
+                },
+              ],
+            },
+          },
+        });
+
+        const planet = save.progressFor('Planet');
+        if (planet.completedRounds !== 1) throw new Error('progressFor completedRounds');
+        if (planet.recordedRounds !== 2) throw new Error('progressFor recordedRounds');
+        if (planet.rings !== 9) throw new Error('progressFor rings');
+        if (planet.totalRings !== 10) throw new Error('progressFor totalRings');
+        if (planet.percent !== 0.5) throw new Error('progressFor percent');
+        if (planet.completed) throw new Error('progressFor completed');
+        if (!planet.revealed || !planet.checkMarked) throw new Error('progressFor flags');
+        if (planet.lastSelectedStartingRound !== 3) throw new Error('progressFor last round');
+        if (planet.ringCrcs.join() !== '11,22') throw new Error('progressFor ringCrcs');
+        if (planet.ratingData.overall_rating !== 5) throw new Error('progressFor ratingData');
+
+        const save100 = save.progressFor('Save 100');
+        if (save100.completedRounds !== 1000) throw new Error('save100 completedRounds');
+        if (save100.percent !== 1 || !save100.completed) throw new Error('save100 completed');
+        if (save100.rings !== 0 || save100.totalRings !== 0) throw new Error('save100 rings');
       },
     ],
   ];
@@ -1652,6 +1731,14 @@ function achievementAssertions() {
         if (history.earn(achievement)) throw new Error('earned twice');
         if (!achievement.isEarned(history.earned)) throw new Error('not earned');
         if (history.count([achievement]) !== 1) throw new Error('count');
+
+        const empty = AchievementHistory.from({ 'Have Been Earned': { __class__: 'Array' } });
+        if (empty.earned.size !== 0) throw new Error('empty history');
+
+        const named = AchievementHistory.from({
+          'Have Been Earned': { 'Has Been Earned': ['Achievements/Test Achievement'] },
+        });
+        if (!named.earned.has('Test Achievement')) throw new Error('named history');
       },
     ],
   ];
@@ -1700,6 +1787,7 @@ function catalogAssertions() {
       'a game type and a suspended game read their nodes',
       () => {
         if (GameType.from({ 'Display Name': 'Arcade' }).name !== 'Arcade') throw new Error('type');
+        if (GameType.from('GameTypes/Quest').name !== 'GameTypes/Quest') throw new Error('path');
         if (GameType.from({ 'Is Tutorial': 1 }).isTutorial !== true) throw new Error('tutorial');
 
         const game = SuspendedGame.from({ 'Round Set Name': 'Pack', 'Starting Round Number': 7 });

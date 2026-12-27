@@ -345,8 +345,12 @@ export class SaveGame {
    * Progress of one level set, joining the rings in `Stats.dat` with the round
    * count in `Levelsets.dat`.
    *
+   * `completedRounds` is the game's `Number Of Rounds Completed` field. The
+   * ring masks are kept separate because a round can have rings without being
+   * completed, and `save-100` stores completion without ring masks at all.
+   *
    * @param {string} name Level set name or path.
-   * @returns {{ name: string; totalRounds: number; recordedRounds: number; completedRounds: number; rings: number; totalRings: number; percent: number; completed: boolean; revealed: boolean; checkMarked: boolean }}
+   * @returns {{ name: string; totalRounds: number; recordedRounds: number; completedRounds: number; rings: number; totalRings: number; percent: number; completed: boolean; revealed: boolean; checkMarked: boolean; lastSelectedStartingRound: number; ringCrcs: number[]; ratingData: Record<string, any> }}
    *   The progress.
    */
   progressFor(name) {
@@ -357,7 +361,16 @@ export class SaveGame {
     const ringsPerRound = masks.reduce((widest, mask) => Math.max(widest, countRings(mask)), 0);
     const rings = masks.reduce((sum, mask) => sum + countRings(mask), 0);
     const recordedRounds = masks.length;
-    const completedRounds = masks.filter((mask) => mask !== 0).length;
+    const completedField = stats?.['Number Of Rounds Completed'];
+    const completedRounds =
+      completedField === undefined || completedField === null || completedField === ''
+        ? masks.filter((mask) => mask !== 0).length
+        : Number(completedField) || 0;
+    const rawRating = stats?.['Rating Data'];
+    const ratingData =
+      rawRating !== null && typeof rawRating === 'object' && !Array.isArray(rawRating)
+        ? rawRating
+        : {};
 
     return {
       name: levelset?.fileName ?? stats?.['Round Set Name'] ?? String(name),
@@ -365,11 +378,14 @@ export class SaveGame {
       recordedRounds,
       completedRounds,
       rings,
-      totalRings: recordedRounds * ringsPerRound,
-      percent: totalRounds > 0 ? Math.min(1, recordedRounds / totalRounds) : 0,
-      completed: totalRounds > 0 && recordedRounds >= totalRounds,
+      totalRings: totalRounds * ringsPerRound,
+      percent: totalRounds > 0 ? Math.min(1, completedRounds / totalRounds) : 0,
+      completed: totalRounds > 0 && completedRounds >= totalRounds,
       revealed: Number(stats?.['Has Been Revealed'] ?? 0) !== 0,
-      checkMarked: Number(stats?.['Has Been Checked Marked'] ?? 0) !== 0,
+      checkMarked: Number(stats?.['Has Been Check Marked'] ?? 0) !== 0,
+      lastSelectedStartingRound: Number(stats?.['Last Selected Starting Round'] ?? 0) || 0,
+      ringCrcs: toNumberList(stats?.['CRC For Ring Found Each Round']?.['CRC For Ring Found']),
+      ratingData,
     };
   }
 

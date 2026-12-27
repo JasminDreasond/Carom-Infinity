@@ -22,7 +22,6 @@ import { SaveGame } from '#api/SaveGame.js';
 import { Statistics } from '#api/Statistics.js';
 import { Story } from '#api/Story.js';
 import { Selectables } from '#api/Selectable.js';
-import { countRings } from '#api/Rings.js';
 import { Rings } from '#api/Rings.js';
 import { Settings } from '#api/Settings.js';
 import { TrophyRoom } from '#api/TrophyRoom.js';
@@ -929,25 +928,15 @@ export class Game {
 
     if (quest === undefined) return Story.from(Quest.from({}), () => emptyProgress());
 
-    const profile = await this.profile();
+    const save = await this.saveGame();
 
     return Story.from(quest, (roundSet) => {
-      const entry = profile.roundSet(roundSet);
-
-      if (entry === undefined) return emptyProgress();
-
-      const masks = entry['Which Rings Found Each Round']?.['Which Rings Found'] ?? [];
-      const list = (Array.isArray(masks) ? masks : [masks]).map((mask) => Number(mask) || 0);
-
-      // A full round sets every ring bit, so the widest mask in the pack is
-      // how many rings a round has.
-      const perRound = list.reduce((widest, mask) => Math.max(widest, countRings(mask)), 0);
-      const completed = Number(entry['Number Of Rounds Completed'] ?? 0);
+      const progress = save.progressFor(roundSet);
 
       return {
-        completed: completed > 0 && completed >= list.length,
-        rings: list.reduce((sum, mask) => sum + countRings(mask), 0),
-        totalRings: list.length * perRound,
+        completed: progress.completed,
+        rings: progress.rings,
+        totalRings: progress.totalRings,
       };
     });
   }
