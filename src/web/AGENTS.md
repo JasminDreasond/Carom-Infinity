@@ -92,6 +92,7 @@ src/web/
   utils/browser-builder.ts  Runs the builder in the webview when Node.js is missing.
   utils/builder.ts          Runs the builder, and picks the folder it runs on.
   utils/catalog.ts          Loads and persists the default catalog URL in the app data folder.
+  utils/web-builder.ts      Builds r-dump.dat from a folder picked in a browser tab.
   utils/workspace.ts        Files under /workspace for the Developer CLI.
   utils/cursors.ts          Publishes `Game#cursors()` as `--cursor-*`.
   utils/dump.ts             Where `r-dump.dat` is, on both platforms.
@@ -149,6 +150,10 @@ loaded, total)` and finish with `await done()`. Never build a second loading
 - **Screens are modules under `ui/`.** Each one owns its DOM, its stylesheet
   partial (`sass/_<name>.scss`, imported from `main.scss`) and its cleanup.
   A screen never reaches into another screen's elements.
+- **Browser build is opt-in.** `dump-prompt.ts` only renders the folder picker
+  when `__BROWSER_BUILD__` is on (`browser_build: true` in
+  `ricochet.config.json`). The tab build uses `utils/web-builder.ts` and runs
+  the DRM gate in folder-only mode: never inspect the machine from the browser.
 - **The game screen is always responsive.** The stage is a 4:3 canvas scaled
   with the viewport (`min(100vw, 100vh * 4 / 3)`), so every overlay, preview,
   icon, label and effect must use `%`, `clamp()` or the `800x600` coordinate

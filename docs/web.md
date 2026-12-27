@@ -41,6 +41,20 @@ const catalog = await CatalogService.open(); // catalog_url
 A build without a `ricochet.config.json` still works: `open()` throws until it
 is given a URL.
 
+## Building from the browser
+
+The browser tab can also build `r-dump.dat` from a game folder. It is disabled
+by default; enable it in `ricochet.config.json` and restart Vite:
+
+```json
+{ "browser_build": true }
+```
+
+The panel then offers **Build from the game folder…**. The selected folder is
+read locally by the tab (nothing is uploaded), and the build runs with the DRM
+gate in folder-only mode: because a browser cannot inspect the machine, only
+the selected game folder is examined.
+
 ## Driving it from a test
 
 `vite.config.ts` injects one constant into the bundle, and `main.ts` reads it

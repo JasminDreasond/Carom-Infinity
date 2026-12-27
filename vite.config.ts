@@ -64,6 +64,24 @@ const POLYFILLS = [
 ];
 
 /**
+ * Reads `ricochet.config.json` from the project root.
+ *
+ * @returns {Record<string, unknown>} The parsed config, or an empty object.
+ */
+function readConfig() {
+  const file = join(process.cwd(), 'ricochet.config.json');
+  if (!existsSync(file)) return {};
+
+  try {
+    const parsed = JSON.parse(readFileSync(file, 'utf8'));
+
+    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
  * Reads `catalog_url` out of `ricochet.config.json`.
  *
  * The file is the CLI's, and it is the only place the level server is
@@ -73,16 +91,22 @@ const POLYFILLS = [
  * @returns {string} The catalog URL, empty when the file (or the key) is missing.
  */
 function readCatalogUrl() {
-  const file = join(process.cwd(), 'ricochet.config.json');
-  if (!existsSync(file)) return '';
+  const { catalog_url: url } = readConfig();
 
-  try {
-    const { catalog_url: url } = JSON.parse(readFileSync(file, 'utf8'));
+  return typeof url === 'string' ? url.trim() : '';
+}
 
-    return typeof url === 'string' ? url.trim() : '';
-  } catch {
-    return '';
-  }
+/**
+ * Whether the browser build is allowed to build a game folder.
+ *
+ * It is off by default: building reads a whole folder from the user's disk
+ * through the folder picker, which is a desktop-only convenience until the
+ * project opts in with `browser_build: true`.
+ *
+ * @returns {boolean} `true` when `browser_build` is enabled.
+ */
+function readBrowserBuild() {
+  return readConfig().browser_build === true;
 }
 
 /**
@@ -133,6 +157,8 @@ export default defineConfig(({ command }) => ({
     __TEST_API__: JSON.stringify(flag(process.env.VITE_TEST_API, command === 'serve')),
     // The level server the client opens when it is not told otherwise.
     __CATALOG_URL__: JSON.stringify(readCatalogUrl()),
+    // Whether the browser tab may build r-dump.dat from a game folder.
+    __BROWSER_BUILD__: JSON.stringify(readBrowserBuild()),
     // `version` of `package.json`, safe to read in the browser.
     __APP_VERSION__: JSON.stringify(readAppVersion()),
   },

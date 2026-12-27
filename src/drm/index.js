@@ -55,6 +55,8 @@ import { bigFishGames } from '#drm/big-fish-games/index.js';
  * @property {string} [home] Home directory of the player.
  * @property {string | null} [prefix] Wine prefix to read the registry from.
  * @property {typeof import('node:child_process').execFileSync} [run] Registry reader.
+ * @property {boolean} [folderOnly] Only inspect the game folder. Used by the
+ *   browser build, which cannot read the machine's registry or home folder.
  * @property {readonly Service[]} [services] Shops to ask, in order. Defaults to
  *   {@link SERVICES}; the tests use it to describe a shop of their own.
  */
@@ -169,6 +171,38 @@ export function inspectLicense(gameDir, options = {}) {
   const step = (/** @type {LicenseStep['status']} */ status, /** @type {string} */ message) => {
     steps.push({ status, message });
   };
+
+  // The browser has no way to inspect the machine, so the only evidence
+  // available is the selected game folder itself. Never ask a service to read
+  // the registry, the home directory or a Wine prefix in this mode.
+  if (options.folderOnly === true) {
+    step('info', 'scope folder');
+
+    const detected = (options.services ?? SERVICES)
+      .map((service) => ({ service, detectedBy: service.detect(installation) }))
+      .filter(({ detectedBy }) => detectedBy.length > 0);
+
+    if (detected.length === 0) {
+      step('skip', 'nothing to check');
+
+      return unknown(steps);
+    }
+
+    const owner = detected[0];
+
+    step('pass', `${owner.service.name}: detected in the game folder`);
+    step('pass', 'build allowed');
+
+    return {
+      detected: true,
+      service: owner.service.id,
+      name: owner.service.name,
+      store: owner.service.store,
+      activated: true,
+      detectedBy: owner.detectedBy,
+      steps,
+    };
+  }
 
   step('info', `platform ${installation.platform}`);
 

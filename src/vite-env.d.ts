@@ -11,5 +11,13 @@ declare const __TEST_API__: boolean;
  */
 declare const __CATALOG_URL__: string;
 
+/**
+ * Whether the browser tab may build `r-dump.dat` from a game folder.
+ *
+ * Off by default; enable it with `"browser_build": true` in
+ * `ricochet.config.json`.
+ */
+declare const __BROWSER_BUILD__: boolean;
+
 /** `version` of `package.json`, injected by `vite.config.ts`. */
 declare const __APP_VERSION__: string;

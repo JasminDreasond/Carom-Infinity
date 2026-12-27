@@ -79,7 +79,9 @@ function captureConsole(log) {
  * @returns {Promise<Uint8Array>} The archive.
  */
 export async function buildDumpInBrowser({ files, read, log = () => {} }) {
-  resetVfs();
+  // Dedicated mount: the build owns `/extracted`, `/dump` and `/r-dump.dat`,
+  // so it must not share the Developer CLI workspace or its delete guard.
+  resetVfs({ mount: '/carom-browser-build' });
 
   /** @type {string[]} */
   const eager = [];
@@ -126,7 +128,7 @@ export async function buildDumpInBrowser({ files, read, log = () => {} }) {
   const restore = captureConsole(log);
 
   try {
-    await buildProject(config, { persistCatalogUrl: false });
+    await buildProject(config, { persistCatalogUrl: false, folderOnlyLicense: true });
   } finally {
     restore();
   }

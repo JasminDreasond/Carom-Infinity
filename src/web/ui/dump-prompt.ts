@@ -17,7 +17,13 @@
 
 import { mountBuildPanel } from '#web/ui/build-panel.js';
 import { playError } from '#web/ui/sound.js';
-import { DUMP_FILE, dumpDirectory, installDump, locateDump } from '#web/utils/dump.js';
+import {
+  DUMP_FILE,
+  dumpDirectory,
+  installDump,
+  installDumpBytes,
+  locateDump,
+} from '#web/utils/dump.js';
 import { isTauri, notifyReady } from '#web/utils/environment.js';
 import { logLoad } from '#web/utils/log.js';
 
@@ -45,23 +51,36 @@ const DESKTOP_PANEL = `
 `;
 
 /** Text of the panel a tab shows, which can take the file itself. */
-const BROWSER_PANEL = `
+function browserPanel(): string {
+  const build = __BROWSER_BUILD__
+    ? `
+  <div class="dump__actions">
+    <button type="button" class="dump__button" data-build-folder>Build from the game folder…</button>
+    <input type="file" webkitdirectory multiple hidden data-folder />
+  </div>
+  <p class="dump__text dump__text--hint" data-build-status hidden></p>
+`
+    : '';
+
+  return `
   <h2 class="dump__title">Game data not found</h2>
   <p class="dump__text">
     Carom Infinity ships no game assets. Choose the <code>${DUMP_FILE}</code>
-    your own copy of the game produced.
+    your own copy of the game produced${__BROWSER_BUILD__ ? ' or build it from the game folder' : ''}.
   </p>
   <label class="dump__drop" data-drop>
     <input type="file" accept=".dat,application/octet-stream" data-file />
     <span class="dump__drop-label">Choose ${DUMP_FILE}</span>
     <span class="dump__drop-hint">or drop it here</span>
   </label>
+  ${build}
   <p class="dump__text dump__text--hint">
     The file is stored on your computer, in this browser. Nothing is uploaded:
     the game never leaves your machine.
   </p>
   <p class="dump__text dump__text--error selectable" data-error hidden></p>
 `;
+}
 
 /**
  * Shows a panel until the client has an archive to play.
@@ -87,7 +106,7 @@ export async function promptForDump(): Promise<string> {
   const dialog = document.createElement('dialog');
 
   dialog.className = 'dump';
-  dialog.innerHTML = isTauri() ? DESKTOP_PANEL : BROWSER_PANEL;
+  dialog.innerHTML = isTauri() ? DESKTOP_PANEL : browserPanel();
 
   document.body.append(dialog);
   dialog.showModal();
@@ -191,8 +210,28 @@ function showProblem(hint: HTMLElement | null, message: string): void {
 function askInBrowser(dialog: HTMLDialogElement): Promise<string> {
   const input = dialog.querySelector<HTMLInputElement>('[data-file]');
   const error = dialog.querySelector<HTMLElement>('[data-error]');
+  const folderInput = dialog.querySelector<HTMLInputElement>('[data-folder]');
+  const buildButton = dialog.querySelector<HTMLButtonElement>('[data-build-folder]');
+  const status = dialog.querySelector<HTMLElement>('[data-build-status]');
 
   return new Promise((resolve) => {
+    let building = false;
+
+    /**
+     * Reports a failure in the panel.
+     *
+     * @param reason Error or message.
+     * @returns Nothing.
+     */
+    const fail = (reason: unknown): void => {
+      if (error !== null) {
+        error.hidden = false;
+        error.textContent = reason instanceof Error ? reason.message : String(reason);
+      }
+
+      void playError();
+    };
+
     /**
      * Stores the file and opens the game with it.
      *
@@ -211,21 +250,55 @@ function askInBrowser(dialog: HTMLDialogElement): Promise<string> {
         // back to the start, with the reason, and the player picks again.
         logLoad('dump: could not use the selected file', reason);
 
-        if (error !== null) {
-          error.hidden = false;
-          error.textContent = reason instanceof Error ? reason.message : String(reason);
-        }
-
-        // The input keeps the file it was given, and picking it again would
-        // not fire `change` a second time.
         if (input !== null) input.value = '';
 
-        void playError();
+        fail(reason);
       });
     };
 
     input?.addEventListener('change', () => accept(input.files?.[0]));
     acceptDrop(dialog, accept);
+
+    buildButton?.addEventListener('click', () => folderInput?.click());
+
+    folderInput?.addEventListener('change', () => {
+      const files = folderInput.files;
+
+      if (files === null || files.length === 0 || building) return;
+
+      building = true;
+      if (buildButton !== null) buildButton.disabled = true;
+      if (error !== null) error.hidden = true;
+
+      if (status !== null) {
+        status.hidden = false;
+        status.classList.remove('dump__text--error');
+        status.textContent = `Building ${DUMP_FILE}…`;
+      }
+
+      void (async () => {
+        try {
+          const { buildDumpFromFiles } = await import('#web/utils/web-builder.js');
+          const bytes = await buildDumpFromFiles(files, (line) => logLoad('build:', line.line));
+
+          if (status !== null) status.textContent = `Saving ${DUMP_FILE}…`;
+
+          const path = await installDumpBytes(DUMP_FILE, bytes);
+
+          resolve(path);
+        } catch (reason) {
+          logLoad('dump: browser build failed', reason);
+
+          if (status !== null) status.hidden = true;
+
+          fail(reason);
+        } finally {
+          building = false;
+          if (buildButton !== null) buildButton.disabled = false;
+          if (folderInput !== null) folderInput.value = '';
+        }
+      })();
+    });
   });
 }
 

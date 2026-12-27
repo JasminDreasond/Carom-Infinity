@@ -184,6 +184,23 @@ folder, so they cannot overwrite the catalog URL of the normal desktop game.
 { "catalog_url": "https://<URL>/gateway/catalog.php" }
 ```
 
+### `browser_build`
+
+- **Type:** `boolean`
+- **Default:** `false`
+- **CLI:** _none_ — build-time option read by Vite
+
+Allows a regular browser tab to build `r-dump.dat` from a game folder selected
+with the folder picker. It is disabled by default because reading a whole game
+folder from the browser is a deliberate opt-in.
+
+```json
+{ "browser_build": true }
+```
+
+The browser build runs the DRM gate in folder-only mode: because the browser
+cannot inspect the machine, only the selected game folder is examined.
+
 ### `clean`
 
 - **Type:** `boolean`

@@ -136,6 +136,24 @@ export async function readDesktopDump(): Promise<Uint8Array> {
 }
 
 /**
+ * Stores an archive that is already in memory, so the next boot finds it.
+ *
+ * @param name Name of the archive, used in the logs and errors.
+ * @param bytes Archive contents.
+ * @returns The path to open the game with.
+ * @throws {Error} When the bytes are not an archive of the game.
+ */
+export async function installDumpBytes(name: string, bytes: Uint8Array): Promise<string> {
+  assertDump(name, bytes);
+  logLoad(`dump: storing ${name} at ${DUMP_PATH}`);
+
+  await writeFile(DUMP_PATH, bytes);
+  logLoad('dump: archive stored');
+
+  return DUMP_PATH;
+}
+
+/**
  * Stores the archive the player picked, so the next boot finds it.
  *
  * @param file The file the player chose.
@@ -145,15 +163,7 @@ export async function readDesktopDump(): Promise<Uint8Array> {
 export async function installDump(file: File): Promise<string> {
   logLoad(`dump: reading ${file.name} (${file.size} byte(s))`);
 
-  const bytes = new Uint8Array(await file.arrayBuffer());
-
-  assertDump(file.name, bytes);
-  logLoad(`dump: storing ${file.name} at ${DUMP_PATH}`);
-
-  await writeFile(DUMP_PATH, bytes);
-  logLoad('dump: archive stored');
-
-  return DUMP_PATH;
+  return installDumpBytes(file.name, new Uint8Array(await file.arrayBuffer()));
 }
 
 /**

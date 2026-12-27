@@ -156,6 +156,8 @@ export const BUILDERS = [
  * @property {'project' | 'appdata'} [catalogTarget] Where to persist the
  *   `Catalog URL`. Defaults to `'project'` (`.carominfinity/catalog.json`);
  *   only the desktop window itself passes `'appdata'`.
+ * @property {boolean} [folderOnlyLicense] Restrict the DRM gate to the game
+ *   folder. The browser build enables it because it cannot inspect the machine.
  */
 
 /**
@@ -240,8 +242,11 @@ export async function buildProject(config, options = {}) {
 
   // The licence gate runs before anything is read, so a copy that was never
   // paid for never reaches the dump. A copy from a shop nobody here knows is
-  // not detected at all and always builds.
-  const license = inspectLicense(config.gameDir);
+  // not detected at all and always builds. The browser has no machine to
+  // inspect, so it only looks at the selected game folder.
+  const license = inspectLicense(config.gameDir, {
+    folderOnly: options.folderOnlyLicense === true,
+  });
 
   assertLicensed(license);
 

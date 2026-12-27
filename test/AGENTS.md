@@ -213,6 +213,8 @@ that ships:
 
 - a build without the hooks does not contain them, and a build with them does
   (`__TEST_API__` is a constant, so the chunk is either there or it is not);
+- the browser build folder picker is only present when `__BROWSER_BUILD__` is
+  enabled (`browser_build: true`);
 - `window.carom.catalog` is the API itself: `open()` downloads a catalog from a
   local HTTP server and answers `size`/`find` from the `Catalog` model, and
   installing twice keeps the first object. The same hooks expose the live

@@ -55,6 +55,11 @@
       "format": "uri",
       "description": "Level catalog endpoint used by the `catalog` command (the game's `Catalog URL`). There is no default: point it at the server you trust."
     },
+    "browser_build": {
+      "type": "boolean",
+      "description": "Allow the browser tab to build r-dump.dat from a game folder selected by the user. Disabled by default.",
+      "default": false
+    },
     "clean": {
       "type": "boolean",
       "description": "Whether the extracted/ scratch folder is deleted once the build finishes. Production always cleans up.",

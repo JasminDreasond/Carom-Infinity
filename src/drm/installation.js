@@ -25,14 +25,16 @@ export class Installation {
    *   overrides, so a test can pretend to be Windows without one.
    */
   constructor(dir, options = {}) {
+    const folderOnly = options.folderOnly === true;
+
     /** Absolute path to the game folder. */
     this.dir = dir;
     /** `process.platform` of the machine running the build. */
-    this.platform = options.platform ?? process.platform;
+    this.platform = options.platform ?? (folderOnly ? 'browser' : process.platform);
     /** Environment the build runs in. */
     this.env = options.env ?? process.env;
     /** Home directory of the player, used to find the per-user receipts. */
-    this.home = options.home ?? homedir();
+    this.home = options.home ?? (folderOnly ? '' : homedir());
     /**
      * Wine prefix the game was installed into, when there is one. A copy
      * installed by the Windows installer and dumped from Linux keeps its
@@ -41,7 +43,7 @@ export class Installation {
      *
      * @type {string | null}
      */
-    this.prefix = options.prefix ?? winePrefixOf(dir, this.env);
+    this.prefix = folderOnly ? null : (options.prefix ?? winePrefixOf(dir, this.env));
     /**
      * Folder contents, keyed by lower-case name. `null` until the first look.
      *

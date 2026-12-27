@@ -31,10 +31,10 @@ const SPRITES = 'dump/data/sprites.json';
  * Builds an entry the way `vite` does, with the constants it injects.
  *
  * @param {string} entry Entry point, relative to the project root.
- * @param {{ testApi: boolean; catalogUrl?: string }} defines What the build is.
+ * @param {{ testApi: boolean; catalogUrl?: string; browserBuild?: boolean; minify?: boolean }} defines What the build is.
  * @returns {Promise<{ file: string; source: string }>} The entry chunk and every chunk it shipped.
  */
-async function bundle(entry, { testApi, catalogUrl = '' }) {
+async function bundle(entry, { testApi, catalogUrl = '', browserBuild = false, minify = false }) {
   const outDir = tempDir('carom-web-');
   const name = 'entry.js';
 
@@ -44,12 +44,13 @@ async function bundle(entry, { testApi, catalogUrl = '' }) {
     define: {
       __TEST_API__: JSON.stringify(testApi),
       __CATALOG_URL__: JSON.stringify(catalogUrl),
+      __BROWSER_BUILD__: JSON.stringify(browserBuild),
       __APP_VERSION__: JSON.stringify('0.0.0-test'),
     },
     build: {
       outDir,
       emptyOutDir: true,
-      minify: false,
+      minify,
       lib: { entry, formats: ['es'], fileName: () => name },
     },
   });
@@ -138,6 +139,12 @@ export async function run() {
     testApi: true,
     catalogUrl: 'https://example.test/gateway/catalog.php',
   });
+  const browserBuild = await bundle('src/web/main.ts', {
+    testApi: false,
+    browserBuild: true,
+    minify: true,
+  });
+  const noBrowserBuild = await bundle('src/web/main.ts', { testApi: false, minify: true });
   const cursors = await bundle('src/web/utils/cursors.ts', { testApi: false });
   const dump = await bundle('src/web/utils/dump.ts', { testApi: false });
   const contextMenu = await bundle('src/web/input/context-menu.ts', { testApi: false });
@@ -170,6 +177,16 @@ export async function run() {
     const url = 'https://example.test/gateway/catalog.php';
 
     if (!configured.source.includes(url)) throw new Error('catalog_url is not in the bundle');
+  });
+
+  test('the browser build is opt-in', () => {
+    if (noBrowserBuild.source.includes('webkitdirectory')) {
+      throw new Error('browser build is enabled by default');
+    }
+
+    if (!browserBuild.source.includes('webkitdirectory')) {
+      throw new Error('browser_build did not enable the folder picker');
+    }
   });
 
   test('a build with the hooks installs them', async () => {

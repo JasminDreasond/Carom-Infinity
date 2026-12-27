@@ -206,6 +206,37 @@ function cases(root) {
       },
     ],
     [
+      'folder-only mode never asks the machine',
+      () => {
+        let asked = false;
+        const shop = {
+          ...shopAt(root, { installed: true }),
+          install: () => {
+            asked = true;
+            return { installed: true, activated: false };
+          },
+        };
+        const dir = folder(join(root, 'folder-only'), { [MARKER]: 'x' });
+        const report = inspectLicense(dir, { folderOnly: true, services: [shop] });
+
+        assert(!asked, 'install() was called in folder-only mode');
+        assert(report.detected === true, 'the folder was not inspected');
+        assert(report.activated === true, 'folder-only mode blocked the build');
+        assert(report.detectedBy.length > 0, 'the folder evidence was lost');
+      },
+    ],
+    [
+      'folder-only mode allows a clean folder',
+      () => {
+        const shop = shopAt(root, { installed: true, activated: false });
+        const dir = folder(join(root, 'folder-only-clean'), { 'data.dat': 'x' });
+        const report = inspectLicense(dir, { folderOnly: true, services: [shop] });
+
+        assert(report.detected === false, 'a clean folder was detected as a shop');
+        assert(report.activated === true, 'a clean folder was blocked');
+      },
+    ],
+    [
       'the folder names the shop, and only the shop',
       () => {
         const silent = shopAt(root, { installed: true, activated: true });
