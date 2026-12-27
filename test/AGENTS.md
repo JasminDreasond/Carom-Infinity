@@ -77,6 +77,7 @@ test/
   mods-command.mjs        mods list/extract/pack/check (no game data).
   logger.mjs              Console formatting (no game data).
   schemas.mjs             The two JSON Schemas in the repository root.
+  dev-guard.mjs           Validates extracted/ and dump/ before the dev server starts.
   docs.mjs                Links, anchors and npm scripts of the docs.
   drm.mjs                 Licence gate for the shops that sold the game.
   export-hashes.mjs       scripts/export-hashes.mjs (no game data).
@@ -173,6 +174,12 @@ resolves, every definition and property is documented, the example config and
 the repository's own config validate, and every key `src/builders/config.js`
 reads from the file is declared in the schema. This is what keeps the editor
 autocomplete from drifting away from the code.
+
+### `dev-guard.mjs`
+
+Builds a minimal `extracted/` + `dump/` fixture and checks that the Vite dev
+guard accepts it, then rejects a modified file, an extra file and a missing
+tree.
 
 ### `docs.mjs`
 

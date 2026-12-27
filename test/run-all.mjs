@@ -28,6 +28,7 @@ import { run as runCatalogDates } from './catalog-dates.mjs';
 import { run as runCatalogClient } from './catalog-client.mjs';
 import { run as runCatalogSchema } from './catalog-schema.mjs';
 import { run as runCli } from './cli.mjs';
+import { run as runDevGuard } from './dev-guard.mjs';
 import { run as runDocs } from './docs.mjs';
 import { run as runDrm } from './drm.mjs';
 import { run as runDump } from './dump.mjs';
@@ -66,6 +67,7 @@ const CHECKS = [
   runCatalogDates,
   runModsCommand,
   runCatalogSchema,
+  runDevGuard,
   runSchema,
   runSchemas,
   runLogger,

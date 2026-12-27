@@ -10,6 +10,7 @@ import process from 'node:process';
 // @ts-expect-error type error without @types/node package
 import { fileURLToPath } from 'node:url';
 
+import { assertDevEnvironment } from './scripts/dev-guard.mjs';
 import { caromManifest } from './scripts/manifest.mjs';
 
 const host = process.env.TAURI_DEV_HOST;
@@ -172,6 +173,12 @@ export default defineConfig(({ command }) => ({
   },
 
   plugins: [
+    {
+      name: 'carom-dev-guard',
+      async configureServer() {
+        await assertDevEnvironment(process.cwd());
+      },
+    },
     nodePolyfills({
       // Only the built-ins the builder (and its dependencies) import.
       include: POLYFILLS,
