@@ -83,6 +83,8 @@ CClassName
   other distributions ship a subset and are accepted).
 - [`fs-utils.js`](fs-utils.js) — `walkFiles`, `fileExists`, `toPosixRelative`,
   `stripExtension`.
+- [`app-config.js`](app-config.js) — reads and writes the app data
+  `catalog.json` and extracts the `Catalog URL` from the game's `data2.dat`.
 - [`typecheck.js`](typecheck.js) — the type checker shared by the build and by
   `mods check`. `DUMP_TYPES` maps every `dump/data/<folder>/` to the interface in
   `src/types/` that describes one entry of it; `groupDumpByType()` builds the

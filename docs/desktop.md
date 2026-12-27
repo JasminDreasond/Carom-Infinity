@@ -63,6 +63,13 @@ The "Game data not found" panel shows the folder it is looking in.
 and forwards every line to the window as a `dump://line` event. The archive is
 written straight to the folder the client reads it from.
 
+During the build the `Catalog URL` from the game's `data2.dat` is written to
+`catalog.json` in the application config folder
+(`~/.config/com.jasmindreasond.carom-infinity/catalog.json` on Linux). That
+value is the default catalog URL for the desktop client, the Developer CLI, the
+`--cli` mode and the terminal CLI whenever `catalog_url` / `--url` /
+`RI_CATALOG_URL` are not set.
+
 When Node.js is not installed, `build_dump` fails with `Node.js was not found`
 and the window falls back to the same pipeline bundled for the browser
 (`src/builders/browser/`). The game folder is read through the

@@ -30,6 +30,7 @@ import { needsPlayerName, promptForPlayerName } from '#web/ui/player-name.js';
 import { showSelectKindMenu } from '#web/ui/select-menu.js';
 import { showSettingsMenu } from '#web/ui/settings-menu.js';
 import { playSplashScreen } from '#web/ui/splash-screen.js';
+import { hydrateCatalogUrl } from '#web/utils/catalog.js';
 import { loadCursors } from '#web/utils/cursors.js';
 import { forgetDump, locateDump } from '#web/utils/dump.js';
 import { closeWindow, isTauri, notifyReady } from '#web/utils/environment.js';
@@ -217,6 +218,8 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
 
 async function start(screen: HTMLCanvasElement): Promise<void> {
   if (isTauri()) {
+    await hydrateCatalogUrl();
+
     const { installCliBridge } = await import('#web/utils/terminal.js');
 
     if (await installCliBridge()) return;

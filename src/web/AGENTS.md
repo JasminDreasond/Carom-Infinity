@@ -16,6 +16,8 @@ sees, and every step reads the dump through `#api/`, never from disk. Keep this
 list and `main.ts` in sync.
 
 1. **Open the dump** — `installErrorScreen()` is installed first, then
+   `hydrateCatalogUrl()` restores the default catalog URL stored in the app
+   data folder (the `Catalog URL` extracted from `data2.dat`), then
    `locateDump()` / `promptForDump()` and `openGame()` resolve the archive or
    folder into a `Game`. `settings.load(game)` restores `save/settings.json`
    and `gameInput.load(game)` applies the selected `shipControls` scheme.
@@ -88,6 +90,7 @@ src/web/
   utils/activation.ts       Browser-only TinyUserActivationDetector gate for audio.
   utils/browser-builder.ts  Runs the builder in the webview when Node.js is missing.
   utils/builder.ts          Runs the builder, and picks the folder it runs on.
+  utils/catalog.ts          Loads and persists the default catalog URL in the app data folder.
   utils/workspace.ts        Files under /workspace for the Developer CLI.
   utils/cursors.ts          Publishes `Game#cursors()` as `--cursor-*`.
   utils/dump.ts             Where `r-dump.dat` is, on both platforms.

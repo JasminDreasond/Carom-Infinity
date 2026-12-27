@@ -1,6 +1,20 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
+import { getStoredCatalogUrl, parseData2CatalogUrl } from '#builders/catalog/store.js';
+import { readStoredCatalogUrl } from '#builders/utils/app-config.js';
+
+export {
+  APP_IDENTIFIER,
+  appDataDir,
+  catalogConfigPath,
+  readData2CatalogUrl,
+  readStoredCatalogUrl,
+  storeCatalogUrlFromData2,
+  writeStoredCatalogUrl,
+} from '#builders/utils/app-config.js';
+export { parseData2CatalogUrl };
+
 const CONFIG_FILE_NAME = 'ricochet.config.json';
 
 /** Default file name of the production archive. */
@@ -149,7 +163,9 @@ export function resolveGameDir(root) {
 /**
  * Resolves the level catalog URL (`catalog_url`).
  *
- * Precedence: `--url` > `RI_CATALOG_URL` > `catalog_url` in the config file.
+ * Precedence: `--url` > `RI_CATALOG_URL` > `catalog_url` in the config file >
+ * `Catalog URL` extracted from the game's `data2.dat` and stored in the app
+ * data folder.
  *
  * @param {string} root Project root, as returned by {@link resolveRoot}.
  * @param {string} [override] Value of `--url`, when given.
@@ -157,7 +173,13 @@ export function resolveGameDir(root) {
  */
 export function resolveCatalogUrl(root, override) {
   const fileConfig = loadConfigFile(root);
-  const url = firstString(override, process.env.RI_CATALOG_URL, fileConfig.catalog_url);
+  const url = firstString(
+    override,
+    process.env.RI_CATALOG_URL,
+    fileConfig.catalog_url,
+    readStoredCatalogUrl(),
+    getStoredCatalogUrl(),
+  );
 
   return url === undefined ? null : url.trim();
 }

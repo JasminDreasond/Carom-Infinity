@@ -169,11 +169,14 @@ when you keep a decoded copy of the game around.
 ### `catalog_url`
 
 - **Type:** `string` (URL)
-- **Default:** _none_ — you must set it
+- **Default:** the `Catalog URL` extracted from the game's `data2.dat` during
+  the build and stored in the desktop app data folder, when present
 - **CLI:** `--url <url>` · **Env:** `RI_CATALOG_URL`
 
 Level catalog endpoint used by the [`catalog`](catalog.md) command. There is no
-built-in default: point it at the server you trust.
+built-in default: point it at the server you trust. When no explicit value is
+set, the CLI and the desktop client fall back to the `Catalog URL` read from
+`data2.dat` and stored in the app data folder by the build.
 
 ```json
 { "catalog_url": "https://<URL>/gateway/catalog.php" }

@@ -12,6 +12,8 @@ import { join } from '@tauri-apps/api/path';
 import { mkdir, readDir, readFile, stat, writeFile } from '@tauri-apps/plugin-fs';
 
 import { buildDumpInBrowser } from '#builders/browser/index.js';
+import { parseData2CatalogUrl } from '#builders/catalog/store.js';
+import { saveStoredCatalogUrl } from '#web/utils/catalog.js';
 import { dumpDirectory } from '#web/utils/dump.js';
 import { logLoad } from '#web/utils/log.js';
 
@@ -89,6 +91,18 @@ export async function runBrowserBuild(
 
   logLoad(`build: ${files.length} file(s) found`);
 
+  let catalogUrl: string | undefined;
+
+  for (const name of ['data2.dat', 'Data2.dat']) {
+    try {
+      const data2 = await readFile(await join(game, name));
+      catalogUrl = parseData2CatalogUrl(new TextDecoder().decode(data2));
+      if (catalogUrl !== undefined) break;
+    } catch {
+      // `data2.dat` is optional; the build still works without it.
+    }
+  }
+
   const archive = await buildDumpInBrowser({
     files,
     read: async (path) => readFile(await join(game, ...path.split('/'))),
@@ -97,6 +111,8 @@ export async function runBrowserBuild(
       onLine({ line, error });
     },
   });
+
+  if (catalogUrl !== undefined) await saveStoredCatalogUrl(catalogUrl);
 
   const folder = await dumpDirectory();
 

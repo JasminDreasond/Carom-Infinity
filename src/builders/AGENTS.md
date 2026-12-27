@@ -79,6 +79,7 @@ entry to `BUILDERS`. The tree writer and the validator pick it up automatically.
 | `utils/typecheck.js`  | `tsc`-backed JSON type checker shared by the build and `mods check`.                          |
 | `json/`               | One module per manifest builder. See [`json/AGENTS.md`](json/AGENTS.md).                      |
 | `utils/`              | Binary codecs + helpers. See [`utils/AGENTS.md`](utils/AGENTS.md).                            |
+| `utils/app-config.js` | Reads/writes the app data `catalog.json` and extracts `Catalog URL` from `data2.dat`.         |
 | `image/`              | CFrame image-stream decoder (`image-stream.js`, sharp-backed).                                |
 | `zip/`                | Dependency-free ZIP reader/writer. See [`zip/AGENTS.md`](zip/AGENTS.md).                      |
 | `mods/`               | `.red` mod archives. See [`mods/AGENTS.md`](mods/AGENTS.md).                                  |
@@ -87,6 +88,7 @@ entry to `BUILDERS`. The tree writer and the validator pick it up automatically.
 | `levelsets/`          | `levelsets decode` / `levelsets encode` command.                                              |
 | `scc/`                | `scc` command (decode-only).                                                                  |
 | `catalog/`            | `catalog` command: level server client. See [`../../docs/catalog.md`](../../docs/catalog.md). |
+| `catalog/store.js`    | Browser-safe `data2.dat` parser and in-memory catalog URL store.                              |
 | `catalog/client.js`   | The gateway requests, with no runtime of its own.                                             |
 | `catalog/transport.*` | `send()` over `node:https` or `fetch`; `package.json` picks one.                              |
 | `catalog/schema.js`   | Schema of the catalog (header + columns) and the validator built on it.                       |

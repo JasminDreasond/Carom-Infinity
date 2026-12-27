@@ -126,7 +126,7 @@ export async function buildDumpInBrowser({ files, read, log = () => {} }) {
   const restore = captureConsole(log);
 
   try {
-    await buildProject(config);
+    await buildProject(config, { persistCatalogUrl: false });
   } finally {
     restore();
   }

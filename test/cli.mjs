@@ -9,18 +9,24 @@
  *
  * @module test/cli
  */
-import { rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { LEGAL_NOTICE, USAGE, parseCli } from '../src/builders/cli.js';
 import {
+  appDataDir,
   assertConfig,
+  catalogConfigPath,
+  parseData2CatalogUrl,
+  readStoredCatalogUrl,
   resolveCatalogUrl,
   resolveConfig,
   resolveGameDir,
   resolveRoot,
+  storeCatalogUrlFromData2,
+  writeStoredCatalogUrl,
 } from '../src/builders/config.js';
 import { c, glyph, printResult, printSection } from './lib/report.mjs';
 import { tempDir } from './lib/temp.mjs';
@@ -343,6 +349,77 @@ export async function run() {
       if (resolveCatalogUrl(sandbox, 'https://cli.test') !== 'https://cli.test') {
         throw new Error('cli');
       }
+    });
+
+    configTest('parseData2CatalogUrl reads the Catalog URL', () => {
+      const value = parseData2CatalogUrl(
+        '\uFEFF[Channel]\r\nChannel Name=Big Fish\r\nCatalog URL = https://data2.test/catalog.php \r\n',
+      );
+
+      if (value !== 'https://data2.test/catalog.php') throw new Error(String(value));
+      if (parseData2CatalogUrl('[Channel]\nChannel Name=Big Fish\n') !== undefined) {
+        throw new Error('missing key');
+      }
+    });
+
+    configTest('the app data folder follows the platform', () => {
+      const linux = appDataDir({
+        platform: 'linux',
+        home: '/home/player',
+        env: { HOME: '/home/player' },
+      });
+      const windows = appDataDir({
+        platform: 'win32',
+        home: 'C:\\Users\\player',
+        env: { APPDATA: 'C:\\Users\\player\\AppData\\Roaming' },
+      });
+
+      if (!linux.endsWith(join('.config', 'com.jasmindreasond.carom-infinity'))) {
+        throw new Error(linux);
+      }
+
+      if (!windows.includes('AppData') || !windows.endsWith('com.jasmindreasond.carom-infinity')) {
+        throw new Error(windows);
+      }
+    });
+
+    configTest('stored catalog URL is the fallback for resolveCatalogUrl', () => {
+      const appData = join(sandbox, 'appdata');
+      const emptyRoot = join(sandbox, 'no-config');
+      mkdirSync(emptyRoot, { recursive: true });
+
+      withEnv({ RI_APP_DATA_DIR: appData, RI_CATALOG_URL: undefined }, () => {
+        const file = writeStoredCatalogUrl('https://stored.test/catalog.php');
+
+        if (file !== catalogConfigPath()) throw new Error(file);
+        if (readStoredCatalogUrl() !== 'https://stored.test/catalog.php') {
+          throw new Error('readStoredCatalogUrl');
+        }
+        if (resolveCatalogUrl(emptyRoot) !== 'https://stored.test/catalog.php') {
+          throw new Error('stored fallback');
+        }
+        if (resolveCatalogUrl(sandbox) !== 'https://file.test') {
+          throw new Error('config file must win over the stored URL');
+        }
+      });
+    });
+
+    configTest('storeCatalogUrlFromData2 saves data2.dat in the app data folder', () => {
+      const game = join(sandbox, 'game-data2');
+      const appData = join(sandbox, 'appdata-data2');
+      mkdirSync(game, { recursive: true });
+      writeFileSync(
+        join(game, 'data2.dat'),
+        '[Channel]\r\nCatalog URL=https://data2.test/catalog.php\r\n',
+      );
+
+      withEnv({ RI_APP_DATA_DIR: appData, RI_CATALOG_URL: undefined }, () => {
+        const url = storeCatalogUrlFromData2(game);
+        const stored = JSON.parse(readFileSync(join(appData, 'catalog.json'), 'utf8'));
+
+        if (url !== 'https://data2.test/catalog.php') throw new Error(String(url));
+        if (stored.catalog_url !== url) throw new Error(JSON.stringify(stored));
+      });
     });
 
     configTest('resolveRoot honours --root', () => {

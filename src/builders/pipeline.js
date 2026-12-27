@@ -29,6 +29,7 @@ import {
 import { LEGAL_NOTICE } from '#builders/cli.js';
 import { resolveConfig, assertConfig } from '#builders/config.js';
 import { assertLicensed, inspectLicense } from '#drm/index.js';
+import { storeCatalogUrlFromData2 } from '#builders/utils/app-config.js';
 import { extractGameData } from '#builders/utils/extract.js';
 import { buildSprites } from '#builders/json/sprites.js';
 import { buildBrickStyles } from '#builders/json/brick-styles.js';
@@ -149,6 +150,9 @@ export const BUILDERS = [
  * @typedef {object} BuildOptions
  * @property {boolean} [typecheck] Run `tsc` over the generated dump. Defaults
  *   to `true`; it is skipped automatically when the runtime has no `tsc`.
+ * @property {boolean} [persistCatalogUrl] Write the `Catalog URL` from
+ *   `data2.dat` to the app data folder. Defaults to `true`; the browser build
+ *   turns it off because the shell persists it after saving the archive.
  */
 
 /**
@@ -246,6 +250,14 @@ export async function buildProject(config, options = {}) {
   logField('clean', String(config.clean));
   logDivider();
   reportLicense(license);
+
+  const catalogUrl = storeCatalogUrlFromData2(config.gameDir, {
+    persist: options.persistCatalogUrl !== false,
+  });
+
+  if (catalogUrl !== undefined) {
+    logInfo(`Catalog URL: ${style.gray(catalogUrl)}`);
+  }
 
   if (config.shouldExtract) {
     const result = await extractGameData(config, { force: options.force === true });
