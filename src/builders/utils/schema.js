@@ -599,7 +599,9 @@ function visitList(node, path, issues) {
   }
 
   if (!isArray) {
-    fail(issues, 'invalid-count', path, `"Item Count" is set but "${keys[0]}" is not an array`);
+    if (Number(count) !== 1) {
+      fail(issues, 'invalid-count', path, `"Item Count" is ${String(count)} but the list has 1`);
+    }
     return;
   }
 

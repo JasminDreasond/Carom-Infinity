@@ -185,6 +185,21 @@ function validatorAssertions() {
       },
     ],
     [
+      'a single-item list is accepted',
+      () => {
+        const issues = validateDocument('levelPack', {
+          __class__: 'CRoundSetUserMade',
+          'Round List': {
+            __class__: 'Array',
+            'Item Count': 1,
+            Round: { __class__: 'CBrickLayout', 'Display Name': 'Only' },
+          },
+        });
+
+        if (issues.length > 0) throw new Error(JSON.stringify(issues));
+      },
+    ],
+    [
       'a wrong Item Count is rejected',
       () => {
         const issues = validateDocument(
