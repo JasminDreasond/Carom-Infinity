@@ -63,8 +63,9 @@ test/
   build.mjs               CLI dispatch, asset validator, mod type checker (no game data).
   browser-builder.mjs     Virtual file system of the browser builder (no game data).
   browser-build.mjs       Runs the browser build in headless Chromium and compares
-                          its hash manifest with the Node build (needs the game
-                          install and a Chromium/Chrome binary).
+                          every generated file, including decoded PNG pixels,
+                          with the Node build (needs the game install and a
+                          Chromium/Chrome binary).
   browser-cli.mjs         Runs the CLI in headless Chromium against real save
                           files (needs the game install and a browser).
   browser-codecs.mjs      Compares catalog, levels, stats, levelsets and mods

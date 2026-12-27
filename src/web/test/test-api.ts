@@ -216,13 +216,30 @@ export interface CliTestApi {
   inspectLicense(dir: string, options?: { platform?: string; home?: string }): Promise<unknown>;
 }
 
+/** One file produced by the browser build. */
+export interface BuildTestFile {
+  /** Path inside `r-dump.dat`, POSIX style. */
+  readonly path: string;
+  /** File size in bytes. */
+  readonly size: number;
+  /** SHA-256 of the file bytes. */
+  readonly hash: string;
+  /** Decoded pixel fingerprint for PNG files. */
+  readonly image?: {
+    readonly width: number;
+    readonly height: number;
+    readonly pixelHash: string;
+    readonly signature: number[];
+  };
+}
+
 /** The in-browser builder, as the browser vs Node.js tests drive it. */
 export interface BuildTestApi {
-  /** Runs the full browser build and returns its `hash.json`. */
+  /** Runs the full browser build and returns its `hash.json` and file manifest. */
   dump(
     files: Array<{ path: string; size: number }>,
     baseUrl?: string,
-  ): Promise<{ hash: unknown; bytes: number }>;
+  ): Promise<{ hash: unknown; bytes: number; files: BuildTestFile[] }>;
 }
 
 /** What {@link installTestApi} hangs off `window`. */
@@ -369,13 +386,133 @@ export function createTestApi(): TestApi {
             ),
         });
         const buffer = Buffer.from(archive);
-        const entry = listZipEntries(buffer).find((item) => item.name === 'hash.json');
+        const entries = listZipEntries(buffer);
+        const hashEntry = entries.find((item) => item.name === 'hash.json');
 
-        if (entry === undefined) throw new Error('hash.json is missing from the archive');
+        if (hashEntry === undefined) throw new Error('hash.json is missing from the archive');
 
-        const hash = JSON.parse(new TextDecoder().decode(await readZipEntry(buffer, entry)));
+        const hash = JSON.parse(new TextDecoder().decode(await readZipEntry(buffer, hashEntry)));
 
-        return { hash, bytes: buffer.length };
+        const toHex = (value: ArrayBuffer): string =>
+          Array.from(new Uint8Array(value), (byte) => byte.toString(16).padStart(2, '0')).join('');
+
+        const sha256 = async (bytes: Uint8Array): Promise<string> =>
+          toHex(await crypto.subtle.digest('SHA-256', bytes as unknown as BufferSource));
+
+        const pngInfo = async (
+          bytes: Uint8Array,
+        ): Promise<
+          { width: number; height: number; pixelHash: string; signature: number[] } | undefined
+        > => {
+          const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+          if (bytes.length < 24 || !signature.every((byte, index) => bytes[index] === byte)) {
+            return undefined;
+          }
+
+          const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+          const width = view.getUint32(16);
+          const height = view.getUint32(20);
+
+          if (width === 0 || height === 0) {
+            throw new Error('PNG has an empty size');
+          }
+
+          const bitmap = await createImageBitmap(
+            new Blob([new Uint8Array(bytes)], { type: 'image/png' }),
+          );
+
+          try {
+            if (bitmap.width !== width || bitmap.height !== height) {
+              throw new Error(
+                `PNG dimensions disagree: IHDR ${width}x${height}, decoded ${bitmap.width}x${bitmap.height}`,
+              );
+            }
+
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+
+            const context = canvas.getContext('2d');
+
+            if (context === null) throw new Error('2D canvas is not available');
+
+            context.drawImage(bitmap, 0, 0);
+
+            const image = context.getImageData(0, 0, width, height).data;
+            const normalized = new Uint8Array(image.length);
+
+            for (let index = 0; index < image.length; index += 4) {
+              const alpha = image[index + 3];
+
+              // Compare premultiplied pixels: the canvas stores premultiplied
+              // alpha internally, so un-premultiplying and multiplying back
+              // again would only add rounding noise at low alpha.
+              normalized[index] = Math.round((image[index] * alpha) / 255);
+              normalized[index + 1] = Math.round((image[index + 1] * alpha) / 255);
+              normalized[index + 2] = Math.round((image[index + 2] * alpha) / 255);
+              normalized[index + 3] = alpha;
+            }
+
+            // Canvas stores premultiplied alpha, so decoding and re-encoding a
+            // semi-transparent pixel can move RGB by one unit. A small block
+            // signature lets the test compare images across runtimes without
+            // ever depending on the PNG encoder bytes.
+            const blocks: number[] = [];
+            const size = 8;
+
+            for (let blockY = 0; blockY < size; blockY += 1) {
+              for (let blockX = 0; blockX < size; blockX += 1) {
+                const startX = Math.floor((blockX * width) / size);
+                const endX = Math.max(startX + 1, Math.floor(((blockX + 1) * width) / size));
+                const startY = Math.floor((blockY * height) / size);
+                const endY = Math.max(startY + 1, Math.floor(((blockY + 1) * height) / size));
+                const sum = [0, 0, 0, 0];
+                let count = 0;
+
+                for (let y = startY; y < Math.min(endY, height); y += 1) {
+                  for (let x = startX; x < Math.min(endX, width); x += 1) {
+                    const offset = (y * width + x) * 4;
+
+                    sum[0] += normalized[offset];
+                    sum[1] += normalized[offset + 1];
+                    sum[2] += normalized[offset + 2];
+                    sum[3] += normalized[offset + 3];
+                    count += 1;
+                  }
+                }
+
+                for (const total of sum) blocks.push(count === 0 ? 0 : Math.round(total / count));
+              }
+            }
+
+            return { width, height, pixelHash: await sha256(normalized), signature: blocks };
+          } finally {
+            bitmap.close();
+          }
+        };
+
+        const manifest: BuildTestFile[] = [];
+
+        for (const entry of entries) {
+          const data = new Uint8Array(await readZipEntry(buffer, entry));
+          const image = entry.name.toLowerCase().endsWith('.png') ? await pngInfo(data) : undefined;
+
+          if (entry.name.toLowerCase().endsWith('.png') && image === undefined) {
+            throw new Error(`Invalid PNG in archive: ${entry.name}`);
+          }
+
+          manifest.push({
+            path: entry.name,
+            size: data.byteLength,
+            hash: await sha256(data),
+            ...(image === undefined ? {} : { image }),
+          });
+        }
+
+        manifest.sort((left, right) => left.path.localeCompare(right.path));
+
+        return { hash, bytes: buffer.length, files: manifest };
       },
     },
     get game() {

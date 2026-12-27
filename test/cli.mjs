@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { LEGAL_NOTICE, USAGE, parseCli } from '../src/builders/cli.js';
+import { getStoredCatalogUrl, setStoredCatalogUrl } from '../src/builders/catalog/store.js';
 import {
   appDataDir,
   assertConfig,
@@ -275,6 +276,7 @@ export async function run() {
 
   // ---------------------------------------------------------------- config
   const sandbox = tempDir('carom-cli-');
+  const previousCatalogUrl = getStoredCatalogUrl();
 
   /** @type {Array<[string, () => void]>} */
   const configAssertions = [];
@@ -497,6 +499,7 @@ export async function run() {
       }
     }
   } finally {
+    setStoredCatalogUrl(previousCatalogUrl);
     rmSync(sandbox, { recursive: true, force: true });
   }
 

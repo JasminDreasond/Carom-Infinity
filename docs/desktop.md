@@ -83,10 +83,11 @@ back with the same plugin. The movie transcode (`ffmpeg`) and the `tsc` type
 check are skipped in that mode.
 
 `npm run test:browser` (also part of `npm test`) builds the same game folder
-with Node and in headless Chromium and compares every digest of `hash.json`
-between the two runs. It skips when the game folder or a Chromium/Chrome binary
-is not available; set `CHROMIUM_PATH` (or `CHROME_PATH`) to point at a browser
-that is not on the `PATH`.
+with Node and in headless Chromium and compares every generated file between the
+two runs: non-image files must match byte for byte, and every PNG is decoded and
+compared by dimensions and pixel data. It skips when the game folder or a
+Chromium/Chrome binary is not available; set `CHROMIUM_PATH` (or `CHROME_PATH`)
+to point at a browser that is not on the `PATH`.
 
 ## Developer CLI
 
