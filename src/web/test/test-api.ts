@@ -42,6 +42,7 @@ import {
 } from '#web/ui/mobile-controls.js';
 import { isTestEnvironment } from '#web/utils/environment.js';
 import { playerLevel } from '#web/utils/level.js';
+import { logLoad } from '#web/utils/log.js';
 
 /** Property of `window` the API is installed under. */
 export const TEST_API = 'carom';
@@ -78,6 +79,30 @@ export interface UnlockOption {
   readonly experience: number;
   /** Whether it is the starter option. */
   readonly starter?: boolean;
+}
+
+/** One step of {@link UnlockTestApi.demo}. */
+export interface UnlockDemoStep {
+  /** Zero-based position in the demo. */
+  readonly index: number;
+  /** Total number of effects that will be played. */
+  readonly total: number;
+  /** Whether the ship or the ball is being unlocked. */
+  readonly kind: EffectKind;
+  /** The option about to be shown. */
+  readonly option: UnlockOption;
+}
+
+/** Options accepted by {@link UnlockTestApi.demo}. */
+export interface UnlockDemoOptions {
+  /** Play only ships or only balls. Defaults to both, ships first. */
+  readonly kind?: EffectKind;
+  /** Pause between effects in milliseconds. Defaults to `600`. */
+  readonly delay?: number;
+  /** Aborts the demo after the effect that is currently playing. */
+  readonly signal?: AbortSignal;
+  /** Called before each unlock effect starts. */
+  readonly onStep?: (step: UnlockDemoStep) => void;
 }
 
 /** The unlock tools, for testing the menu without playing a campaign. */
@@ -121,6 +146,15 @@ export interface UnlockTestApi {
    * @returns Resolves once the effect has been requested.
    */
   effect(kind: EffectKind, mode?: 'select' | 'unlock'): Promise<void>;
+  /**
+   * Plays the unlock effect of every ship and ball in sequence so a developer
+   * can check the lock system and its animations without unlocking them by
+   * hand.
+   *
+   * @param options Which options to play and how long to pause between them.
+   * @returns The options that were played, in order.
+   */
+  demo(options?: UnlockDemoOptions): Promise<UnlockOption[]>;
 }
 
 /** The loading screen driven by tests, when one is open. */
@@ -453,6 +487,50 @@ export function createTestApi(): TestApi {
 
         if (mode === 'unlock') await playUnlockEffect(game, kind);
         else await playSelectEffect(game, kind);
+      },
+      async demo(options: UnlockDemoOptions = {}): Promise<UnlockOption[]> {
+        const game = liveGame();
+        const selectables = await game.selectables();
+        const kinds: EffectKind[] = options.kind === undefined ? ['ship', 'ball'] : [options.kind];
+        const delay = options.delay ?? 600;
+        const steps: Array<{ kind: EffectKind; option: UnlockOption }> = [];
+
+        for (const kind of kinds) {
+          const list = kind === 'ship' ? selectables.ships : selectables.balls;
+
+          for (const option of list.options as Array<{
+            name: string;
+            path: string;
+            unlocked: boolean;
+            experience: number;
+            starter?: boolean;
+          }>) {
+            steps.push({ kind, option: toUnlockOption(kind, option) });
+          }
+        }
+
+        const played: UnlockOption[] = [];
+        const aborted = (): boolean => options.signal?.aborted === true;
+
+        for (const [index, { kind, option }] of steps.entries()) {
+          if (aborted()) break;
+
+          options.onStep?.({ index, total: steps.length, kind, option });
+          logLoad(`unlock.demo: [${index + 1}/${steps.length}] ${kind} ${option.name}`);
+
+          const anchor = Array.from(
+            document.querySelectorAll<HTMLElement>(`.menu__slot--${kind}`),
+          ).find((element) => element.dataset.path === option.path);
+
+          await playUnlockEffect(game, kind, anchor);
+          played.push(option);
+
+          if (delay > 0 && index < steps.length - 1 && !aborted()) {
+            await new Promise((resolve) => window.setTimeout(resolve, delay));
+          }
+        }
+
+        return played;
       },
     },
   };
