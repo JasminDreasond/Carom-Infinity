@@ -309,11 +309,21 @@ export async function run() {
       const config = resolveConfig({ root: join(sandbox, 'nope') });
       if (config.mode !== 'production') throw new Error(config.mode);
       if (!config.isProduction) throw new Error('isProduction');
+      if (!config.dumpDir.endsWith(join('.carominfinity', 'dump'))) {
+        throw new Error(`dumpDir = ${config.dumpDir}`);
+      }
+      if (!config.extractedDir.endsWith(join('.carominfinity', 'extracted'))) {
+        throw new Error(`extractedDir = ${config.extractedDir}`);
+      }
     });
 
     configTest('--development disables isProduction', () => {
       const config = resolveConfig({ root: sandbox, mode: 'development' });
       if (config.isProduction) throw new Error('isProduction');
+      if (config.dumpDir !== join(sandbox, 'dump')) throw new Error(`dumpDir = ${config.dumpDir}`);
+      if (config.extractedDir !== join(sandbox, 'extracted')) {
+        throw new Error(`extractedDir = ${config.extractedDir}`);
+      }
     });
 
     configTest('RI_MODE is read', () => {

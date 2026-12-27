@@ -92,14 +92,14 @@ Controls whether the dump is packed into a single archive or kept on disk. See
 ### `dump`
 
 - **Type:** `string`
-- **Default:** `dump`
+- **Default:** `.carominfinity/dump` in production, `dump` in development
 - **CLI:** `--dump <path>` · **Env:** `RI_DUMP`
 
 Root folder that receives the generated `assets/` and `data/` trees. It is
 removed at the end of a production build once the archive is written.
 
 ```json
-{ "dump": "dump" }
+{ "dump": ".carominfinity/dump" }
 ```
 
 ### `out`
@@ -143,14 +143,14 @@ can open it regardless of the extension.
 ### `extracted`
 
 - **Type:** `string`
-- **Default:** `extracted`
+- **Default:** `.carominfinity/extracted` in production, `extracted` in development
 - **CLI:** `--extracted <path>` · **Env:** `RI_EXTRACTED`
 
 Scratch folder used while unpacking the game. It is deleted at the end of the
 build unless `clean` is `false` in development mode.
 
 ```json
-{ "extracted": "extracted" }
+{ "extracted": ".carominfinity/extracted" }
 ```
 
 ### `assets`
@@ -194,10 +194,13 @@ Production always cleans up, so this only matters in development mode.
 
 ## Build modes
 
-| Mode          | Output                                                                                                                               |
-| :------------ | :----------------------------------------------------------------------------------------------------------------------------------- |
-| `production`  | Packs `dump/` into a single ZIP archive (`zip`), minifies every JSON manifest, then deletes `dump/` and `extracted/`.                |
-| `development` | Keeps `dump/` on disk with pretty-printed JSON so it can be inspected and diffed. `extracted/` is removed unless `clean` is `false`. |
+| Mode          | Output                                                                                                                                                             |
+| :------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `production`  | Packs `.carominfinity/dump/` into a single ZIP archive (`zip`), minifies every JSON manifest, then deletes `.carominfinity/dump/` and `.carominfinity/extracted/`. |
+| `development` | Keeps `dump/` on disk with pretty-printed JSON so it can be inspected and diffed. `extracted/` is removed unless `clean` is `false`.                               |
+
+Persistent caches (the catalog session, for example) always live under
+`.carominfinity/cache/`.
 
 ## Examples
 

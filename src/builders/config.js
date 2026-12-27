@@ -7,6 +7,17 @@ const CONFIG_FILE_NAME = 'ricochet.config.json';
 const DEFAULT_ARCHIVE_NAME = 'r-dump.dat';
 
 /**
+ * Hidden folder that holds the build artefacts and caches at the project root.
+ *
+ * Production builds write `dump/` and `extracted/` below it so the repository
+ * root stays clean.
+ */
+export const CAROM_DIR = '.carominfinity';
+
+/** Folder used for persistent caches (catalog session, ...). */
+export const CAROM_CACHE_DIR = join(CAROM_DIR, 'cache');
+
+/**
  * Mode the build runs in.
  *
  * @typedef {'production' | 'development'} BuildMode
@@ -177,14 +188,17 @@ export function resolveConfig(cli) {
     firstString(cli.game, process.env.RI_GAME, fileConfig.game) ?? 'game',
   );
 
+  const defaultExtracted = isProduction ? join(CAROM_DIR, 'extracted') : 'extracted';
+  const defaultDump = isProduction ? join(CAROM_DIR, 'dump') : 'dump';
+
   const extractedDir = resolve(
     root,
-    firstString(cli.extracted, process.env.RI_EXTRACTED, fileConfig.extracted) ?? 'extracted',
+    firstString(cli.extracted, process.env.RI_EXTRACTED, fileConfig.extracted) ?? defaultExtracted,
   );
 
   const dumpDir = resolve(
     root,
-    firstString(cli.dump, process.env.RI_DUMP, fileConfig.dump) ?? 'dump',
+    firstString(cli.dump, process.env.RI_DUMP, fileConfig.dump) ?? defaultDump,
   );
 
   const explicitAssets = firstString(cli.assets, process.env.RI_ASSETS, fileConfig.assets);

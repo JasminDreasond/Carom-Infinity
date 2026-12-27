@@ -7,9 +7,9 @@
  * outlives the process: `catalog fetch` is the **only** command that talks to
  * the network, and every other command reads the cached copy.
  *
- * The cache lives in `<root>/.cache/catalog-session.json` and is keyed by
- * `Catalog URL`, so pointing the CLI at another server (or at a local mirror)
- * never mixes the two sessions up.
+ * The cache lives in `<root>/.carominfinity/cache/catalog-session.json` and is
+ * keyed by `Catalog URL`, so pointing the CLI at another server (or at a local
+ * mirror) never mixes the two sessions up.
  *
  * The cache is a file on disk, which means it can be edited, truncated or
  * written by an older version of the CLI. Every read goes through
@@ -24,6 +24,7 @@ import { dirname, join } from 'node:path';
 
 import { getHeader, parseCatalog, serializeCatalog } from '#builders/utils/catalog.js';
 import { assertValidCatalog } from '#builders/catalog/schema.js';
+import { CAROM_CACHE_DIR } from '#builders/config.js';
 
 /** Header fields the CLI caches and reuses. */
 export const CACHED_FIELDS = Object.freeze([
@@ -66,7 +67,7 @@ export const CACHED_FIELDS = Object.freeze([
  * @returns {string} Absolute path of the cache file.
  */
 export function sessionFile(root) {
-  return join(root, '.cache', 'catalog-session.json');
+  return join(root, CAROM_CACHE_DIR, 'catalog-session.json');
 }
 
 /**

@@ -219,8 +219,8 @@ export async function run() {
       if (Object.keys(store.sessions).length !== 0) throw new Error('not empty');
     });
 
-    test('sessionFile lives under .cache', () => {
-      if (!sessionFile(sandbox).endsWith(join('.cache', 'catalog-session.json'))) {
+    test('sessionFile lives under .carominfinity/cache', () => {
+      if (!sessionFile(sandbox).endsWith(join('.carominfinity', 'cache', 'catalog-session.json'))) {
         throw new Error(sessionFile(sandbox));
       }
     });

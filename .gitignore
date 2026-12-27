@@ -26,6 +26,7 @@ dist-ssr
 # Files
 ricochet.config.json
 r-dump.dat
+.carominfinity/
 dump/
 extracted/
 temp/

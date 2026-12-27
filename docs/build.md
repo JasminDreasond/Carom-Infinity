@@ -32,27 +32,27 @@ npx carom-infinity-builder --game "/path/to/game"
 
 ### Options
 
-| Flag                 | Description                                                          |
-| :------------------- | :------------------------------------------------------------------- |
-| `--game <path>`      | Game install folder (contains `data.dat`).                           |
-| `--extracted <path>` | Where to unpack the game (default: `extracted`).                     |
-| `--assets <path>`    | Use a pre-extracted `assets` folder, skipping `data.dat`.            |
-| `--dump <path>`      | Dump folder (default: `dump`).                                       |
-| `--out <path>`       | Asset output directory (default: `dump/assets`).                     |
-| `--data <path>`      | JSON manifest directory (default: `dump/data`).                      |
-| `--zip <path>`       | Production archive (default: `r-dump.dat`).                          |
-| `--root <path>`      | Project root (default: current working directory).                   |
-| `--only <list>`      | Comma-separated builders to run. Default: all.                       |
-| `--mode <name>`      | `production` (default) or `development`.                             |
-| `--production`       | Shorthand for `--mode production` (default).                         |
-| `--development`      | Shorthand for `--mode development` (keeps `dump/` on disk).          |
-| `--skip-movies`      | Create an empty `movies/` folder, skipping the SWF → MP4 conversion. |
-| `--force`            | Re-extract the game even when a cache exists.                        |
-| `--clean`            | Delete `extracted/` when the build finishes (default).               |
-| `--no-clean`         | Keep `extracted/` after the build.                                   |
-| `--no-color`         | Disable ANSI colors in the console output.                           |
-| `--list`             | Print the available builder names and exit.                          |
-| `-h`, `--help`       | Show help.                                                           |
+| Flag                 | Description                                                                                               |
+| :------------------- | :-------------------------------------------------------------------------------------------------------- |
+| `--game <path>`      | Game install folder (contains `data.dat`).                                                                |
+| `--extracted <path>` | Where to unpack the game (default: `.carominfinity/extracted` in production, `extracted` in development). |
+| `--assets <path>`    | Use a pre-extracted `assets` folder, skipping `data.dat`.                                                 |
+| `--dump <path>`      | Dump folder (default: `.carominfinity/dump` in production, `dump` in development).                        |
+| `--out <path>`       | Asset output directory (default: `<dump>/assets`).                                                        |
+| `--data <path>`      | JSON manifest directory (default: `<dump>/data`).                                                         |
+| `--zip <path>`       | Production archive (default: `r-dump.dat`).                                                               |
+| `--root <path>`      | Project root (default: current working directory).                                                        |
+| `--only <list>`      | Comma-separated builders to run. Default: all.                                                            |
+| `--mode <name>`      | `production` (default) or `development`.                                                                  |
+| `--production`       | Shorthand for `--mode production` (default).                                                              |
+| `--development`      | Shorthand for `--mode development` (keeps `dump/` on disk).                                               |
+| `--skip-movies`      | Create an empty `movies/` folder, skipping the SWF → MP4 conversion.                                      |
+| `--force`            | Re-extract the game even when a cache exists.                                                             |
+| `--clean`            | Delete `extracted/` when the build finishes (default).                                                    |
+| `--no-clean`         | Keep `extracted/` after the build.                                                                        |
+| `--no-color`         | Disable ANSI colors in the console output.                                                                |
+| `--list`             | Print the available builder names and exit.                                                               |
+| `-h`, `--help`       | Show help.                                                                                                |
 
 Environment variables `RI_ROOT`, `RI_GAME`, `RI_EXTRACTED`, `RI_ASSETS`,
 `RI_DUMP`, `RI_OUT`, `RI_DATA`, `RI_ZIP`, `RI_MODE` and `RI_CLEAN` are honoured.
@@ -64,10 +64,14 @@ The build runs in **production** mode unless told otherwise. The mode can be set
 with `--mode <name>`, `--production` / `--development`, the `RI_MODE`
 environment variable, `NODE_ENV`, or the `mode` key of `ricochet.config.json`.
 
-| Mode          | Behaviour                                                                                                                                                                                                                         |
-| :------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `production`  | The whole `dump/` folder is packed into a single standard ZIP archive (`r-dump.dat` by default) that any ZIP library can open. Every JSON manifest is minified. `dump/` and `extracted/` are deleted once the archive is written. |
-| `development` | The `dump/` folder is kept on disk, with pretty-printed JSON, so it can be inspected and diffed.                                                                                                                                  |
+| Mode          | Behaviour                                                                                                                                                                                                                                                                      |
+| :------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `production`  | The whole `.carominfinity/dump/` folder is packed into a single standard ZIP archive (`r-dump.dat` by default) that any ZIP library can open. Every JSON manifest is minified. `.carominfinity/dump/` and `.carominfinity/extracted/` are deleted once the archive is written. |
+| `development` | The `dump/` folder is kept on disk, with pretty-printed JSON, so it can be inspected and diffed.                                                                                                                                                                               |
+
+Production builds keep every generated folder under `.carominfinity/` (including
+the persistent cache in `.carominfinity/cache/`), so the project root stays
+clean. Development builds keep the historical `dump/` and `extracted/` folders.
 
 Colors are enabled automatically when stdout is a TTY. Set `NO_COLOR=1` (or pass
 `--no-color`) to disable them, or `FORCE_COLOR=1` (or `--color`) to keep them

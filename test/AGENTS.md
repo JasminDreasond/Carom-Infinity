@@ -342,7 +342,7 @@ are driven by the real graph the levels carry: `Expression` evaluates every
 `Music` every round's `Music To Play` and every background track, `Lottery`
 every round that declares a table, `Projectile` every power-up that fires, and
 `Vector` every brick position. `Catalog` reads the real server capture in
-`.cache/catalog-session.json`, and `Frame` measures a real `CFrameInfo` from
+`.carominfinity/cache/catalog-session.json`, and `Frame` measures a real `CFrameInfo` from
 the sprite manifest.
 
 #### The class phase

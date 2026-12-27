@@ -278,7 +278,7 @@ carom-infinity-builder catalog encode catalog.json -o catalog.txt
 ## The session cache
 
 `catalog fetch` is the **only** command that talks to the network. It stores the
-whole catalog in `.cache/catalog-session.json`, keyed by `Catalog URL`, so
+whole catalog in `.carominfinity/cache/catalog-session.json`, keyed by `Catalog URL`, so
 pointing the CLI at another server never mixes the two sessions up.
 
 Every other command reads that file. When it is missing (or was written for a

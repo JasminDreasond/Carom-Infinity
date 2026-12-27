@@ -1,5 +1,5 @@
 import { open, readdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { basename, join, posix, extname, sep } from 'node:path';
+import { basename, join, posix, extname, relative as relativePath, sep } from 'node:path';
 
 import { blogger, style, symbols } from '#utils/logger.js';
 import { extractRounds } from '#builders/json/levels.js';
@@ -658,9 +658,11 @@ export async function reportValidation(config) {
     `  ${style.gray(symbols.bullet)} Levels: ${style.bold(report.levels.packs)} pack(s), ${style.bold(report.levels.rounds)} level(s)`,
   );
 
+  const manifest = relativePath(config.root, join(config.dumpDir, HASH_MANIFEST_NAME));
+
   blogger.log(
     `  ${style.gray(symbols.bullet)} Hashed ${style.bold(report.hashes.count)} file(s) into ` +
-      `${style.gray(`dump/${HASH_MANIFEST_NAME}`)} (${report.hashes.algorithm})`,
+      `${style.gray(manifest)} (${report.hashes.algorithm})`,
   );
 
   if (report.items.length > 0) {

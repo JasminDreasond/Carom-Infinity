@@ -95,15 +95,19 @@ entry to `BUILDERS`. The tree writer and the validator pick it up automatically.
 file). Precedence for every value is **CLI flag > `RI_*` env var >
 `ricochet.config.json` > default**. Key derived paths:
 
-- `assetsDir` — `extracted/assets` (or `--assets`).
-- `outDir` — `dump/assets`.
-- `dataDir` — `dump/data`.
-- `gameOutDir` — `extracted/game`.
+- `assetsDir` — `<extracted>/assets` (or `--assets`).
+- `outDir` — `<dump>/assets`.
+- `dataDir` — `<dump>/data`.
+- `gameOutDir` — `<extracted>/game`.
 
 `mode` is `production` by default. It can be set with `--development`,
-`--mode development`, `RI_MODE`, `NODE_ENV` or the `mode` config key; only a
-non-production mode keeps `dump/` on disk (production zips it into
-`r-dump.dat` and deletes `dump/` + `extracted/`).
+`--mode development`, `RI_MODE`, `NODE_ENV` or the `mode` config key. In
+production the default `dump` and `extracted` folders live under the hidden
+`.carominfinity/` directory (`.carominfinity/dump` and
+`.carominfinity/extracted`); development keeps `dump/` and `extracted/` at the
+project root. Only a non-production mode keeps `dump/` on disk (production zips
+it into `r-dump.dat` and deletes `dump/` + `extracted/`). Persistent caches
+such as the catalog session live in `.carominfinity/cache/`.
 
 ## The catalog transport
 

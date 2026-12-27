@@ -226,7 +226,7 @@ export function buildFixtures({ packs, graph, manifest, entry, firstRound }) {
   const profile = manifest('profile');
   const stats = profile.Stats === undefined ? {} : entry('profile', profile.Stats);
   const ranks = Progression.readRanks(entry('ui_options', manifest('ui_options')['Ranks/Ranks']));
-  const session = readJson('.cache/catalog-session.json');
+  const session = readJson('.carominfinity/cache/catalog-session.json');
   const [capture] = Object.values(session.sessions ?? {});
   const catalog = Catalog.from(parseCatalog(capture.document));
 

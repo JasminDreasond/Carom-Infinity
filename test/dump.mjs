@@ -79,7 +79,7 @@ import { c, glyph, pad, printField, printResult, printRule, printSection } from 
 
 const DATA = 'dump/data';
 const HASH = 'dump/hash.json';
-const CATALOG_CACHE = '.cache/catalog-session.json';
+const CATALOG_CACHE = '.carominfinity/cache/catalog-session.json';
 const SOURCE = 'src/data';
 
 /**
@@ -595,7 +595,7 @@ function validateBrickStyle(game) {
 
 /**
  * The catalog is the one document the game downloads instead of shipping it,
- * so the check reads the real capture the catalog client keeps in `.cache/`.
+ * so the check reads the real capture the catalog client keeps in `.carominfinity/cache/`.
  *
  * @returns {void}
  */
