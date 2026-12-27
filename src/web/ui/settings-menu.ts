@@ -1231,14 +1231,16 @@ export async function showSettingsMenu(
     wrapper.body.append(viewport);
     fragment.append(wrapper.section);
 
-    // Credits scroll from top to bottom automatically. The wheel is the only
-    // thing that stops the animation; leaving the tab also cleans it up and
-    // the next visit starts from the top again.
+    // Credits scroll from top to bottom automatically after a short pause. The
+    // wheel is the only thing that stops the animation; leaving the tab also
+    // cleans it up and the next visit starts from the top again.
     let frame = 0;
+    let startedAt: number | null = null;
     let last = 0;
     let offset = 0;
     let stopped = false;
     const speed = 32;
+    const delay = 3000;
 
     const stop = (manual = false): void => {
       if (stopped) return;
@@ -1260,7 +1262,9 @@ export async function showSettingsMenu(
     const tick = (now: number): void => {
       if (stopped) return;
 
-      if (last !== 0) {
+      if (startedAt === null) startedAt = now;
+
+      if (last !== 0 && now - startedAt >= delay) {
         const distance = list.scrollHeight - viewport.clientHeight;
 
         if (distance > 0) {
