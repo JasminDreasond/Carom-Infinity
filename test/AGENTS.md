@@ -66,6 +66,8 @@ test/
                           install and a Chromium/Chrome binary).
   browser-cli.mjs         Runs the CLI in headless Chromium against real save
                           files (needs the game install and a browser).
+  browser-codecs.mjs      Compares catalog, levels, stats, levelsets and mods
+                          encode/decode between Node.js and the browser.
   parse-args.mjs          The browser fallback of util.parseArgs (no game data).
   catalog-client.mjs      Level-server client and session cache (local HTTP server).
   catalog-command.mjs     The 12 `catalog` sub-commands (local HTTP server).

@@ -1,66 +1,30 @@
 #!/usr/bin/env node
 /**
- * Exercises the CLI in a real browser.
- *
- * The whole point of the browser CLI is that the desktop executable does not
- * need Node.js, so the check boots headless Chromium, writes the real
- * `Stats.dat` and `Levelsets.dat` into the OPFS workspace and runs the same
- * `runCli()` the console calls.
+ * Exercises the CLI in a real browser against the production bundle.
  *
  * @module test/browser-cli
  */
-import { spawn } from 'node:child_process';
-import { createServer } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { build } from 'vite';
-
 import { resolveConfig } from '../src/builders/config.js';
-import { findBrowser } from './lib/browser.mjs';
+import { buildApp, findBrowser, openPage, serveDirectory } from './lib/browser.mjs';
 import { requireDump } from './lib/env.mjs';
 import { c, glyph, printResult, printSection } from './lib/report.mjs';
-import { tempDir } from './lib/temp.mjs';
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const TIMEOUT_MS = 2 * 60 * 1000;
+/**
+ * Returns the body of a fixture, or `undefined` when it does not exist.
+ *
+ * @param {string} gameDir Game installation folder.
+ * @param {string} name Fixture name.
+ * @returns {Buffer | undefined} The fixture bytes.
+ */
+function fixture(gameDir, name) {
+  const file = join(gameDir, name);
 
-const ENTRY = `
-import { runCli } from '#builders/browser/cli.js';
-import { mkdir, writeFile } from '#builders/browser/vfs.js';
-import { inspectLicense } from '#drm/index.js';
-
-window.run = async () => {
-  const send = (payload) =>
-    fetch('/result', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-
-  try {
-    await mkdir('/workspace', { recursive: true });
-
-    for (const name of ['Stats.dat', 'Levelsets.dat']) {
-      const response = await fetch('/file?name=' + name);
-      if (!response.ok) throw new Error('could not read ' + name);
-      await writeFile('/workspace/' + name, new Uint8Array(await response.arrayBuffer()));
-    }
-
-    const help = await runCli(['--help']);
-    const list = await runCli(['--list']);
-    const stats = await runCli(['stats', 'decode', '/workspace/Stats.dat']);
-    const levelsets = await runCli(['levelsets', 'decode', '/workspace/Levelsets.dat']);
-    const mods = await runCli(['mods', 'list', '/workspace']);
-    const drm = inspectLicense('/workspace', { platform: 'linux', home: '/' });
-
-    await send({ status: 'ok', help, list, stats, levelsets, mods, drm });
-  } catch (error) {
-    await send({ status: 'error', message: error && error.stack ? error.stack : String(error) });
-  }
-};
-`;
+  return existsSync(file) ? readFileSync(file) : undefined;
+}
 
 export async function run() {
   const started = performance.now();
@@ -69,9 +33,12 @@ export async function run() {
   const config = resolveConfig({});
   const gameDir = config.gameDir;
   const browser = findBrowser();
-  const fixtures = ['Stats.dat', 'Levelsets.dat'].map((name) => join(gameDir, name));
 
-  if (!existsSync(gameDir) || !fixtures.every((file) => existsSync(file))) {
+  if (
+    !existsSync(gameDir) ||
+    fixture(gameDir, 'Stats.dat') === undefined ||
+    fixture(gameDir, 'Levelsets.dat') === undefined
+  ) {
     requireDump('browser-cli');
     printResult({ passed: 0, failed: 0, elapsed: performance.now() - started });
     return { title: 'browser-cli', passed: 0, failed: 0, elapsed: performance.now() - started };
@@ -83,153 +50,63 @@ export async function run() {
     return { title: 'browser-cli', passed: 0, failed: 0, elapsed: performance.now() - started };
   }
 
-  const sandbox = tempDir('carom-browser-cli-');
-  const outDir = join(sandbox, 'dist');
-  const profile = join(sandbox, 'profile');
+  const outDir = await buildApp();
+  const server = await serveDirectory(outDir, (request, response, url) => {
+    if (url.pathname !== '/file') return false;
 
-  await build({
-    root: ROOT,
-    logLevel: 'error',
-    build: {
-      outDir,
-      emptyOutDir: true,
-      minify: false,
-      rollupOptions: {
-        input: 'virtual:carom-browser-cli-test',
-        output: { entryFileNames: 'entry.js' },
-      },
-    },
-    plugins: [
-      {
-        name: 'carom:browser-cli-test-entry',
-        enforce: 'pre',
-        resolveId(id) {
-          return id === 'virtual:carom-browser-cli-test'
-            ? '\0virtual:carom-browser-cli-test'
-            : null;
-        },
-        load(id) {
-          return id === '\0virtual:carom-browser-cli-test' ? ENTRY : null;
-        },
-      },
-    ],
-  });
+    const name = url.searchParams.get('name') ?? '';
 
-  let resolveResult = () => {};
-  let rejectResult = () => {};
-
-  const result = new Promise((resolve, reject) => {
-    resolveResult = resolve;
-    rejectResult = reject;
-  });
-
-  const server = createServer((request, response) => {
-    const url = new URL(request.url ?? '/', 'http://127.0.0.1');
-
-    if (url.pathname === '/') {
-      response.setHeader('content-type', 'text/html; charset=utf-8');
-      response.end(
-        '<!doctype html><html><body><script type="module">import "/entry.js"; window.run();</script></body></html>',
-      );
-      return;
-    }
-
-    if (url.pathname === '/file') {
-      const name = url.searchParams.get('name') ?? '';
-
-      if (!['Stats.dat', 'Levelsets.dat'].includes(name)) {
-        response.statusCode = 404;
-        response.end('Not found');
-        return;
-      }
-
-      response.setHeader('content-type', 'application/octet-stream');
-      response.end(readFileSync(join(gameDir, name)));
-      return;
-    }
-
-    if (url.pathname === '/result' && request.method === 'POST') {
-      const chunks = [];
-
-      request.on('data', (chunk) => chunks.push(chunk));
-      request.on('end', () => {
-        response.end('ok');
-
-        try {
-          const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-
-          if (payload.status === 'ok') resolveResult(payload);
-          else rejectResult(new Error(payload.message ?? 'The browser CLI failed.'));
-        } catch (error) {
-          rejectResult(/** @type {Error} */ (error));
-        }
-      });
-      return;
-    }
-
-    try {
-      const file = join(outDir, url.pathname === '/' ? 'entry.js' : url.pathname);
-      const body = readFileSync(file);
-
-      response.setHeader(
-        'content-type',
-        file.endsWith('.js') ? 'text/javascript' : 'application/octet-stream',
-      );
-      response.end(body);
-    } catch {
+    if (!['Stats.dat', 'Levelsets.dat'].includes(name)) {
       response.statusCode = 404;
       response.end('Not found');
+      return true;
     }
+
+    response.setHeader('content-type', 'application/octet-stream');
+    response.end(readFileSync(join(gameDir, name)));
+
+    return true;
   });
 
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-
-  const address = server.address();
-  const port = typeof address === 'object' && address !== null ? address.port : 0;
-  const child = spawn(
-    browser,
-    [
-      '--headless=new',
-      '--no-sandbox',
-      '--disable-gpu',
-      '--disable-dev-shm-usage',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-extensions',
-      '--disable-background-networking',
-      '--mute-audio',
-      `--user-data-dir=${profile}`,
-      `http://127.0.0.1:${port}/`,
-    ],
-    { stdio: ['ignore', 'pipe', 'pipe'] },
-  );
-
-  let output = '';
-  child.stdout.on('data', (chunk) => {
-    output = `${output}${chunk}`.slice(-8192);
-  });
-  child.stderr.on('data', (chunk) => {
-    output = `${output}${chunk}`.slice(-8192);
-  });
-
-  let timer;
   /** @type {any} */
   let payload;
 
   try {
-    payload = await Promise.race([
-      result,
-      new Promise((_, reject) => {
-        timer = setTimeout(
-          () => reject(new Error(`The browser CLI timed out after ${TIMEOUT_MS} ms.\n${output}`)),
-          TIMEOUT_MS,
-        );
-      }),
-    ]);
+    const page = await openPage(server.url);
+
+    try {
+      payload = await page.evaluate(`(async () => {
+        await window.carom.cli.mkdir('/workspace');
+
+        for (const name of ['Stats.dat', 'Levelsets.dat']) {
+          const response = await fetch('/file?name=' + name);
+          await window.carom.cli.writeFile(
+            '/workspace/' + name,
+            new Uint8Array(await response.arrayBuffer()),
+          );
+        }
+
+        const help = await window.carom.cli.run(['--help']);
+        const list = await window.carom.cli.run(['--list']);
+        const stats = await window.carom.cli.run(['stats', 'decode', '/workspace/Stats.dat']);
+        const levelsets = await window.carom.cli.run([
+          'levelsets',
+          'decode',
+          '/workspace/Levelsets.dat',
+        ]);
+        const mods = await window.carom.cli.run(['mods', 'list', '/workspace']);
+        const drm = await window.carom.cli.inspectLicense('/workspace', {
+          platform: 'linux',
+          home: '/',
+        });
+
+        return { help, list, stats, levelsets, mods, drm };
+      })()`);
+    } finally {
+      await page.close();
+    }
   } finally {
-    clearTimeout(timer);
-    child.kill('SIGKILL');
-    await new Promise((resolve) => server.close(resolve));
+    await server.close();
   }
 
   const assertions = [];

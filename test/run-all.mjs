@@ -20,6 +20,7 @@ import { run as runApi } from './api.mjs';
 import { run as runBuild } from './build.mjs';
 import { run as runBrowserBuild } from './browser-build.mjs';
 import { run as runBrowserCli } from './browser-cli.mjs';
+import { run as runBrowserCodecs } from './browser-codecs.mjs';
 import { run as runBrowserBuilder } from './browser-builder.mjs';
 import { run as runBuildFresh } from './build-fresh.mjs';
 import { run as runCatalogCommand } from './catalog-command.mjs';
@@ -90,6 +91,8 @@ const CHECKS = [
   runBrowserBuild,
   // The CLI itself, running inside the window.
   runBrowserCli,
+  // The binary codecs must match between Node.js and the browser.
+  runBrowserCodecs,
 ];
 
 async function main() {

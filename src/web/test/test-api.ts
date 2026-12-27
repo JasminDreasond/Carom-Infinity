@@ -166,12 +166,41 @@ export function setTestGame(game: Game): void {
   currentGame = game;
 }
 
+/** The developer CLI, as the browser vs Node.js tests drive it. */
+export interface CliTestApi {
+  /** Runs a CLI command in the virtual file system. */
+  run(argv: string[]): Promise<{ code: number; output: string }>;
+  /** Creates a folder in the virtual file system. */
+  mkdir(path: string): Promise<void>;
+  /** Writes a file in the virtual file system. */
+  writeFile(path: string, data: Uint8Array): Promise<void>;
+  /** Reads a file from the virtual file system. */
+  readFile(path: string): Promise<Uint8Array>;
+  /** Lists a folder of the virtual file system. */
+  list(path: string): Promise<string[]>;
+  /** Runs the licence gate against a folder. */
+  inspectLicense(dir: string, options?: { platform?: string; home?: string }): Promise<unknown>;
+}
+
+/** The in-browser builder, as the browser vs Node.js tests drive it. */
+export interface BuildTestApi {
+  /** Runs the full browser build and returns its `hash.json`. */
+  dump(
+    files: Array<{ path: string; size: number }>,
+    baseUrl?: string,
+  ): Promise<{ hash: unknown; bytes: number }>;
+}
+
 /** What {@link installTestApi} hangs off `window`. */
 export interface TestApi {
   /** Always `true`, so a test can tell the hooks apart from a stray global. */
   readonly test: true;
   /** The level server. */
   readonly catalog: CatalogTestApi;
+  /** The developer CLI. */
+  readonly cli: CliTestApi;
+  /** The in-browser builder. */
+  readonly build: BuildTestApi;
   /** The live game, once `main.ts` has opened it. */
   readonly game: Game | undefined;
   /** The loading screen, for testing transitions. */
@@ -258,6 +287,62 @@ export function createTestApi(): TestApi {
       Rating,
       CatalogService,
       open: (url, options) => CatalogService.open(url, options),
+    },
+    cli: {
+      async run(argv) {
+        const { runCli } = await import('#builders/browser/cli.js');
+
+        return runCli(argv);
+      },
+      async mkdir(path) {
+        const { mkdir } = await import('#builders/browser/vfs.js');
+
+        await mkdir(path, { recursive: true });
+      },
+      async writeFile(path, data) {
+        const { writeFile } = await import('#builders/browser/vfs.js');
+
+        await writeFile(path, data);
+      },
+      async readFile(path) {
+        const { readFile } = await import('#builders/browser/vfs.js');
+        const data = await readFile(path);
+
+        return typeof data === 'string' ? new TextEncoder().encode(data) : data;
+      },
+      async list(path) {
+        const { readdirSync } = await import('#builders/browser/vfs.js');
+
+        return readdirSync(path).map((entry) => (typeof entry === 'string' ? entry : entry.name));
+      },
+      async inspectLicense(dir, options) {
+        const { inspectLicense } = await import('#drm/index.js');
+
+        return inspectLicense(dir, options);
+      },
+    },
+    build: {
+      async dump(files, baseUrl = '') {
+        const [{ buildDumpInBrowser }, { listZipEntries, readZipEntry }] = await Promise.all([
+          import('#builders/browser/index.js'),
+          import('#builders/zip/zip.js'),
+        ]);
+        const archive = await buildDumpInBrowser({
+          files,
+          read: async (path) =>
+            new Uint8Array(
+              await (await fetch(`${baseUrl}/file?path=${encodeURIComponent(path)}`)).arrayBuffer(),
+            ),
+        });
+        const buffer = Buffer.from(archive);
+        const entry = listZipEntries(buffer).find((item) => item.name === 'hash.json');
+
+        if (entry === undefined) throw new Error('hash.json is missing from the archive');
+
+        const hash = JSON.parse(new TextDecoder().decode(await readZipEntry(buffer, entry)));
+
+        return { hash, bytes: buffer.length };
+      },
     },
     get game() {
       return currentGame;
