@@ -37,6 +37,10 @@ export const DEFAULTS = Object.freeze({
   menuMusicShuffle: false,
   /** JSON array with the file names of the disabled `.red` mods. */
   disabledMods: '[]',
+  /** JSON array with the load order of the installed `.red` mods. */
+  modOrder: '[]',
+  /** JSON array of track values shuffle may pick; empty means every track. */
+  menuMusicShuffleTracks: '',
   /** Sound-effect volume, `0` to `1`. */
   sound: 0.9,
   /** Whether the music plays at all. */

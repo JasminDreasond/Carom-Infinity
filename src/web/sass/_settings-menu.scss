@@ -768,3 +768,10 @@
     color: #e9fbff;
   }
 }
+
+.settings {
+  &__mods-controls {
+    display: inline-flex;
+    gap: 0.25rem;
+  }
+}

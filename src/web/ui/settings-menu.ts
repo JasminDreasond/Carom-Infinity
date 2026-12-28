@@ -12,7 +12,7 @@
 import type { Game } from '#api/Game.js';
 import { LEVELS } from '#data/Difficulty.js';
 
-import { menuMusicTracks, playMenuMusic, playMusic } from '#web/audio/music.js';
+import { menuMusicTracks, playMenuMusic, playMusic, shuffleMenuTracks } from '#web/audio/music.js';
 import { playSound } from '#web/audio/sfx.js';
 import {
   GAMEPAD_ACTIONS,
@@ -32,6 +32,7 @@ import {
   installModFile,
   listMods,
   modsDirectory,
+  moveMod,
   openModsDirectory,
   setModEnabled,
   type ModInfo,
@@ -477,7 +478,51 @@ export async function showSettingsMenu(
     });
     syncShuffle();
     menu.body.append(theme.row, shuffle.row);
-    fragment.append(menu.section);
+
+    const tracks = menuMusicTracks(game);
+    const allowed = new Set(shuffleMenuTracks(game));
+    const filter = section('Shuffle playlist');
+    const filterHint = document.createElement('p');
+
+    filterHint.className = 'settings__hint';
+    filterHint.textContent = 'Choose which tracks "Shuffle menu music" is allowed to pick.';
+    filter.body.append(filterHint);
+
+    for (const track of tracks) {
+      const row = document.createElement('label');
+      const text = document.createElement('span');
+      const title = document.createElement('span');
+      const input = document.createElement('input');
+
+      row.className = 'settings__row settings__row--toggle';
+      text.className = 'settings__text';
+      title.className = 'settings__label';
+      title.textContent = track.label;
+      text.append(title);
+      input.type = 'checkbox';
+      input.className = 'settings__checkbox';
+      input.checked = allowed.has(track.value);
+      input.addEventListener('change', () => {
+        const selected = new Set(shuffleMenuTracks(game));
+
+        if (input.checked) selected.add(track.value);
+        else selected.delete(track.value);
+
+        if (selected.size === 0) {
+          input.checked = true;
+          setStatus('Keep at least one track in the shuffle playlist.');
+
+          return;
+        }
+
+        settings.set('menuMusicShuffleTracks', JSON.stringify([...selected]));
+        setStatus('Shuffle playlist updated.');
+      });
+      row.append(text, input);
+      filter.body.append(row);
+    }
+
+    fragment.append(menu.section, filter.section);
     return fragment as unknown as HTMLElement;
   };
 
@@ -487,34 +532,33 @@ export async function showSettingsMenu(
     const directory = await modsDirectory();
     const safe = isSafeMode();
     const info = document.createElement('p');
+    const notice = document.createElement('p');
+    const list = document.createElement('div');
 
     info.className = 'settings__hint';
     info.textContent = `Put .red files in ${directory}. The original file is kept where it is; mods are read into memory when the game boots.`;
+    notice.className = 'settings__mods-notice';
+    notice.hidden = !modsChanged;
+    notice.textContent =
+      'Mods changed. The game will restart when you close Options to apply the changes.';
     wrapper.body.append(info);
 
     if (safe) {
-      const notice = document.createElement('div');
+      const safeNotice = document.createElement('div');
       const text = document.createElement('p');
       const leave = document.createElement('button');
 
-      notice.className = 'settings__mods-notice';
+      safeNotice.className = 'settings__mods-notice';
       text.textContent = 'Safe mode is on: no mod is loaded.';
       leave.type = 'button';
       leave.className = 'settings__button settings__button--ghost';
       leave.textContent = 'Exit safe mode and restart';
       leave.addEventListener('click', () => exitSafeMode());
-      notice.append(text, leave);
-      wrapper.body.append(notice);
+      safeNotice.append(text, leave);
+      wrapper.body.append(safeNotice);
     }
 
-    if (modsChanged) {
-      const notice = document.createElement('p');
-
-      notice.className = 'settings__mods-notice';
-      notice.textContent =
-        'Mods changed. The game will restart when you close Options to apply the changes.';
-      wrapper.body.append(notice);
-    }
+    wrapper.body.append(notice);
 
     if (isTauri()) {
       const openFolder = document.createElement('button');
@@ -544,6 +588,118 @@ export async function showSettingsMenu(
     input.accept = '.red,application/zip';
     input.multiple = true;
     input.className = 'settings__mods-upload';
+    upload.append(uploadText, input);
+    wrapper.body.append(upload);
+
+    const orderHint = document.createElement('p');
+
+    orderHint.className = 'settings__hint';
+    orderHint.textContent =
+      'Mods load from top to bottom. When two mods change the same file, the one lower in the list wins.';
+    list.className = 'settings__mods-list';
+    wrapper.body.append(orderHint, list);
+
+    const refresh = async (): Promise<void> => {
+      const scroll = body.scrollTop;
+      let mods: ModInfo[] = [];
+
+      try {
+        mods = await listMods();
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : String(error));
+      }
+
+      notice.hidden = !modsChanged;
+
+      if (mods.length === 0) {
+        const empty = document.createElement('p');
+
+        empty.className = 'settings__hint';
+        empty.textContent = 'No mods installed yet.';
+        list.replaceChildren(empty);
+        body.scrollTop = scroll;
+
+        return;
+      }
+
+      const rows = mods.map((mod, index) => {
+        const row = document.createElement('div');
+        const copy = document.createElement('span');
+        const name = document.createElement('span');
+        const meta = document.createElement('span');
+        const controls = document.createElement('div');
+        const up = document.createElement('button');
+        const down = document.createElement('button');
+        const toggleLabel = document.createElement('label');
+        const toggleText = document.createElement('span');
+        const enabled = document.createElement('input');
+        const remove = document.createElement('button');
+
+        row.className = 'settings__row settings__mods-row';
+        copy.className = 'settings__text';
+        name.className = 'settings__label';
+        name.textContent = mod.name;
+        meta.className = 'settings__hint';
+        meta.textContent = `${mod.file} — ${(mod.size / 1024).toFixed(1)} KiB`;
+        copy.append(name, meta);
+        controls.className = 'settings__mods-controls';
+        up.type = 'button';
+        up.className = 'settings__button settings__button--ghost';
+        up.textContent = '↑';
+        up.title = 'Move up';
+        up.setAttribute('aria-label', `Move ${mod.name} up`);
+        up.disabled = index === 0;
+        up.addEventListener('click', () => {
+          void (async () => {
+            await moveMod(mod.file, -1);
+            modsChanged = true;
+            await refresh();
+          })();
+        });
+        down.type = 'button';
+        down.className = 'settings__button settings__button--ghost';
+        down.textContent = '↓';
+        down.title = 'Move down';
+        down.setAttribute('aria-label', `Move ${mod.name} down`);
+        down.disabled = index === mods.length - 1;
+        down.addEventListener('click', () => {
+          void (async () => {
+            await moveMod(mod.file, 1);
+            modsChanged = true;
+            await refresh();
+          })();
+        });
+        toggleLabel.className = 'settings__mods-toggle';
+        toggleText.textContent = mod.enabled ? 'Enabled' : 'Disabled';
+        enabled.type = 'checkbox';
+        enabled.className = 'settings__checkbox';
+        enabled.checked = mod.enabled;
+        enabled.addEventListener('change', () => {
+          setModEnabled(mod.file, enabled.checked);
+          toggleText.textContent = enabled.checked ? 'Enabled' : 'Disabled';
+          modsChanged = true;
+          notice.hidden = false;
+        });
+        toggleLabel.append(toggleText, enabled);
+        remove.type = 'button';
+        remove.className = 'settings__button settings__button--ghost';
+        remove.textContent = 'Delete';
+        remove.addEventListener('click', () => {
+          void (async () => {
+            await deleteMod(mod.file);
+            modsChanged = true;
+            await refresh();
+          })();
+        });
+        controls.append(up, down);
+        row.append(copy, controls, toggleLabel, remove);
+        return row;
+      });
+
+      list.replaceChildren(...rows);
+      body.scrollTop = scroll;
+    };
+
     input.addEventListener('change', () => {
       const files = [...(input.files ?? [])];
 
@@ -560,75 +716,12 @@ export async function showSettingsMenu(
           }
         }
 
-        await renderTab('mods');
+        input.value = '';
+        await refresh();
       })();
     });
-    upload.append(uploadText, input);
-    wrapper.body.append(upload);
 
-    let mods: ModInfo[] = [];
-
-    try {
-      mods = await listMods();
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : String(error));
-    }
-
-    const list = document.createElement('div');
-
-    list.className = 'settings__mods-list';
-
-    if (mods.length === 0) {
-      const empty = document.createElement('p');
-
-      empty.className = 'settings__hint';
-      empty.textContent = 'No mods installed yet.';
-      list.append(empty);
-    }
-
-    for (const mod of mods) {
-      const row = document.createElement('div');
-      const copy = document.createElement('span');
-      const name = document.createElement('span');
-      const meta = document.createElement('span');
-      const toggleLabel = document.createElement('label');
-      const toggleText = document.createElement('span');
-      const enabled = document.createElement('input');
-      const remove = document.createElement('button');
-
-      row.className = 'settings__row settings__mods-row';
-      copy.className = 'settings__text';
-      name.className = 'settings__label';
-      name.textContent = mod.name;
-      meta.className = 'settings__hint';
-      meta.textContent = `${mod.file} — ${(mod.size / 1024).toFixed(1)} KiB`;
-      copy.append(name, meta);
-      toggleLabel.className = 'settings__mods-toggle';
-      toggleText.textContent = mod.enabled ? 'Enabled' : 'Disabled';
-      enabled.type = 'checkbox';
-      enabled.className = 'settings__checkbox';
-      enabled.checked = mod.enabled;
-      enabled.addEventListener('change', () => {
-        setModEnabled(mod.file, enabled.checked);
-        modsChanged = true;
-        void renderTab('mods');
-      });
-      toggleLabel.append(toggleText, enabled);
-      remove.type = 'button';
-      remove.className = 'settings__button settings__button--ghost';
-      remove.textContent = 'Delete';
-      remove.addEventListener('click', () => {
-        void (async () => {
-          await deleteMod(mod.file);
-          modsChanged = true;
-          await renderTab('mods');
-        })();
-      });
-      row.append(copy, toggleLabel, remove);
-      list.append(row);
-    }
-
-    wrapper.body.append(list);
+    await refresh();
     fragment.append(wrapper.section);
     return fragment as unknown as HTMLElement;
   };

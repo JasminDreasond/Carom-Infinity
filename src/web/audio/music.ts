@@ -91,6 +91,34 @@ function applyVolume(): void {
 settings.subscribe(applyVolume);
 
 /**
+ * Tracks that the shuffle option is allowed to pick.
+ *
+ * An empty or invalid filter means every available track is eligible, so new
+ * tracks added by a mod keep working until the player explicitly narrows the
+ * list.
+ *
+ * @param game Game whose mods are read.
+ * @returns Track values eligible for shuffle.
+ */
+export function shuffleMenuTracks(game?: Game): string[] {
+  const tracks = menuMusicTracks(game).map((track) => track.value);
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(String(settings.get('menuMusicShuffleTracks') || '[]'));
+  } catch {
+    return tracks;
+  }
+
+  if (!Array.isArray(parsed)) return tracks;
+
+  const allowed = new Set(parsed.filter((value): value is string => typeof value === 'string'));
+  const filtered = tracks.filter((track) => allowed.has(track));
+
+  return filtered.length > 0 ? filtered : tracks;
+}
+
+/**
  * Resolves the main menu track, picking a random one when shuffle is enabled.
  *
  * @returns The audio manifest key of the track to play.
@@ -103,9 +131,10 @@ export function menuMusicTrack(game?: Game): string {
 
   if (!settings.get('menuMusicShuffle')) return known;
 
-  const index = Math.floor(Math.random() * tracks.length);
+  const pool = shuffleMenuTracks(game);
+  const index = Math.floor(Math.random() * pool.length);
 
-  return tracks[index]?.value ?? fallback;
+  return pool[index] ?? fallback;
 }
 
 /**

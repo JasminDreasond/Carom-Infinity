@@ -132,11 +132,87 @@ function saveDisabledMods(names: readonly string[]): void {
 }
 
 /**
+ * Reads the configured load order of the mods.
+ *
+ * @returns File names in load order.
+ */
+export function readModOrder(): string[] {
+  try {
+    const parsed: unknown = JSON.parse(String(settings.get('modOrder') || '[]'));
+
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Persists the load order of the mods.
+ *
+ * @param order File names in load order.
+ * @returns Nothing.
+ */
+export function saveModOrder(order: readonly string[]): void {
+  settings.set('modOrder', JSON.stringify([...new Set(order)]));
+}
+
+/**
+ * Moves a mod one position in the load order.
+ *
+ * The list is loaded from top to bottom, so the last mod wins when two mods
+ * change the same file.
+ *
+ * @param file File name to move.
+ * @param direction `-1` to move up, `1` to move down.
+ * @returns Resolves once the new order is saved.
+ */
+export async function moveMod(file: string, direction: -1 | 1): Promise<void> {
+  const mods = await listMods();
+  const order = mods.map((mod) => mod.file);
+  const index = order.indexOf(file);
+  const target = index + direction;
+
+  if (index === -1 || target < 0 || target >= order.length) return;
+
+  const current = order[index];
+
+  order[index] = order[target];
+  order[target] = current;
+  saveModOrder(order);
+  logLoad(`mods: moved ${file} to position ${target + 1}`);
+}
+
+/**
  * Lists the installed mods.
+ *
+ * @returns The mods in load order.
+ */
+export async function listMods(): Promise<ModInfo[]> {
+  const order = readModOrder();
+  const position = new Map(order.map((file, index) => [file, index]));
+  const sortMods = (mods: ModInfo[]): ModInfo[] =>
+    mods.sort((a, b) => {
+      const left = position.get(a.file);
+      const right = position.get(b.file);
+
+      if (left !== undefined && right !== undefined) return left - right;
+      if (left !== undefined) return -1;
+      if (right !== undefined) return 1;
+
+      return a.file.localeCompare(b.file);
+    });
+
+  return sortMods(await readMods());
+}
+
+/**
+ * Reads the installed mods without applying the saved order.
  *
  * @returns The mods, sorted by file name.
  */
-export async function listMods(): Promise<ModInfo[]> {
+async function readMods(): Promise<ModInfo[]> {
   const directory = await modsDirectory();
   const disabled = new Set(disabledMods());
 
@@ -259,7 +335,14 @@ export async function installMod(name: string, bytes: Uint8Array): Promise<ModIn
   // Parse it before writing: a broken file must never be stored and loaded on
   // the next boot.
   await parseModArchive(bytes, file.replace(/\.red$/i, ''));
+  const existing = await listMods();
+
   await writeModFile(file, bytes);
+
+  if (!existing.some((mod) => mod.file === file)) {
+    saveModOrder([...existing.map((mod) => mod.file), file]);
+  }
+
   logLoad(`mods: installed ${file} (${bytes.byteLength} byte(s))`);
 
   return {
@@ -312,6 +395,7 @@ export async function deleteMod(file: string): Promise<void> {
   else await removeFile(path);
 
   saveDisabledMods(disabledMods().filter((name) => name !== file));
+  saveModOrder(readModOrder().filter((name) => name !== file));
   logLoad(`mods: deleted ${file}`);
 }
 

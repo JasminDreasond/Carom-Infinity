@@ -67,7 +67,9 @@ export function normalizeSetting<K extends SettingKey>(key: K, value: unknown): 
 
   if (
     key === 'menuMusic' ||
+    key === 'menuMusicShuffleTracks' ||
     key === 'disabledMods' ||
+    key === 'modOrder' ||
     key === 'controlScheme' ||
     key === 'gamepadExpectedId' ||
     key === 'gamepadIgnoreIds' ||

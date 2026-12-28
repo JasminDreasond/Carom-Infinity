@@ -75,14 +75,22 @@ Open **Options → Mods**:
 - **Enable / disable** — toggles a mod without deleting it. Disabled mods stay
   on disk and can be re-enabled later.
 - **Delete** — removes the `.red` file and forgets its disabled state.
+- **Load order** — use the ↑ / ↓ buttons to choose the order mods are loaded.
+  The list is applied from top to bottom, so the mod lower in the list wins
+  when two mods change the same file.
 
 Every change shows a warning that **the game restarts when you close the
 Options dialog** to apply the new mod list. This is intentional: the dump is
 read once at boot, so the client reloads itself after you press **Back** (or
-press Escape) to load the new list.
+press Escape) to load the new list. The list itself updates in place while you
+edit it, so the dialog does not jump back to the top.
 
-The selected state is stored in `save/settings.json` (`disabledMods`), while
-the `.red` files themselves are never modified.
+The selected state is stored in `save/settings.json` (`disabledMods`), the load
+order in `modOrder`, while the `.red` files themselves are never modified.
+
+In **Options → Main Menu**, **Shuffle menu music** has a playlist section where
+you can choose exactly which tracks (including tracks added by mods) the
+shuffle is allowed to pick.
 
 ## Safe mode
 
