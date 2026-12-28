@@ -937,15 +937,19 @@
 
 .settings {
   &__search {
+    position: sticky;
+    top: 0;
+    z-index: 5;
     box-sizing: border-box;
     width: 100%;
     padding: 0.55rem 0.75rem;
     border: 1px solid rgba(98, 219, 255, 0.35);
     border-radius: 0.4rem;
-    background: rgba(0, 0, 0, 0.25);
+    background: #061821;
     color: #e9fbff;
     font: inherit;
     font-size: 0.85rem;
+    box-shadow: 0 0.35rem 0.6rem rgba(0, 0, 0, 0.35);
   }
 
   &__search:focus {
