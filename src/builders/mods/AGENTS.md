@@ -69,6 +69,17 @@ level reproduces the 2007-era zlib stream bit for bit. Entries are matched by
 name, not by position: the archive is a name-keyed overlay, so ZIP entry order
 is not part of the contract.
 
+## Runtime mods
+
+The client reads `.red` archives at runtime through
+[`src/api/Mods.js`](../../api/Mods.js) and
+[`src/web/utils/mods.ts`](../../web/utils/mods.ts): entries are validated and
+loaded into memory, never extracted over the game, and can override JSON
+documents or add menu music. Any change to the archive format, entry names or
+manifest shape must keep that path, the Mods tab and Safe mode working. The
+sandbox rules (path traversal, entry/size limits, no disk writes) apply to both
+the CLI and the client.
+
 ## Notes
 
 - Some retail `.red` files are **0-byte placeholders**; every reader tolerates

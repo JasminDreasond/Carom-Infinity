@@ -105,6 +105,8 @@ src/web/
   utils/level.ts            TinyLevelUp adapter over Profile#experience and the rank table.
   utils/log.ts              Writes each file loading step to the console.
   utils/media-cache.ts      Owns every blob: URL through TinyMediaCache.
+  utils/mods.ts             Mods folder (desktop app data or OPFS `/mods`) and upload/delete/toggle.
+  utils/safe-mode.ts        Safe mode flag that boots the game without loading mods.
   utils/modal.ts            Plays the shared close animation of every modal.
   utils/preload.ts          Decodes cursors and menu assets into memory.
   utils/settings.ts         Live settings store shared by Options and audio.
@@ -171,10 +173,18 @@ loaded, total)` and finish with `await done()`. Never build a second loading
   while `needsPlayerName(profile)` is true: `ui/player-name.ts` is modal and
   saves through `Game#createProfile()`, which also seeds the starter ship and
   ball.
+- **Every screen and asset path must survive `.red` mods.** Any new screen,
+  audio, sprite or settings entry must load through `Game`/`Dump` so enabled
+  mods can override or extend it. Do not add direct file reads, and keep the
+  Mods tab, Safe mode and the error screen's **Start in safe mode** button
+  working. When adding a new moddable feature, update the Mods tab and this
+  file in the same change.
 - **Options go through `utils/settings.ts`.** `ui/settings-menu.ts` is a
   tabbed dialog: Sound (music/sound toggles and volume), Controls (the control
   scheme read from `shipControls`), Gameplay (difficulty and tutorials),
-  Display (fullscreen and ball trail), Main Menu (theme music), Level Editor
+  Display (fullscreen and ball trail), Main Menu (theme music, including tracks
+  contributed by mods), Mods (upload, enable/disable and delete `.red` files;
+  editing the list warns that closing Options restarts the game), Level Editor
   (handles and grid snap),
   Trophy Room (filterable, read-only), Help and Information (paged help from
   the dump) and Credits (auto-scrolling from `game.credits()`, stopped by the

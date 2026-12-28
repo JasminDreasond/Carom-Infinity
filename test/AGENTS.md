@@ -600,6 +600,15 @@ report.
 `dump/data/`, compares the whole `dump/hash.json` and runs twice to prove the
 output is deterministic. It is skipped when `extracted/assets` is missing.
 
+## Mods are part of the contract
+
+Any change to loading, serialization, assets, settings or the build pipeline
+must keep `.red` mods working. Run the relevant mod checks (`node
+test/mods-command.mjs`, `node test/web.mjs`, `node test/roundtrip-mods.mjs`
+when available) and extend them when you add a new moddable format or menu
+asset. A refactor that breaks the `Mods.js` overlay, the Mods tab or Safe mode
+is not done.
+
 ## Adding a new check
 
 1. Create `test/<name>.mjs` that exports an **async** `run()` returning

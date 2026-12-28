@@ -1,0 +1,363 @@
+/**
+ * Where `.red` mods live and how the Options screen manages them.
+ *
+ * On the desktop window they are plain files inside `%APPDATA%/<app>/mods`;
+ * in a browser tab they live in the origin private file system under `/mods`.
+ * The original `.red` file is never modified: the game reads it into memory
+ * when it boots.
+ *
+ * @module web/utils/mods
+ */
+
+import { appConfigDir, join } from '@tauri-apps/api/path';
+import {
+  mkdir as tauriMkdir,
+  readDir,
+  readFile as tauriReadFile,
+  remove as tauriRemove,
+  writeFile as tauriWriteFile,
+} from '@tauri-apps/plugin-fs';
+
+import { loadModOverlay, parseModArchive, type ModOverlay } from '#api/Mods.js';
+import { fs, removeFile, writeFile } from '#api/source.platform';
+import { isTauri } from '#web/utils/environment.js';
+import { logLoad } from '#web/utils/log.js';
+import { isSafeMode } from '#web/utils/safe-mode.js';
+import { settings } from '#web/utils/settings.js';
+
+/** One `.red` file found in the mods folder. */
+export interface ModInfo {
+  /** File name without the `.red` extension. */
+  readonly name: string;
+  /** File name on disk. */
+  readonly file: string;
+  /** Full path (desktop) or OPFS path (browser). */
+  readonly path: string;
+  /** Size in bytes. */
+  readonly size: number;
+  /** Whether the mod is enabled. */
+  readonly enabled: boolean;
+}
+
+/**
+ * Returns the folder that holds the mods.
+ *
+ * @returns `%APPDATA%/<app>/mods` on desktop, `/mods` in a tab.
+ */
+export async function modsDirectory(): Promise<string> {
+  if (isTauri()) return join(await appConfigDir(), 'mods');
+
+  return '/mods';
+}
+
+/**
+ * Ensures the mods folder exists.
+ *
+ * @returns The folder path.
+ */
+async function ensureModsDirectory(): Promise<string> {
+  const directory = await modsDirectory();
+
+  if (isTauri()) {
+    await tauriMkdir(directory, { recursive: true }).catch(() => undefined);
+  } else {
+    await (fs as unknown as { mkdir?: (path: string, options?: unknown) => Promise<void> })
+      .mkdir?.(directory, { recursive: true })
+      .catch(() => undefined);
+  }
+
+  return directory;
+}
+
+/**
+ * Validates a mod file name and strips any directory component.
+ *
+ * @param name Raw name.
+ * @returns Safe `.red` file name.
+ */
+export function modFileName(name: string): string {
+  const base = name.replace(/\\/g, '/').split('/').pop() ?? '';
+
+  if (base.length === 0 || !base.toLowerCase().endsWith('.red')) {
+    throw new Error(`Not a .red file: ${name}`);
+  }
+
+  if (base === '.' || base === '..' || base.includes('\0')) {
+    throw new Error(`Invalid mod file name: ${name}`);
+  }
+
+  return base;
+}
+
+/**
+ * Reads the disabled mod names from the settings document.
+ *
+ * @returns Disabled file names.
+ */
+function disabledMods(): string[] {
+  try {
+    const parsed: unknown = JSON.parse(String(settings.get('disabledMods') || '[]'));
+
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Saves the disabled mod list.
+ *
+ * @param names Disabled file names.
+ * @returns Nothing.
+ */
+function saveDisabledMods(names: readonly string[]): void {
+  settings.set('disabledMods', JSON.stringify([...new Set(names)].sort()));
+}
+
+/**
+ * Lists the installed mods.
+ *
+ * @returns The mods, sorted by file name.
+ */
+export async function listMods(): Promise<ModInfo[]> {
+  const directory = await modsDirectory();
+  const disabled = new Set(disabledMods());
+
+  if (isTauri()) {
+    let entries: Awaited<ReturnType<typeof readDir>> = [];
+
+    try {
+      entries = await readDir(directory);
+    } catch {
+      return [];
+    }
+
+    const mods: ModInfo[] = [];
+
+    for (const entry of entries) {
+      if (!entry.isFile || !entry.name.toLowerCase().endsWith('.red')) continue;
+      const path = await join(directory, entry.name);
+      let size = 0;
+
+      try {
+        const bytes = await tauriReadFile(path);
+
+        size = bytes.byteLength;
+      } catch {
+        // A file that disappeared between readDir and readFile is simply
+        // skipped by the next listing.
+      }
+
+      mods.push({
+        name: entry.name.replace(/\.red$/i, ''),
+        file: entry.name,
+        path,
+        size,
+        enabled: !disabled.has(entry.name),
+      });
+    }
+
+    return mods.sort((a, b) => a.file.localeCompare(b.file));
+  }
+
+  let entries: Array<{ name: string; isDirectory: () => boolean }> = [];
+
+  try {
+    entries = await fs.readdir(directory, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+
+  const mods: ModInfo[] = [];
+
+  for (const entry of entries) {
+    if (entry.isDirectory() || !entry.name.toLowerCase().endsWith('.red')) continue;
+    const path = `${directory}/${entry.name}`;
+    let size = 0;
+
+    try {
+      size = (await fs.stat(path)).size;
+    } catch {
+      // Keep the entry with an unknown size; the next listing drops it when
+      // the file is really gone.
+    }
+
+    mods.push({
+      name: entry.name.replace(/\.red$/i, ''),
+      file: entry.name,
+      path,
+      size,
+      enabled: !disabled.has(entry.name),
+    });
+  }
+
+  return mods.sort((a, b) => a.file.localeCompare(b.file));
+}
+
+/**
+ * Reads a mod file.
+ *
+ * @param file File name.
+ * @returns The bytes.
+ */
+async function readModFile(file: string): Promise<Uint8Array> {
+  const directory = await modsDirectory();
+  const path = `${directory}/${file}`;
+
+  if (isTauri()) return new Uint8Array(await tauriReadFile(path));
+
+  return new Uint8Array(await fs.readFile(path));
+}
+
+/**
+ * Writes a `.red` file, creating the mods folder when needed.
+ *
+ * @param file File name.
+ * @param bytes File contents.
+ * @returns The full path.
+ */
+async function writeModFile(file: string, bytes: Uint8Array): Promise<string> {
+  const directory = await ensureModsDirectory();
+  const path = `${directory}/${file}`;
+
+  if (isTauri()) await tauriWriteFile(path, bytes);
+  else await writeFile(path, bytes);
+
+  return path;
+}
+
+/**
+ * Installs a `.red` file after validating that it can be read.
+ *
+ * @param name File name.
+ * @param bytes File contents.
+ * @returns The installed mod.
+ * @throws {Error} When the file is not a valid `.red` archive.
+ */
+export async function installMod(name: string, bytes: Uint8Array): Promise<ModInfo> {
+  const file = modFileName(name);
+
+  if (bytes.byteLength === 0) throw new Error(`${file} is empty.`);
+
+  // Parse it before writing: a broken file must never be stored and loaded on
+  // the next boot.
+  await parseModArchive(bytes, file.replace(/\.red$/i, ''));
+  await writeModFile(file, bytes);
+  logLoad(`mods: installed ${file} (${bytes.byteLength} byte(s))`);
+
+  return {
+    name: file.replace(/\.red$/i, ''),
+    file,
+    path: `${await modsDirectory()}/${file}`,
+    size: bytes.byteLength,
+    enabled: !disabledMods().includes(file),
+  };
+}
+
+/**
+ * Installs a mod picked with a file input.
+ *
+ * @param file File picked by the player.
+ * @returns The installed mod.
+ */
+export async function installModFile(file: File): Promise<ModInfo> {
+  return installMod(file.name, new Uint8Array(await file.arrayBuffer()));
+}
+
+/**
+ * Enables or disables a mod.
+ *
+ * @param file File name.
+ * @param enabled Whether the mod is enabled.
+ * @returns Nothing.
+ */
+export function setModEnabled(file: string, enabled: boolean): void {
+  const disabled = new Set(disabledMods());
+
+  if (enabled) disabled.delete(file);
+  else disabled.add(file);
+
+  saveDisabledMods([...disabled]);
+  logLoad(`mods: ${enabled ? 'enabled' : 'disabled'} ${file}`);
+}
+
+/**
+ * Deletes a mod file.
+ *
+ * @param file File name.
+ * @returns Nothing.
+ */
+export async function deleteMod(file: string): Promise<void> {
+  const directory = await modsDirectory();
+  const path = `${directory}/${file}`;
+
+  if (isTauri()) await tauriRemove(path);
+  else await removeFile(path);
+
+  saveDisabledMods(disabledMods().filter((name) => name !== file));
+  logLoad(`mods: deleted ${file}`);
+}
+
+/**
+ * Reads every enabled mod archive.
+ *
+ * @returns Archives ready to be overlaid on the dump.
+ */
+export async function readEnabledModArchives(): Promise<
+  Array<{ name: string; bytes: Uint8Array }>
+> {
+  if (isSafeMode()) {
+    logLoad('mods: safe mode, skipping every mod');
+
+    return [];
+  }
+
+  const mods = await listMods();
+  const archives: Array<{ name: string; bytes: Uint8Array }> = [];
+
+  for (const mod of mods) {
+    if (!mod.enabled) continue;
+
+    try {
+      archives.push({ name: mod.file, bytes: await readModFile(mod.file) });
+    } catch (error) {
+      logLoad(`mods: could not read ${mod.file}`, error);
+    }
+  }
+
+  return archives;
+}
+
+/**
+ * Loads every enabled mod into memory.
+ *
+ * A broken archive is logged and skipped instead of preventing the game from
+ * starting; the Mods tab still lists it so the player can remove it.
+ *
+ * @returns The overlay with every enabled mod applied.
+ */
+export async function loadGameMods(): Promise<ModOverlay> {
+  const archives = await readEnabledModArchives();
+  const valid: Array<{ name: string; bytes: Uint8Array }> = [];
+
+  for (const archive of archives) {
+    try {
+      await parseModArchive(archive.bytes, archive.name.replace(/\.red$/i, ''));
+      valid.push(archive);
+    } catch (error) {
+      logLoad(`mods: skipping ${archive.name}`, error);
+    }
+  }
+
+  const overlay = await loadModOverlay(valid);
+
+  if (overlay.mods.length > 0) {
+    logLoad(
+      `mods: ${overlay.mods.length} mod(s) loaded (${overlay.files.size} file(s), ${overlay.menuMusic.length} menu track(s))`,
+    );
+  }
+
+  return overlay;
+}

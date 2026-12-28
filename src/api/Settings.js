@@ -35,6 +35,8 @@ export const DEFAULTS = Object.freeze({
   menuMusic: 'Music/Theme',
   /** Whether the main menu picks a random track on every load. */
   menuMusicShuffle: false,
+  /** JSON array with the file names of the disabled `.red` mods. */
+  disabledMods: '[]',
   /** Sound-effect volume, `0` to `1`. */
   sound: 0.9,
   /** Whether the music plays at all. */

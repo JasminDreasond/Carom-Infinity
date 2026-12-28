@@ -97,6 +97,43 @@ table; the short version:
 | 5   | `src/web/`      | How does it run in a browser or a desktop window?          |
 | 6   | Vite + Tauri    | How is it built and shipped?                               |
 
+## Mods are a first-class contract (`.red`)
+
+Every feature must keep working when the game is loaded with `.red` mods. A mod
+is a ZIP overlay read into memory at boot (`src/api/Mods.js`), never extracted
+over the installation: it can add or override dump files, JSON/Reflexive
+documents, assets and menu music. Mods live in `<appConfigDir>/mods` on the
+desktop and in OPFS `/mods` in a tab, and **Safe mode** must always be able to
+boot the game with every mod disabled.
+
+Before opening a PR or finishing a task, verify that your change preserves mod
+support:
+
+- **Never bypass the `Source`/`Dump`/`Game` layer.** Do not read game files
+  with `fetch`, `node:fs` or the Tauri FS plugin from `src/data/`,
+  `src/canvas/` or `src/web/` screens: go through `Game`/`Dump`/`Source` so
+  `ModdedSource` can overlay mod files. New manifests, assets, audio and
+  documents must be reachable through that layer.
+- **New data formats or fields must be overlay-friendly.** A `.red` may replace
+  an existing file or add a new one, including JSON documents merged
+  recursively (`src/api/Mods.js`, `mergeModValues`). If you add a document,
+  asset folder, settings key or music list, make sure a mod can provide or
+  extend it, and update `src/api/Mods.js` when the new format needs parsing.
+- **Keep the sandbox safe.** Any new reader of `.red`/ZIP entries must keep
+  path validation, entry-count/size limits and in-memory extraction. Never write
+  archive entries to disk or trust entry names.
+- **Never break Safe mode or the Mods tab.** `src/web/utils/mods.ts` owns
+  upload/delete/toggle and the `disabledMods` setting; `src/web/utils/safe-mode.ts`
+  owns the emergency boot without mods. The error screen must keep its
+  **Start in safe mode** button.
+- **Mods can extend menu music.** Preserve the `mod.json` (`menuMusic`) and
+  `Music/` auto-discovery compatibility in `src/web/audio/music.ts` and
+  `src/api/Mods.js`; new menu tracks must work in normal and shuffle modes.
+- **Test the mod path when you touch loading, serialization or assets.** Run
+  `npm run test:unit` and any relevant mod test (`node test/mods-command.mjs`,
+  `node test/web.mjs`). If you add a new extension point, add a test or extend
+  an existing one so a future refactor cannot silently drop `.red` support.
+
 ## Golden rules
 
 - **`src/data/`, `src/types/` and `src/api/` keep the original values.**

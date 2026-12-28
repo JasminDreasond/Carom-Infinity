@@ -147,6 +147,11 @@ reachable by both `http` and `https`.
 - Builders **never** call `process.exit()`; throw and let `main()` handle it.
 - Builders **never** write outside `config.outDir` / `config.dataDir`.
 - The build must be idempotent: running it twice produces the same tree.
+- **Keep the `.red` mod pipeline working.** The builder produces the manifests
+  and assets that `src/api/Mods.js` overlays in memory; do not change a dump
+  path, manifest shape or asset extension without updating the mod overlay and
+  its tests (`src/builders/mods/AGENTS.md`). A `.red` must keep round-tripping
+  and must never be unpacked into the installation.
 - **Type the document you emit.** Use the interface from
   [`src/types/`](../types/AGENTS.md) in the builder's JSDoc (`@returns`,
   `@type`) instead of `any` / `Record<string, any>`. `src/types/` is only for

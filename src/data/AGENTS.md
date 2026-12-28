@@ -120,6 +120,11 @@ reader has to put the behaviour somewhere.
   `src/canvas/`. If a consumer needs a different shape, adapt it there.
 - **No I/O.** The classes take a parsed tree and return one. Reading a file is
   the caller's job, so the model works the same in a test and in the CLI.
+- **Mods can replace any document you read.** Never assume a field or list is
+  static: a `.red` mod may override or extend the underlying JSON/Reflexive
+  document through the `Source` overlay. Keep readers tolerant of new/extra
+  values, keep the original values intact and do not cache across game loads in
+  a way that would ignore a modded document.
 - **Stay close to the format.** A getter that has to guess is a getter that
   should return the raw value instead.
 - **`src/data` may import `src/builders/utils/`, never the other way around.**

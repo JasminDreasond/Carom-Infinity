@@ -1,4 +1,5 @@
 import { resetCursors } from '#web/utils/cursors.js';
+import { startSafeMode } from '#web/utils/safe-mode.js';
 
 /**
  * The screen of last resort.
@@ -70,6 +71,9 @@ function buildPanel(report: string): HTMLElement {
       <pre class="crash__log" tabindex="0"></pre>
       <div class="crash__actions">
         <button type="button" class="crash__button" data-copy>Copy details</button>
+        <button type="button" class="crash__button crash__button--ghost" data-safe-mode>
+          Start in safe mode
+        </button>
         <button type="button" class="crash__button crash__button--ghost" data-reload>
           Reload
         </button>
@@ -127,6 +131,10 @@ export function showError(error: unknown, title: string = TITLE): HTMLElement {
 
   screen.querySelector('[data-reload]')?.addEventListener('click', () => {
     window.location.reload();
+  });
+
+  screen.querySelector('[data-safe-mode]')?.addEventListener('click', () => {
+    startSafeMode();
   });
 
   document.body.append(screen);

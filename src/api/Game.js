@@ -137,10 +137,20 @@ export class Game {
    * for, because the campaign is 300 MB of JSON.
    *
    * @param {string} path Folder (`dump/`) or archive (`r-dump.dat`).
+   * @param {{ overlay?: import('#api/Mods.js').ModOverlay }} [options] Mods to overlay.
    * @returns {Promise<Game>} The game.
    */
-  static async open(path) {
-    return new Game(await Dump.open(path));
+  static async open(path, options = {}) {
+    return new Game(await Dump.open(path, options.overlay));
+  }
+
+  /**
+   * Menu music contributed by the enabled mods.
+   *
+   * @returns {import('#api/Mods.js').ModMenuTrack[]} The tracks.
+   */
+  modMenuMusic() {
+    return this.dump.modMenuMusic();
   }
 
   /**
@@ -1165,6 +1175,6 @@ export class Game {
  * @param {string} path Folder (`dump/`) or archive (`r-dump.dat`).
  * @returns {Promise<Game>} The game.
  */
-export async function load(path) {
-  return Game.open(path);
+export async function load(path, options = {}) {
+  return Game.open(path, options);
 }

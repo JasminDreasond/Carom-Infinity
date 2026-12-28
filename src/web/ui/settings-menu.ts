@@ -12,7 +12,7 @@
 import type { Game } from '#api/Game.js';
 import { LEVELS } from '#data/Difficulty.js';
 
-import { MENU_MUSIC_TRACKS, playMenuMusic, playMusic } from '#web/audio/music.js';
+import { menuMusicTracks, playMenuMusic, playMusic } from '#web/audio/music.js';
 import { playSound } from '#web/audio/sfx.js';
 import {
   GAMEPAD_ACTIONS,
@@ -26,6 +26,15 @@ import { onMenuCaptureChange, setMenuCapture } from '#web/input/menu-navigation.
 import { isFullscreen, setFullscreen } from '#web/input/shortcuts.js';
 import { logLoad } from '#web/utils/log.js';
 import { closeModal } from '#web/utils/modal.js';
+import {
+  deleteMod,
+  installModFile,
+  listMods,
+  modsDirectory,
+  setModEnabled,
+  type ModInfo,
+} from '#web/utils/mods.js';
+import { exitSafeMode, isSafeMode } from '#web/utils/safe-mode.js';
 import { settings, type SettingKey } from '#web/utils/settings.js';
 import { truncate } from '#web/utils/text.js';
 import {
@@ -42,6 +51,7 @@ type SettingsTab =
   | 'gameplay'
   | 'display'
   | 'mainMenu'
+  | 'mods'
   | 'editors'
   | 'trophies'
   | 'help'
@@ -54,6 +64,7 @@ const TABS: ReadonlyArray<{ id: SettingsTab; label: string }> = [
   { id: 'gameplay', label: 'Gameplay' },
   { id: 'display', label: 'Display' },
   { id: 'mainMenu', label: 'Main Menu' },
+  { id: 'mods', label: 'Mods' },
   { id: 'editors', label: 'Level Editor' },
   { id: 'trophies', label: 'Trophy Room' },
   { id: 'help', label: 'Help and Information' },
@@ -79,6 +90,7 @@ const TAB_SETTINGS: Readonly<Record<SettingsTab, readonly SettingKey[]>> = {
   gameplay: ['difficulty', 'showTutorials'],
   display: ['ballTrail'],
   mainMenu: ['menuMusic', 'menuMusicShuffle'],
+  mods: [],
   editors: ['showHandles', 'snapToGrid'],
   trophies: [],
   help: [],
@@ -400,6 +412,7 @@ export async function showSettingsMenu(
   let renderId = 0;
   let testTimer: number | undefined;
   let cleanupTab: (() => void) | undefined;
+  let modsChanged = false;
 
   const tabButtons = new Map<SettingsTab, HTMLButtonElement>();
 
@@ -435,13 +448,13 @@ export async function showSettingsMenu(
     return fragment as unknown as HTMLElement;
   };
 
-  const mainMenuTab = (): HTMLElement => {
+  const mainMenuTab = async (): Promise<HTMLElement> => {
     const fragment = document.createDocumentFragment();
     const menu = section('Main menu music');
     const theme = selectSetting(
       'Theme music',
       'menuMusic',
-      MENU_MUSIC_TRACKS,
+      menuMusicTracks(game),
       'Music played while the main menu is open.',
       (value) => {
         void playMusic(game, value);
@@ -463,6 +476,141 @@ export async function showSettingsMenu(
     syncShuffle();
     menu.body.append(theme.row, shuffle.row);
     fragment.append(menu.section);
+    return fragment as unknown as HTMLElement;
+  };
+
+  const modsTab = async (): Promise<HTMLElement> => {
+    const fragment = document.createDocumentFragment();
+    const wrapper = section('Mods');
+    const directory = await modsDirectory();
+    const safe = isSafeMode();
+    const info = document.createElement('p');
+
+    info.className = 'settings__hint';
+    info.textContent = `Put .red files in ${directory}. The original file is kept where it is; mods are read into memory when the game boots.`;
+    wrapper.body.append(info);
+
+    if (safe) {
+      const notice = document.createElement('div');
+      const text = document.createElement('p');
+      const leave = document.createElement('button');
+
+      notice.className = 'settings__mods-notice';
+      text.textContent = 'Safe mode is on: no mod is loaded.';
+      leave.type = 'button';
+      leave.className = 'settings__button settings__button--ghost';
+      leave.textContent = 'Exit safe mode and restart';
+      leave.addEventListener('click', () => exitSafeMode());
+      notice.append(text, leave);
+      wrapper.body.append(notice);
+    }
+
+    if (modsChanged) {
+      const notice = document.createElement('p');
+
+      notice.className = 'settings__mods-notice';
+      notice.textContent =
+        'Mods changed. The game will restart when you close Options to apply the changes.';
+      wrapper.body.append(notice);
+    }
+
+    const upload = document.createElement('label');
+    const uploadText = document.createElement('span');
+    const input = document.createElement('input');
+
+    upload.className = 'settings__row settings__row--toggle';
+    uploadText.className = 'settings__label';
+    uploadText.textContent = 'Upload mods (.red)';
+    input.type = 'file';
+    input.accept = '.red,application/zip';
+    input.multiple = true;
+    input.className = 'settings__mods-upload';
+    input.addEventListener('change', () => {
+      const files = [...(input.files ?? [])];
+
+      if (files.length === 0) return;
+
+      void (async () => {
+        for (const file of files) {
+          try {
+            await installModFile(file);
+            modsChanged = true;
+          } catch (error) {
+            setStatus(error instanceof Error ? error.message : String(error));
+            logLoad(`settings: could not install ${file.name}`, error);
+          }
+        }
+
+        await renderTab('mods');
+      })();
+    });
+    upload.append(uploadText, input);
+    wrapper.body.append(upload);
+
+    let mods: ModInfo[] = [];
+
+    try {
+      mods = await listMods();
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : String(error));
+    }
+
+    const list = document.createElement('div');
+
+    list.className = 'settings__mods-list';
+
+    if (mods.length === 0) {
+      const empty = document.createElement('p');
+
+      empty.className = 'settings__hint';
+      empty.textContent = 'No mods installed yet.';
+      list.append(empty);
+    }
+
+    for (const mod of mods) {
+      const row = document.createElement('div');
+      const copy = document.createElement('span');
+      const name = document.createElement('span');
+      const meta = document.createElement('span');
+      const toggleLabel = document.createElement('label');
+      const toggleText = document.createElement('span');
+      const enabled = document.createElement('input');
+      const remove = document.createElement('button');
+
+      row.className = 'settings__row settings__mods-row';
+      copy.className = 'settings__text';
+      name.className = 'settings__label';
+      name.textContent = mod.name;
+      meta.className = 'settings__hint';
+      meta.textContent = `${mod.file} — ${(mod.size / 1024).toFixed(1)} KiB`;
+      copy.append(name, meta);
+      toggleLabel.className = 'settings__mods-toggle';
+      toggleText.textContent = mod.enabled ? 'Enabled' : 'Disabled';
+      enabled.type = 'checkbox';
+      enabled.className = 'settings__checkbox';
+      enabled.checked = mod.enabled;
+      enabled.addEventListener('change', () => {
+        setModEnabled(mod.file, enabled.checked);
+        modsChanged = true;
+        void renderTab('mods');
+      });
+      toggleLabel.append(toggleText, enabled);
+      remove.type = 'button';
+      remove.className = 'settings__button settings__button--ghost';
+      remove.textContent = 'Delete';
+      remove.addEventListener('click', () => {
+        void (async () => {
+          await deleteMod(mod.file);
+          modsChanged = true;
+          await renderTab('mods');
+        })();
+      });
+      row.append(copy, toggleLabel, remove);
+      list.append(row);
+    }
+
+    wrapper.body.append(list);
+    fragment.append(wrapper.section);
     return fragment as unknown as HTMLElement;
   };
 
@@ -1341,6 +1489,7 @@ export async function showSettingsMenu(
     gameplay: gameplayTab,
     display: displayTab,
     mainMenu: mainMenuTab,
+    mods: modsTab,
     editors: editorsTab,
     trophies: trophiesTab,
     help: helpTab,
@@ -1464,6 +1613,10 @@ export async function showSettingsMenu(
     cleanupTab = undefined;
     window.removeEventListener('keydown', onKeyDown);
     closeModal(overlay, () => overlay.remove());
+
+    if (modsChanged) {
+      window.setTimeout(() => window.location.reload(), 0);
+    }
 
     document.body.classList.add('cursor-default');
     window.requestAnimationFrame(() => {

@@ -51,6 +51,7 @@ source is.
 | `Game.js`                     | `Game` and `load()`: the entry point that ties the dump, the save and the models together. |
 | `Dump.js`                     | `Dump`: the manifests, the assets and the digest.                                          |
 | `source.js`                   | `Source`, `FolderSource`, `ArchiveSource`, `openSource()`.                                 |
+| `Mods.js`                     | Reads `.red` archives into memory and overlays them on a `Source`.                         |
 | `source.platform.js`          | Node `fs` implementation of the dump source (`browser` condition).                         |
 | `source.platform.browser.js`  | OPFS implementation of the dump source (`browser` condition).                              |
 | `storage.platform.js`         | Where the settings and the save live on a server (files).                                  |
@@ -263,6 +264,13 @@ give the same run, which is what a replay and a regression test need.
   came from.
 - **A `Source` returns bytes and nothing else.** No caching, no parsing — that
   is `Dump`'s job, so a new source is small.
+- **Everything here must work with `.red` mods.** Never read the dump with
+  `node:fs`/`fetch` outside a `Source`: `ModdedSource` in
+  [`Mods.js`](Mods.js) overlays enabled mods in memory. New manifests, assets
+  or parsed documents must be reachable through `Dump`/`Game` and safe to
+  override or extend from a mod. Keep `Mods.js` sandboxed (path validation,
+  size/entry limits, no disk extraction), keep Safe mode working and update
+  `src/api/Mods.js` when a new file format needs conversion.
 - **The simulation is headless.** If it needs a renderer to run, it belongs in
   the caller.
 - **Every `src/data/` export is accounted for.** `test/lib/api.mjs` reads the

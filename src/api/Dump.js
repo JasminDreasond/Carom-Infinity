@@ -77,10 +77,13 @@ export const MANIFESTS = Object.freeze({
 export class Dump {
   /**
    * @param {import('#api/source.js').Source} source Backing store.
+   * @param {import('#api/Mods.js').ModOverlay} [overlay] Enabled mods.
    */
-  constructor(source) {
+  constructor(source, overlay) {
     /** Backing store. */
     this.source = source;
+    /** Enabled mods, when the game was opened with any. */
+    this.overlay = overlay;
     /** Manifest name to parsed index. */
     /** @type {Map<ManifestName, Manifest>} */
     this.indexes = new Map();
@@ -96,10 +99,22 @@ export class Dump {
    * Opens a dump.
    *
    * @param {string} path Folder (`dump/`) or archive (`r-dump.dat`).
+   * @param {import('#api/Mods.js').ModOverlay} [overlay] Enabled mods.
    * @returns {Promise<Dump>} The dump, not read yet.
    */
-  static async open(path) {
-    return new Dump(await openSource(path));
+  static async open(path, overlay) {
+    const source = await openSource(path);
+
+    return new Dump(overlay === undefined ? source : overlay.apply(source), overlay);
+  }
+
+  /**
+   * Menu music contributed by the enabled mods.
+   *
+   * @returns {import('#api/Mods.js').ModMenuTrack[]} The tracks.
+   */
+  modMenuMusic() {
+    return this.overlay?.menuMusic ?? [];
   }
 
   /**

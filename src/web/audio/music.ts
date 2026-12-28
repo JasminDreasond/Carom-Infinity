@@ -17,11 +17,39 @@ import { logLoad } from '#web/utils/log.js';
 import { loadMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
 import { musicVolume, settings } from '#web/utils/settings.js';
 
-/** Tracks the main menu can play, in the order the Options screen lists them. */
-export const MENU_MUSIC_TRACKS: ReadonlyArray<{ value: string; label: string }> = [
+/** A track the main menu can play. */
+export interface MenuMusicTrack {
+  /** Value stored in the `menuMusic` setting. */
+  readonly value: string;
+  /** Label shown in the Options screen. */
+  readonly label: string;
+}
+
+/** Built-in tracks the main menu can play. */
+export const MENU_MUSIC_TRACKS: ReadonlyArray<MenuMusicTrack> = [
   { value: 'Music/Theme', label: 'Default theme (Ricochet Infinity)' },
   { value: 'Music/Rock/Rockfast', label: 'Ricochet Xtreme theme' },
 ];
+
+/**
+ * Every track the main menu can play: the built-in themes plus the tracks
+ * contributed by the enabled mods.
+ *
+ * @param game Game whose mods are read.
+ * @returns The tracks, in the order the Options screen lists them.
+ */
+export function menuMusicTracks(game?: Game): MenuMusicTrack[] {
+  const tracks: MenuMusicTrack[] = [...MENU_MUSIC_TRACKS];
+  const seen = new Set(tracks.map((track) => track.value));
+
+  for (const track of game?.modMenuMusic() ?? []) {
+    if (seen.has(track.id)) continue;
+    seen.add(track.id);
+    tracks.push({ value: track.id, label: `${track.title} (${track.mod})` });
+  }
+
+  return tracks;
+}
 
 /** The track that is playing, so asking for it again does not restart it. */
 let current: { key: string; audio: HTMLAudioElement; url: string } | undefined;
@@ -67,16 +95,17 @@ settings.subscribe(applyVolume);
  *
  * @returns The audio manifest key of the track to play.
  */
-export function menuMusicTrack(): string {
-  const fallback = MENU_MUSIC_TRACKS[0].value;
+export function menuMusicTrack(game?: Game): string {
+  const tracks = menuMusicTracks(game);
+  const fallback = tracks[0]?.value ?? 'Music/Theme';
   const selected = String(settings.get('menuMusic') || fallback);
-  const known = MENU_MUSIC_TRACKS.some((track) => track.value === selected) ? selected : fallback;
+  const known = tracks.some((track) => track.value === selected) ? selected : fallback;
 
   if (!settings.get('menuMusicShuffle')) return known;
 
-  const index = Math.floor(Math.random() * MENU_MUSIC_TRACKS.length);
+  const index = Math.floor(Math.random() * tracks.length);
 
-  return MENU_MUSIC_TRACKS[index]?.value ?? fallback;
+  return tracks[index]?.value ?? fallback;
 }
 
 /**
@@ -86,7 +115,7 @@ export function menuMusicTrack(): string {
  * @returns Resolves once playback has been requested.
  */
 export async function playMenuMusic(game: Game): Promise<void> {
-  await playMusic(game, menuMusicTrack());
+  await playMusic(game, menuMusicTrack(game));
 }
 
 /**
@@ -100,7 +129,10 @@ export async function playMusic(game: Game, name: string): Promise<void> {
   last = { game, name };
 
   try {
-    const key = await findAudioKey(game, name);
+    const modTrack = name.startsWith('mod:')
+      ? game.modMenuMusic().find((track) => track.id === name)
+      : undefined;
+    const key = modTrack?.id ?? (await findAudioKey(game, name));
 
     if (key === undefined) {
       logLoad(`music: ${name} is not in the dump`);
@@ -117,7 +149,12 @@ export async function playMusic(game: Game, name: string): Promise<void> {
       releaseMedia(`audio:${current.key}`);
     }
 
-    const url = await loadMediaBytes(`audio:${key}`, 'audio/ogg', () => game.audio(key), { key });
+    const url = await loadMediaBytes(
+      `audio:${key}`,
+      modTrack?.mime ?? 'audio/ogg',
+      () => (modTrack === undefined ? game.audio(key) : Promise.resolve(modTrack.data)),
+      { key },
+    );
     const audio = new Audio(url);
 
     audio.loop = true;

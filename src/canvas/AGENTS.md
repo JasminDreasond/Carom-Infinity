@@ -50,3 +50,6 @@ one place.
   the canvas does not redeclare a document to read one field.
 - **The frame budget is a feature.** These files run 60 times a second: no
   allocation in a loop, no `JSON.parse`, no layout read per brick.
+- **Render modded data, never hardcoded assets.** Sprites, music and documents
+  can come from an enabled `.red` mod through the API layer; read them through
+  `Game`/`Dump` and never assume a fixed asset list or file on disk.

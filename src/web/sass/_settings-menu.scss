@@ -733,3 +733,38 @@
     outline: none;
   }
 }
+
+.settings {
+  &__mods-notice {
+    margin: 0;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid rgba(255, 196, 64, 0.55);
+    border-radius: 0.4rem;
+    background: rgba(255, 196, 64, 0.1);
+    color: #ffe6a8;
+    font-size: 0.82rem;
+  }
+
+  &__mods-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  &__mods-row {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  &__mods-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: #e9fbff;
+    font-size: 0.82rem;
+  }
+
+  &__mods-upload {
+    color: #e9fbff;
+  }
+}

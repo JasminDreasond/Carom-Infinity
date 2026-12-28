@@ -1,0 +1,520 @@
+import { Buffer } from 'buffer';
+
+import { decodeReflexiveBuffer } from '#builders/mods/convert.js';
+import { tryDecodeDocument } from '#builders/utils/document.js';
+import { listZipEntries, readZipEntry } from '#builders/zip/zip.js';
+import { Source } from '#api/source.js';
+
+/**
+ * `.red` mod loading, in memory.
+ *
+ * A mod is never unpacked next to the game and the original file is never
+ * changed: its entries are read into memory, converted to the same JSON
+ * documents the dump uses and exposed through a {@link ModdedSource} that
+ * overlays the base source. Reading a `.red` is sandboxed with hard limits and
+ * path validation so a malformed archive cannot escape the overlay or exhaust
+ * the client.
+ *
+ * @module api/Mods
+ */
+
+/** Extension of a mod archive. */
+export const MOD_EXTENSION = '.red';
+
+/** Name of the optional manifest inside a mod archive. */
+export const MOD_MANIFEST = 'mod.json';
+
+/** Hard limits applied while reading a mod archive. */
+export const MOD_LIMITS = Object.freeze({
+  /** Maximum number of entries in one archive. */
+  maxEntries: 4096,
+  /** Maximum size of a single uncompressed entry, in bytes. */
+  maxEntryBytes: 64 * 1024 * 1024,
+  /** Maximum total uncompressed size of one archive, in bytes. */
+  maxTotalBytes: 256 * 1024 * 1024,
+});
+
+/** Audio extensions a mod can add to the main menu playlist. */
+const AUDIO_MIME = Object.freeze({
+  '.ogg': 'audio/ogg',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.m4a': 'audio/mp4',
+  '.flac': 'audio/flac',
+  '.opus': 'audio/ogg',
+});
+
+/**
+ * One menu track contributed by a mod.
+ *
+ * @typedef {object} ModMenuTrack
+ * @property {string} id Stable identifier (`mod:<mod>:<file>`).
+ * @property {string} title Display name.
+ * @property {string} mod Mod name.
+ * @property {string} file Path of the audio file inside the archive.
+ * @property {string} mime MIME type of the audio file.
+ * @property {Uint8Array} data Audio bytes.
+ */
+
+/**
+ * A parsed `.red` archive.
+ *
+ * @typedef {object} ParsedMod
+ * @property {string} name Mod name.
+ * @property {Map<string, Uint8Array>} files Entries by normalized path.
+ * @property {Map<string, unknown>} documents Parsed JSON/Reflexive documents.
+ * @property {ModMenuTrack[]} menuMusic Menu tracks contributed by the mod.
+ */
+
+/**
+ * Normalizes an archive entry path and rejects anything that could escape the
+ * overlay.
+ *
+ * @param {string} name Raw entry name.
+ * @returns {string} Normalized POSIX path.
+ * @throws {Error} When the entry name is unsafe.
+ */
+export function sanitizeModEntry(name) {
+  const normalized = String(name)
+    .replace(/\\/g, '/')
+    .replace(/^\.\/+/, '');
+
+  if (
+    normalized.length === 0 ||
+    normalized.startsWith('/') ||
+    normalized.includes('\0') ||
+    /^[a-zA-Z]:/.test(normalized)
+  ) {
+    throw new Error(`Unsafe mod entry: "${name}".`);
+  }
+
+  const parts = normalized.split('/').filter((part) => part.length > 0 && part !== '.');
+
+  if (parts.length === 0 || parts.includes('..')) {
+    throw new Error(`Unsafe mod entry: "${name}".`);
+  }
+
+  return parts.join('/');
+}
+
+/**
+ * Returns the MIME type of an audio file, or `undefined` when it is not audio.
+ *
+ * @param {string} file Path of the file.
+ * @returns {string | undefined} MIME type.
+ */
+export function audioMime(file) {
+  const lower = file.toLowerCase();
+  const dot = lower.lastIndexOf('.');
+
+  return dot === -1
+    ? undefined
+    : AUDIO_MIME[/** @type {keyof typeof AUDIO_MIME} */ (lower.slice(dot))];
+}
+
+/**
+ * Converts a Reflexive or JSON entry into a plain object.
+ *
+ * @param {Uint8Array} bytes Raw entry contents.
+ * @returns {unknown} The parsed document, or `undefined` when it is not one.
+ */
+function parseDocument(bytes) {
+  const text = Buffer.from(bytes)
+    .toString('utf8')
+    .replace(/^\uFEFF/, '')
+    .trimStart();
+
+  if (text.startsWith('{') || text.startsWith('[')) {
+    try {
+      return JSON.parse(text);
+    } catch {
+      return undefined;
+    }
+  }
+
+  try {
+    const decoded = decodeReflexiveBuffer(Buffer.from(bytes));
+
+    if (decoded === null) return undefined;
+
+    return tryDecodeDocument(decoded.text) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Reads and validates one `.red` archive in memory.
+ *
+ * @param {Uint8Array} input Archive bytes.
+ * @param {string} [fallbackName] Name used when the manifest has none.
+ * @returns {Promise<ParsedMod>} The parsed archive.
+ * @throws {Error} When the archive is invalid, unsafe or too large.
+ */
+export async function parseModArchive(input, fallbackName = 'mod') {
+  const buffer = Buffer.isBuffer(input) ? input : Buffer.from(input);
+
+  if (buffer.length < 4 || buffer.readUInt32LE(0) !== 0x04034b50) {
+    throw new Error('Not a valid .red archive (missing ZIP header).');
+  }
+
+  const entries = listZipEntries(buffer);
+
+  if (entries.length > MOD_LIMITS.maxEntries) {
+    throw new Error(`Mod has too many entries (${entries.length} > ${MOD_LIMITS.maxEntries}).`);
+  }
+
+  const files = new Map();
+  const documents = new Map();
+  let total = 0;
+
+  for (const entry of entries) {
+    const path = sanitizeModEntry(entry.name);
+
+    if (entry.uncompressedSize > MOD_LIMITS.maxEntryBytes) {
+      throw new Error(`Mod entry is too large: "${path}".`);
+    }
+
+    total += entry.uncompressedSize;
+
+    if (total > MOD_LIMITS.maxTotalBytes) {
+      throw new Error('Mod is too large once extracted.');
+    }
+
+    const data = new Uint8Array(await readZipEntry(buffer, entry));
+
+    if (data.byteLength > MOD_LIMITS.maxEntryBytes) {
+      throw new Error(`Mod entry is too large: "${path}".`);
+    }
+
+    files.set(path, data);
+
+    const document = parseDocument(data);
+
+    if (document !== undefined) {
+      documents.set(path, document);
+
+      if (!path.toLowerCase().endsWith('.json')) {
+        documents.set(`${path}.json`, document);
+      }
+    }
+  }
+
+  const manifest = (() => {
+    for (const [path, value] of documents) {
+      if (path.toLowerCase() === MOD_MANIFEST) {
+        return value !== null && typeof value === 'object' && !Array.isArray(value)
+          ? /** @type {Record<string, unknown>} */ (value)
+          : {};
+      }
+    }
+
+    return {};
+  })();
+
+  const name =
+    typeof manifest.name === 'string' && manifest.name.trim().length > 0
+      ? manifest.name.trim()
+      : fallbackName;
+  const menuMusic = extractMenuMusic(manifest, files, documents, name);
+
+  return { name, files, documents, menuMusic };
+}
+
+/**
+ * Reads the menu music list of a mod, falling back to every audio file under
+ * `Music/` so a simple mod only has to ship the track.
+ *
+ * @param {Record<string, unknown>} manifest Parsed `mod.json`.
+ * @param {Map<string, Uint8Array>} files Entries of the archive.
+ * @param {Map<string, unknown>} documents Parsed documents of the archive.
+ * @param {string} modName Name of the mod.
+ * @returns {ModMenuTrack[]} Menu tracks.
+ */
+function extractMenuMusic(manifest, files, documents, modName) {
+  /** @type {Array<{ title?: string; file: string }>} */
+  const declared = [];
+  const raw = manifest.menuMusic ?? manifest['menu-music'];
+
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (typeof item === 'string') {
+        declared.push({ file: item });
+      } else if (item !== null && typeof item === 'object') {
+        const entry = /** @type {Record<string, unknown>} */ (item);
+        const file = entry.file ?? entry.path ?? entry.src;
+
+        if (typeof file === 'string') {
+          declared.push({
+            file,
+            title: typeof entry.title === 'string' ? entry.title : undefined,
+          });
+        }
+      }
+    }
+  }
+
+  if (declared.length === 0) {
+    for (const path of [...files.keys()].sort()) {
+      const lower = path.toLowerCase();
+
+      if (lower.startsWith('music/') && audioMime(lower) !== undefined) {
+        declared.push({ file: path });
+      }
+    }
+  }
+
+  const tracks = [];
+
+  for (const item of declared) {
+    let file;
+
+    try {
+      file = sanitizeModEntry(item.file);
+    } catch {
+      continue;
+    }
+
+    const data = files.get(file);
+    const mime = audioMime(file);
+
+    if (data === undefined || mime === undefined) continue;
+
+    const fallback = file.slice(file.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '');
+    const title = item.title?.trim() || fallback || file;
+
+    tracks.push({
+      id: `mod:${modName}:${file}`,
+      title,
+      mod: modName,
+      file,
+      mime,
+      data,
+    });
+  }
+
+  // Keep `documents` part of the signature future-proof: a mod may declare
+  // its tracks in a separate document instead of `mod.json`.
+  void documents;
+
+  return tracks;
+}
+
+/**
+ * Merges two JSON values. Objects are merged recursively; every other value in
+ * `patch` replaces the base value.
+ *
+ * @param {unknown} base Base value.
+ * @param {unknown} patch Value that overrides it.
+ * @returns {unknown} The merged value.
+ */
+export function mergeModValues(base, patch) {
+  if (Array.isArray(base) && Array.isArray(patch)) return patch;
+  if (
+    base !== null &&
+    patch !== null &&
+    typeof base === 'object' &&
+    typeof patch === 'object' &&
+    !Array.isArray(base) &&
+    !Array.isArray(patch)
+  ) {
+    const out = { .../** @type {Record<string, unknown>} */ (base) };
+
+    for (const [key, value] of Object.entries(/** @type {Record<string, unknown>} */ (patch))) {
+      out[key] = key in out ? mergeModValues(out[key], value) : value;
+    }
+
+    return out;
+  }
+
+  return patch;
+}
+
+/**
+ * The in-memory overlay of every enabled mod.
+ */
+export class ModOverlay {
+  constructor() {
+    /** Files keyed by normalized path. */
+    this.files = new Map();
+    /** Parsed documents keyed by normalized path. */
+    this.documents = new Map();
+    /** Menu tracks contributed by mods. */
+    /** @type {ModMenuTrack[]} */
+    this.menuMusic = [];
+    /** Mods that were loaded, in load order. */
+    /** @type {Array<{ name: string; files: number }>} */
+    this.mods = [];
+  }
+
+  /**
+   * Whether the overlay has no file at all.
+   *
+   * @returns {boolean} `true` when there is nothing to overlay.
+   */
+  get isEmpty() {
+    return this.files.size === 0 && this.documents.size === 0;
+  }
+
+  /**
+   * Adds a parsed mod to the overlay.
+   *
+   * @param {ParsedMod} mod Parsed mod.
+   * @returns {void}
+   */
+  add(mod) {
+    this.mods.push({ name: mod.name, files: mod.files.size });
+
+    for (const [path, data] of mod.files) this.files.set(path, data);
+
+    for (const [path, document] of mod.documents) {
+      const current = this.documents.get(path);
+
+      this.documents.set(
+        path,
+        current === undefined ? document : mergeModValues(current, document),
+      );
+    }
+
+    const known = new Set(this.menuMusic.map((track) => track.id));
+
+    for (const track of mod.menuMusic) {
+      if (!known.has(track.id)) {
+        this.menuMusic.push(track);
+        known.add(track.id);
+      }
+    }
+  }
+
+  /**
+   * Wraps a source so the overlay is read before the dump.
+   *
+   * @template {Source} T
+   * @param {T} base Base source.
+   * @returns {Source} The overlaid source.
+   */
+  apply(base) {
+    return new ModdedSource(base, this);
+  }
+}
+
+/**
+ * Reads `.red` archives into a single in-memory overlay.
+ *
+ * @param {Array<{ name: string; bytes: Uint8Array }>} archives Archives to read.
+ * @returns {Promise<ModOverlay>} The overlay.
+ */
+export async function loadModOverlay(archives) {
+  const overlay = new ModOverlay();
+
+  for (const archive of archives) {
+    overlay.add(await parseModArchive(archive.bytes, archive.name.replace(/\.red$/i, '')));
+  }
+
+  return overlay;
+}
+
+/**
+ * A source that overlays the files of the enabled mods on top of another one.
+ */
+export class ModdedSource extends Source {
+  /**
+   * @param {Source} base Base source.
+   * @param {ModOverlay} overlay Enabled mods.
+   */
+  constructor(base, overlay) {
+    super(base.root);
+
+    this.base = base;
+    this.overlay = overlay;
+  }
+
+  /**
+   * @returns {boolean} Whether the base source is an archive.
+   */
+  get isArchive() {
+    return this.base.isArchive;
+  }
+
+  /**
+   * Reads a file, merging JSON documents when both sides provide one.
+   *
+   * @param {string} path Path relative to the root.
+   * @returns {Promise<Buffer>} The file contents.
+   */
+  async read(path) {
+    const key = path.replace(/\\/g, '/').replace(/^\.\/+/, '');
+    const hasMod = this.overlay.files.has(key) || this.overlay.documents.has(key);
+    let base;
+
+    try {
+      base = await this.base.read(path);
+    } catch (error) {
+      if (!hasMod) throw error;
+    }
+
+    if (!hasMod) return /** @type {Buffer} */ (base);
+
+    const document = this.overlay.documents.get(key);
+
+    if (document !== undefined && base !== undefined) {
+      try {
+        const parsed = JSON.parse(Buffer.from(base).toString('utf8'));
+
+        return Buffer.from(JSON.stringify(mergeModValues(parsed, document)), 'utf8');
+      } catch {
+        // The base file is not JSON; the mod replaces it verbatim.
+      }
+    }
+
+    const file = this.overlay.files.get(key);
+
+    if (file !== undefined) return Buffer.from(file);
+
+    return Buffer.from(JSON.stringify(document), 'utf8');
+  }
+
+  /**
+   * @param {string} path Path relative to the root.
+   * @returns {Promise<number>} Size in bytes, or `-1` when it does not exist.
+   */
+  async size(path) {
+    const key = path.replace(/\\/g, '/').replace(/^\.\/+/, '');
+    const file = this.overlay.files.get(key);
+
+    if (file !== undefined) return file.byteLength;
+
+    return this.base.size(path);
+  }
+
+  /**
+   * @param {string} path Path relative to the root.
+   * @returns {Promise<boolean>} Whether the file exists.
+   */
+  async has(path) {
+    const key = path.replace(/\\/g, '/').replace(/^\.\/+/, '');
+
+    if (this.overlay.files.has(key) || this.overlay.documents.has(key)) return true;
+
+    return this.base.has(path);
+  }
+
+  /**
+   * @param {string} [prefix] Folder to list.
+   * @returns {Promise<Array<{ path: string; size: number }>>} The files.
+   */
+  async list(prefix = '') {
+    const folder = prefix.replace(/\/$/, '');
+    const entries = new Map();
+
+    for (const entry of await this.base.list(prefix)) entries.set(entry.path, entry);
+
+    for (const [path, data] of this.overlay.files) {
+      if (folder.length > 0 && !path.startsWith(`${folder}/`)) continue;
+
+      entries.set(path, { path, size: data.byteLength });
+    }
+
+    return [...entries.values()].sort((a, b) => a.path.localeCompare(b.path));
+  }
+}
