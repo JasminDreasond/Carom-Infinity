@@ -102,10 +102,13 @@ settings.subscribe(applyVolume);
  */
 export function shuffleMenuTracks(game?: Game): string[] {
   const tracks = menuMusicTracks(game).map((track) => track.value);
+  const raw = String(settings.get('menuMusicShuffleTracks') || '');
   let parsed: unknown;
 
+  if (raw.length === 0) return tracks;
+
   try {
-    parsed = JSON.parse(String(settings.get('menuMusicShuffleTracks') || '[]'));
+    parsed = JSON.parse(raw);
   } catch {
     return tracks;
   }
@@ -113,9 +116,8 @@ export function shuffleMenuTracks(game?: Game): string[] {
   if (!Array.isArray(parsed)) return tracks;
 
   const allowed = new Set(parsed.filter((value): value is string => typeof value === 'string'));
-  const filtered = tracks.filter((track) => allowed.has(track));
 
-  return filtered.length > 0 ? filtered : tracks;
+  return tracks.filter((track) => allowed.has(track));
 }
 
 /**
@@ -132,6 +134,9 @@ export function menuMusicTrack(game?: Game): string {
   if (!settings.get('menuMusicShuffle')) return known;
 
   const pool = shuffleMenuTracks(game);
+
+  if (pool.length === 0) return known;
+
   const index = Math.floor(Math.random() * pool.length);
 
   return pool[index] ?? fallback;

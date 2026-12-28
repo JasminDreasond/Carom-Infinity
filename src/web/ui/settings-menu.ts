@@ -485,10 +485,36 @@ export async function showSettingsMenu(
     const allowed = new Set(shuffleMenuTracks(game));
     const filter = section('Shuffle playlist');
     const filterHint = document.createElement('p');
+    const filterActions = document.createElement('div');
+    const selectAll = document.createElement('button');
+    const deselectAll = document.createElement('button');
+    const checkboxes: Array<{ value: string; input: HTMLInputElement }> = [];
 
     filterHint.className = 'settings__hint';
     filterHint.textContent = 'Choose which tracks "Shuffle menu music" is allowed to pick.';
-    filter.body.append(filterHint);
+    filterActions.className = 'settings__mods-actions';
+    selectAll.type = 'button';
+    selectAll.className = 'settings__button settings__button--ghost';
+    selectAll.textContent = 'Select all';
+    deselectAll.type = 'button';
+    deselectAll.className = 'settings__button settings__button--ghost';
+    deselectAll.textContent = 'Deselect all';
+    filterActions.append(selectAll, deselectAll);
+    filter.body.append(filterHint, filterActions);
+
+    const saveShuffleTracks = (values: string[]): void => {
+      settings.set('menuMusicShuffleTracks', JSON.stringify(values));
+      setStatus('Shuffle playlist updated.');
+    };
+
+    selectAll.addEventListener('click', () => {
+      for (const item of checkboxes) item.input.checked = true;
+      saveShuffleTracks(tracks.map((track) => track.value));
+    });
+    deselectAll.addEventListener('click', () => {
+      for (const item of checkboxes) item.input.checked = false;
+      saveShuffleTracks([]);
+    });
 
     for (const track of tracks) {
       const row = document.createElement('label');
@@ -505,21 +531,16 @@ export async function showSettingsMenu(
       input.className = 'settings__checkbox';
       input.checked = allowed.has(track.value);
       input.addEventListener('change', () => {
-        const selected = new Set(shuffleMenuTracks(game));
+        const selected = new Set(
+          checkboxes.filter((item) => item.input.checked).map((item) => item.value),
+        );
 
         if (input.checked) selected.add(track.value);
         else selected.delete(track.value);
 
-        if (selected.size === 0) {
-          input.checked = true;
-          setStatus('Keep at least one track in the shuffle playlist.');
-
-          return;
-        }
-
-        settings.set('menuMusicShuffleTracks', JSON.stringify([...selected]));
-        setStatus('Shuffle playlist updated.');
+        saveShuffleTracks([...selected]);
       });
+      checkboxes.push({ value: track.value, input });
       row.append(text, input);
       filter.body.append(row);
     }
@@ -594,6 +615,9 @@ export async function showSettingsMenu(
     wrapper.body.append(upload);
 
     const orderHint = document.createElement('p');
+    const modsActions = document.createElement('div');
+    const selectAllMods = document.createElement('button');
+    const deselectAllMods = document.createElement('button');
     const table = document.createElement('table');
     const thead = document.createElement('thead');
     const headRow = document.createElement('tr');
@@ -614,13 +638,34 @@ export async function showSettingsMenu(
     thead.append(headRow);
     table.append(thead, tbody);
     list.append(table);
-    wrapper.body.append(orderHint, list);
+    modsActions.className = 'settings__mods-actions';
+    selectAllMods.type = 'button';
+    selectAllMods.className = 'settings__button settings__button--ghost';
+    selectAllMods.textContent = 'Select all';
+    deselectAllMods.type = 'button';
+    deselectAllMods.className = 'settings__button settings__button--ghost';
+    deselectAllMods.textContent = 'Deselect all';
+    modsActions.append(selectAllMods, deselectAllMods);
+    wrapper.body.append(orderHint, modsActions, list);
 
     let dragging: string | undefined;
+    let setAllMods = async (_enabled: boolean): Promise<void> => {};
+
+    selectAllMods.addEventListener('click', () => void setAllMods(true));
+    deselectAllMods.addEventListener('click', () => void setAllMods(false));
 
     const refresh = async (): Promise<void> => {
       const scroll = body.scrollTop;
       let mods: ModInfo[] = [];
+
+      setAllMods = async (enabled: boolean): Promise<void> => {
+        for (const mod of mods) {
+          if (mod.enabled !== enabled) setModEnabled(mod.file, enabled);
+        }
+
+        modsChanged = true;
+        await refresh();
+      };
 
       const reorder = async (source: string, target: string, after: boolean): Promise<void> => {
         if (source === target) return;
@@ -671,6 +716,7 @@ export async function showSettingsMenu(
         const copy = document.createElement('td');
         const name = document.createElement('span');
         const meta = document.createElement('span');
+        const size = document.createElement('span');
         const orderCell = document.createElement('td');
         const controls = document.createElement('div');
         const up = document.createElement('button');
@@ -729,13 +775,15 @@ export async function showSettingsMenu(
         name.className = 'settings__label';
         name.textContent = truncate(mod.name, 80, { wholeWords: true });
         name.title = mod.name;
-        const size = formatBytes(mod.size, 1);
-        const sizeLabel = `${size.value} ${size.unit}`;
+        const formattedSize = formatBytes(mod.size, 1);
+        const sizeLabel = `${formattedSize.value} ${formattedSize.unit}`;
 
         meta.className = 'settings__hint';
-        meta.textContent = `${truncate(mod.file, 80, { wholeWords: true })} — ${sizeLabel}`;
-        meta.title = `${mod.file} — ${sizeLabel}`;
-        copy.append(name, meta);
+        meta.textContent = truncate(mod.file, 80, { wholeWords: true });
+        meta.title = mod.file;
+        size.className = 'settings__hint settings__mods-size';
+        size.textContent = sizeLabel;
+        copy.append(name, meta, size);
         controls.className = 'settings__mods-controls';
         up.type = 'button';
         up.className = 'settings__button settings__button--ghost';

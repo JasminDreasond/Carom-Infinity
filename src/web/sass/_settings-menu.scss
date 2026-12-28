@@ -922,3 +922,15 @@
     }
   }
 }
+
+.settings {
+  &__mods-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  &__mods-size {
+    white-space: nowrap;
+  }
+}
