@@ -158,6 +158,12 @@ support:
   `src/builders/utils/`, run `npm test` — it decodes and re-encodes every level
   file, the player profile (`Stats.dat`) and the level set cache
   (`Levelsets.dat`) and asserts the bytes/content survive.
+- **Cursors come from the game's SASS list.** Every `cursor:` rule must use the
+  `--cursor-*` variables (or `.cursor-*` classes) defined in
+  `src/web/sass/_cursors.scss` — never raw keywords such as `grab`,
+  `grabbing`, `pointer` or `default`. Before adding any `cursor:` declaration,
+  check the table in [`src/web/AGENTS.md`](src/web/AGENTS.md#when-to-use-each-cursor)
+  and reuse the matching game cursor.
 - **One media cache.** Every `blob:` URL in `src/web/` goes through
   [`src/web/utils/media-cache.ts`](src/web/utils/media-cache.ts)
   (`TinyMediaCache`). Never call `URL.createObjectURL()` or

@@ -470,6 +470,12 @@ When creating UI components, use the following classes to apply the appropriate 
   from `Game#cursors()` and is written to `<style id="carom-cursors">`.
 - Use the `.cursor-*` classes from `sass/_cursors.scss` to pick a specific
   game cursor; never hardcode `url(...)` in a component.
+- **Never use raw CSS cursor keywords** (`grab`, `grabbing`, `pointer`,
+  `default`, `move`, `text`, `wait`, …) in a component: always use the matching
+  `var(--cursor-*)` from `sass/_cursors.scss` (or the `.cursor-*` class). This
+  includes drag-and-drop handles, which use
+  `var(--cursor-moving-cursor), move`. Check this section before adding any
+  `cursor:` declaration.
 - `resetCursors()` is the only way to go back to the system pointer, and the
   error screen calls it before painting anything.
 
