@@ -10,6 +10,7 @@
  */
 
 import type { Game } from '#api/Game.js';
+import { formatBytes } from 'tiny-essentials/basics/simpleMath';
 import { LEVELS } from '#data/Difficulty.js';
 
 import { menuMusicTracks, playMenuMusic, playMusic, shuffleMenuTracks } from '#web/audio/music.js';
@@ -728,9 +729,12 @@ export async function showSettingsMenu(
         name.className = 'settings__label';
         name.textContent = truncate(mod.name, 80, { wholeWords: true });
         name.title = mod.name;
+        const size = formatBytes(mod.size, 1);
+        const sizeLabel = `${size.value} ${size.unit}`;
+
         meta.className = 'settings__hint';
-        meta.textContent = `${truncate(mod.file, 80, { wholeWords: true })} — ${(mod.size / 1024).toFixed(1)} KiB`;
-        meta.title = `${mod.file} — ${(mod.size / 1024).toFixed(1)} KiB`;
+        meta.textContent = `${truncate(mod.file, 80, { wholeWords: true })} — ${sizeLabel}`;
+        meta.title = `${mod.file} — ${sizeLabel}`;
         copy.append(name, meta);
         controls.className = 'settings__mods-controls';
         up.type = 'button';

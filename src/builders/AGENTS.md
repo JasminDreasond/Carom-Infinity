@@ -144,6 +144,9 @@ reachable by both `http` and `https`.
 
 ## Golden rules
 
+- Format human-readable byte sizes with `formatBytes` from
+  `tiny-essentials/basics/simpleMath`; never hand-roll `/ 1024` or hardcode
+  `KB`/`MB`/`KiB`/`MiB` in a builder or CLI command.
 - Builders **never** call `process.exit()`; throw and let `main()` handle it.
 - Builders **never** write outside `config.outDir` / `config.dataDir`.
 - The build must be idempotent: running it twice produces the same tree.

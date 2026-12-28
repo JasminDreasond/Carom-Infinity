@@ -158,6 +158,10 @@ support:
   `src/builders/utils/`, run `npm test` — it decodes and re-encodes every level
   file, the player profile (`Stats.dat`) and the level set cache
   (`Levelsets.dat`) and asserts the bytes/content survive.
+- **Human-readable byte sizes come from `formatBytes`.** Import it from
+  `tiny-essentials/basics/simpleMath` and render `${value} ${unit}` — never
+  hand-roll `/ 1024` or hardcode `KB`/`MB`/`KiB`/`MiB` strings. This applies
+  to the UI, CLI output, build logs and tests.
 - **Cursors come from the game's SASS list.** Every `cursor:` rule must use the
   `--cursor-*` variables (or `.cursor-*` classes) defined in
   `src/web/sass/_cursors.scss` — never raw keywords such as `grab`,

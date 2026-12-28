@@ -9,6 +9,8 @@
  * @module web/utils/workspace
  */
 
+import { formatBytes } from 'tiny-essentials/basics/simpleMath';
+
 import {
   existsSync,
   mkdir,
@@ -241,8 +243,9 @@ export async function saveWorkspaceFile(relative: string): Promise<void> {
  * @returns Human readable size.
  */
 export function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
+  const formatted = formatBytes(bytes, 1);
 
-  return `${(bytes / 1024 / 1024).toFixed(1)} MiB`;
+  return formatted.value === null || formatted.unit === null
+    ? `${bytes} B`
+    : `${formatted.value} ${formatted.unit}`;
 }

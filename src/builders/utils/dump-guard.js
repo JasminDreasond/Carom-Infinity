@@ -1,4 +1,5 @@
 import { readFile, rm, stat, unlink } from 'node:fs/promises';
+import { formatBytes as formatByteParts } from 'tiny-essentials/basics/simpleMath';
 
 import { blogger, style, symbols } from '#utils/logger.js';
 import { gameFileHashes } from '#builders/hashes.js';
@@ -75,18 +76,11 @@ function isTrustedByStructure(file, data) {
  * @returns {string} `1234` -> `1.2 KB`.
  */
 function formatBytes(bytes) {
-  if (bytes < 1024) return `${bytes} B`;
+  const formatted = formatByteParts(bytes, 1);
 
-  const units = ['KB', 'MB', 'GB'];
-  let value = bytes / 1024;
-  let unit = 0;
-
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-
-  return `${value.toFixed(1)} ${units[unit]}`;
+  return formatted.value === null || formatted.unit === null
+    ? `${bytes} B`
+    : `${formatted.value} ${formatted.unit}`;
 }
 
 /**

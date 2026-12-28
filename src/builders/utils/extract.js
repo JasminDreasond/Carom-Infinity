@@ -1,6 +1,7 @@
 import { mkdir, writeFile, readFile, rm, readdir, copyFile } from 'node:fs/promises';
 import { existsSync, readdirSync } from 'node:fs';
 import { join, dirname, basename, resolve, relative } from 'node:path';
+import { formatBytes } from 'tiny-essentials/basics/simpleMath';
 
 import { blogger } from '#utils/logger.js';
 import { listZipEntries, readZipEntry, restoreZipSignature } from '#builders/zip/zip.js';
@@ -161,9 +162,9 @@ async function extractAssets(config, force) {
 
   const { files, bytes } = await unpackZipBuffer(buffer, config.assetsDir);
 
-  blogger.log(
-    `assets: ${files} files (${(bytes / 1024 / 1024).toFixed(1)} MiB) from ${basename(archive)}.`,
-  );
+  const size = formatBytes(bytes, 1);
+
+  blogger.log(`assets: ${files} files (${size.value} ${size.unit}) from ${basename(archive)}.`);
 
   return files;
 }

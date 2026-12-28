@@ -11,6 +11,7 @@
  */
 
 import { mkdir, rm } from 'node:fs/promises';
+import { formatBytes } from 'tiny-essentials/basics/simpleMath';
 import { extname, join, relative } from 'node:path';
 
 import {
@@ -471,7 +472,8 @@ async function finalizeProduction(config) {
   });
 
   const label = relative(config.root, config.archiveFile) || config.archiveFile;
-  const size = `${(bytes / 1024 / 1024).toFixed(1)} MiB`;
+  const formatted = formatBytes(bytes, 1);
+  const size = `${formatted.value} ${formatted.unit}`;
   logInfo(`Packed ${style.bold(String(files))} file(s) into ${style.gray(label)} (${size}).`);
 
   // Production never keeps the intermediate folders around.

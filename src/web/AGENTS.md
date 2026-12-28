@@ -138,6 +138,11 @@ src/web/
 
 ## UI patterns
 
+- **Byte sizes use `formatBytes` from `tiny-essentials/basics/simpleMath`.**
+  Never divide by `1024` or hardcode `KiB`/`MiB` in a component; format the
+  `{ value, unit }` result (for example `` `${value} ${unit}` ``) so every
+  screen shows the same units.
+
 - **Adapt values here, not below.** `src/data/`, `src/types/` and `src/api/`
   keep the dump's original numbers, strings and paths. Any conversion to CSS,
   percentages, canvas coordinates, labels or formatting for the modern

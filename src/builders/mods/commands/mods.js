@@ -1,4 +1,5 @@
 import { mkdtemp, rm, stat } from 'node:fs/promises';
+import { formatBytes as formatByteParts } from 'tiny-essentials/basics/simpleMath';
 import { statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, extname, join, resolve } from 'node:path';
@@ -22,9 +23,11 @@ import { supportsTypecheck } from '#builders/utils/typecheck.js';
  * @returns {string} Human readable size.
  */
 function formatBytes(bytes) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MiB`;
+  const formatted = formatByteParts(bytes, 1);
+
+  return formatted.value === null || formatted.unit === null
+    ? `${bytes} B`
+    : `${formatted.value} ${formatted.unit}`;
 }
 
 /**
