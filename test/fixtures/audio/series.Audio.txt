@@ -1,0 +1,10 @@
+CAudioSeriesFromSet
+{
+	Audio Set=Array
+	{
+		Item Count=2
+		Audio=Power Ups/Series One
+		Audio=Power Ups/Series Two
+	}
+	Next Set Index=1
+}

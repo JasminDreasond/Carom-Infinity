@@ -15,6 +15,82 @@ import { Projectile } from '#data/Projectile.js';
  */
 
 /**
+ * Reads a wrapped `ReflexiveDocument` or a bare node.
+ *
+ * @param {unknown} raw Parsed node.
+ * @returns {Record<string, any> | undefined} The node, when `raw` is an object.
+ */
+function unwrap(raw) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+
+  const node = /** @type {Record<string, any>} */ (raw);
+
+  if (
+    typeof node.__class__ !== 'string' &&
+    node.data !== null &&
+    typeof node.data === 'object' &&
+    !Array.isArray(node.data)
+  ) {
+    return node.data;
+  }
+
+  return node;
+}
+
+/**
+ * A `.ShipControlMethod.txt` document.
+ *
+ * The retail data ships `CXboxControlModular` documents whose `Controls List`
+ * names one `C*Module` per button or analog stick.
+ */
+export class ShipControl {
+  /**
+   * @param {Record<string, any>} raw Parsed `CShipControlMethod` node.
+   */
+  constructor(raw = {}) {
+    /** Parsed node. */
+    this.raw = raw;
+  }
+
+  /**
+   * Reads a `.ShipControlMethod.txt` document.
+   *
+   * @param {unknown} raw Parsed node.
+   * @returns {ShipControl} The control method.
+   */
+  static from(raw) {
+    return new ShipControl(unwrap(raw) ?? {});
+  }
+
+  /** @returns {string} Class of the document. */
+  get type() {
+    return String(this.raw.__class__ ?? '');
+  }
+
+  /** @returns {string} Description shown in the controls menu. */
+  get description() {
+    return String(this.raw.Description ?? '');
+  }
+
+  /** @returns {Record<string, any>[]} Control modules, in file order. */
+  get controls() {
+    const list = this.raw['Controls List']?.Controls;
+    if (list === undefined) return [];
+
+    return (Array.isArray(list) ? list : [list]).filter(
+      (control) => control !== null && typeof control === 'object',
+    );
+  }
+
+  /**
+   * @returns {string} A short description, for logs.
+   */
+  toString() {
+    return `ShipControl(${this.description || this.type}, ${this.controls.length})`;
+  }
+}
+
+/**
  * A weapon the ship can mount.
  */
 export class ShipAccessory {
@@ -33,9 +109,9 @@ export class ShipAccessory {
    * @returns {ShipAccessory | undefined} The accessory, when `raw` is one.
    */
   static from(raw) {
-    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+    const node = unwrap(raw);
 
-    return new ShipAccessory(/** @type {Record<string, any>} */ (raw));
+    return node === undefined ? undefined : new ShipAccessory(node);
   }
 
   /**
@@ -84,6 +160,63 @@ export class ShipAccessory {
   }
 
   /**
+   * Sequence drawn on the left side of the ship.
+   *
+   * @returns {string} Path below `Resources/`, or an empty string.
+   */
+  get leftGunSequence() {
+    return String(this.raw['Left Gun Sequence'] ?? '');
+  }
+
+  /**
+   * Sequence drawn on the right side of the ship.
+   *
+   * @returns {string} Path below `Resources/`, or an empty string.
+   */
+  get rightGunSequence() {
+    return String(this.raw['Right Gun Sequence'] ?? '');
+  }
+
+  /**
+   * Sequence drawn on top of the ship.
+   *
+   * @returns {string} Path below `Resources/`, or an empty string.
+   */
+  get topGunSequence() {
+    return String(this.raw['Top Gun Sequence'] ?? '');
+  }
+
+  /**
+   * Seconds the recoil animation takes to recover.
+   *
+   * @returns {number} The speed.
+   */
+  get recoilRecoverSpeed() {
+    return Number(this.raw['Recoil Recover Speed'] ?? 0);
+  }
+
+  /**
+   * Distance the gun recoils, in pixels.
+   *
+   * @returns {number} The distance.
+   */
+  get recoilDistance() {
+    return Number(this.raw['Recoil Distance'] ?? 0);
+  }
+
+  /**
+   * Offset the shot spawns at, in pixels.
+   *
+   * @returns {{ x: number; y: number }} The origin.
+   */
+  get shotOrigin() {
+    return {
+      x: Number(this.raw['Shot Origin X'] ?? 0),
+      y: Number(this.raw['Shot Origin y'] ?? this.raw['Shot Origin Y'] ?? 0),
+    };
+  }
+
+  /**
    * @returns {string} A short description, for logs.
    */
   toString() {
@@ -119,9 +252,9 @@ export class Ship {
    * @returns {Ship} The ship.
    */
   static from(raw) {
-    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return new Ship();
+    const node = unwrap(raw);
 
-    return new Ship(/** @type {Record<string, any>} */ (raw));
+    return node === undefined ? new Ship() : new Ship(node);
   }
 
   /**
@@ -210,7 +343,8 @@ export class Ship {
    * @returns {ShipAccessory | undefined} The accessory, when `node` is one.
    */
   mount(node) {
-    const accessory = ShipAccessory.from(/** @type {any} */ (node)?.accessory ?? node);
+    const candidate = /** @type {any} */ (node);
+    const accessory = ShipAccessory.from(candidate?.accessory ?? node);
 
     if (accessory === undefined) return undefined;
 

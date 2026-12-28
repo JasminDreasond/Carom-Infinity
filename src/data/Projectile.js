@@ -36,7 +36,16 @@ export class Projectile {
   static from(raw) {
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
 
-    return new Projectile(/** @type {Record<string, any>} */ (raw));
+    const candidate = /** @type {Record<string, any>} */ (raw);
+    const node =
+      typeof candidate.__class__ !== 'string' &&
+      candidate.data !== null &&
+      typeof candidate.data === 'object' &&
+      !Array.isArray(candidate.data)
+        ? candidate.data
+        : candidate;
+
+    return new Projectile(node);
   }
 
   /**
@@ -73,6 +82,51 @@ export class Projectile {
    */
   get hitsBall() {
     return Number(this.raw['Shots Hit Ball'] ?? 0) !== 0;
+  }
+
+  /**
+   * Particle generator emitted by the shot.
+   *
+   * @returns {string} Path below `Resources/`, or an empty string.
+   */
+  get thrustParticles() {
+    return String(this.raw['Thrust Particles'] ?? '');
+  }
+
+  /**
+   * Acceleration of a homing shot.
+   *
+   * @returns {number} The acceleration.
+   */
+  get acceleration() {
+    return Number(this.raw.Acceleration ?? 0);
+  }
+
+  /**
+   * Friction of a homing shot.
+   *
+   * @returns {number} The friction.
+   */
+  get friction() {
+    return Number(this.raw.Friction ?? 0);
+  }
+
+  /**
+   * Turn speed of a homing shot, in radians per second.
+   *
+   * @returns {number} The turn speed.
+   */
+  get turnSpeed() {
+    return Number(this.raw['Turn Speed'] ?? 0);
+  }
+
+  /**
+   * Maximum width of a nuclear beam explosion.
+   *
+   * @returns {number} The width, in pixels.
+   */
+  get maxExplodeWidth() {
+    return Number(this.raw['Max Explode Width'] ?? 0);
   }
 
   /**

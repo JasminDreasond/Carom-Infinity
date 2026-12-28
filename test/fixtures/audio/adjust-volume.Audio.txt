@@ -1,0 +1,8 @@
+CAudioAdjustVolume
+{
+	Audio=CAudioSound
+	{
+		Sound=Power Ups/Volume Test
+	}
+	Percentage=0.25
+}

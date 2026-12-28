@@ -17,6 +17,7 @@
 import { printBanner, printSummary } from './lib/report.mjs';
 import { withCleanTemp } from './lib/temp.mjs';
 import { run as runApi } from './api.mjs';
+import { run as runAudio } from './audio.mjs';
 import { run as runBuild } from './build.mjs';
 import { run as runBrowserBuild } from './browser-build.mjs';
 import { run as runBrowserCli } from './browser-cli.mjs';
@@ -59,6 +60,7 @@ const CHECKS = [
   runScc,
   runImageStream,
   runZip,
+  runAudio,
   runBuild,
   runBrowserBuilder,
   runParseArgs,

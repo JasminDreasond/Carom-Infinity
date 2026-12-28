@@ -17,6 +17,19 @@ import { Random } from '#data/Random.js';
  * fire.breaks;   // true
  * ```
  *
+ * The class vocabulary is:
+ *
+ * - `CPowerUpBase` is the base class every `.PowerUp` derives from.
+ * - `CPowerUpAddPlugInToBall` attaches a `CBallPlugIn*` to every ball.
+ * - `CPowerUpAddAccessoryToShip` mounts a `CAccessory*` on the ship.
+ * - `CPowerUpDischargeableBall` is the charged variant of a ball plug-in.
+ * - `CPowerUpBomb`, `CPowerUpFreeze`, `CPowerUpFast`, `CPowerUpSlow`,
+ *   `CPowerUpSmallBall`, `CPowerUpSplitBall`, `CPowerUpExtraBall`,
+ *   `CPowerUpBallCatcher`, `CPowerUpExpandPaddle`, `CPowerUpShrinkPaddle`,
+ *   `CPowerUpSaftyBumper`, `CPowerUpNuclearBeam`, `CPowerUpProbe`,
+ *   `CPowerUpShipHelper`, `CPowerUpShipSpecialty`, `CPowerUpNormalBall` and
+ *   `CPowerUpNormalShip` are the concrete behaviours.
+ *
  * @module game/PowerUp
  */
 
@@ -65,7 +78,16 @@ export class PowerUp {
       return new PowerUp({}, key);
     }
 
-    return new PowerUp(/** @type {Record<string, any>} */ (raw), key);
+    const candidate = /** @type {Record<string, any>} */ (raw);
+    const document =
+      typeof candidate.__class__ !== 'string' &&
+      candidate.data !== null &&
+      typeof candidate.data === 'object' &&
+      !Array.isArray(candidate.data)
+        ? candidate.data
+        : candidate;
+
+    return new PowerUp(document, key);
   }
 
   /**
@@ -74,7 +96,7 @@ export class PowerUp {
    * @returns {string} The name.
    */
   get name() {
-    return String(this.raw.Name ?? this.key);
+    return String(this.raw.Name ?? this.raw['Display Name'] ?? this.key);
   }
 
   /**
@@ -132,12 +154,66 @@ export class PowerUp {
   }
 
   /**
+   * `Karma Type` (`Good Effect`, `Bad Effect`, `Neutral Effect`).
+   *
+   * @returns {string} The karma type.
+   */
+  get karma() {
+    return String(this.raw['Karma Type'] ?? '');
+  }
+
+  /**
+   * Tutorial page the power-up points at, or `!None`.
+   *
+   * @returns {string} The tutorial path.
+   */
+  get tutorial() {
+    return String(this.raw.Tutorial ?? '');
+  }
+
+  /**
+   * Cheat code that grants the power-up, when it has one.
+   *
+   * @returns {string} The cheat code.
+   */
+  get cheatCode() {
+    return String(this.raw['Cheat Code'] ?? '');
+  }
+
+  /**
+   * Speed at which the power-up falls, as stored in the document.
+   *
+   * @returns {number} The drop speed.
+   */
+  get dropSpeed() {
+    return Number(this.raw['Drop Speed'] ?? 0);
+  }
+
+  /**
+   * Sound played when the power-up is picked up.
+   *
+   * @returns {string} Path below `Sounds/`, or an empty string.
+   */
+  get activationSound() {
+    return String(this.raw['Activation Sound'] ?? '');
+  }
+
+  /**
+   * Whether the HUD draws the power-up.
+   *
+   * @returns {boolean} `true` when the HUD calls it.
+   */
+  get showsInHud() {
+    return Number(this.raw['Call a Power-up in HUD'] ?? 0) !== 0;
+  }
+
+  /**
    * How the power-up behaves.
    *
    * @returns {PowerUpKind} The category.
    */
   get kind() {
-    if (this.plugin !== undefined || this.raw['Ball Plug-In'] !== undefined) return 'ball';
+    if (this.plugin !== undefined) return 'ball';
     if (this.accessory !== undefined) return 'ship';
 
     if (this.type === 'CPowerUpBase') return 'none';
@@ -160,9 +236,13 @@ export class PowerUp {
    * @returns {Record<string, any> | undefined} The plug-in, when it has one.
    */
   get plugin() {
-    const node = this.raw['Plug-In to add to balls'] ?? this.raw['Ball Plug-In'];
+    for (const key of ['Plug-In to add to balls', 'Ball Plug-In', 'Ball Plug In']) {
+      const node = this.raw[key];
 
-    return node !== null && typeof node === 'object' && !Array.isArray(node) ? node : undefined;
+      if (node !== null && typeof node === 'object' && !Array.isArray(node)) return node;
+    }
+
+    return undefined;
   }
 
   /**
@@ -182,9 +262,17 @@ export class PowerUp {
    * @returns {Record<string, any> | undefined} The shot, when there is one.
    */
   get shot() {
-    const shot = this.accessory?.['Shot Type'] ?? this.raw['Shot Type'];
+    for (const candidate of [
+      this.accessory?.['Shot Type'],
+      this.plugin?.['Shot Type'],
+      this.raw['Shot Type'],
+    ]) {
+      if (candidate !== null && typeof candidate === 'object' && !Array.isArray(candidate)) {
+        return candidate;
+      }
+    }
 
-    return shot !== null && typeof shot === 'object' && !Array.isArray(shot) ? shot : undefined;
+    return undefined;
   }
 
   /**
@@ -245,7 +333,7 @@ export class PowerUpCatalogue {
     const list = entries instanceof Map ? [...entries] : [...entries];
 
     for (const [key, raw] of list) {
-      const name = key.replace(/\.PowerUp$/, '');
+      const name = key.replace(/\.PowerUp$/i, '');
       catalogue.add(PowerUp.from(raw, name));
     }
 

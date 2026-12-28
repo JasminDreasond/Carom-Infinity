@@ -40,8 +40,10 @@ global and picked up by `tsc --noEmit` and by editors.
 
 ### Document formats
 
-Each of these describes the `data` of one `documents.js` builder. They all
-extend `ReflexiveObject`, so unknown keys still type-check.
+Each of these describes the `data` of one `documents.js` builder. The builder
+wraps it in `ReflexiveDocument<T>` (`ReflexiveDocument<ParticleSystem>`, ...),
+which is what `src/builders/utils/typecheck.js` checks. They all extend
+`ReflexiveObject`, so unknown keys still type-check.
 
 | File                   | Interface           | Source                                            |
 | :--------------------- | :------------------ | :------------------------------------------------ |

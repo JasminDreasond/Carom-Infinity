@@ -56,6 +56,7 @@ test/
   lib/temp.mjs            temp/ and the per-process scratch folders.
   api.mjs                 Runs the src/api/ layer over the real dump.
   hash.mjs                Exercises the shared hash layer (no game data).
+  audio.mjs               Parses every CAudio* node from .Audio.txt fixtures.
   cli.mjs                 parseCli() and the config resolver (no game data).
   scc.mjs                 vssver2.scc parser and command (no game data).
   image-stream.mjs        CFrame image decoder, modes 0 and 1 (no game data).

@@ -98,8 +98,11 @@ type ReflexiveList<T, K extends string> = {
  * This is the value written to `dump/data/<builder>/<path>.<ext>.json` for every
  * entry of a `documents.js` builder: the parsed tree is wrapped with the path it
  * came from so a consumer can resolve the original file without the file name.
+ *
+ * The generic parameter narrows {@link data}; `ReflexiveDocument` without one
+ * keeps the old `ReflexiveObject` default for generic manifests.
  */
-interface ReflexiveDocument {
+interface ReflexiveDocument<T extends ReflexiveObject = ReflexiveObject> {
   /** Path relative to `Resources/`, without the file extension. */
   key: string;
   /** Root class name (`__class__`) declared by the document. */
@@ -107,5 +110,5 @@ interface ReflexiveDocument {
   /** Path relative to `Resources/`, including the file extension. */
   path: string;
   /** Fully parsed document tree. */
-  data: ReflexiveObject;
+  data: T;
 }

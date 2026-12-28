@@ -1,41 +1,41 @@
 /// <reference path="./reflexive.d.ts" />
 
 /**
- * The `data/` folder each document builder writes to, mapped to the interface
- * that describes one entry of it.
+ * The `data/` folder each document builder writes to, mapped to the envelope
+ * written for one entry of it.
  *
  * Every builder in `src/builders/json/documents.js` emits the same envelope
- * ({@link ReflexiveDocument}), so the per-format interfaces below only narrow
- * `data`. Keeping the mapping in one place means a new document type is a
- * one-line change here plus the interface itself.
+ * ({@link ReflexiveDocument}), with the per-format interface narrowing `data`.
+ * Keeping the mapping in one place means a new document type is a one-line
+ * change here plus the interface itself.
  */
 interface DocumentTypeMap {
   /** `.ParticleSystem.txt` — `data/particle_systems/`. */
-  particle_systems: ParticleSystem;
+  particle_systems: ReflexiveDocument<ParticleSystem>;
   /** `.foo` — `data/overlays/`. */
-  overlays: FrameOverlay;
+  overlays: ReflexiveDocument<FrameOverlay>;
   /** `.PGen` — `data/particles/`. */
-  particles: ParticleGenerator;
+  particles: ReflexiveDocument<ParticleGenerator>;
   /** `.JWindowSkin` — `data/window_skins/`. */
-  window_skins: WindowSkin;
+  window_skins: ReflexiveDocument<WindowSkin>;
   /** `.Achievement.txt` — `data/achievements/`. */
-  achievements: Achievement;
+  achievements: ReflexiveDocument<Achievement>;
   /** `.Animation.txt` — `data/mascot_animations/`. */
-  mascot_animations: MascotAnimation;
+  mascot_animations: ReflexiveDocument<MascotAnimation>;
   /** `.Audio.txt` — `data/audio_groups/`. */
-  audio_groups: AudioGroup;
+  audio_groups: ReflexiveDocument<AudioGroup>;
   /** `.GameType.txt` — `data/game_types/`. */
-  game_types: GameType;
+  game_types: ReflexiveDocument<GameType>;
   /** `.Tutorial.txt` — `data/tutorials/`. */
-  tutorials: Tutorial;
+  tutorials: ReflexiveDocument<Tutorial>;
   /** `.ShipControlMethod.txt` — `data/ship_controls/`. */
-  ship_controls: ShipControl;
+  ship_controls: ReflexiveDocument<ShipControl>;
   /** `.Object.txt` — `data/ui_options/`. */
-  ui_options: ReflexiveObject;
+  ui_options: ReflexiveDocument<ReflexiveObject>;
   /** `CStandAloneFrame` `.txt` — `data/textures/`. */
-  textures: Texture;
+  textures: ReflexiveDocument<Texture>;
   /** `.modinfo` / `.modDB` — `data/modules/`. */
-  modules: ModuleInfo;
+  modules: ReflexiveDocument<ModuleInfo>;
 }
 
 /**

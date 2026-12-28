@@ -410,6 +410,13 @@ function validateAudio(game) {
     assert(node.resolve(new Random(key)) !== null, `${key}: the node did not resolve`);
   }
 
+  for (const [key, file] of Object.entries(manifest('audio_groups'))) {
+    const node = AudioNode.from(entry('audio_groups', file));
+
+    assert(node.type.length > 0, `${key}: audio group has no class`);
+    assert(node.resolve(new Random(key)) !== null, `${key}: the audio group did not resolve`);
+  }
+
   const silent = AudioNode.from({ __class__: 'CAudioSound', Sound: '!None' });
   assert(silent.resolve(new Random('silent')) === undefined, '!None is not silent');
 }
@@ -1003,10 +1010,25 @@ function validateParticle(game) {
     const generator = ParticleGenerator.from(entry('particles', file), key);
 
     assert(Array.isArray(generator.types), `${key}: types is not a list`);
+    assert(generator.typeCountMatches, `${key}: Array Count disagrees with Particle Types`);
     system.add(generator);
   }
 
   assert(system.size > 0, 'the game has no particle generator');
+
+  const systems = manifest('particle_systems');
+
+  assert(
+    game.match(/\.ParticleSystem\.txt$/i).length >= Object.keys(systems).length,
+    'missing systems',
+  );
+
+  for (const [key, file] of Object.entries(systems)) {
+    const document = ParticleSystem.from(entry('particle_systems', file));
+
+    assert(Array.isArray(document.definitions), `${key}: definitions is not a list`);
+    assert(Array.isArray(document.emitterPolygon), `${key}: emitterPolygon is not a list`);
+  }
 }
 
 /**
@@ -1027,9 +1049,15 @@ function validatePowerUp(game) {
   assert(catalogue.draw(new Random('x')) !== undefined, 'the draw returned nothing');
 
   for (const powerUp of catalogue.all) {
-    if (powerUp.kind !== 'ship') continue;
-
-    assert(powerUp.shot !== undefined, `${powerUp.name}: fires nothing`);
+    assert(powerUp.name.length > 0, 'the power-up has no name');
+    if (powerUp.kind === 'ship')
+      assert(powerUp.shot !== undefined, `${powerUp.name}: fires nothing`);
+    if (powerUp.plugin !== undefined) {
+      assert(powerUp.kind === 'ball', `${powerUp.name}: plug-in is not a ball power-up`);
+    }
+    if (powerUp.kind === 'ball') {
+      assert(powerUp.plugin !== undefined, `${powerUp.name}: ball power-up has no plug-in`);
+    }
   }
 
   const sample = new PowerUp(entry('powerups', Object.values(index)[0]), 'sample');
@@ -1169,6 +1197,12 @@ function validateShip(game) {
     .find((candidate) => candidate !== undefined);
 
   assert(accessory !== undefined, 'the game has no ship accessory');
+
+  for (const [key, file] of Object.entries(manifest('ship_controls'))) {
+    const control = entry('ship_controls', file);
+
+    assert(typeof control.Description === 'string', `${key}: ship control has no description`);
+  }
 }
 
 /**

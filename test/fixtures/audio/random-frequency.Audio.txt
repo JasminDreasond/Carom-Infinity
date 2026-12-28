@@ -1,0 +1,9 @@
+CAudioRandomFrequency
+{
+	Audio=CAudioSound
+	{
+		Sound=Power Ups/Random Frequency
+	}
+	Lower Pitch Ratio Limit=0.5
+	Higher Pitch Ratio Limit=2
+}

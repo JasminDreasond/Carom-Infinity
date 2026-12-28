@@ -48,7 +48,8 @@ import { MainMenu } from '../../src/data/MainMenu.js';
 import { MusicMixer, MusicPicker, MusicMixerData } from '../../src/data/Music.js';
 import { MyStuff } from '../../src/data/MyStuff.js';
 import { ShipSpecialty } from '../../src/data/ShipSpecialty.js';
-import { ParticleGenerator, ParticleSystem } from '../../src/data/Particle.js';
+import { ShipControl } from '../../src/data/Ship.js';
+import { ParticleDefinition, ParticleGenerator, ParticleSystem } from '../../src/data/Particle.js';
 import { projectileAngle, Projectile } from '../../src/data/Projectile.js';
 import { Random } from '../../src/data/Random.js';
 import { faceAngle, legDuration, orbitAngle, scaleOf } from '../../src/data/Strategy.js';
@@ -200,6 +201,7 @@ export const DATA_TRANSITIVE = Object.freeze({
   MascotClip: 'Mascot#get',
   MusicMixerData: 'Background#music',
   Overlay: 'Hud#overlays',
+  ParticleDefinition: 'ParticleSystem#definitions',
   Planet: 'Quest#planets',
   PowerUp: 'PowerUpCatalogue#all',
   Projectile: 'ShipAccessory#shot',
@@ -225,8 +227,6 @@ export const DATA_NOT_CONSUMED = Object.freeze({
   LEVELS: 'Difficulty is the contract; the table is an implementation detail',
   MusicMixer: 'the API returns the picker, not the cross-fade',
   Palette: 'the API does not render',
-  ParticleGenerator: 'the API does not expose particles yet',
-  ParticleSystem: 'the API does not expose particles yet',
   ScrapBook: 'the API exposes LevelBuilder, not the scrapbook',
   Selection: 'the API exposes LevelBuilder, not the selection',
   SkinBorder: 'the API does not render',
@@ -424,6 +424,25 @@ export const DATA_CHECKS = Object.freeze({
     assert(shot?.speed === 400, 'Projectile#speed');
   },
 
+  ParticleDefinition() {
+    const definition = ParticleDefinition.from({
+      __class__: 'CParticleDefinition',
+      'Time To Live': 2,
+      Sequence: 'Effects/Spark',
+      Gravity: 300,
+      Colors: {
+        Color: [
+          [255, 255, 255],
+          [250, 4, 39],
+        ],
+      },
+    });
+
+    assert(definition.timeToLive === 2, 'ParticleDefinition#timeToLive');
+    assert(definition.sequence === 'Effects/Spark', 'ParticleDefinition#sequence');
+    assert(definition.colors.length === 2, 'ParticleDefinition#colors');
+  },
+
   ParticleGenerator() {
     const generator = ParticleGenerator.from({
       Particles: 1,
@@ -438,8 +457,29 @@ export const DATA_CHECKS = Object.freeze({
       { Particles: 1, 'Particle Types': { 'Array Item': [{ 'Particle Type': 'x', Weight: 1 }] } },
       'spark',
     );
+    const system = new ParticleSystem([generator]);
 
-    assert(new ParticleSystem([generator]).size === 1, 'size');
+    assert(system.size === 1, 'size');
+    assert(
+      ParticleSystem.from({
+        __class__: 'CParticleSystem',
+        'Particle Definitions': {
+          'Particle Definition': { __class__: 'CParticleDefinition', 'Time To Live': 1 },
+        },
+      }).definitions.length === 1,
+      'definitions',
+    );
+  },
+
+  ShipControl() {
+    const control = ShipControl.from({
+      __class__: 'CXboxControlModular',
+      Description: 'Triggers Rotate the Ball',
+      'Controls List': { Controls: [{ __class__: 'CShootButtonModule' }] },
+    });
+
+    assert(control.description === 'Triggers Rotate the Ball', 'description');
+    assert(control.controls.length === 1, 'controls');
   },
 
   Rating() {
@@ -1240,6 +1280,10 @@ export const API_VALIDATORS = {
     assert((await game.brickStyles()).size > 0, 'brickStyles');
     assert((await game.backgrounds()).size > 0, 'backgrounds');
     assert((await game.catalogue()).size > 0, 'catalogue');
+    assert((await game.audioGroups()).size > 0, 'audioGroups');
+    assert((await game.particles()).size > 0, 'particles');
+    assert((await game.particleSystems()).size > 0, 'particleSystems');
+    assert((await game.shipControls()).size > 0, 'shipControls');
     assert((await game.ships()).size > 0, 'ships');
     assert((await game.gameTypes()).size > 0, 'gameTypes');
     assert((await game.achievements()).size > 0, 'achievements');

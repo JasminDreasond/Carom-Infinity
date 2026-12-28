@@ -1,0 +1,11 @@
+CAudioShuffledFromSet
+{
+	Audio Set=Array
+	{
+		Item Count=3
+		Audio=Power Ups/Shuffle One
+		Audio=Power Ups/Shuffle Two
+		Audio=Power Ups/Shuffle Three
+	}
+	Next Set Index=3
+}

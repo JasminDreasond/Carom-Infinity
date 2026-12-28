@@ -1,0 +1,9 @@
+CAudioRandomVolume
+{
+	Audio=CAudioSound
+	{
+		Sound=Power Ups/Random Volume
+	}
+	Lower Volume Ratio Limit=0.25
+	Higher Volume Ratio Limit=0.75
+}

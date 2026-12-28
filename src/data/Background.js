@@ -142,14 +142,7 @@ export class Background {
    * @returns {MusicMixerData} The tracks, or an empty mixer.
    */
   get music() {
-    const raw = this.raw['Music Tracks'];
-    if (raw === null || typeof raw !== 'object') return new MusicMixerData();
-
-    return new MusicMixerData(
-      [raw['Full Mix Song'], raw['Med Mix Song'], raw['Ambient Song']].filter(
-        (track) => typeof track === 'string' && track.length > 0,
-      ),
-    );
+    return MusicMixerData.from(this.raw['Music Tracks']);
   }
 
   /**

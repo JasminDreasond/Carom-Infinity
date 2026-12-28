@@ -37,13 +37,13 @@ import { dirname, join, relative } from 'node:path';
  * @type {Readonly<Record<string, string | TypeResolver | null>>}
  */
 export const DUMP_TYPES = Object.freeze({
-  achievements: 'Achievement',
+  achievements: 'ReflexiveDocument<Achievement>',
   audio: 'AssetUrl',
-  audio_groups: 'AudioGroup',
+  audio_groups: 'ReflexiveDocument<AudioGroup>',
   backgrounds: 'Background',
   brick_styles: 'BrickStyle',
   fonts: 'ReflexiveDocument | AssetUrl',
-  game_types: 'GameType',
+  game_types: 'ReflexiveDocument<GameType>',
   // `data/levels/` holds the level packs plus the two indexes the level browser
   // needs, so the interface depends on the file name.
   levels: (file) => {
@@ -53,13 +53,13 @@ export const DUMP_TYPES = Object.freeze({
     if (name === '_quests.json') return 'Record<string, Quest>';
     return 'LevelPack';
   },
-  mascot_animations: 'MascotAnimation',
+  mascot_animations: 'ReflexiveDocument<MascotAnimation>',
   misc: null,
-  modules: 'ModuleInfo',
+  modules: 'ReflexiveDocument<ModuleInfo>',
   movies: 'AssetUrl',
-  overlays: 'FrameOverlay',
-  particle_systems: 'ParticleSystem',
-  particles: 'ParticleGenerator',
+  overlays: 'ReflexiveDocument<FrameOverlay>',
+  particle_systems: 'ReflexiveDocument<ParticleSystem>',
+  particles: 'ReflexiveDocument<ParticleGenerator>',
   powerups: 'PowerUp',
   // `data/profile/` holds the two save documents, which have different roots.
   profile: (file) => {
@@ -70,13 +70,13 @@ export const DUMP_TYPES = Object.freeze({
     return null;
   },
   scc: 'SccManifestEntry',
-  ship_controls: 'ShipControl',
+  ship_controls: 'ReflexiveDocument<ShipControl>',
   ships: 'Ship',
   sprites: 'SpriteEntry',
-  textures: 'Texture',
-  tutorials: 'Tutorial',
-  ui_options: 'ReflexiveObject',
-  window_skins: 'WindowSkin',
+  textures: 'ReflexiveDocument<Texture>',
+  tutorials: 'ReflexiveDocument<Tutorial>',
+  ui_options: 'ReflexiveDocument<ReflexiveObject>',
+  window_skins: 'ReflexiveDocument<WindowSkin>',
 });
 
 /**
@@ -136,7 +136,7 @@ export const EXPECTED_TYPES = Object.freeze([
  * @returns {TypeCoverage} The covered and missing interfaces.
  */
 export function typeCoverage(types) {
-  const seen = new Set(types);
+  const seen = new Set(types.map((type) => /^ReflexiveDocument<(.+)>$/.exec(type)?.[1] ?? type));
 
   return {
     covered: EXPECTED_TYPES.filter((type) => seen.has(type)),

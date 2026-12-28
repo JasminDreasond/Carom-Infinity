@@ -51,7 +51,14 @@ export class MusicPicker {
       return new MusicPicker('default');
     }
 
-    const node = /** @type {Record<string, any>} */ (raw);
+    const candidate = /** @type {Record<string, any>} */ (raw);
+    const node =
+      typeof candidate.__class__ !== 'string' &&
+      candidate.data !== null &&
+      typeof candidate.data === 'object' &&
+      !Array.isArray(candidate.data)
+        ? candidate.data
+        : candidate;
 
     switch (node.__class__) {
       case 'CMusicPickerNoMusic':
@@ -106,7 +113,8 @@ export class MusicPicker {
  */
 export class MusicMixer {
   /**
-   * @param {{ duration?: number }} [options] `duration` is the cross-fade, in seconds.
+   * @param {{ duration?: number; data?: MusicMixerData; current?: number; queued?: number }} [options]
+   *   `duration` is the cross-fade, in seconds.
    */
   constructor(options = {}) {
     /** Track that is playing, or `undefined` for silence.
@@ -123,6 +131,36 @@ export class MusicMixer {
     this.duration = options.duration ?? 1;
     /** Seconds the current cross-fade has been running. */
     this.elapsed = 0;
+    /** The `CMusicMixerData` the mixer is playing, when it came from a document. */
+    this.data = options.data;
+    /** `Debug/Cur Song Index` of the document, when present. */
+    this.currentIndex = options.current ?? -1;
+    /** `Debug/Qued Song Index` of the document, when present. */
+    this.queuedIndex = options.queued ?? -1;
+  }
+
+  /**
+   * Reads a `CMusicMixer` document.
+   *
+   * `CMusicMixer` wraps `CMusicMixerData` under `Mixer Data` and adds two
+   * editor-only debug indexes. Both the document and a bare `CMusicMixerData`
+   * are accepted.
+   *
+   * @param {unknown} raw Parsed `CMusicMixer` or `CMusicMixerData` node.
+   * @returns {MusicMixer} The mixer.
+   */
+  static from(raw) {
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return new MusicMixer();
+
+    const document = /** @type {Record<string, any>} */ (raw);
+    const data = MusicMixerData.from(document['Mixer Data'] ?? document);
+
+    return new MusicMixer({
+      duration: data.duration > 0 ? data.duration : 1,
+      data,
+      current: Number(document['Debug/Cur Song Index'] ?? -1),
+      queued: Number(document['Debug/Qued Song Index'] ?? -1),
+    });
   }
 
   /**
@@ -195,23 +233,81 @@ export class MusicMixer {
 }
 
 /**
- * Picks a track at random from a set.
+ * The three mixes an environment can play, plus how long a cross-fade takes.
  *
- * `CMusicMixerData` in the engine; the level format does not use it yet, but a
- * mod can, and keeping it next to the picker means the two stay in step.
+ * `CMusicMixerData` is what `Background.music` points at. The game ships one
+ * typo in the property name (`Ambiant Song`), so both spellings are accepted.
  */
 export class MusicMixerData {
   /**
-   * @param {string[]} [tracks] Tracks to choose from.
+   * @param {string[] | Record<string, any>} [tracks] Tracks to choose from, or
+   *   a parsed `CMusicMixerData` node.
+   * @param {{ duration?: number }} [options] Extra options when `tracks` is an array.
    */
-  constructor(tracks = []) {
-    /** Tracks to choose from. */
-    this.tracks = [...tracks];
+  constructor(tracks = [], options = {}) {
+    if (tracks !== null && typeof tracks === 'object' && !Array.isArray(tracks)) {
+      const raw = tracks;
+      const ambient =
+        typeof raw['Ambient Song'] === 'string' && raw['Ambient Song'].length > 0
+          ? raw['Ambient Song']
+          : raw['Ambiant Song'];
+
+      /** @type {string[]} */
+      const parsed = [raw['Full Mix Song'], raw['Med Mix Song'], ambient].filter(
+        (track) => typeof track === 'string' && track.length > 0,
+      );
+
+      /** Tracks to choose from. */
+      this.tracks = parsed;
+      /** Cross-fade duration, in seconds. */
+      this.duration = Number(raw['Num Seconds To Switch'] ?? 0);
+      /** Full mix track, when the node came from a document. */
+      this.fullMix = typeof raw['Full Mix Song'] === 'string' ? raw['Full Mix Song'] : undefined;
+      /** Medium mix track, when the node came from a document. */
+      this.mediumMix = typeof raw['Med Mix Song'] === 'string' ? raw['Med Mix Song'] : undefined;
+      /** Ambient track, when the node came from a document. */
+      this.ambient = typeof ambient === 'string' && ambient.length > 0 ? ambient : undefined;
+    } else {
+      /** Tracks to choose from. */
+      this.tracks = [...tracks];
+      /** Cross-fade duration, in seconds. */
+      this.duration = options.duration ?? 0;
+      /** Full mix track, when known. */
+      this.fullMix = undefined;
+      /** Medium mix track, when known. */
+      this.mediumMix = undefined;
+      /** Ambient track, when known. */
+      this.ambient = undefined;
+    }
+
     /** Track that is playing.
      *
      * @type {string | undefined}
      */
     this.current = undefined;
+  }
+
+  /**
+   * Reads a `CMusicMixerData` node.
+   *
+   * @param {unknown} raw Parsed node.
+   * @returns {MusicMixerData} The data, empty when `raw` is not a node.
+   */
+  static from(raw) {
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+      return new MusicMixerData();
+    }
+
+    const candidate = /** @type {Record<string, any>} */ (raw);
+    const node =
+      typeof candidate.__class__ !== 'string' &&
+      candidate.data !== null &&
+      typeof candidate.data === 'object' &&
+      !Array.isArray(candidate.data)
+        ? candidate.data
+        : candidate;
+
+    return new MusicMixerData(node);
   }
 
   /**

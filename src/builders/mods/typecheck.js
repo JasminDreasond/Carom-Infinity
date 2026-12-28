@@ -39,7 +39,7 @@ export const MOD_TYPES = Object.freeze({
   '.pgen': 'ParticleGenerator',
   '.foo': 'FrameOverlay',
   '.jwindowskin': 'WindowSkin',
-  '.playersshipstylesheet': 'Ship',
+  '.playershipstylesheet.txt': 'Ship',
   '.achievement.txt': 'Achievement',
   '.animation.txt': 'MascotAnimation',
   '.audio.txt': 'AudioGroup',

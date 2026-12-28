@@ -1,5 +1,6 @@
 import { Dump } from '#api/Dump.js';
 import { Achievement } from '#data/Achievement.js';
+import { AudioNode } from '#data/Audio.js';
 import { Background } from '#data/Background.js';
 import { BrickStyle } from '#data/BrickStyle.js';
 import { GameType } from '#data/Progression.js';
@@ -8,9 +9,10 @@ import { LevelPack } from '#data/LevelPack.js';
 import { MainMenu } from '#data/MainMenu.js';
 import { Mascot } from '#data/Mascot.js';
 import { MyStuff } from '#data/MyStuff.js';
+import { ParticleGenerator, ParticleSystem } from '#data/Particle.js';
 import { PowerUpCatalogue } from '#data/PowerUp.js';
 import { Quest } from '#data/Quest.js';
-import { Ship } from '#data/Ship.js';
+import { Ship, ShipControl } from '#data/Ship.js';
 import { ShipSpecialty } from '#data/ShipSpecialty.js';
 import { BallCatalogue } from '#data/Ball.js';
 import { Cursor, CursorCatalogue } from '#data/Cursor.js';
@@ -320,6 +322,62 @@ export class Game {
     }
 
     return this.powerUps;
+  }
+
+  /**
+   * The `.Audio.txt` sound groups.
+   *
+   * @returns {Promise<Map<string, AudioNode>>} The groups, keyed by path.
+   */
+  async audioGroups() {
+    const entries = await this.dump.entries('audioGroups');
+    const out = new Map();
+
+    for (const [key, raw] of entries) out.set(key, AudioNode.from(raw));
+
+    return out;
+  }
+
+  /**
+   * The `.PGen` particle generators.
+   *
+   * @returns {Promise<Map<string, ParticleGenerator>>} The generators, keyed by path.
+   */
+  async particles() {
+    const entries = await this.dump.entries('particles');
+    const out = new Map();
+
+    for (const [key, raw] of entries) out.set(key, ParticleGenerator.from(raw, key));
+
+    return out;
+  }
+
+  /**
+   * The `.ParticleSystem.txt` particle systems.
+   *
+   * @returns {Promise<Map<string, ParticleSystem>>} The systems, keyed by path.
+   */
+  async particleSystems() {
+    const entries = await this.dump.entries('particleSystems');
+    const out = new Map();
+
+    for (const [key, raw] of entries) out.set(key, ParticleSystem.from(raw));
+
+    return out;
+  }
+
+  /**
+   * The `.ShipControlMethod.txt` control schemes.
+   *
+   * @returns {Promise<Map<string, ShipControl>>} The schemes, keyed by path.
+   */
+  async shipControls() {
+    const entries = await this.dump.entries('shipControls');
+    const out = new Map();
+
+    for (const [key, raw] of entries) out.set(key, ShipControl.from(raw));
+
+    return out;
   }
 
   /**

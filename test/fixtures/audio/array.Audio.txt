@@ -1,0 +1,11 @@
+CAudioArray
+{
+	Audio=CAudioSound
+	{
+		Sound=Power Ups/Array Left
+	}
+	Audio=CAudioSound
+	{
+		Sound=Power Ups/Array Right
+	}
+}

@@ -1,0 +1,8 @@
+CAudioAdjustFrequency
+{
+	Audio=CAudioSound
+	{
+		Sound=Power Ups/Frequency Test
+	}
+	Pitch Ratio=1.5
+}

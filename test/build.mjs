@@ -20,6 +20,7 @@ import { validateAssets } from '../src/builders/utils/validate.js';
 import { extractGameData, findArchive } from '../src/builders/utils/extract.js';
 import { createZip } from '../src/builders/zip/zip-writer.js';
 import { MOD_TYPES, groupByType, modTypeOf } from '../src/builders/mods/typecheck.js';
+import { DUMP_TYPES, typeCoverage } from '../src/builders/utils/typecheck.js';
 import { GAME_USER_AGENT, VERSION } from '../src/utils/version.mjs';
 import { captureConsole } from './lib/console.mjs';
 import { c, glyph, printResult, printSection } from './lib/report.mjs';
@@ -96,6 +97,26 @@ export async function run() {
     for (const [suffix, type] of Object.entries(MOD_TYPES)) {
       if (!suffix.startsWith('.')) throw new Error(suffix);
       if (typeof type !== 'string' || type.length === 0) throw new Error(suffix);
+    }
+  });
+
+  test('wrapped dump documents keep their generic type in coverage', () => {
+    for (const folder of ['particles', 'particle_systems', 'audio_groups', 'overlays']) {
+      if (
+        typeof DUMP_TYPES[folder] !== 'string' ||
+        !DUMP_TYPES[folder].startsWith('ReflexiveDocument<')
+      ) {
+        throw new Error(`${folder} is not wrapped in ReflexiveDocument<T>`);
+      }
+    }
+
+    const coverage = typeCoverage([
+      'ReflexiveDocument<ParticleSystem>',
+      'ReflexiveDocument<AudioGroup>',
+    ]);
+
+    if (!coverage.covered.includes('ParticleSystem') || !coverage.covered.includes('AudioGroup')) {
+      throw new Error('typeCoverage did not unwrap ReflexiveDocument<T>');
     }
   });
 

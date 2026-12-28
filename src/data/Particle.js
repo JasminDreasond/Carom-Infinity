@@ -5,8 +5,10 @@ import { Random } from '#data/Random.js';
  *
  * A `.PGen` file is a `CParticleGeneratorInfo`: how many particles to spawn,
  * how fast, how wide the cone is, and a weighted list of sprites to pick from.
- * A level only ever *names* a generator (`Effects/Particle Generators/...`), so
- * this class is what turns that name into something a caller can draw.
+ * A `.ParticleSystem.txt` file is a `CParticleSystem`: the full emitter and
+ * the `CParticleDefinition` list that describes each particle over its life.
+ * A level only ever *names* a generator (`Effects/Particle Generators/...`),
+ * so this class is what turns that name into something a caller can draw.
  *
  * ```js
  * const generator = ParticleGenerator.from(pgen, 'poisonShipParticle');
@@ -40,6 +42,162 @@ import { Random } from '#data/Random.js';
  */
 
 /**
+ * Reads the items of a Reflexive array, whether it has one entry or many.
+ *
+ * @param {unknown} value Raw array node.
+ * @param {string} key Property that holds the items.
+ * @returns {any[]} The items, in file order.
+ */
+function listOf(value, key) {
+  if (value === null || typeof value !== 'object') return [];
+  if (Array.isArray(value)) return value;
+
+  const node = /** @type {Record<string, any>} */ (value);
+  const list = node[key] ?? node.Item;
+
+  if (list === undefined || list === null || typeof list !== 'object') return [];
+
+  return Array.isArray(list) ? list : [list];
+}
+
+/**
+ * Flattens a Reflexive list of numbers or RGB triples.
+ *
+ * @param {unknown} value Raw value.
+ * @returns {number[]} The numbers.
+ */
+function numbersOf(value) {
+  if (Array.isArray(value)) {
+    return value.flatMap((item) => (Array.isArray(item) ? item.map(Number) : [Number(item)]));
+  }
+
+  return value === undefined || value === null ? [] : [Number(value)];
+}
+
+/**
+ * Reads a list of numbers from a named Reflexive array.
+ *
+ * @param {unknown} value Raw array node.
+ * @param {string} key Property that holds the numbers.
+ * @returns {number[]} The numbers.
+ */
+function numberList(value, key) {
+  if (value === null || typeof value !== 'object') return [];
+
+  return numbersOf(/** @type {Record<string, any>} */ (value)[key]);
+}
+
+/**
+ * One `CParticleDefinition` of a `.ParticleSystem.txt`.
+ */
+export class ParticleDefinition {
+  /**
+   * @param {Record<string, any>} [raw] Parsed `CParticleDefinition` node.
+   */
+  constructor(raw = {}) {
+    /** Parsed node. */
+    this.raw = raw;
+  }
+
+  /**
+   * Reads a `CParticleDefinition` node.
+   *
+   * @param {unknown} raw Parsed node.
+   * @returns {ParticleDefinition} The definition.
+   */
+  static from(raw) {
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+      return new ParticleDefinition();
+    }
+
+    const candidate = /** @type {Record<string, any>} */ (raw);
+    const node =
+      typeof candidate.__class__ !== 'string' &&
+      candidate.data !== null &&
+      typeof candidate.data === 'object' &&
+      !Array.isArray(candidate.data)
+        ? candidate.data
+        : candidate;
+
+    return new ParticleDefinition(node);
+  }
+
+  /** @returns {number} Seconds the particle lives. */
+  get timeToLive() {
+    return Number(this.raw['Time To Live'] ?? 0);
+  }
+
+  /** @returns {string} Sprite sequence of the particle. */
+  get sequence() {
+    return String(this.raw.Sequence ?? '');
+  }
+
+  /** @returns {string} `Draw Blend Mode` of the particle. */
+  get drawBlendMode() {
+    return String(this.raw['Draw Blend Mode'] ?? '');
+  }
+
+  /** @returns {number} Gravity, in pixels per second squared. */
+  get gravity() {
+    return Number(this.raw.Gravity ?? 0);
+  }
+
+  /** @returns {number[]} Scale curve. */
+  get scales() {
+    return numberList(this.raw.Scales, 'Scale');
+  }
+
+  /** @returns {number[][]} Colour curve, as RGB triples. */
+  get colors() {
+    const value = this.raw.Colors?.Color;
+
+    if (value === undefined) return [];
+    if (Array.isArray(value) && value.length > 0 && Array.isArray(value[0])) {
+      return value.map((color) => color.map(Number));
+    }
+
+    return Array.isArray(value) ? [value.map(Number)] : [];
+  }
+
+  /** @returns {number[]} Alpha curve. */
+  get alphas() {
+    return numberList(this.raw.Alphas, 'Alpha');
+  }
+
+  /** @returns {number[]} Speed multiplier curve. */
+  get speedMultipliers() {
+    return numberList(this.raw['Speed Multipliers'], 'Speed Multiplier');
+  }
+
+  /** @returns {number[]} Angle curve. */
+  get angles() {
+    return numberList(this.raw.Angles, 'Angle');
+  }
+
+  /** @returns {string} `Initial Direction` of the particle. */
+  get initialDirection() {
+    return String(this.raw['Initial Direction'] ?? '');
+  }
+
+  /** @returns {string} `Direction Over Time` of the particle. */
+  get directionOverTime() {
+    return String(this.raw['Direction Over Time'] ?? '');
+  }
+
+  /** @returns {boolean} Whether the particle turns with the movement angle. */
+  get changeMoveDirectionWithAngle() {
+    return Number(this.raw['Change Move Direction With Angle'] ?? 0) !== 0;
+  }
+
+  /**
+   * @returns {string} A short description, for logs.
+   */
+  toString() {
+    return `ParticleDefinition(${this.sequence || '?'}, ${this.timeToLive}s)`;
+  }
+}
+
+/**
  * A `.PGen` file.
  */
 export class ParticleGenerator {
@@ -66,7 +224,16 @@ export class ParticleGenerator {
       return new ParticleGenerator({}, name);
     }
 
-    return new ParticleGenerator(/** @type {Record<string, any>} */ (raw), name);
+    const candidate = /** @type {Record<string, any>} */ (raw);
+    const node =
+      typeof candidate.__class__ !== 'string' &&
+      candidate.data !== null &&
+      typeof candidate.data === 'object' &&
+      !Array.isArray(candidate.data)
+        ? candidate.data
+        : candidate;
+
+    return new ParticleGenerator(node, name);
   }
 
   /**
@@ -106,6 +273,37 @@ export class ParticleGenerator {
   }
 
   /**
+   * Declared `Array Count` of `Particle Types`, when the document has one.
+   *
+   * @returns {number | undefined} The declared count.
+   */
+  get declaredTypeCount() {
+    const value = this.raw['Particle Types']?.['Array Count'];
+
+    return value === undefined ? undefined : Number(value);
+  }
+
+  /**
+   * Whether `Array Count` matches the number of `Particle Types` entries.
+   *
+   * @returns {boolean} `true` when the document is consistent.
+   */
+  get typeCountMatches() {
+    const declared = this.declaredTypeCount;
+
+    return declared === undefined || declared === this.rawTypeCount;
+  }
+
+  /**
+   * Raw number of `Particle Types` entries, before `!None` filtering.
+   *
+   * @returns {number} The count.
+   */
+  get rawTypeCount() {
+    return listOf(this.raw['Particle Types'], 'Array Item').length;
+  }
+
+  /**
    * The sprites the generator picks from.
    *
    * The `.PGen` format pads the list to a fixed length with `!None` entries, so
@@ -114,14 +312,15 @@ export class ParticleGenerator {
    * @returns {ParticleType[]} The sprites, in file order.
    */
   get types() {
-    const list = this.raw['Particle Types']?.['Array Item'];
-    if (list === undefined) return [];
+    return listOf(this.raw['Particle Types'], 'Array Item')
+      .map((item) => {
+        if (typeof item === 'string') return { image: item, weight: 1 };
 
-    return (Array.isArray(list) ? list : [list])
-      .map((item) => ({
-        image: String(item?.['Particle Type'] ?? ''),
-        weight: Number(item?.Weight ?? 0),
-      }))
+        return {
+          image: String(item?.['Particle Type'] ?? ''),
+          weight: Number(item?.Weight ?? 0),
+        };
+      })
       .filter((item) => item.image.length > 0 && item.image !== '!None');
   }
 
@@ -177,18 +376,49 @@ export class ParticleGenerator {
 /**
  * The particle generators a round references.
  *
- * A level names its generators by path; this is the lookup, so a caller does
- * not have to know that the file lives under `Effects/Particle Generators/`.
+ * It also models a `.ParticleSystem.txt` (`CParticleSystem`) document, since
+ * both describe the same particle effects and callers should not have to know
+ * which of the two files a level names.
  */
 export class ParticleSystem {
   /**
-   * @param {Iterable<ParticleGenerator>} [generators] Generators to start with.
+   * @param {Iterable<ParticleGenerator> | Record<string, any>} [generators]
+   *   Generators to start with, or a parsed `CParticleSystem` node.
    */
   constructor(generators = []) {
     /** Generators, keyed by the name a level uses. */
     this.generators = new Map();
+    /** Parsed `CParticleSystem` node, when this instance is a document. */
+    this.raw = {};
 
-    for (const generator of generators) this.add(generator);
+    if (generators !== null && typeof generators === 'object' && !(Symbol.iterator in generators)) {
+      const candidate = /** @type {Record<string, any>} */ (generators);
+      this.raw =
+        typeof candidate.__class__ !== 'string' &&
+        candidate.data !== null &&
+        typeof candidate.data === 'object' &&
+        !Array.isArray(candidate.data)
+          ? candidate.data
+          : candidate;
+    } else {
+      for (const generator of /** @type {Iterable<ParticleGenerator>} */ (generators)) {
+        this.add(generator);
+      }
+    }
+  }
+
+  /**
+   * Reads a `CParticleSystem` document.
+   *
+   * @param {unknown} raw Parsed node.
+   * @returns {ParticleSystem} The system.
+   */
+  static from(raw) {
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+      return new ParticleSystem();
+    }
+
+    return new ParticleSystem(/** @type {Record<string, any>} */ (raw));
   }
 
   /**
@@ -232,5 +462,69 @@ export class ParticleSystem {
    */
   spawn(name, random, direction = 0) {
     return this.get(name)?.spawn(random, direction) ?? [];
+  }
+
+  /** @returns {number[]} How many particles each second generates. */
+  get generateCounts() {
+    return numberList(this.raw['Generate Counts'], 'Generate Count');
+  }
+
+  /** @returns {number} How long the emitter runs, in seconds. */
+  get howLongToGenerate() {
+    return Number(this.raw['How Long To Generate'] ?? 0);
+  }
+
+  /** @returns {number} Base speed of the particles. */
+  get speed() {
+    return Number(this.raw.Speed ?? 0);
+  }
+
+  /** @returns {number} Random speed range, in percent. */
+  get speedRange() {
+    return Number(this.raw['Speed Range'] ?? 0);
+  }
+
+  /** @returns {number} Minimum emission angle, in degrees. */
+  get angleRangeMinimum() {
+    return Number(this.raw['Angle Range Minimum'] ?? 0);
+  }
+
+  /** @returns {number} Maximum emission angle, in degrees. */
+  get angleRangeMaximum() {
+    return Number(this.raw['Angle Range Maximum'] ?? 0);
+  }
+
+  /** @returns {number} Offset applied to the emission angle, in degrees. */
+  get emitterAngleOffset() {
+    return Number(this.raw['Emitter Angle Offset'] ?? 0);
+  }
+
+  /** @returns {string} Draw order of the system. */
+  get drawOrder() {
+    return String(this.raw['Draw Order'] ?? '');
+  }
+
+  /** @returns {string} Emit mode of the system. */
+  get emitFrom() {
+    return String(this.raw['Emit From'] ?? '');
+  }
+
+  /** @returns {number} Trace time of the emitter. */
+  get timeToTrace() {
+    return Number(this.raw['Time To Trace'] ?? 0);
+  }
+
+  /** @returns {number[]} Flat `[x, y, ...]` polygon the emitter fills. */
+  get emitterPolygon() {
+    const value = this.raw['Emitter Polygon'];
+
+    return Array.isArray(value) ? value.map(Number) : numbersOf(value);
+  }
+
+  /** @returns {ParticleDefinition[]} Particle definitions of the system. */
+  get definitions() {
+    return listOf(this.raw['Particle Definitions'], 'Particle Definition').map((definition) =>
+      ParticleDefinition.from(definition),
+    );
   }
 }

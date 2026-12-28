@@ -47,14 +47,14 @@ import { Mascot, MascotClip, Tutorial, TutorialHistory } from '../../src/data/Ma
 import { MainMenu } from '../../src/data/MainMenu.js';
 import { MusicMixer, MusicMixerData, MusicPicker } from '../../src/data/Music.js';
 import { MyStuff } from '../../src/data/MyStuff.js';
-import { ParticleGenerator, ParticleSystem } from '../../src/data/Particle.js';
+import { ParticleDefinition, ParticleGenerator, ParticleSystem } from '../../src/data/Particle.js';
 import { PowerUp, PowerUpCatalogue } from '../../src/data/PowerUp.js';
 import { GameType, Progression, RoundStats, SuspendedGame } from '../../src/data/Progression.js';
 import { Projectile, projectileAngle } from '../../src/data/Projectile.js';
 import { Planet, Quest } from '../../src/data/Quest.js';
 import { Random } from '../../src/data/Random.js';
 import { Scenery } from '../../src/data/Scenery.js';
-import { Ship, ShipAccessory } from '../../src/data/Ship.js';
+import { Ship, ShipAccessory, ShipControl } from '../../src/data/Ship.js';
 import { ShipSpecialty } from '../../src/data/ShipSpecialty.js';
 import { faceAngle, legDuration, orbitAngle, scaleOf } from '../../src/data/Strategy.js';
 import { BOARD, BOARD_SIZE, Vector } from '../../src/data/Vector.js';
@@ -126,6 +126,7 @@ export const CLASS_NAMES = Object.freeze([
   'MusicMixer',
   'MyStuff',
   'ParticleGenerator',
+  'ParticleDefinition',
   'ParticleSystem',
   'PowerUp',
   'PowerUpCatalogue',
@@ -140,6 +141,7 @@ export const CLASS_NAMES = Object.freeze([
   'Scenery',
   'Ship',
   'ShipAccessory',
+  'ShipControl',
   'ShipSpecialty',
   'Vector',
 ]);
@@ -183,6 +185,9 @@ export function buildFixtures({ packs, graph, manifest, entry, firstRound }) {
   );
   const powerUps = powerUpCatalogue.all;
   const ships = Object.values(manifest('ships')).map((file) => Ship.from(entry('ships', file)));
+  const shipControls = Object.values(manifest('ship_controls')).map((file) =>
+    ShipControl.from(entry('ship_controls', file)),
+  );
   const particles = Object.entries(manifest('particles')).map(([key, file]) =>
     ParticleGenerator.from(entry('particles', file), key),
   );
@@ -244,6 +249,7 @@ export function buildFixtures({ packs, graph, manifest, entry, firstRound }) {
     powerUpCatalogue,
     powerUps,
     ships,
+    shipControls,
     particles,
     tutorials,
     clips,
@@ -301,8 +307,94 @@ export const CLASS_VALIDATORS = {
       AudioNode.from({ __class__: 'CAudioSound' }).resolve(new Random('a')) === undefined,
       'silent',
     );
+    assert(
+      AudioNode.from({ __class__: 'CAudioSound', Sound: '!None.ogg' }).resolve(new Random('a')) ===
+        undefined,
+      'silent ogg',
+    );
     assert(node.toString().startsWith('AudioNode('), 'toString');
     assert(AudioNode.from(undefined).type === '', 'from(undefined)');
+
+    const frequency = AudioNode.from({
+      __class__: 'CAudioAdjustFrequency',
+      'Pitch Ratio': 2,
+      Frequency: { __class__: 'CAudioSound', Sound: 'tone.wav' },
+    }).resolve(new Random('a'));
+
+    assert(frequency?.sound === 'tone.wav' && frequency.frequency === 2, 'pitch ratio');
+
+    const volume = AudioNode.from({
+      __class__: 'CAudioAdjustVolume',
+      Percentage: 0.5,
+      Volume: { __class__: 'CAudioSound', Sound: 'quiet.wav' },
+    }).resolve(new Random('a'));
+
+    assert(volume?.volume === 0.5, 'volume percentage');
+
+    const randomVolume = AudioNode.from({
+      __class__: 'CAudioRandomVolume',
+      'Lower Volume Ratio Limit': 0.25,
+      'Higher Volume Ratio Limit': 0.25,
+      Audio: { __class__: 'CAudioSound', Sound: 'random.wav' },
+    }).resolve(new Random('a'));
+
+    assert(randomVolume?.volume === 0.25, 'random volume');
+
+    const shuffled = AudioNode.from({
+      __class__: 'CAudioShuffledFromSet',
+      'Audio Set': { Audio: ['a.wav', 'b.wav'] },
+    });
+    const picks = new Set([0, 1].map(() => shuffled.resolve(new Random('shuffle'))?.sound));
+
+    assert(picks.size === 2, 'shuffled set repeats before exhausting the list');
+
+    const set = AudioNode.from({
+      __class__: 'CAudioSet',
+      'Audio Set': {
+        Audio: [
+          { __class__: 'CAudioSound', Sound: 'left.wav' },
+          { __class__: 'CAudioSound', Sound: 'right.wav' },
+        ],
+      },
+    });
+
+    assert(set.resolveAll(new Random('a')).length === 2, 'set resolveAll');
+    assert(set.resolve(new Random('a'))?.sound === 'left.wav', 'set resolve first');
+
+    const series = AudioNode.from({
+      __class__: 'CAudioSeriesFromSet',
+      'Audio Set': { Audio: ['one.wav', 'two.wav'] },
+    });
+
+    assert(series.resolve(new Random('a'))?.sound === 'one.wav', 'series first');
+    assert(series.resolve(new Random('a'))?.sound === 'two.wav', 'series second');
+    assert(series.resolve(new Random('a'))?.sound === 'one.wav', 'series wraps');
+
+    const randomFrequency = AudioNode.from({
+      __class__: 'CAudioRandomFrequency',
+      'Lower Pitch Ratio Limit': 0.5,
+      'Higher Pitch Ratio Limit': 0.5,
+      Audio: { __class__: 'CAudioSound', Sound: 'tone.wav' },
+    }).resolve(new Random('a'));
+
+    assert(randomFrequency?.frequency === 0.5, 'random frequency');
+
+    const randomFromSet = AudioNode.from({
+      __class__: 'CAudioRandomFromSet',
+      'Audio Set': { Audio: ['a.wav'] },
+    }).resolve(new Random('a'));
+
+    assert(randomFromSet?.sound === 'a.wav', 'random from set');
+
+    const array = AudioNode.from({
+      __class__: 'CAudioArray',
+      Audio: [
+        { __class__: 'CAudioSound', Sound: 'a.wav' },
+        { __class__: 'CAudioSound', Sound: 'b.wav' },
+      ],
+    });
+
+    assert(array.resolveAll(new Random('a')).length === 2, 'array resolveAll');
   },
 
   Background(fixtures) {
@@ -902,6 +994,17 @@ export const CLASS_VALIDATORS = {
     assert(data.tracks.length === 2, 'tracks');
     assert(data.next(new Random('x')) !== undefined, 'next');
     assert(new MusicMixerData().next(new Random('x')) === undefined, 'next(empty)');
+
+    const parsed = MusicMixerData.from({
+      __class__: 'CMusicMixerData',
+      'Num Seconds To Switch': 3,
+      'Full Mix Song': 'full.ogg',
+      'Med Mix Song': 'med.ogg',
+      'Ambiant Song': 'ambient.ogg',
+    });
+
+    assert(parsed.duration === 3, 'duration');
+    assert(parsed.tracks.includes('ambient.ogg'), 'Ambiant Song spelling');
   },
 
   MusicPicker() {
@@ -947,6 +1050,22 @@ export const CLASS_VALIDATORS = {
     assert(generator.toString().startsWith('ParticleGenerator('), 'toString');
   },
 
+  ParticleDefinition() {
+    const definition = ParticleDefinition.from({
+      __class__: 'CParticleDefinition',
+      'Time To Live': 2,
+      Sequence: 'Effects/Spark',
+      Gravity: 300,
+      Colors: { Color: [[255, 255, 255]] },
+    });
+
+    assert(definition.timeToLive === 2, 'timeToLive');
+    assert(definition.sequence === 'Effects/Spark', 'sequence');
+    assert(definition.colors.length === 1, 'colors');
+    assert(definition.toString().startsWith('ParticleDefinition('), 'toString');
+    assert(ParticleDefinition.from(undefined).sequence === '', 'from(undefined)');
+  },
+
   ParticleSystem(fixtures) {
     const system = new ParticleSystem();
     const [generator] = fixtures.particles;
@@ -956,6 +1075,29 @@ export const CLASS_VALIDATORS = {
     assert(system.size === 1, 'size');
     assert(Array.isArray(system.spawn(generator.name, new Random('x'))), 'spawn');
     assert(system.spawn('__missing__', new Random('x')).length === 0, 'spawn(missing)');
+
+    const document = ParticleSystem.from({
+      __class__: 'CParticleSystem',
+      'Generate Counts': { 'Generate Count': 10 },
+      'How Long To Generate': 4,
+      Speed: 16,
+      'Emitter Polygon': [0, 0, 1, 1],
+      'Particle Definitions': {
+        'Particle Definition': {
+          __class__: 'CParticleDefinition',
+          'Time To Live': 2,
+          Sequence: 'Effects/Spark',
+          Gravity: 300,
+          Colors: { Color: [[255, 255, 255]] },
+        },
+      },
+    });
+
+    assert(document.generateCounts[0] === 10, 'generateCounts');
+    assert(document.howLongToGenerate === 4, 'howLongToGenerate');
+    assert(document.emitterPolygon.length === 4, 'emitterPolygon');
+    assert(document.definitions.length === 1, 'definitions');
+    assert(document.definitions[0].timeToLive === 2, 'definition');
   },
 
   PowerUp(fixtures) {
@@ -974,7 +1116,16 @@ export const CLASS_VALIDATORS = {
     void powerUp.shot;
     void powerUp.spawns;
     assert(typeof powerUp.sequence === 'string', 'sequence');
+    assert(typeof powerUp.karma === 'string', 'karma');
+    assert(typeof powerUp.tutorial === 'string', 'tutorial');
+    assert(typeof powerUp.activationSound === 'string', 'activationSound');
     assert(powerUp.toString().startsWith('PowerUp('), 'toString');
+
+    const probe = fixtures.powerUpCatalogue.get('Probe');
+
+    assert(probe?.plugin?.__class__ === 'CBallPlugInProbe', 'Probe plugin');
+    assert(probe?.shot?.__class__ === 'CShotProbe', 'Probe shot');
+    assert(probe?.kind === 'ball', 'Probe kind');
   },
 
   PowerUpCatalogue(fixtures) {
@@ -1157,9 +1308,26 @@ export const CLASS_VALIDATORS = {
     assert(typeof accessory?.cooldown === 'number', 'cooldown');
     assert(typeof accessory?.max === 'number', 'max');
     assert(typeof accessory?.sound === 'string', 'sound');
+    assert(typeof accessory?.leftGunSequence === 'string', 'leftGunSequence');
+    assert(typeof accessory?.rightGunSequence === 'string', 'rightGunSequence');
+    assert(typeof accessory?.topGunSequence === 'string', 'topGunSequence');
+    assert(typeof accessory?.recoilRecoverSpeed === 'number', 'recoilRecoverSpeed');
+    assert(typeof accessory?.recoilDistance === 'number', 'recoilDistance');
+    assert(typeof accessory?.shotOrigin.x === 'number', 'shotOrigin');
     void accessory?.shot;
     assert(accessory?.toString().startsWith('ShipAccessory('), 'toString');
     assert(ShipAccessory.from(undefined) === undefined, 'from(undefined)');
+  },
+
+  ShipControl(fixtures) {
+    const [control] = fixtures.shipControls;
+
+    assert(control !== undefined, 'ship control');
+    assert(control.type.length > 0, 'type');
+    assert(Array.isArray(control.controls), 'controls');
+    assert(control.controls.length > 0, 'controls(empty)');
+    assert(control.toString().startsWith('ShipControl('), 'toString');
+    assert(ShipControl.from(undefined).controls.length === 0, 'from(undefined)');
   },
 
   Vector() {

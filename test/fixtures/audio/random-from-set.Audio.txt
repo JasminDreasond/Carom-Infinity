@@ -1,0 +1,9 @@
+CAudioRandomFromSet
+{
+	Audio Set=Array
+	{
+		Item Count=2
+		Audio=Power Ups/Random One
+		Audio=Power Ups/Random Two
+	}
+}

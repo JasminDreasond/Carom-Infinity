@@ -2,15 +2,30 @@
  * The sounds a level makes.
  *
  * A level never points at a `.wav`: it points at an `.Audio.txt`, and the file
- * says how to play it. The eight classes under `CAudio*` are the eight ways
- * that can go, and they compose — a `CAudioSeriesFromSet` holds a list of
- * them, and each one can be a `CAudioAdjustVolume` around a
- * `CAudioRandomFrequency` around a `CAudioSound`.
+ * says how to play it. The `CAudio*` classes are the ways that can go, and they
+ * compose — a `CAudioSeriesFromSet` holds a list of them, and each one can be a
+ * `CAudioAdjustVolume` around a `CAudioRandomFrequency` around a
+ * `CAudioSound`.
  *
  * ```js
  * const sound = AudioNode.from(raw);
  * sound.pick(random); // 'Mascot/Happy Backflip 2'
  * ```
+ *
+ * The class names and their properties are the ones the game registers for
+ * audio nodes:
+ *
+ * | Class | Properties |
+ * | :---- | :--------- |
+ * | `CAudioSound` | `Sound` |
+ * | `CAudioAdjustVolume` | `Audio`, `Percentage` |
+ * | `CAudioAdjustFrequency` | `Audio`, `Pitch Ratio` |
+ * | `CAudioRandomFrequency` | `Audio`, `Lower Pitch Ratio Limit`, `Higher Pitch Ratio Limit` |
+ * | `CAudioRandomVolume` | `Audio`, `Lower Volume Ratio Limit`, `Higher Volume Ratio Limit` |
+ * | `CAudioSet` / `CAudioArray` | `Audio Set` |
+ * | `CAudioSeriesFromSet` | `Audio Set`, `Next Set Index` |
+ * | `CAudioShuffledFromSet` | `Audio Set` |
+ * | `CAudioRandomFromSet` | `Audio Set` |
  *
  * @module game/Audio
  */
@@ -34,10 +49,32 @@ export class AudioNode {
   constructor(raw = {}) {
     /** Parsed node. */
     this.raw = raw;
+    /**
+     * Cursor used by `CAudioSeriesFromSet`.
+     *
+     * @type {number | undefined}
+     */
+    this.cursor = undefined;
+    /**
+     * Remaining indexes used by `CAudioShuffledFromSet`.
+     *
+     * @type {number[]}
+     */
+    this.bag = [];
+    /**
+     * Last index returned by `CAudioShuffledFromSet`.
+     *
+     * @type {number | undefined}
+     */
+    this.lastIndex = undefined;
   }
 
   /**
    * Wraps a node, or returns an empty one.
+   *
+   * The `audio-groups` builder stores documents in a `ReflexiveDocument`
+   * envelope (`{ key, class, path, data }`). Both the raw node and the
+   * envelope are accepted so callers do not have to unwrap it themselves.
    *
    * @param {unknown} raw Parsed `CAudio*` node.
    * @returns {AudioNode} The node.
@@ -45,7 +82,14 @@ export class AudioNode {
   static from(raw) {
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return new AudioNode();
 
-    return new AudioNode(/** @type {Record<string, any>} */ (raw));
+    const node = /** @type {Record<string, any>} */ (raw);
+    const isEnvelope =
+      typeof node.__class__ !== 'string' &&
+      node.data !== null &&
+      typeof node.data === 'object' &&
+      !Array.isArray(node.data);
+
+    return new AudioNode(isEnvelope ? node.data : node);
   }
 
   /**
@@ -58,6 +102,40 @@ export class AudioNode {
   }
 
   /**
+   * Path of the sound of a leaf node.
+   *
+   * @returns {string} Path below `Sounds/`, or an empty string.
+   */
+  get sound() {
+    const value = this.raw.Sound ?? this.raw.Audio ?? this.raw['Sound Path'] ?? '';
+
+    return typeof value === 'string' ? value : '';
+  }
+
+  /**
+   * Volume multiplier of a `CAudioAdjustVolume` node.
+   *
+   * The game calls the property `Percentage`; older data and hand-written
+   * fixtures also use `Volume` or `Volume Ratio`.
+   *
+   * @returns {number} The multiplier, `1` when unset.
+   */
+  get volume() {
+    return (
+      this.#number('Percentage') ?? this.#number('Volume') ?? this.#number('Volume Ratio') ?? 1
+    );
+  }
+
+  /**
+   * Pitch multiplier of a `CAudioAdjustFrequency` node.
+   *
+   * @returns {number} The multiplier, `1` when unset.
+   */
+  get pitchRatio() {
+    return this.#number('Pitch Ratio') ?? this.#number('Frequency') ?? 1;
+  }
+
+  /**
    * The children of a set, or this node when it is a leaf.
    *
    * A set wraps its children in `Audio Set`, and a child is either a nested
@@ -66,14 +144,58 @@ export class AudioNode {
    * @returns {AudioNode[]} The children, in file order.
    */
   get children() {
-    const list = this.raw['Audio Set']?.Audio ?? this.raw.Audio;
+    if (this.type === 'CAudioSound') return [];
+
+    const list = this.#childList();
     if (list === undefined) return [];
 
-    return (Array.isArray(list) ? list : [list]).map((item) =>
-      typeof item === 'string'
-        ? new AudioNode({ __class__: 'CAudioSound', Sound: item })
-        : new AudioNode(item),
-    );
+    const items = Array.isArray(list) ? list : [list];
+    /** @type {AudioNode[]} */
+    const children = [];
+
+    for (const item of items) {
+      if (typeof item === 'string') {
+        children.push(new AudioNode({ __class__: 'CAudioSound', Sound: item }));
+      } else if (item !== null && typeof item === 'object') {
+        children.push(new AudioNode(item));
+      }
+    }
+
+    return children;
+  }
+
+  /**
+   * Returns the raw child list of a set or wrapper.
+   *
+   * `CAudioAdjustVolume` and `CAudioAdjustFrequency` wrap their child in
+   * `Volume`/`Frequency`, while the set classes use `Audio Set`, `Random List`
+   * or `Audio`.
+   *
+   * @returns {unknown} The raw list, node or `undefined`.
+   */
+  #childList() {
+    const set = this.raw['Audio Set'];
+
+    if (set !== null && typeof set === 'object' && !Array.isArray(set) && 'Audio' in set) {
+      return set.Audio;
+    }
+
+    for (const key of [
+      'Audio Set',
+      'Random List',
+      'Audio',
+      'Array Item',
+      'Volume',
+      'Frequency',
+      'Sound',
+    ]) {
+      const value = this.raw[key];
+
+      if (value !== null && typeof value === 'object') return value;
+      if (typeof value === 'string' && value.length > 0) return value;
+    }
+
+    return undefined;
   }
 
   /**
@@ -82,55 +204,136 @@ export class AudioNode {
    * A node that cannot be resolved is silent, which is what the game does: a
    * missing sound must not stop the level.
    *
+   * `CAudioSet` and `CAudioArray` can hold more than one clip; use
+   * {@link resolveAll} when every simultaneous clip matters.
+   *
    * @param {import('#data/Random.js').Random} random Generator, for the random nodes.
    * @returns {AudioClip | undefined} The clip, or `undefined` for silence.
    */
   resolve(random) {
+    return this.resolveAll(random)[0];
+  }
+
+  /**
+   * Resolves every clip the node produces.
+   *
+   * Most nodes produce zero or one clip. `CAudioSet` and `CAudioArray` can
+   * produce several simultaneous clips, which is why this method exists next to
+   * {@link resolve}.
+   *
+   * @param {import('#data/Random.js').Random} random Generator, for the random nodes.
+   * @returns {AudioClip[]} The clips, in playback order.
+   */
+  resolveAll(random) {
     switch (this.type) {
-      case 'CAudioSound':
-        return clip(String(this.raw.Sound ?? ''), 1, 1);
+      case 'CAudioSound': {
+        const sound = clip(this.sound, 1, 1);
+
+        return sound === undefined ? [] : [sound];
+      }
 
       case 'CAudioAdjustVolume':
-        return shift(this.resolveChild(random), { volume: Number(this.raw.Volume ?? 1) });
+        return this.resolveChildren(random).map((target) => shift(target, { volume: this.volume }));
 
       case 'CAudioAdjustFrequency':
-        return shift(this.resolveChild(random), { frequency: Number(this.raw.Frequency ?? 1) });
+        return this.resolveChildren(random).map((target) =>
+          shift(target, { frequency: this.pitchRatio }),
+        );
 
-      case 'CAudioRandomFrequency':
-        return shift(this.resolveChild(random), {
-          frequency: random.float(
-            Number(this.raw['Min Frequency'] ?? 1),
-            Number(this.raw['Max Frequency'] ?? 1),
-          ),
-        });
+      case 'CAudioRandomFrequency': {
+        const targets = this.resolveChildren(random);
+        if (targets.length === 0) return [];
+
+        const min = this.#number('Lower Pitch Ratio Limit') ?? this.#number('Min Frequency') ?? 1;
+        const max =
+          this.#number('Higher Pitch Ratio Limit') ?? this.#number('Max Frequency') ?? min;
+        const factor = random.float(Math.min(min, max), Math.max(min, max));
+
+        return targets.map((target) => shift(target, { frequency: factor }));
+      }
+
+      case 'CAudioRandomVolume': {
+        const children = this.resolveChildren(random);
+        const targets =
+          children.length > 0
+            ? children
+            : [clip(this.sound, 1, 1)].filter((sound) => sound !== undefined);
+
+        if (targets.length === 0) return [];
+
+        const min = this.#number('Lower Volume Ratio Limit') ?? 1;
+        const max = this.#number('Higher Volume Ratio Limit') ?? min;
+        const factor = random.float(Math.min(min, max), Math.max(min, max));
+
+        return targets.map((target) => shift(target, { volume: factor }));
+      }
 
       case 'CAudioSet':
-        return this.resolveChild(random);
+      case 'CAudioArray':
+        return this.resolveChildren(random);
+
+      case 'CAudioSeriesFromSet': {
+        const children = this.children;
+        if (children.length === 0) return [];
+
+        if (this.cursor === undefined) {
+          const start = Number(this.raw['Next Set Index'] ?? 0);
+
+          this.cursor = Number.isFinite(start) ? start : 0;
+        }
+
+        const index = ((this.cursor % children.length) + children.length) % children.length;
+
+        this.cursor = (index + 1) % children.length;
+
+        return children[index].resolveAll(random);
+      }
 
       case 'CAudioRandomFromSet': {
         const children = this.children;
 
         return children.length === 0
-          ? undefined
-          : children[random.integer(0, children.length - 1)].resolve(random);
+          ? []
+          : children[random.integer(0, children.length - 1)].resolveAll(random);
       }
-
-      case 'CAudioSeriesFromSet':
-        // The engine walks the set in order; a caller that wants the sequence
-        // advances `Next Set Index` and calls again.
-        return this.resolveChild(random);
 
       case 'CAudioShuffledFromSet': {
         const children = this.children;
+        if (children.length === 0) return [];
 
-        return children.length === 0
-          ? undefined
-          : children[random.integer(0, children.length - 1)].resolve(random);
+        if (this.bag.length === 0) {
+          this.bag = random.shuffle(children.map((_, index) => index));
+
+          // The game promises a sound is never played twice in a row, even
+          // across the boundary between two shuffles.
+          if (this.bag.length > 1 && this.bag[this.bag.length - 1] === this.lastIndex) {
+            [this.bag[0], this.bag[this.bag.length - 1]] = [
+              this.bag[this.bag.length - 1],
+              this.bag[0],
+            ];
+          }
+        }
+
+        const index = /** @type {number} */ (this.bag.pop());
+
+        this.lastIndex = index;
+
+        return children[index].resolveAll(random);
       }
 
       default:
-        return undefined;
+        return [];
     }
+  }
+
+  /**
+   * Resolves every child and flattens the result.
+   *
+   * @param {import('#data/Random.js').Random} random Generator.
+   * @returns {AudioClip[]} The clips.
+   */
+  resolveChildren(random) {
+    return this.children.flatMap((child) => child.resolveAll(random));
   }
 
   /**
@@ -142,6 +345,26 @@ export class AudioNode {
    */
   resolveChild(random) {
     return this.children[0]?.resolve(random);
+  }
+
+  /**
+   * Reads a numeric property, ignoring nested nodes that happen to share a
+   * name with a number (`Frequency` is both a node and a legacy number).
+   *
+   * @param {string} key Property name.
+   * @returns {number | undefined} The value, when it is a finite number.
+   */
+  #number(key) {
+    const value = this.raw[key];
+
+    if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+    if (typeof value === 'string' && value.trim() !== '') {
+      const parsed = Number(value);
+
+      return Number.isFinite(parsed) ? parsed : undefined;
+    }
+
+    return undefined;
   }
 
   /**
@@ -161,21 +384,19 @@ export class AudioNode {
  * @returns {AudioClip | undefined} The clip, or `undefined` for silence.
  */
 function clip(sound, volume, frequency) {
-  if (sound.length === 0 || sound === '!None' || sound === '!None.wav') return undefined;
+  if (sound.length === 0 || sound === '!None' || sound.startsWith('!None.')) return undefined;
 
   return { sound, volume, frequency };
 }
 
 /**
- * Applies a multiplier to a clip, if there is one.
+ * Applies a multiplier to a clip.
  *
- * @param {AudioClip | undefined} target Clip to change.
+ * @param {AudioClip} target Clip to change.
  * @param {{ volume?: number; frequency?: number }} change Multipliers to apply.
- * @returns {AudioClip | undefined} The clip, or `undefined` when there was none.
+ * @returns {AudioClip} The changed clip.
  */
 function shift(target, change) {
-  if (target === undefined) return undefined;
-
   return {
     sound: target.sound,
     volume: target.volume * (change.volume ?? 1),
