@@ -934,3 +934,45 @@
     white-space: nowrap;
   }
 }
+
+.settings {
+  &__search {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid rgba(98, 219, 255, 0.35);
+    border-radius: 0.4rem;
+    background: rgba(0, 0, 0, 0.25);
+    color: #e9fbff;
+    font: inherit;
+    font-size: 0.85rem;
+  }
+
+  &__search:focus {
+    border-color: #7fe9ff;
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(127, 233, 255, 0.18);
+  }
+}
+
+.settings {
+  &__mods-reorder-hint {
+    margin: 0;
+    color: #ffe6a8;
+    font-size: 0.78rem;
+  }
+
+  &__mods-list.is-searching .settings__mods-row {
+    cursor: default;
+  }
+
+  &__mods-list.is-searching .settings__mods-handle {
+    opacity: 0.25;
+    cursor: var(--cursor-delete), not-allowed;
+  }
+
+  &__mods-controls .settings__button:disabled {
+    opacity: 0.35;
+    cursor: var(--cursor-delete), not-allowed;
+  }
+}

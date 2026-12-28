@@ -390,6 +390,26 @@ function section(title: string): { section: HTMLElement; body: HTMLElement } {
 }
 
 /**
+ * Scrolls the dialog just enough to keep a search field in view while the
+ * results below it shrink or grow.
+ *
+ * @param container Scrollable dialog body.
+ * @param element Element that must stay visible.
+ * @returns Nothing.
+ */
+function keepInView(container: HTMLElement, element: HTMLElement): void {
+  const box = container.getBoundingClientRect();
+  const rect = element.getBoundingClientRect();
+  const margin = 12;
+
+  if (rect.top < box.top + margin) {
+    container.scrollTop -= box.top + margin - rect.top;
+  } else if (rect.bottom > box.bottom - margin) {
+    container.scrollTop += rect.bottom - box.bottom + margin;
+  }
+}
+
+/**
  * Opens the Options dialog over the menu.
  *
  * @param game Game the menu belongs to.
@@ -482,16 +502,22 @@ export async function showSettingsMenu(
     menu.body.append(theme.row, shuffle.row);
 
     const tracks = menuMusicTracks(game);
-    const allowed = new Set(shuffleMenuTracks(game));
+    const selected = new Set(shuffleMenuTracks(game));
     const filter = section('Shuffle playlist');
     const filterHint = document.createElement('p');
+    const filterSearch = document.createElement('input');
     const filterActions = document.createElement('div');
     const selectAll = document.createElement('button');
     const deselectAll = document.createElement('button');
-    const checkboxes: Array<{ value: string; input: HTMLInputElement }> = [];
+    const filterList = document.createElement('div');
 
     filterHint.className = 'settings__hint';
     filterHint.textContent = 'Choose which tracks "Shuffle menu music" is allowed to pick.';
+    filterSearch.type = 'search';
+    filterSearch.className = 'settings__search';
+    filterSearch.placeholder = 'Search tracks…';
+    filterSearch.setAttribute('aria-label', 'Search shuffle tracks');
+    filterList.className = 'settings__mods-list';
     filterActions.className = 'settings__mods-actions';
     selectAll.type = 'button';
     selectAll.className = 'settings__button settings__button--ghost';
@@ -500,50 +526,83 @@ export async function showSettingsMenu(
     deselectAll.className = 'settings__button settings__button--ghost';
     deselectAll.textContent = 'Deselect all';
     filterActions.append(selectAll, deselectAll);
-    filter.body.append(filterHint, filterActions);
+    filter.body.append(filterHint, filterSearch, filterActions, filterList);
 
-    const saveShuffleTracks = (values: string[]): void => {
-      settings.set('menuMusicShuffleTracks', JSON.stringify(values));
+    const saveShuffleTracks = (): void => {
+      settings.set(
+        'menuMusicShuffleTracks',
+        JSON.stringify(
+          tracks.filter((track) => selected.has(track.value)).map((track) => track.value),
+        ),
+      );
       setStatus('Shuffle playlist updated.');
     };
 
+    const visibleTracks = (): typeof tracks => {
+      const query = filterSearch.value.trim().toLowerCase();
+
+      if (query.length === 0) return tracks;
+
+      return tracks.filter(
+        (track) =>
+          track.label.toLowerCase().includes(query) || track.value.toLowerCase().includes(query),
+      );
+    };
+
+    const renderTracks = (): void => {
+      const visible = visibleTracks();
+
+      filterList.replaceChildren();
+
+      if (visible.length === 0) {
+        const empty = document.createElement('p');
+
+        empty.className = 'settings__hint';
+        empty.textContent = 'No tracks match your search.';
+        filterList.append(empty);
+        keepInView(body, filterSearch);
+        return;
+      }
+
+      for (const track of visible) {
+        const row = document.createElement('label');
+        const text = document.createElement('span');
+        const title = document.createElement('span');
+        const input = document.createElement('input');
+
+        row.className = 'settings__row settings__row--toggle';
+        text.className = 'settings__text';
+        title.className = 'settings__label';
+        title.textContent = track.label;
+        text.append(title);
+        input.type = 'checkbox';
+        input.className = 'settings__checkbox';
+        input.checked = selected.has(track.value);
+        input.addEventListener('change', () => {
+          if (input.checked) selected.add(track.value);
+          else selected.delete(track.value);
+
+          saveShuffleTracks();
+        });
+        row.append(text, input);
+        filterList.append(row);
+      }
+
+      keepInView(body, filterSearch);
+    };
+
     selectAll.addEventListener('click', () => {
-      for (const item of checkboxes) item.input.checked = true;
-      saveShuffleTracks(tracks.map((track) => track.value));
+      for (const track of visibleTracks()) selected.add(track.value);
+      renderTracks();
+      saveShuffleTracks();
     });
     deselectAll.addEventListener('click', () => {
-      for (const item of checkboxes) item.input.checked = false;
-      saveShuffleTracks([]);
+      for (const track of visibleTracks()) selected.delete(track.value);
+      renderTracks();
+      saveShuffleTracks();
     });
-
-    for (const track of tracks) {
-      const row = document.createElement('label');
-      const text = document.createElement('span');
-      const title = document.createElement('span');
-      const input = document.createElement('input');
-
-      row.className = 'settings__row settings__row--toggle';
-      text.className = 'settings__text';
-      title.className = 'settings__label';
-      title.textContent = track.label;
-      text.append(title);
-      input.type = 'checkbox';
-      input.className = 'settings__checkbox';
-      input.checked = allowed.has(track.value);
-      input.addEventListener('change', () => {
-        const selected = new Set(
-          checkboxes.filter((item) => item.input.checked).map((item) => item.value),
-        );
-
-        if (input.checked) selected.add(track.value);
-        else selected.delete(track.value);
-
-        saveShuffleTracks([...selected]);
-      });
-      checkboxes.push({ value: track.value, input });
-      row.append(text, input);
-      filter.body.append(row);
-    }
+    filterSearch.addEventListener('input', renderTracks);
+    renderTracks();
 
     fragment.append(menu.section, filter.section);
     return fragment as unknown as HTMLElement;
@@ -615,6 +674,8 @@ export async function showSettingsMenu(
     wrapper.body.append(upload);
 
     const orderHint = document.createElement('p');
+    const modsSearch = document.createElement('input');
+    const reorderHint = document.createElement('p');
     const modsActions = document.createElement('div');
     const selectAllMods = document.createElement('button');
     const deselectAllMods = document.createElement('button');
@@ -638,6 +699,14 @@ export async function showSettingsMenu(
     thead.append(headRow);
     table.append(thead, tbody);
     list.append(table);
+    modsSearch.type = 'search';
+    modsSearch.className = 'settings__search';
+    modsSearch.placeholder = 'Search mods…';
+    modsSearch.setAttribute('aria-label', 'Search mods');
+    reorderHint.className = 'settings__mods-reorder-hint';
+    reorderHint.hidden = true;
+    reorderHint.textContent =
+      'Reordering is temporarily disabled while searching. Clear the search to reorder mods.';
     modsActions.className = 'settings__mods-actions';
     selectAllMods.type = 'button';
     selectAllMods.className = 'settings__button settings__button--ghost';
@@ -646,7 +715,7 @@ export async function showSettingsMenu(
     deselectAllMods.className = 'settings__button settings__button--ghost';
     deselectAllMods.textContent = 'Deselect all';
     modsActions.append(selectAllMods, deselectAllMods);
-    wrapper.body.append(orderHint, modsActions, list);
+    wrapper.body.append(orderHint, modsSearch, reorderHint, modsActions, list);
 
     let dragging: string | undefined;
     let setAllMods = async (_enabled: boolean): Promise<void> => {};
@@ -656,7 +725,10 @@ export async function showSettingsMenu(
 
     const refresh = async (): Promise<void> => {
       const scroll = body.scrollTop;
+      let allMods: ModInfo[] = [];
       let mods: ModInfo[] = [];
+      const query = modsSearch.value.trim().toLowerCase();
+      const searching = query.length > 0;
 
       setAllMods = async (enabled: boolean): Promise<void> => {
         for (const mod of mods) {
@@ -668,9 +740,9 @@ export async function showSettingsMenu(
       };
 
       const reorder = async (source: string, target: string, after: boolean): Promise<void> => {
-        if (source === target) return;
+        if (searching || source === target) return;
 
-        const order = mods.map((mod) => mod.file);
+        const order = allMods.map((mod) => mod.file);
         const from = order.indexOf(source);
 
         if (from === -1) return;
@@ -688,12 +760,20 @@ export async function showSettingsMenu(
       };
 
       try {
-        mods = await listMods();
+        allMods = await listMods();
       } catch (error) {
         setStatus(error instanceof Error ? error.message : String(error));
       }
 
+      mods = searching
+        ? allMods.filter(
+            (mod) =>
+              mod.name.toLowerCase().includes(query) || mod.file.toLowerCase().includes(query),
+          )
+        : allMods;
       notice.hidden = !modsChanged;
+      list.classList.toggle('is-searching', searching);
+      reorderHint.hidden = !searching;
 
       if (mods.length === 0) {
         const emptyRow = document.createElement('tr');
@@ -701,10 +781,12 @@ export async function showSettingsMenu(
 
         empty.className = 'settings__hint';
         empty.colSpan = 5;
-        empty.textContent = 'No mods installed yet.';
+        empty.textContent =
+          allMods.length === 0 ? 'No mods installed yet.' : 'No mods match your search.';
         emptyRow.append(empty);
         tbody.replaceChildren(emptyRow);
         body.scrollTop = scroll;
+        keepInView(body, modsSearch);
 
         return;
       }
@@ -729,10 +811,15 @@ export async function showSettingsMenu(
         const remove = document.createElement('button');
 
         row.className = 'settings__mods-row';
-        row.draggable = true;
+        row.draggable = !searching;
         row.dataset.modFile = mod.file;
-        row.title = 'Drag to reorder';
+        row.title = searching ? 'Clear the search to reorder mods' : 'Drag to reorder';
         row.addEventListener('dragstart', (event) => {
+          if (searching) {
+            event.preventDefault();
+            return;
+          }
+
           dragging = mod.file;
           row.classList.add('is-dragging');
           event.dataTransfer?.setData('text/plain', mod.file);
@@ -790,7 +877,7 @@ export async function showSettingsMenu(
         up.textContent = '↑';
         up.title = 'Move up';
         up.setAttribute('aria-label', `Move ${mod.name} up`);
-        up.disabled = index === 0;
+        up.disabled = searching || index === 0;
         up.addEventListener('click', () => {
           void (async () => {
             await moveMod(mod.file, -1);
@@ -803,7 +890,7 @@ export async function showSettingsMenu(
         down.textContent = '↓';
         down.title = 'Move down';
         down.setAttribute('aria-label', `Move ${mod.name} down`);
-        down.disabled = index === mods.length - 1;
+        down.disabled = searching || index === mods.length - 1;
         down.addEventListener('click', () => {
           void (async () => {
             await moveMod(mod.file, 1);
@@ -843,7 +930,12 @@ export async function showSettingsMenu(
 
       tbody.replaceChildren(...rows);
       body.scrollTop = scroll;
+      keepInView(body, modsSearch);
     };
+
+    modsSearch.addEventListener('input', () => {
+      void refresh();
+    });
 
     input.addEventListener('change', () => {
       const files = [...(input.files ?? [])];
