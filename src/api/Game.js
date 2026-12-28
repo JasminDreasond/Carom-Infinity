@@ -154,6 +154,15 @@ export class Game {
   }
 
   /**
+   * The opening movie contributed by the enabled mods, if any.
+   *
+   * @returns {import('#api/Mods.js').ModMovie | undefined} The movie.
+   */
+  modIntroMovie() {
+    return this.dump.modIntroMovie();
+  }
+
+  /**
    * Where the game was loaded from.
    *
    * @returns {string} Absolute path of the folder or archive.

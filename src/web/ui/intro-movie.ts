@@ -16,8 +16,14 @@ import { loadMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
 /** Matches the logical key of the opening reel. */
 const INTRO_KEY = /(^|\/)(intro|opening|startup|splash)$/i;
 
+/** The opening movie of the dump, with its manifest key. */
+interface IntroMovie {
+  readonly key: string;
+  readonly path: string;
+}
+
 /** Picks the opening movie out of the movie manifest. */
-async function findIntro(game: Game): Promise<string | undefined> {
+async function findIntro(game: Game): Promise<IntroMovie | undefined> {
   const movies = await game.documents<string>('movies');
   const entries = [...movies.entries()];
 
@@ -28,7 +34,12 @@ async function findIntro(game: Game): Promise<string | undefined> {
     entries.find(([key]) => /intro|opening/i.test(key)) ??
     entries[0];
 
-  return intro?.[1];
+  return intro === undefined ? undefined : { key: intro[0], path: intro[1] };
+}
+
+/** Checks whether a mod movie is meant to replace the opening reel. */
+function isIntroName(name: string, key: string | undefined): boolean {
+  return INTRO_KEY.test(name) || (key !== undefined && name.toLowerCase() === key.toLowerCase());
 }
 
 /** Cache key of a movie in the shared media cache. */
@@ -48,14 +59,30 @@ async function movieUrl(game: Game, path: string): Promise<string> {
  * @returns Resolves when the movie ends, is skipped or cannot be played.
  */
 export async function playIntroMovie(game: Game): Promise<void> {
-  let path: string | undefined;
+  let intro: IntroMovie | undefined;
 
   try {
-    path = await findIntro(game);
+    intro = await findIntro(game);
   } catch (error) {
     logLoad('movie: could not read the movie manifest', error);
 
     return;
+  }
+
+  const modMovie = game.modIntroMovie();
+  let path: string | undefined;
+
+  if (modMovie?.kind === 'video') {
+    path = modMovie.file;
+  } else if (modMovie?.kind === 'swf' && isIntroName(modMovie.name, intro?.key)) {
+    // A webview cannot decode Flash, so a mod that replaces the intro SWF
+    // (including the tiny "skip intro" SWF) skips the movie instead of
+    // playing the original one the player wanted to replace.
+    logLoad(`movie: mod ${modMovie.mod} replaces ${modMovie.file}; skipping the intro`);
+
+    return;
+  } else {
+    path = intro?.path;
   }
 
   if (path === undefined) {
@@ -67,7 +94,15 @@ export async function playIntroMovie(game: Game): Promise<void> {
   let url: string;
 
   try {
-    url = await movieUrl(game, path);
+    url =
+      modMovie?.kind === 'video' && modMovie.file === path
+        ? await loadMediaBytes(
+            movieKey(path),
+            modMovie.mime,
+            () => Promise.resolve(modMovie.data),
+            { path },
+          )
+        : await movieUrl(game, path);
   } catch (error) {
     logLoad('movie: could not read the opening movie', error);
 

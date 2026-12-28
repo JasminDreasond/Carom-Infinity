@@ -34,6 +34,19 @@ export const MOD_LIMITS = Object.freeze({
   maxTotalBytes: 256 * 1024 * 1024,
 });
 
+/** Video extensions a mod can use to replace a movie (including the intro). */
+const VIDEO_MIME = Object.freeze({
+  '.mp4': 'video/mp4',
+  '.m4v': 'video/mp4',
+  '.webm': 'video/webm',
+  '.ogv': 'video/ogg',
+  '.ogg': 'video/ogg',
+  '.mov': 'video/quicktime',
+});
+
+/** Extensions of movies the retail game ships and that cannot play in a browser. */
+const LEGACY_MOVIE_EXTENSIONS = new Set(['.swf']);
+
 /** Audio extensions a mod can add to the main menu playlist. */
 const AUDIO_MIME = Object.freeze({
   '.ogg': 'audio/ogg',
@@ -57,6 +70,19 @@ const AUDIO_MIME = Object.freeze({
  */
 
 /**
+ * One movie contributed by a mod.
+ *
+ * @typedef {object} ModMovie
+ * @property {string} id Stable identifier (`movie:<mod>:<file>`).
+ * @property {string} name Logical name (file name without extension).
+ * @property {string} mod Mod name.
+ * @property {string} file Path of the file inside the archive.
+ * @property {string} mime MIME type of the file.
+ * @property {'video' | 'swf'} kind Whether the browser can play it directly.
+ * @property {Uint8Array} data File bytes.
+ */
+
+/**
  * A parsed `.red` archive.
  *
  * @typedef {object} ParsedMod
@@ -64,6 +90,7 @@ const AUDIO_MIME = Object.freeze({
  * @property {Map<string, Uint8Array>} files Entries by normalized path.
  * @property {Map<string, unknown>} documents Parsed JSON/Reflexive documents.
  * @property {ModMenuTrack[]} menuMusic Menu tracks contributed by the mod.
+ * @property {ModMovie[]} movies Movies contributed by the mod.
  */
 
 /**
@@ -110,6 +137,39 @@ export function audioMime(file) {
   return dot === -1
     ? undefined
     : AUDIO_MIME[/** @type {keyof typeof AUDIO_MIME} */ (lower.slice(dot))];
+}
+
+/**
+ * Returns the MIME type of a video file, or `undefined` when it is not one.
+ *
+ * @param {string} file Path of the file.
+ * @returns {string | undefined} MIME type.
+ */
+export function videoMime(file) {
+  const lower = file.toLowerCase();
+  const dot = lower.lastIndexOf('.');
+
+  return dot === -1
+    ? undefined
+    : VIDEO_MIME[/** @type {keyof typeof VIDEO_MIME} */ (lower.slice(dot))];
+}
+
+/**
+ * Returns the alias of a movie path in the dump namespace.
+ *
+ * Mods use the retail layout (`Movies/Intro.swf`) while the dump stores the
+ * converted movie under `assets/movies/`, so both spellings are registered.
+ *
+ * @param {string} path Normalized archive path.
+ * @returns {string | undefined} The alias, when `path` is a movie.
+ */
+export function movieAlias(path) {
+  const lower = path.toLowerCase();
+
+  if (lower.startsWith('movies/')) return `assets/movies/${path.slice('movies/'.length)}`;
+  if (lower.startsWith('assets/movies/')) return path.slice('assets/'.length);
+
+  return undefined;
 }
 
 /**
@@ -217,8 +277,60 @@ export async function parseModArchive(input, fallbackName = 'mod') {
       ? manifest.name.trim()
       : fallbackName;
   const menuMusic = extractMenuMusic(manifest, files, documents, name);
+  const movies = extractMovies(files, name);
 
-  return { name, files, documents, menuMusic };
+  return { name, files, documents, menuMusic, movies };
+}
+
+/**
+ * Finds the movies a mod ships.
+ *
+ * The retail game uses `Movies/Name.swf`; converted dumps keep the same tree
+ * under `assets/movies/Name.mp4`. Both are accepted, and a mod may provide a
+ * browser-playable video to replace the intro.
+ *
+ * @param {Map<string, Uint8Array>} files Entries of the archive.
+ * @param {string} modName Name of the mod.
+ * @returns {ModMovie[]} The movies, in archive order.
+ */
+function extractMovies(files, modName) {
+  /** @type {ModMovie[]} */
+  const movies = [];
+
+  for (const path of [...files.keys()].sort()) {
+    const lower = path.toLowerCase();
+    const inMovies =
+      lower.startsWith('movies/') ||
+      lower.startsWith('assets/movies/') ||
+      lower.startsWith('resources/movies/');
+
+    if (!inMovies) continue;
+
+    const dot = lower.lastIndexOf('.');
+    const extension = dot === -1 ? '' : lower.slice(dot);
+    const mime = videoMime(path);
+    const legacy = LEGACY_MOVIE_EXTENSIONS.has(extension);
+
+    if (mime === undefined && !legacy) continue;
+
+    const file = path.slice(path.lastIndexOf('/') + 1);
+    const name = file.slice(0, Math.max(0, file.length - extension.length));
+    const data = files.get(path);
+
+    if (data === undefined) continue;
+
+    movies.push({
+      id: `movie:${modName}:${path}`,
+      name,
+      mod: modName,
+      file: path,
+      mime: mime ?? 'application/x-shockwave-flash',
+      kind: legacy ? 'swf' : 'video',
+      data,
+    });
+  }
+
+  return movies;
 }
 
 /**
@@ -345,6 +457,9 @@ export class ModOverlay {
     /** Mods that were loaded, in load order. */
     /** @type {Array<{ name: string; files: number }>} */
     this.mods = [];
+    /** Movies contributed by mods. */
+    /** @type {ModMovie[]} */
+    this.movies = [];
   }
 
   /**
@@ -365,7 +480,13 @@ export class ModOverlay {
   add(mod) {
     this.mods.push({ name: mod.name, files: mod.files.size });
 
-    for (const [path, data] of mod.files) this.files.set(path, data);
+    for (const [path, data] of mod.files) {
+      this.files.set(path, data);
+
+      const alias = movieAlias(path);
+
+      if (alias !== undefined) this.files.set(alias, data);
+    }
 
     for (const [path, document] of mod.documents) {
       const current = this.documents.get(path);
@@ -384,6 +505,29 @@ export class ModOverlay {
         known.add(track.id);
       }
     }
+
+    this.movies.push(...mod.movies);
+  }
+
+  /**
+   * Picks the movie that should replace the opening of the game.
+   *
+   * Browser-playable videos win over legacy `.swf` files (which a webview
+   * cannot decode), and a file named after the intro wins over any other
+   * movie. When several mods ship a movie, the last enabled mod wins.
+   *
+   * @returns {ModMovie | undefined} The movie, if any mod provides one.
+   */
+  introMovie() {
+    const priority = /^(intro|opening|reflexive|startup|splash|logo)$/i;
+    /** @param {ModMovie[]} movies */
+    const pick = (movies) =>
+      [...movies].reverse().find((movie) => priority.test(movie.name)) ?? movies[movies.length - 1];
+    const video = pick(this.movies.filter((movie) => movie.kind === 'video'));
+
+    if (video !== undefined) return video;
+
+    return pick(this.movies.filter((movie) => movie.kind === 'swf'));
   }
 
   /**

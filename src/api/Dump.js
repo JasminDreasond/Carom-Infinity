@@ -118,6 +118,15 @@ export class Dump {
   }
 
   /**
+   * The opening movie contributed by the enabled mods, if any.
+   *
+   * @returns {import('#api/Mods.js').ModMovie | undefined} The movie.
+   */
+  modIntroMovie() {
+    return this.overlay?.introMovie();
+  }
+
+  /**
    * Where the dump came from.
    *
    * @returns {string} Absolute path of the folder or archive.

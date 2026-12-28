@@ -162,6 +162,24 @@ MySoundtrack.red
 - The track is labelled `Title (Mod Name)` in the theme picker, and the
   player's selection is stored like any built-in theme.
 
+## Replacing the intro movie
+
+The retail game stores its opening reel as `Movies/REFLEXIVE.swf`; the dump
+ships the converted version as `assets/movies/REFLEXIVE.mp4`. Both spellings
+are treated as the same file, so a mod can ship either:
+
+- `Movies/REFLEXIVE.mp4` (or `.webm`, `.ogv`, `.m4v`, `.mov`) replaces the
+  intro with a browser-playable video;
+- `Movies/REFLEXIVE.swf` is recognized as a legacy intro replacement. Since a
+  webview cannot decode Flash, overriding the intro SWF — including tiny
+  "skip intro" mods such as `Skip_Reflexive_intro_video.red` — skips the
+  original intro instead of playing the old one;
+- a mod may also add a different movie under `Movies/`; files whose name
+  matches `intro`, `opening`, `reflexive`, `startup`, `splash` or `logo` are
+  preferred when choosing the new intro.
+
+The mod's video always wins over the dump's original intro.
+
 ## Creating a mod
 
 A minimal workflow is:
