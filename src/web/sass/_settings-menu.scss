@@ -837,9 +837,12 @@
 }
 
 .settings {
-  &__mods-row,
-  &__mods-row label {
+  &__mods-row {
     cursor: var(--cursor-moving-cursor), move;
+  }
+
+  &__mods-row label {
+    cursor: var(--cursor-pointer), pointer
   }
 
   &__mods-row:active,
