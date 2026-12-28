@@ -40,6 +40,7 @@ import { run as runHash } from './hash.mjs';
 import { run as runImageStream } from './image-stream.mjs';
 import { run as runLogger } from './logger.mjs';
 import { run as runModsCommand } from './mods-command.mjs';
+import { run as runModsOverlay } from './mods-overlay.mjs';
 import { run as runParseArgs } from './parse-args.mjs';
 import { run as runRobustness } from './robustness.mjs';
 import { run as runCatalog } from './roundtrip-catalog.mjs';
@@ -68,6 +69,7 @@ const CHECKS = [
   runCatalogCommand,
   runCatalogDates,
   runModsCommand,
+  runModsOverlay,
   runCatalogSchema,
   runDevGuard,
   runSchema,

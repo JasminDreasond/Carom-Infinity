@@ -122,6 +122,9 @@ export class Dump {
 
     this.overlay = overlay;
     this.source = overlay.apply(this.source);
+    this.cache.clear();
+    this.indexes.clear();
+    this.assetIndexes.clear();
   }
 
   /**

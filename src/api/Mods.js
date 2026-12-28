@@ -1,6 +1,8 @@
 import { Buffer } from 'buffer';
 
 import { decodeReflexiveBuffer } from '#builders/mods/convert.js';
+import { buildModOverlay } from '#builders/mods/overlay.js';
+import { coerceTree } from '#builders/utils/coerce.js';
 import { tryDecodeDocument } from '#builders/utils/document.js';
 import { listZipEntries, readZipEntry } from '#builders/zip/zip.js';
 import { Source } from '#api/source.js';
@@ -197,7 +199,9 @@ function parseDocument(bytes) {
 
     if (decoded === null) return undefined;
 
-    return tryDecodeDocument(decoded.text) ?? undefined;
+    const tree = tryDecodeDocument(decoded.text);
+
+    return tree === null ? undefined : coerceTree(tree);
   } catch {
     return undefined;
   }
@@ -276,6 +280,20 @@ export async function parseModArchive(input, fallbackName = 'mod') {
     typeof manifest.name === 'string' && manifest.name.trim().length > 0
       ? manifest.name.trim()
       : fallbackName;
+
+  // Translate the retail paths of the archive into the virtual files and
+  // documents of the dump (`data/**` + `assets/**`). A mod ships the original
+  // game files, while the client reads the converted dump.
+  const mapped = await buildModOverlay(files, (path) => documents.get(path));
+
+  for (const [path, data] of mapped.files) {
+    files.set(path, data);
+  }
+
+  for (const [path, document] of mapped.documents) {
+    documents.set(path, document);
+  }
+
   const menuMusic = extractMenuMusic(manifest, files, documents, name);
   const movies = extractMovies(files, name);
 
@@ -588,16 +606,17 @@ export class ModdedSource extends Source {
    */
   async read(path) {
     const key = path.replace(/\\/g, '/').replace(/^\.\/+/, '');
-    const hasMod = this.overlay.files.has(key) || this.overlay.documents.has(key);
+    const hasFile = this.overlay.files.has(key);
+    const hasDocument = this.overlay.documents.has(key);
     let base;
 
     try {
       base = await this.base.read(path);
     } catch (error) {
-      if (!hasMod) throw error;
+      if (!hasFile && !hasDocument) throw error;
     }
 
-    if (!hasMod) return /** @type {Buffer} */ (base);
+    if (!hasFile && !hasDocument) return /** @type {Buffer} */ (base);
 
     const document = this.overlay.documents.get(key);
 
@@ -611,9 +630,7 @@ export class ModdedSource extends Source {
       }
     }
 
-    const file = this.overlay.files.get(key);
-
-    if (file !== undefined) return Buffer.from(file);
+    if (hasFile) return Buffer.from(/** @type {Uint8Array} */ (this.overlay.files.get(key)));
 
     return Buffer.from(JSON.stringify(document), 'utf8');
   }
@@ -627,6 +644,10 @@ export class ModdedSource extends Source {
     const file = this.overlay.files.get(key);
 
     if (file !== undefined) return file.byteLength;
+
+    if (this.overlay.documents.has(key)) {
+      return Buffer.byteLength(JSON.stringify(this.overlay.documents.get(key)), 'utf8');
+    }
 
     return this.base.size(path);
   }
@@ -648,7 +669,10 @@ export class ModdedSource extends Source {
    * @returns {Promise<Array<{ path: string; size: number }>>} The files.
    */
   async list(prefix = '') {
-    const folder = prefix.replace(/\/$/, '');
+    const folder = prefix
+      .replace(/\\/g, '/')
+      .replace(/^\.\/+/, '')
+      .replace(/\/+$/, '');
     const entries = new Map();
 
     for (const entry of await this.base.list(prefix)) entries.set(entry.path, entry);
@@ -657,6 +681,16 @@ export class ModdedSource extends Source {
       if (folder.length > 0 && !path.startsWith(`${folder}/`)) continue;
 
       entries.set(path, { path, size: data.byteLength });
+    }
+
+    for (const [path, document] of this.overlay.documents) {
+      if (folder.length > 0 && !path.startsWith(`${folder}/`)) continue;
+      if (entries.has(path)) continue;
+
+      entries.set(path, {
+        path,
+        size: Buffer.byteLength(JSON.stringify(document), 'utf8'),
+      });
     }
 
     return [...entries.values()].sort((a, b) => a.path.localeCompare(b.path));

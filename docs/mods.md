@@ -117,7 +117,17 @@ and has no Node-only dependency:
 4. Try to parse the entry as JSON or as a Reflexive document
    (`decodeReflexiveBuffer` + `tryDecodeDocument`). If it is a document, keep
    the parsed object for merging; otherwise keep the raw bytes.
-5. Build a `ModOverlay` and wrap the base source in a `ModdedSource`, which
+5. Translate the retail paths of the archive into the virtual files of the
+   dump (`src/builders/mods/overlay.js`):
+   - `Cache/Resources/**/*.Sequence` and `.Frame` are decoded to PNG and the
+     matching `data/sprites/**.json` document is generated;
+   - `Resources/Brick Style Sheets/**`, `Resources/Power Ups/**`,
+     `Resources/Environments/**`, `Resources/Interface/**`, `Resources/Fonts/**`
+     and the other Reflexive documents are wrapped in the same envelope the
+     builder writes (`{ key, class, path, data }` when needed);
+   - `Music/**` and `Sounds/**` are added to the audio manifest;
+   - `Movies/**` is exposed as an intro movie replacement.
+6. Build a `ModOverlay` and wrap the base source in a `ModdedSource`, which
    merges JSON documents and serves mod files before the dump.
 
 The original `.red` is never extracted over the installation, and the game

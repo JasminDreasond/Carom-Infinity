@@ -9,6 +9,7 @@ own assets. This folder implements the `mods` sub-command.
 | :----------------- | :---------------------------------------------------------------------------------- |
 | `mods.js`          | Pure helpers: `findMods`, `readMod`, `extractMod`, `packMod`, `isZipFile`.          |
 | `convert.js`       | `--editable` codec: Reflexive ⇄ JSON, name ⇄ entry mapping.                         |
+| `overlay.js`       | Runtime overlay: maps retail `.red` paths to the dump's `data/**` and `assets/**`.  |
 | `typecheck.js`     | `MOD_TYPES` (suffix -> interface) and `checkModTypes()` / `validateModDirectory()`. |
 | `commands/mods.js` | CLI wiring for `mods list`, `extract`, `pack` and `check`.                          |
 

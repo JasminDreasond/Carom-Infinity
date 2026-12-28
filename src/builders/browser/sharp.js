@@ -262,6 +262,38 @@ export default function sharp(input, options = {}) {
         typeof input === 'string'
           ? /** @type {Uint8Array} */ (await readFile(input))
           : toBytes(input);
+
+      // Raw RGBA input: encode it as PNG. The builder uses this to decode a
+      // mod sprite back into the same PNG format the dump stores.
+      if (options.raw !== undefined) {
+        const { width, height } = options.raw;
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+
+        const context = canvas.getContext('2d');
+        if (context === null) throw new Error('sharp: 2D canvas is not available.');
+
+        const image = new ImageData(new Uint8ClampedArray(bytes), width, height);
+        context.putImageData(image, 0, 0);
+
+        const blob = await new Promise((resolve, reject) => {
+          canvas.toBlob((result) => {
+            if (result === null) {
+              reject(new Error('sharp: could not encode the PNG.'));
+              return;
+            }
+
+            resolve(result);
+          }, 'image/png');
+        });
+
+        return {
+          data: Buffer.from(await blob.arrayBuffer()),
+          info: { width, height, channels: 4 },
+        };
+      }
+
       const decoded = await decodeImage(bytes, 'image/jpeg');
 
       if (!state.removeAlpha) {
