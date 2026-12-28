@@ -162,21 +162,6 @@
     scrollbar-color: rgba(127, 233, 255, 0.5) transparent;
   }
 
-  &__grid::-webkit-scrollbar {
-    width: 0.7rem;
-  }
-
-  &__grid::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  &__grid::-webkit-scrollbar-thumb {
-    border: 0.18rem solid transparent;
-    border-radius: 999px;
-    background-color: rgba(127, 233, 255, 0.5);
-    background-clip: padding-box;
-  }
-
   &__card {
     display: flex;
     flex-direction: column;
