@@ -109,6 +109,7 @@ src/web/
   utils/safe-mode.ts        Safe mode flag that boots the game without loading mods.
   utils/modal.ts            Plays the shared close animation of every modal.
   utils/preload.ts          Decodes cursors and menu assets into memory.
+  utils/scrollbar.ts        Tauri overlay scrollbar that keeps the game cursor.
   utils/settings.ts         Live settings store shared by Options and audio.
   utils/sprites.ts          Finds sprites, reads CSequence/sheetW/sheetH and paints frames.
   utils/text.ts             Single wrapper around tiny-essentials truncateText.
@@ -476,6 +477,18 @@ When creating UI components, use the following classes to apply the appropriate 
   from `Game#cursors()` and is written to `<style id="carom-cursors">`.
 - Use the `.cursor-*` classes from `sass/_cursors.scss` to pick a specific
   game cursor; never hardcode `url(...)` in a component.
+
+### Scrollbars
+
+The desktop shell paints native scrollbars with the operating system cursor,
+ignoring `cursor` on `::-webkit-scrollbar`. `utils/scrollbar.ts` hides the
+native scrollbar inside Tauri and draws the shared `.game-scrollbar` overlay
+from `sass/_scrollbar.scss` instead. `installGameScrollbars()` is called once
+from `main.ts`; the overlay supports wheel scrolling and dragging the thumb for
+any scrollable element, including the Credits viewport. Do not add another
+scrollbar implementation or style `::-webkit-scrollbar` to change the cursor;
+the browser build keeps the native scrollbar.
+
 - **Never use raw CSS cursor keywords** (`grab`, `grabbing`, `pointer`,
   `default`, `move`, `text`, `wait`, …) in a component: always use the matching
   `var(--cursor-*)` from `sass/_cursors.scss` (or the `.cursor-*` class). This

@@ -162,6 +162,13 @@ support:
   `tiny-essentials/basics/simpleMath` and render `${value} ${unit}` — never
   hand-roll `/ 1024` or hardcode `KB`/`MB`/`KiB`/`MiB` strings. This applies
   to the UI, CLI output, build logs and tests.
+- **Scrollbars in Tauri go through `src/web/utils/scrollbar.ts`.** The desktop
+  shell hides the native scrollbar (which always paints with the OS cursor) and
+  renders the shared `.game-scrollbar` overlay installed by
+  `installGameScrollbars()` in `main.ts`. Do not add another scrollbar
+  implementation or style `::-webkit-scrollbar` for cursors; keep the overlay
+  working for every scrollable panel, including the Credits tab. The browser
+  keeps the native scrollbar.
 - **Cursors come from the game's SASS list.** Every `cursor:` rule must use the
   `--cursor-*` variables (or `.cursor-*` classes) defined in
   `src/web/sass/_cursors.scss` — never raw keywords such as `grab`,
