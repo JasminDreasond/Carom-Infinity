@@ -64,7 +64,7 @@ export async function buildSprites(config) {
     /**
      * Metadata and hotspot of the current sprite.
      *
-     * @type {Partial<SpriteEntry>}
+     * @type {{ metadata?: SpriteMetadata; hotspot?: [number, number] }}
      */
     const entry = {};
 
@@ -83,9 +83,9 @@ export async function buildSprites(config) {
       /**
        * Parsed `.Sequence` metadata.
        *
-       * @type {Record<string, ReflexiveObject>}
+       * @type {SpriteMetadata}
        */
-      const metadata = /** @type {Record<string, ReflexiveObject>} */ (
+      const metadata = /** @type {SpriteMetadata} */ (
         decodeDocument('reflexive', decodeRicochet(buffer, fullPath).text, { label: fullPath })
       );
       entry.metadata = metadata;
@@ -123,14 +123,14 @@ export async function buildSprites(config) {
       }
     }
 
-    manifest[logicalKeyNoExt] = {
-      .../** @type {SpriteEntry} */ (entry),
+    manifest[logicalKeyNoExt] = /** @type {SpriteEntry} */ ({
+      ...entry,
       type: extension === '.sequence' ? 'sequence' : 'frame',
       key: logicalKeyNoExt,
       url: size === null ? null : pngUrl,
       sheetW: size?.width ?? 0,
       sheetH: size?.height ?? 0,
-    };
+    });
     count += 1;
   }
 
