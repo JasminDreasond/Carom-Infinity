@@ -39,6 +39,7 @@ import { applyGameMods, openGame } from '#web/utils/game.js';
 import { loadPlayerLevel } from '#web/utils/level.js';
 import { logLoad } from '#web/utils/log.js';
 import { preloadGame } from '#web/utils/preload.js';
+import { installGameScrollbars } from '#web/utils/scrollbar.js';
 import { settings } from '#web/utils/settings.js';
 
 // Before anything else: from here on, a failure the client cannot recover from
@@ -80,6 +81,7 @@ setDefaultCatalogUrl(__CATALOG_URL__);
 installContextMenu(canvas);
 installShortcuts((error) => notify.show(`Shortcut failed: ${String(error)}`));
 installMenuNavigation();
+installGameScrollbars();
 mountMobileControls();
 
 // `__TEST_API__` is the constant `vite.config.ts` injects, and it is read
