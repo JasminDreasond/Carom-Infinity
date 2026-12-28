@@ -109,6 +109,22 @@ export class Dump {
   }
 
   /**
+   * Applies the enabled mods after the game was created.
+   *
+   * The client loads the settings (which mods are disabled) before this runs,
+   * so the dump is opened first and wrapped in the overlay here.
+   *
+   * @param {import('#api/Mods.js').ModOverlay | undefined} overlay Enabled mods.
+   * @returns {void}
+   */
+  setOverlay(overlay) {
+    if (overlay === undefined || overlay.isEmpty) return;
+
+    this.overlay = overlay;
+    this.source = overlay.apply(this.source);
+  }
+
+  /**
    * Menu music contributed by the enabled mods.
    *
    * @returns {import('#api/Mods.js').ModMenuTrack[]} The tracks.

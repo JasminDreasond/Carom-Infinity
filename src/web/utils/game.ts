@@ -30,8 +30,6 @@ import { loadGameMods } from '#web/utils/mods.js';
 export async function openGame(path: string): Promise<Game> {
   logLoad(`game: opening ${path}`);
 
-  const overlay = await loadGameMods();
-
   if (isTauri()) {
     const [{ Game: GameClass }, { Dump }, { ArchiveSource }] = await Promise.all([
       import('#api/Game.js'),
@@ -40,8 +38,7 @@ export async function openGame(path: string): Promise<Game> {
     ]);
 
     const bytes = await readDesktopDump();
-    const source = new ArchiveSource(path, bytes);
-    const game = new GameClass(new Dump(overlay.apply(source), overlay));
+    const game = new GameClass(new Dump(new ArchiveSource(path, bytes)));
 
     logLoad('game: desktop archive opened');
 
@@ -49,9 +46,23 @@ export async function openGame(path: string): Promise<Game> {
   }
 
   const { load } = await import('#api/index.js');
-  const game = await load(path, { overlay });
+  const game = await load(path);
 
   logLoad('game: archive opened');
 
   return game;
+}
+
+/**
+ * Applies the enabled mods to an opened game.
+ *
+ * Must run after the settings store is loaded: the list of disabled mods
+ * lives in `save/settings.json`, so reading it before `settings.load()` would
+ * treat every mod as enabled.
+ *
+ * @param game Game to wrap with the enabled mods.
+ * @returns Resolves once the overlay is installed.
+ */
+export async function applyGameMods(game: Game): Promise<void> {
+  game.dump.setOverlay(await loadGameMods());
 }

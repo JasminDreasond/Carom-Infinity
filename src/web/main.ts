@@ -35,7 +35,7 @@ import { loadCursors } from '#web/utils/cursors.js';
 import { forgetDump, locateDump } from '#web/utils/dump.js';
 import { closeWindow, isTauri, notifyReady } from '#web/utils/environment.js';
 import { loadFonts } from '#web/utils/fonts.js';
-import { openGame } from '#web/utils/game.js';
+import { applyGameMods, openGame } from '#web/utils/game.js';
 import { loadPlayerLevel } from '#web/utils/level.js';
 import { logLoad } from '#web/utils/log.js';
 import { preloadGame } from '#web/utils/preload.js';
@@ -133,6 +133,7 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
   });
 
   await settings.load(game);
+  await applyGameMods(game);
   await gameInput.load(game);
   settings.subscribe((values) => {
     const controlScheme = String(values.controlScheme ?? '');
