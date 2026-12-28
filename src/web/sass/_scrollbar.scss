@@ -36,6 +36,12 @@ html.tauri-scrollbars {
   padding: 2px;
   background: rgba(0, 0, 0, 0.18);
   cursor: var(--cursor-mouse-cursor), default;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.game-scrollbar.is-visible {
+  opacity: 1;
 }
 
 .game-scrollbar[hidden] {

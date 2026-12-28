@@ -45,6 +45,7 @@ export function installGameScrollbars(): void {
   let dragging = false;
   let dragStartY = 0;
   let dragStartScroll = 0;
+  let showFrame = 0;
 
   const isScrollable = (element: HTMLElement): boolean => {
     if (element.scrollHeight <= element.clientHeight + 1) return false;
@@ -70,7 +71,12 @@ export function installGameScrollbars(): void {
   };
 
   const update = (): void => {
-    if (active === undefined) {
+    if (active === undefined || !active.isConnected) {
+      track.hidden = true;
+      return;
+    }
+
+    if (active.scrollHeight <= active.clientHeight + 1) {
       track.hidden = true;
       return;
     }
@@ -89,12 +95,40 @@ export function installGameScrollbars(): void {
     track.style.height = `${height}px`;
     thumb.style.height = `${thumbHeight}px`;
     thumb.style.transform = `translateY(${thumbTop}px)`;
+
+    if (!track.classList.contains('is-visible')) {
+      window.cancelAnimationFrame(showFrame);
+      showFrame = window.requestAnimationFrame(() => track.classList.add('is-visible'));
+    }
+  };
+
+  const onScroll = (event: Event): void => {
+    const target = event.target;
+
+    if (target === document || target === window) {
+      const scrolling = document.scrollingElement;
+
+      if (scrolling instanceof HTMLElement && scrolling.scrollHeight > scrolling.clientHeight + 1) {
+        active = scrolling;
+        update();
+      }
+
+      return;
+    }
+
+    if (!(target instanceof HTMLElement)) return;
+    if (target.scrollHeight <= target.clientHeight + 1) return;
+
+    active = target;
+    update();
   };
 
   const hide = (): void => {
     if (dragging) return;
 
+    window.cancelAnimationFrame(showFrame);
     active = undefined;
+    track.classList.remove('is-visible');
     track.hidden = true;
   };
 
@@ -120,9 +154,22 @@ export function installGameScrollbars(): void {
     true,
   );
 
-  document.addEventListener('scroll', update, true);
+  // Capture scroll events from every element: programmatic scrolls
+  // (`scrollTop =`, `scrollTo()`, `scrollIntoView()`, credits animation, …)
+  // must move the thumb even when the pointer never moved.
+  document.addEventListener('scroll', onScroll, true);
+  window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('resize', update);
+  window.addEventListener('blur', hide);
   document.addEventListener('pointerleave', hide);
+  document.addEventListener('mouseleave', hide);
+  document.documentElement.addEventListener('pointerleave', hide);
+  document.addEventListener('pointerout', (event) => {
+    if (event.relatedTarget === null) hide();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) hide();
+  });
 
   thumb.addEventListener('pointerdown', (event) => {
     if (active === undefined) return;

@@ -370,29 +370,11 @@
     flex: 1;
     width: 100%;
     min-height: 0;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
     background: #000000;
-
-    &.is-manual {
-      overflow-y: auto;
-      scrollbar-color: rgba(127, 233, 255, 0.5) transparent;
-      scrollbar-width: thin;
-    }
-
-    &.is-manual::-webkit-scrollbar {
-      width: 0.7rem;
-    }
-
-    &.is-manual::-webkit-scrollbar-track {
-      background: transparent;
-    }
-
-    &.is-manual::-webkit-scrollbar-thumb {
-      border: 0.18rem solid transparent;
-      border-radius: 999px;
-      background-color: rgba(127, 233, 255, 0.5);
-      background-clip: padding-box;
-    }
+    scrollbar-color: rgba(127, 233, 255, 0.5) transparent;
+    scrollbar-width: thin;
   }
 
   &__credits {

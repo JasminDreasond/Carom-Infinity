@@ -1778,9 +1778,9 @@ export async function showSettingsMenu(
     wrapper.body.append(viewport);
     fragment.append(wrapper.section);
 
-    // Credits scroll from top to bottom automatically after a short pause. The
-    // wheel is the only thing that stops the animation; leaving the tab also
-    // cleans it up and the next visit starts from the top again.
+    // Credits scroll from top to bottom automatically after a short pause.
+    // Everything else (wheel, dragging the scrollbar, touch) stops the
+    // animation and leaves the viewport under the player's control.
     let frame = 0;
     let startedAt: number | null = null;
     let last = 0;
@@ -1789,21 +1789,21 @@ export async function showSettingsMenu(
     const speed = 32;
     const delay = 3000;
 
-    const stop = (manual = false): void => {
+    const stop = (): void => {
       if (stopped) return;
       stopped = true;
       window.cancelAnimationFrame(frame);
       window.removeEventListener('wheel', onWheel);
-
-      if (manual) {
-        list.style.transform = '';
-        viewport.classList.add('is-manual');
-        viewport.scrollTop = offset;
-      }
+      viewport.removeEventListener('pointerdown', stop);
+      viewport.removeEventListener('scroll', onScroll);
     };
 
     const onWheel = (event: WheelEvent): void => {
-      if (event.deltaY !== 0) stop(true);
+      if (event.deltaY !== 0) stop();
+    };
+
+    const onScroll = (): void => {
+      if (Math.abs(viewport.scrollTop - offset) > 1) stop();
     };
 
     const tick = (now: number): void => {
@@ -1816,7 +1816,7 @@ export async function showSettingsMenu(
 
         if (distance > 0) {
           offset = (offset + (speed * (now - last)) / 1000) % distance;
-          list.style.transform = `translateY(${-offset}px)`;
+          viewport.scrollTop = offset;
         }
       }
 
@@ -1824,8 +1824,10 @@ export async function showSettingsMenu(
       frame = window.requestAnimationFrame(tick);
     };
 
-    list.style.transform = 'translateY(0)';
+    viewport.scrollTop = 0;
     window.addEventListener('wheel', onWheel, { passive: true });
+    viewport.addEventListener('pointerdown', stop);
+    viewport.addEventListener('scroll', onScroll, { passive: true });
     cleanupTab = () => stop();
     frame = window.requestAnimationFrame(tick);
 
