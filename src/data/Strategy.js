@@ -43,19 +43,26 @@ export function orbitAngle(node, seconds) {
  * @returns {number} Seconds.
  */
 export function legDuration(node, distance) {
-  const speed = Number(/** @type {{ Speed?: number }} */ (node).Speed);
-  if (speed <= 0) return 0;
+  if (node === undefined) return 0;
 
-  switch (node?.__class__) {
-    case 'CPixelsPerSecondMoveBetweenPointsSpeed':
-      return distance / speed;
+  switch (node.__class__) {
+    case 'CPixelsPerSecondMoveBetweenPointsSpeed': {
+      const speed = Number(node.speed);
+      return speed > 0 ? distance / speed : 0;
+    }
 
-    case 'CLegsPerSecondsMoveBetweenPointsSpeed':
-      return 1 / speed;
+    case 'CLegsPerSecondsMoveBetweenPointsSpeed': {
+      const speed = Number(node.Speed);
+      return speed > 0 ? 1 / speed : 0;
+    }
 
-    case 'CSecondsPerLegMoveBetweenPointsSpeed':
+    case 'CSecondsPerLegMoveBetweenPointsSpeed': {
+      const speed = Number(node.Speed);
+      return speed > 0 ? speed : 0;
+    }
+
     default:
-      return speed;
+      return 0;
   }
 }
 
