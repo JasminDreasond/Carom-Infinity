@@ -760,29 +760,31 @@
   &__mods-table {
     width: 100%;
     table-layout: fixed;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     font-size: 0.85rem;
 
     th,
     td {
       box-sizing: border-box;
+      padding: 0.55rem 0.5rem;
+      border-bottom: 1px solid rgba(98, 219, 255, 0.12);
+      text-align: left;
+      vertical-align: middle;
     }
 
     th {
-      padding: 0.4rem 0.5rem;
-      border-bottom: 1px solid rgba(98, 219, 255, 0.25);
+      border-bottom-color: rgba(98, 219, 255, 0.28);
       color: #7fe9ff;
       font-size: 0.72rem;
       font-weight: 700;
       letter-spacing: 0.04em;
-      text-align: left;
       text-transform: uppercase;
+      white-space: nowrap;
     }
 
-    td {
-      padding: 0.45rem 0.5rem;
-      border-bottom: 1px solid rgba(98, 219, 255, 0.12);
-      vertical-align: middle;
+    tbody tr:last-child td {
+      border-bottom: 0;
     }
 
     th:nth-child(1),
@@ -842,7 +844,7 @@
   }
 
   &__mods-row label {
-    cursor: var(--cursor-pointer), pointer
+    cursor: var(--cursor-pointer), pointer;
   }
 
   &__mods-row:active,
