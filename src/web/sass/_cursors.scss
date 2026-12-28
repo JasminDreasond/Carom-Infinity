@@ -60,6 +60,7 @@ a {
 }
 
 button,
+label,
 select,
 summary,
 [role='button'] {
@@ -110,7 +111,8 @@ textarea:disabled,
   cursor: var(--cursor-mouse-cursor), auto;
 }
 
-.cursor-text {
+.cursor-text,
+.cursor-vertical-text {
   cursor: var(--cursor-text-cursor), text;
 }
 
@@ -164,6 +166,7 @@ textarea:disabled,
   cursor: var(--cursor-add-point), copy;
 }
 
+.cursor-delete,
 .cursor-no-drop,
 .cursor-not-allowed {
   cursor: var(--cursor-delete), not-allowed;

@@ -837,16 +837,24 @@
 }
 
 .settings {
-  &__mods-row {
+  &__mods-row,
+  &__mods-row label {
     cursor: var(--cursor-moving-cursor), move;
   }
 
-  &__mods-row:active {
+  &__mods-row:active,
+  &__mods-row:active > td {
     cursor: var(--cursor-moving-cursor), move;
   }
 
   &__mods-row.is-dragging {
     opacity: 0.45;
+    cursor: var(--cursor-moving-cursor), move;
+  }
+
+  &__mods-row,
+  &__mods-handle {
+    touch-action: none;
   }
 
   &__mods-row.is-drop-before td {

@@ -717,7 +717,6 @@ export async function showSettingsMenu(
     modsActions.append(selectAllMods, deselectAllMods);
     wrapper.body.append(orderHint, modsSearch, reorderHint, modsActions, list);
 
-    let dragging: string | undefined;
     let setAllMods = async (_enabled: boolean): Promise<void> => {};
 
     selectAllMods.addEventListener('click', () => void setAllMods(true));
@@ -735,26 +734,6 @@ export async function showSettingsMenu(
           if (mod.enabled !== enabled) setModEnabled(mod.file, enabled);
         }
 
-        modsChanged = true;
-        await refresh();
-      };
-
-      const reorder = async (source: string, target: string, after: boolean): Promise<void> => {
-        if (searching || source === target) return;
-
-        const order = allMods.map((mod) => mod.file);
-        const from = order.indexOf(source);
-
-        if (from === -1) return;
-
-        order.splice(from, 1);
-
-        const targetIndex = order.indexOf(target);
-
-        if (targetIndex === -1) return;
-
-        order.splice(targetIndex + (after ? 1 : 0), 0, source);
-        saveModOrder(order);
         modsChanged = true;
         await refresh();
       };
@@ -811,48 +790,69 @@ export async function showSettingsMenu(
         const remove = document.createElement('button');
 
         row.className = 'settings__mods-row';
-        row.draggable = !searching;
+        row.draggable = false;
         row.dataset.modFile = mod.file;
         row.title = searching ? 'Clear the search to reorder mods' : 'Drag to reorder';
-        row.addEventListener('dragstart', (event) => {
-          if (searching) {
+        if (!searching) {
+          row.addEventListener('pointerdown', (event) => {
+            if (event.button !== 0) return;
+
+            const target = event.target as HTMLElement | null;
+
+            if (target?.closest('button, input, label, a, select, textarea')) return;
+
             event.preventDefault();
-            return;
-          }
 
-          dragging = mod.file;
-          row.classList.add('is-dragging');
-          event.dataTransfer?.setData('text/plain', mod.file);
-          if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
-        });
-        row.addEventListener('dragend', () => {
-          dragging = undefined;
-          row.classList.remove('is-dragging');
-          for (const item of list.querySelectorAll('.is-drop-before, .is-drop-after')) {
-            item.classList.remove('is-drop-before', 'is-drop-after');
-          }
-        });
-        row.addEventListener('dragover', (event) => {
-          if (dragging === undefined || dragging === mod.file) return;
-          event.preventDefault();
-          if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-          const rect = row.getBoundingClientRect();
-          const after = event.clientY > rect.top + rect.height / 2;
+            const startOrder = [
+              ...tbody.querySelectorAll<HTMLTableRowElement>('tr[data-mod-file]'),
+            ].map((item) => item.dataset.modFile ?? '');
+            let moved = false;
 
-          row.classList.toggle('is-drop-before', !after);
-          row.classList.toggle('is-drop-after', after);
-        });
-        row.addEventListener('dragleave', () => {
-          row.classList.remove('is-drop-before', 'is-drop-after');
-        });
-        row.addEventListener('drop', (event) => {
-          event.preventDefault();
-          const source = dragging ?? event.dataTransfer?.getData('text/plain');
-          const after = row.classList.contains('is-drop-after');
+            row.classList.add('is-dragging');
 
-          row.classList.remove('is-drop-before', 'is-drop-after');
-          if (source) void reorder(source, mod.file, after);
-        });
+            const onMove = (moveEvent: PointerEvent): void => {
+              const element = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY);
+              const over = element?.closest<HTMLTableRowElement>('tr.settings__mods-row');
+
+              if (
+                over === null ||
+                over === undefined ||
+                over === row ||
+                over.parentElement !== tbody
+              ) {
+                return;
+              }
+
+              const rect = over.getBoundingClientRect();
+              const after = moveEvent.clientY > rect.top + rect.height / 2;
+
+              if (after) over.after(row);
+              else over.before(row);
+              moved = true;
+            };
+
+            const finish = (): void => {
+              window.removeEventListener('pointermove', onMove);
+              window.removeEventListener('pointerup', finish);
+              window.removeEventListener('pointercancel', finish);
+              row.classList.remove('is-dragging');
+
+              const order = [
+                ...tbody.querySelectorAll<HTMLTableRowElement>('tr[data-mod-file]'),
+              ].map((item) => item.dataset.modFile ?? '');
+
+              if (moved && order.some((file, index) => file !== startOrder[index])) {
+                saveModOrder(order);
+                modsChanged = true;
+                void refresh();
+              }
+            };
+
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', finish);
+            window.addEventListener('pointercancel', finish);
+          });
+        }
         handle.className = 'settings__mods-handle';
         handle.textContent = '☰';
         handle.title = 'Drag to reorder';
