@@ -12,7 +12,7 @@
 import type { Game } from '#api/Game.js';
 import { LEVELS } from '#data/Difficulty.js';
 
-import { playMusic } from '#web/audio/music.js';
+import { MENU_MUSIC_TRACKS, playMenuMusic, playMusic } from '#web/audio/music.js';
 import { playSound } from '#web/audio/sfx.js';
 import {
   GAMEPAD_ACTIONS,
@@ -78,7 +78,7 @@ const TAB_SETTINGS: Readonly<Record<SettingsTab, readonly SettingKey[]>> = {
   ],
   gameplay: ['difficulty', 'showTutorials'],
   display: ['ballTrail'],
-  mainMenu: ['menuMusic'],
+  mainMenu: ['menuMusic', 'menuMusicShuffle'],
   editors: ['showHandles', 'snapToGrid'],
   trophies: [],
   help: [],
@@ -441,17 +441,27 @@ export async function showSettingsMenu(
     const theme = selectSetting(
       'Theme music',
       'menuMusic',
-      [
-        { value: 'Music/Theme', label: 'Default theme (Ricochet Infinity)' },
-        { value: 'Music/Rock/Rockfast', label: 'Ricochet Xtreme theme' },
-      ],
+      MENU_MUSIC_TRACKS,
       'Music played while the main menu is open.',
       (value) => {
         void playMusic(game, value);
       },
     );
+    const shuffle = toggle(
+      'Shuffle menu music',
+      'menuMusicShuffle',
+      'Pick a random track from the list every time the game loads or the main menu reloads.',
+    );
+    const syncShuffle = (): void => {
+      theme.select.disabled = shuffle.input.checked;
+    };
 
-    menu.body.append(theme.row);
+    shuffle.input.addEventListener('change', () => {
+      syncShuffle();
+      if (shuffle.input.checked) void playMenuMusic(game);
+    });
+    syncShuffle();
+    menu.body.append(theme.row, shuffle.row);
     fragment.append(menu.section);
     return fragment as unknown as HTMLElement;
   };

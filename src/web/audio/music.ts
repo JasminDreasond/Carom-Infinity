@@ -17,6 +17,12 @@ import { logLoad } from '#web/utils/log.js';
 import { loadMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
 import { musicVolume, settings } from '#web/utils/settings.js';
 
+/** Tracks the main menu can play, in the order the Options screen lists them. */
+export const MENU_MUSIC_TRACKS: ReadonlyArray<{ value: string; label: string }> = [
+  { value: 'Music/Theme', label: 'Default theme (Ricochet Infinity)' },
+  { value: 'Music/Rock/Rockfast', label: 'Ricochet Xtreme theme' },
+];
+
 /** The track that is playing, so asking for it again does not restart it. */
 let current: { key: string; audio: HTMLAudioElement; url: string } | undefined;
 
@@ -55,6 +61,33 @@ function applyVolume(): void {
 }
 
 settings.subscribe(applyVolume);
+
+/**
+ * Resolves the main menu track, picking a random one when shuffle is enabled.
+ *
+ * @returns The audio manifest key of the track to play.
+ */
+export function menuMusicTrack(): string {
+  const fallback = MENU_MUSIC_TRACKS[0].value;
+  const selected = String(settings.get('menuMusic') || fallback);
+  const known = MENU_MUSIC_TRACKS.some((track) => track.value === selected) ? selected : fallback;
+
+  if (!settings.get('menuMusicShuffle')) return known;
+
+  const index = Math.floor(Math.random() * MENU_MUSIC_TRACKS.length);
+
+  return MENU_MUSIC_TRACKS[index]?.value ?? fallback;
+}
+
+/**
+ * Starts the main menu music, honouring the shuffle option.
+ *
+ * @param game Game whose audio manifest is searched.
+ * @returns Resolves once playback has been requested.
+ */
+export async function playMenuMusic(game: Game): Promise<void> {
+  await playMusic(game, menuMusicTrack());
+}
 
 /**
  * Starts a track from the dump.

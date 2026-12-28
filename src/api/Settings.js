@@ -33,6 +33,8 @@ export const DEFAULTS = Object.freeze({
   music: 0.7,
   /** Music played on the main menu, as an audio manifest key. */
   menuMusic: 'Music/Theme',
+  /** Whether the main menu picks a random track on every load. */
+  menuMusicShuffle: false,
   /** Sound-effect volume, `0` to `1`. */
   sound: 0.9,
   /** Whether the music plays at all. */

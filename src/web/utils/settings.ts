@@ -26,6 +26,7 @@ export type SettingsListener = (values: Readonly<SettingValues>) => void;
 
 const BOOLEAN_KEYS = new Set<SettingKey>([
   'musicEnabled',
+  'menuMusicShuffle',
   'soundEnabled',
   'showHandles',
   'snapToGrid',
