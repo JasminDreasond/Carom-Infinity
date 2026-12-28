@@ -10,6 +10,7 @@
  */
 
 import { appConfigDir, join } from '@tauri-apps/api/path';
+import { openPath } from '@tauri-apps/plugin-opener';
 import {
   mkdir as tauriMkdir,
   readDir,
@@ -67,6 +68,20 @@ async function ensureModsDirectory(): Promise<string> {
   }
 
   return directory;
+}
+
+/**
+ * Opens the mods folder in the file manager of the desktop window.
+ *
+ * @returns Resolves once the folder was handed to the system.
+ * @throws {Error} When the client is not running in the desktop window.
+ */
+export async function openModsDirectory(): Promise<void> {
+  if (!isTauri()) throw new Error('The mods folder can only be opened in the desktop window.');
+
+  const directory = await ensureModsDirectory();
+
+  await openPath(directory);
 }
 
 /**

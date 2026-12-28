@@ -1,9 +1,189 @@
-# Managing mods
+# Mods
 
 `.red` files are plain ZIP archives that the game overlays on top of its own
-assets. The CLI can list, unpack and repack them.
+assets. The client reads them into memory at boot and never changes the
+original archive; the same folder also ships a CLI to list, unpack, validate
+and repack them.
 
-> Mod handling lives **only** in this command. `npm run build` no longer
+- [How mods work in the game](#how-mods-work-in-the-game)
+- [Where mods live](#where-mods-live)
+- [Managing mods in the client](#managing-mods-in-the-client)
+- [Safe mode](#safe-mode)
+- [How a `.red` is loaded](#how-a-red-is-loaded)
+- [Sandbox and limits](#sandbox-and-limits)
+- [Adding menu music with a mod](#adding-menu-music-with-a-mod)
+- [Creating a mod](#creating-a-mod)
+- [CLI reference](#cli-reference)
+- [Editable extraction](#editable-extraction)
+- [Checking a mod against `src/types`](#checking-a-mod-against-srctypes)
+- [Troubleshooting](#troubleshooting)
+
+## How mods work in the game
+
+A `.red` mod is an **overlay**. The game keeps using the dump/archive it
+already opened and overlays the files of every enabled mod on top of it, in
+memory, while the game boots:
+
+1. The client lists the `.red` files in the mods folder and skips the ones
+   disabled by the player (and every mod when safe mode is on).
+2. Each archive is validated and unpacked **into memory**. Nothing is written
+   next to the game and the original `.red` stays untouched.
+3. JSON and Reflexive documents are converted to the same JSON structure the
+   builder produces for `dump/data/`.
+4. The parsed documents and files are merged into the dump. When both the dump
+   and a mod provide a JSON document, objects are merged recursively: a mod can
+   add a new key or replace an existing one without rewriting the whole file.
+   Arrays and scalar values are replaced by the mod.
+5. The rest of the game only sees a normal `Source`/`Dump`/`Game`: it reads
+   the modded data exactly as if it had always been part of the dump.
+
+This means a mod can:
+
+- add a new level, ship, ball, power-up or any other document the game reads
+  from `dump/data/`;
+- replace an existing document or asset (sprites, sounds, music, videos, …);
+- add or override menu music (see
+  [Adding menu music with a mod](#adding-menu-music-with-a-mod));
+- ship several of the above in the same archive.
+
+If two mods touch the same file, the last one in load order wins. Load order
+is alphabetical by file name; the Mods tab shows the same order.
+
+The implementation lives in [`src/api/Mods.js`](../src/api/Mods.js) (archive
+reading and the in-memory overlay) and [`src/web/utils/mods.ts`](../src/web/utils/mods.ts)
+(storage, upload/delete/toggle and the mods folder).
+
+## Where mods live
+
+| Platform       | Location                                                                                          |
+| -------------- | ------------------------------------------------------------------------------------------------- |
+| Desktop window | `%APPDATA%\com.jasmindreasond.carom-infinity\mods` on Windows (`appConfigDir()/mods` on every OS) |
+| Browser tab    | OPFS `/mods` (origin private file system)                                                         |
+
+On the desktop you can also copy `.red` files directly into that folder and
+reopen the game. In a browser tab use the **Mods** tab of the Options dialog:
+the browser cannot read arbitrary folders, so uploads go to OPFS.
+
+## Managing mods in the client
+
+Open **Options → Mods**:
+
+- **Open mods folder** (desktop window) — opens the mods folder directly in the
+  system file manager.
+- **Upload mods** — pick one or more `.red` files. Each archive is validated
+  before it is stored, so a broken file is rejected immediately.
+- **Enable / disable** — toggles a mod without deleting it. Disabled mods stay
+  on disk and can be re-enabled later.
+- **Delete** — removes the `.red` file and forgets its disabled state.
+
+Every change shows a warning that **the game restarts when you close the
+Options dialog** to apply the new mod list. This is intentional: the dump is
+read once at boot, so the client reloads itself after you press **Back** (or
+press Escape) to load the new list.
+
+The selected state is stored in `save/settings.json` (`disabledMods`), while
+the `.red` files themselves are never modified.
+
+## Safe mode
+
+If a mod breaks the game and it can no longer start, the error screen has a
+**Start in safe mode** button. Safe mode:
+
+- skips every mod, including enabled ones;
+- keeps the rest of the game and the save files untouched;
+- shows a notice in **Options → Mods** with a button to leave safe mode and
+  restart normally.
+
+Safe mode is intentionally independent of the game settings, so a corrupt
+settings document cannot lock you out of the recovery path.
+
+## How a `.red` is loaded
+
+The loader in [`src/api/Mods.js`](../src/api/Mods.js) is deliberately small
+and has no Node-only dependency:
+
+1. Read the archive bytes and list the ZIP central directory.
+2. Validate every entry name and the archive limits **before** reading its
+   contents.
+3. Decompress each entry into a `Uint8Array` in memory.
+4. Try to parse the entry as JSON or as a Reflexive document
+   (`decodeReflexiveBuffer` + `tryDecodeDocument`). If it is a document, keep
+   the parsed object for merging; otherwise keep the raw bytes.
+5. Build a `ModOverlay` and wrap the base source in a `ModdedSource`, which
+   merges JSON documents and serves mod files before the dump.
+
+The original `.red` is never extracted over the installation, and the game
+never writes back to it. The CLI commands below use the same archive helpers,
+so a mod that passes `mods check` is read the same way by the client.
+
+## Sandbox and limits
+
+Reading a mod is treated as untrusted input:
+
+- paths are normalized to `/`; absolute paths, drive letters, null bytes and
+  `..` segments are rejected;
+- an archive may contain at most **4096** entries;
+- a single entry may expand to at most **64 MiB**;
+- an archive may expand to at most **256 MiB** in total;
+- decompression happens in memory only — nothing is written to disk;
+- a malformed or unreadable mod is skipped (and logged) instead of preventing
+  the game from starting.
+
+## Adding menu music with a mod
+
+A mod can add tracks to **Options → Main Menu → Theme music** (including the
+shuffle option). Add a `mod.json` at the root of the archive:
+
+```json
+{
+  "name": "My Soundtrack",
+  "menuMusic": [
+    {
+      "title": "Menu Theme (Remix)",
+      "file": "Music/Menu Remix.ogg"
+    }
+  ]
+}
+```
+
+Then include the audio file in the archive:
+
+```text
+MySoundtrack.red
+├── mod.json
+└── Music/
+    └── Menu Remix.ogg
+```
+
+- `file` is relative to the root of the archive.
+- Supported extensions: `.ogg`, `.mp3`, `.wav`, `.m4a`, `.flac` and `.opus`.
+- If `mod.json` is omitted, every audio file under `Music/` is registered
+  automatically using its file name as the title.
+- The track is labelled `Title (Mod Name)` in the theme picker, and the
+  player's selection is stored like any built-in theme.
+
+## Creating a mod
+
+A minimal workflow is:
+
+```sh
+# 1. Start from a folder (or extract an existing mod).
+npx carom-infinity-builder mods extract MyMod.red -o MyMod --editable
+
+# 2. Edit the files. Every Reflexive document is JSON with the original
+#    extension preserved (for example Levels/Intro.Sequence.json).
+
+# 3. Validate and repack.
+npx carom-infinity-builder mods check MyMod.red
+npx carom-infinity-builder mods pack MyMod -o MyMod.red --force
+```
+
+Drop the resulting `.red` into the mods folder (or upload it from **Options →
+Mods**) and restart the game.
+
+## CLI reference
+
+> The CLI is the only thing that needs the builder. `npm run build` no longer
 > unpacks `.red` files into `extracted/mods`; use the commands below instead.
 
 - [Builder reference](build.md) — installation, CLI options and pipeline.
@@ -29,7 +209,7 @@ npx carom-infinity-builder mods pack MyMod -o MyMod.red --force
 | `mods check <path...>` | Type-check the documents of one or more `.red` files against `src/types/`.                             |
 
 | Option               | Description                                            |
-| :------------------- | :----------------------------------------------------- |
+| :------------------- | ------------------------------------------------------ |
 | `-o`, `--out <path>` | Output file or directory.                              |
 | `--compression <m>`  | `stored` (default, matches retail) or `deflate`.       |
 | `--editable`         | Convert every entry to an editable format (see below). |
@@ -65,7 +245,7 @@ Reflexive documents come in two flavours, and the extension picks the one the
 game expects:
 
 | Extension     | Written back as             |
-| :------------ | :-------------------------- |
+| :------------ | --------------------------- |
 | `.Sequence`   | Compressed container (zlib) |
 | Anything else | Plain text                  |
 
@@ -137,3 +317,12 @@ The report lists how many documents of each interface were validated:
 
 The command exits with a non-zero status as soon as one document fails, so it
 can gate a release in CI.
+
+## Troubleshooting
+
+| Symptom                                        | What to check                                                                                                                                           |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The game starts, but the mod has no effect     | Confirm the mod is enabled in **Options → Mods**, then close the dialog so the client restarts. Check the console for `mods: skipping <file>` messages. |
+| The game does not start after installing a mod | Open the error screen and click **Start in safe mode**, then disable or delete the broken mod in **Options → Mods** and restart.                        |
+| A menu track from a mod is missing             | Confirm the file is under `Music/` or listed in `mod.json` and uses a supported audio extension. Run `mods check` on the archive.                       |
+| Changes to a `.red` are not applied            | The client reloads after closing Options, not immediately; make sure the reload finished. The original `.red` is never modified in place.               |

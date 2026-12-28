@@ -24,6 +24,7 @@ import {
 } from '#web/input/gamepad.js';
 import { onMenuCaptureChange, setMenuCapture } from '#web/input/menu-navigation.js';
 import { isFullscreen, setFullscreen } from '#web/input/shortcuts.js';
+import { isTauri } from '#web/utils/environment.js';
 import { logLoad } from '#web/utils/log.js';
 import { closeModal } from '#web/utils/modal.js';
 import {
@@ -31,6 +32,7 @@ import {
   installModFile,
   listMods,
   modsDirectory,
+  openModsDirectory,
   setModEnabled,
   type ModInfo,
 } from '#web/utils/mods.js';
@@ -512,6 +514,23 @@ export async function showSettingsMenu(
       notice.textContent =
         'Mods changed. The game will restart when you close Options to apply the changes.';
       wrapper.body.append(notice);
+    }
+
+    if (isTauri()) {
+      const openFolder = document.createElement('button');
+      const row = document.createElement('div');
+
+      row.className = 'settings__row';
+      openFolder.type = 'button';
+      openFolder.className = 'settings__button settings__button--ghost';
+      openFolder.textContent = 'Open mods folder';
+      openFolder.addEventListener('click', () => {
+        void openModsDirectory().catch((error: unknown) => {
+          setStatus(error instanceof Error ? error.message : String(error));
+        });
+      });
+      row.append(openFolder);
+      wrapper.body.append(row);
     }
 
     const upload = document.createElement('label');
