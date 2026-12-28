@@ -49,7 +49,7 @@ export async function buildBrickStyles(config) {
      *
      * @type {BrickStyle}
      */
-    styles[key] = decodeDocument('reflexive', text, { label: basename(fullPath) });
+    styles[key] = decodeDocument('brickStyle', text, { label: basename(fullPath) });
   }
 
   blogger.log(`Parsed ${Object.keys(styles).length} .BrickStyleSheet definitions.`);

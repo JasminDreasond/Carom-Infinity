@@ -85,7 +85,7 @@ interface BrickLayout {
   /** CRC of the layout the last time it was five-ringed. */
   'Got 5 Rings With CRC'?: number;
   /** CRC of the layout the last time it was saved. */
-  CRCWhenSaved?: number;
+  'CRC When Saved'?: number;
   /** Human-readable editor build, e.g. `Ricochet Infinity Version 3 Build 62`. */
   'Name Of Editor Used'?: string;
   /** Numeric editor build, e.g. `62`. */
@@ -94,13 +94,6 @@ interface BrickLayout {
   'Was Current Version Tested'?: number;
   /** Best possible number of rings; used by the level browser. */
   'Best Number Of Rings'?: number;
-  /**
-   * Fastest clear time, in seconds.
-   *
-   * Only written by the editor, which is why the shipped campaign packs do not
-   * have it; `99999` is the "never completed" sentinel.
-   */
-  'Shortest Time Compleated'?: number;
   /**
    * Embedded JPEG thumbnail.
    *
@@ -186,6 +179,12 @@ interface BrickNormal extends BrickBase {
 /** A brick that needs several hits from the same side. */
 interface BrickNHitSide extends BrickBase {
   __class__?: 'CBrickNHitSide';
+  /** Hits the brick still takes before breaking. */
+  'Hit Count'?: number;
+  /** Partial hit accumulation on each side of the brick. */
+  'Partial Hit Accumulation'?: number;
+  /** Hits absorbed while the brick is indestructible. */
+  'Indestructible Hit Count'?: number;
 }
 
 /** A brick that cannot be destroyed by normal means. */
@@ -357,6 +356,11 @@ interface BrickSlayer extends BrickBase {
   'Destruction Enabled'?: number;
 }
 
+/** A brick that splits into other bricks when destroyed. */
+interface BrickSplitN extends BrickBase {
+  __class__?: 'CBrickSplitN';
+}
+
 /** A brick that changes the ball speed. */
 interface BrickSpeedChange extends BrickBase {
   __class__?: 'CBrickSpeedChange';
@@ -440,10 +444,20 @@ type LevelBrick =
   | BrickShredder
   | BrickSlayer
   | BrickSpeedChange
+  | BrickSplitN
   | BrickStarfishGoal
   | BrickSwitch
   | BrickTeleporter
   | BrickTrappedBall;
+
+/** Editor-only canvas state serialized with a level. */
+interface CanvasInstanceData {
+  __class__?: 'CCanvasInstanceData';
+  /** Fraction of the canvas opacity that has been painted. */
+  fraction?: number;
+  /** Opacity applied to the paint, from `0` to `100`. */
+  'Paint Opacity'?: number;
+}
 
 /**
  * Scratch space the editor hangs off a brick, a plug-in or an expression.

@@ -86,10 +86,57 @@ export const BRICK_CLASSES = Object.freeze([
   'CBrickShredder',
   'CBrickSlayer',
   'CBrickSpeedChange',
+  'CBrickSplitN',
   'CBrickStarfishGoal',
   'CBrickSwitch',
   'CBrickTeleporter',
   'CBrickTrappedBall',
+]);
+
+/**
+ * Classes a `.BrickStyleSheet` document may declare as its root.
+ *
+ * The editor stores one class per brick kind, so the list mirrors the
+ * `CBrickStyleSheet*` classes.
+ *
+ * @type {readonly string[]}
+ */
+export const BRICK_STYLE_CLASSES = Object.freeze([
+  'CBrickStyleSheet',
+  'CBrickStyleSheetBallDeflector',
+  'CBrickStyleSheetBallFactory',
+  'CBrickStyleSheetBasicDestructible',
+  'CBrickStyleSheetChangeArea',
+  'CBrickStyleSheetCoin',
+  'CBrickStyleSheetConcussion',
+  'CBrickStyleSheetExploder',
+  'CBrickStyleSheetFactory',
+  'CBrickStyleSheetFactoryShutdown',
+  'CBrickStyleSheetFloatingBall',
+  'CBrickStyleSheetGun',
+  'CBrickStyleSheetInstantPowerUp',
+  'CBrickStyleSheetLottery',
+  'CBrickStyleSheetMagnetic',
+  'CBrickStyleSheetNearlyIndestructible',
+  'CBrickStyleSheetNHitSide',
+  'CBrickStyleSheetNormal',
+  'CBrickStyleSheetNudge',
+  'CBrickStyleSheetOnOff',
+  'CBrickStyleSheetOptional',
+  'CBrickStyleSheetPathPolygon',
+  'CBrickStyleSheetPlugIn',
+  'CBrickStyleSheetPoisonousSpaceship',
+  'CBrickStyleSheetPositionMarker',
+  'CBrickStyleSheetPowerup',
+  'CBrickStyleSheetRail',
+  'CBrickStyleSheetShredder',
+  'CBrickStyleSheetSlayer',
+  'CBrickStyleSheetSpeedChange',
+  'CBrickStyleSheetSplitN',
+  'CBrickStyleSheetStarfishGoal',
+  'CBrickStyleSheetSwitch',
+  'CBrickStyleSheetTeleporter',
+  'CBrickStyleSheetTrappedBall',
 ]);
 
 /**
@@ -100,6 +147,7 @@ export const BRICK_CLASSES = Object.freeze([
  * @type {readonly string[]}
  */
 export const PLUGIN_CLASSES = Object.freeze([
+  'CBrickPlugAcid',
   'CBrickPlugInBlendPositions',
   'CBrickPlugInChangeBrick',
   'CBrickPlugInChangeNeighborsWhenDestroyed',
@@ -126,12 +174,14 @@ export const PLUGIN_CLASSES = Object.freeze([
   'CBrickPlugInMoveToPoint',
   'CBrickPlugInMoveToPointAtConstantSpeed',
   'CBrickPlugInOrbit',
+  'CBrickPlugInParticleSystem',
   'CBrickPlugInPoisoned',
   'CBrickPlugInRandomOrderSequence',
   'CBrickPlugInReveal',
   'CBrickPlugInSequence',
   'CBrickPlugInSimultaneous',
   'CBrickPlugInSpawnFloatingText',
+  'CBrickPlugInSpeedUp',
   'CBrickPlugInSpring',
   'CBrickPlugInStarFish',
   'CBrickPlugInStateMachine',
@@ -156,6 +206,7 @@ export const EXPRESSION_CLASSES = Object.freeze([
   'CExpressionAdd',
   'CExpressionAnd',
   'CExpressionAppendText',
+  'CExpressionAsRomanNumerals',
   'CExpressionAsciiValue',
   'CExpressionBallAngle',
   'CExpressionBallSpeed',
@@ -186,6 +237,7 @@ export const EXPRESSION_CLASSES = Object.freeze([
   'CExpressionModulo',
   'CExpressionMultiply',
   'CExpressionNot',
+  'CExpressionNumber',
   'CExpressionNumberOfBallsInPlay',
   'CExpressionNumberOfBricksOfStyle',
   'CExpressionNumberOfBricksWithName',
@@ -194,6 +246,7 @@ export const EXPRESSION_CLASSES = Object.freeze([
   'CExpressionNumberOfRequiredBricksLeft',
   'CExpressionOr',
   'CExpressionPartOfText',
+  'CExpressionPlayerIsRecalling',
   'CExpressionPlayerName',
   'CExpressionRandomFloat',
   'CExpressionRandomInteger',
@@ -206,6 +259,7 @@ export const EXPRESSION_CLASSES = Object.freeze([
   'CExpressionSubtract',
   'CExpressionThisBricksName',
   'CExpressionTimesBallBouncedOffShip',
+  'CExpressionTimmedBallBouncedOffShip',
 ]);
 
 /**
@@ -238,6 +292,7 @@ export const ACTION_CLASSES = Object.freeze([
 export const SUPPORT_CLASSES = Object.freeze([
   'CAdvanceToNextItemInSequence',
   'CCanvasInstanceData',
+  'CCanvasStyleSheet',
   'CCurrentScale',
   'CDecal',
   'CDecorationGroup',
@@ -249,6 +304,7 @@ export const SUPPORT_CLASSES = Object.freeze([
   'CFaceAngleTowardsPosition',
   'CFaceAngleTowardsTarget',
   'CFrameFrameSelector',
+  'CFrameSelectorFromSequence',
   'CLegsPerSecondsMoveBetweenPointsSpeed',
   'CLocalVariable',
   'CLocalVariables',
@@ -258,6 +314,8 @@ export const SUPPORT_CLASSES = Object.freeze([
   'CMusicPickerChooseMusic',
   'CMusicPickerDefault',
   'CMusicPickerNoMusic',
+  'CNonAnimatedFrameSelector',
+  'CParticleType',
   'CPingPongFrameSelector',
   'CPixelsPerSecondMoveBetweenPointsSpeed',
   'CPixelsPerSecondOrbitSpeed',
@@ -300,6 +358,7 @@ export const ARRAY_CLASS = 'Array';
  */
 export const LEVEL_CLASSES = new Set([
   ...BRICK_CLASSES,
+  ...BRICK_STYLE_CLASSES,
   ...PLUGIN_CLASSES,
   ...EXPRESSION_CLASSES,
   ...ACTION_CLASSES,
@@ -372,6 +431,11 @@ export const DOCUMENT_KINDS = Object.freeze({
   levelRound: {
     description: 'A single round (CBrickLayout).',
     roots: ['CBrickLayout'],
+  },
+  /** A `.BrickStyleSheet` entry from the level editor palette. */
+  brickStyle: {
+    description: 'A brick style sheet (CBrickStyleSheet*).',
+    roots: BRICK_STYLE_CLASSES,
   },
   /** A `.Quest.txt` campaign index. */
   quest: {
@@ -563,7 +627,11 @@ function visitObject(node, path, issues) {
 }
 
 /**
- * Validates the `Item Count` of a list and walks its items.
+ * Validates the count of a list and walks its items.
+ *
+ * Most lists use `Item Count` plus a key named after the item type, but the
+ * legacy array form (`Break Particle Types` in `.BrickStyleSheet`) uses
+ * `Array Count` and `Array Item` instead.
  *
  * @param {Record<string, unknown>} node List to validate.
  * @param {string} path Location of `node`.
@@ -571,14 +639,23 @@ function visitObject(node, path, issues) {
  * @returns {void}
  */
 function visitList(node, path, issues) {
-  const keys = Object.keys(node).filter((key) => key !== '__class__' && key !== 'Item Count');
-  const count = node['Item Count'];
+  const legacy = Object.hasOwn(node, 'Array Count') || Object.hasOwn(node, 'Array Item');
+  const countKey = legacy ? 'Array Count' : 'Item Count';
+  const keys = Object.keys(node).filter(
+    (key) => key !== '__class__' && key !== 'Item Count' && key !== 'Array Count',
+  );
+  const count = node[countKey];
 
   // `{ __class__: "Array" }` is how the game writes an empty list, so no item
   // key at all is valid; two of them would be ambiguous.
   if (keys.length === 0) {
-    if (count !== undefined && count !== 0) {
-      fail(issues, 'invalid-count', path, `"Item Count" is ${String(count)} but the list is empty`);
+    if (count !== undefined && Number(count) !== 0) {
+      fail(
+        issues,
+        'invalid-count',
+        path,
+        `"${countKey}" is ${String(count)} but the list is empty`,
+      );
     }
     return;
   }
@@ -593,14 +670,14 @@ function visitList(node, path, issues) {
 
   if (count === undefined) {
     if (isArray) {
-      fail(issues, 'invalid-count', path, `"${keys[0]}" is an array but has no "Item Count"`);
+      fail(issues, 'invalid-count', path, `"${keys[0]}" is an array but has no "${countKey}"`);
     }
     return;
   }
 
   if (!isArray) {
     if (Number(count) !== 1) {
-      fail(issues, 'invalid-count', path, `"Item Count" is ${String(count)} but the list has 1`);
+      fail(issues, 'invalid-count', path, `"${countKey}" is ${String(count)} but the list has 1`);
     }
     return;
   }
@@ -610,7 +687,7 @@ function visitList(node, path, issues) {
       issues,
       'invalid-count',
       path,
-      `"Item Count" is ${String(count)} but the list has ${items.length}`,
+      `"${countKey}" is ${String(count)} but the list has ${items.length}`,
     );
   }
 }
@@ -710,7 +787,9 @@ export function validateDocument(kind, document) {
   // A level pack without a round is not playable, and the level browser has no
   // way to render it, so an empty `Round List` is treated as corruption.
   if (kind === 'levelPack') checkRoundList(root, issues);
-  if (kind === 'levelPack' || kind === 'levelRound') visitObject(root, '', issues);
+  if (kind === 'levelPack' || kind === 'levelRound' || kind === 'brickStyle') {
+    visitObject(root, '', issues);
+  }
 
   return issues;
 }

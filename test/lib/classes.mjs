@@ -394,6 +394,16 @@ export const CLASS_VALIDATORS = {
       'evaluateNumber',
     );
     assert(round.positionOf(undefined) instanceof Vector, 'positionOf');
+    assert(
+      round.positionOf({ __class__: 'CScriptPositionBall' }) instanceof Vector,
+      'positionOf(ball)',
+    );
+    assert(
+      round.positionOf({ __class__: 'CScriptPositionPlayerShip' }) instanceof Vector,
+      'positionOf(ship)',
+    );
+    assert(round.ballPosition instanceof Vector, 'ballPosition');
+    assert(round.shipPosition instanceof Vector, 'shipPosition');
     void round.pluginsFor(fixtures.brick);
     assert(round.toJSON() === round.raw, 'toJSON');
     assert(Array.isArray(round.list()), 'list');
@@ -1185,6 +1195,126 @@ export function validateExpressionHelpers() {
   assert(resolveTarget({ Name: 'x' }, context) === undefined, 'resolveTarget');
   assert(targetPosition({ Name: 'x' }, context) instanceof Vector, 'targetPosition');
   assert(formatDuration(65) === '1:05', 'formatDuration');
+
+  assert(evaluate({ __class__: 'CExpressionNumber', Value: 42 }, context) === 42, 'number');
+  assert(
+    evaluate({ __class__: 'CExpressionAsRomanNumerals', 'Value to Convert': 1994 }, context) ===
+      'MCMXCIV',
+    'roman numerals',
+  );
+  assert(
+    evaluate(
+      {
+        __class__: 'CExpressionDistanceBetweenPoints',
+        'Point 1': { __class__: 'CScriptPositionAbsolutePoint', Position: [0, 0] },
+        'Point 2': { __class__: 'CScriptPositionAbsolutePoint', Position: [3, 4] },
+      },
+      {
+        level: {
+          positionOf: (node) => new Vector(node.Position[0], node.Position[1]),
+        },
+      },
+    ) === 5,
+    'distance between points',
+  );
+  assert(
+    evaluate({ __class__: 'CExpressionAsciiValue', Text: 'A' }, context) === 65,
+    'ascii value',
+  );
+  assert(
+    evaluate({ __class__: 'CExpressionCountTextCharacters', Operand: 'hello' }, context) === 5,
+    'count text characters',
+  );
+  assert(
+    evaluate(
+      {
+        __class__: 'CExpressionPartOfText',
+        Text: 'abcdef',
+        'Number Of Characters To Skip': 2,
+        'Number Of Characters To Include': 3,
+      },
+      context,
+    ) === 'cde',
+    'part of text',
+  );
+  assert(
+    evaluate(
+      { __class__: 'CExpressionAppendText', 'Operand A': 'a', 'Operand B': 'b' },
+      context,
+    ) === 'ab',
+    'append text',
+  );
+  assert(
+    evaluate({ __class__: 'CExpressionPlayerIsRecalling' }, context) === 0,
+    'player is recalling',
+  );
+  assert(
+    evaluate(
+      { __class__: 'CExpressionTimmedBallBouncedOffShip' },
+      { level: { shipBounces: 3 } },
+    ) === 3,
+    'timmed ball bounces',
+  );
+
+  const deterministic = { level: { random: { next: () => 0.5 } } };
+  assert(
+    evaluate(
+      {
+        __class__: 'CExpressionRandomFloat',
+        'Minumum (inclusive)': 0,
+        'Maximum (inclusive)': 10,
+      },
+      deterministic,
+    ) === 5,
+    'random float uses the level generator',
+  );
+  assert(
+    evaluate(
+      {
+        __class__: 'CExpressionRandomInteger',
+        'Minumum (inclusive)': 1,
+        'Maximum (inclusive)': 10,
+      },
+      deterministic,
+    ) === 6,
+    'random integer uses the level generator',
+  );
+
+  const near = {
+    level: {
+      positionOf: () => new Vector(),
+      bricksInBox: () => [
+        { type: 'CBrickNormal' },
+        { type: 'CBrickPositionMarker' },
+        { type: 'CBrickPoisonousSpaceship' },
+      ],
+    },
+  };
+  assert(
+    evaluate(
+      {
+        __class__: 'CExpressionBricksNearPosition',
+        Position: {},
+        Range: [1, 1],
+        'Ignore Position Markers': 1,
+        'Count Poisonous Spaceships': 1,
+      },
+      near,
+    ) === 2,
+    'bricks near position flags',
+  );
+  assert(
+    evaluate(
+      {
+        __class__: 'CExpressionBricksNearPosition',
+        Position: {},
+        Range: [1, 1],
+        'Ignore Position Markers': 1,
+      },
+      near,
+    ) === 1,
+    'bricks near position excludes spaceships by default',
+  );
 }
 
 /**

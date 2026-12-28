@@ -178,6 +178,12 @@ export class BrickLayout {
   /** Position and speed of the ball, for the expressions that read them. */
   ball = { angle: 0, speed: 0 };
 
+  /** Position of the ball, read by `CScriptPositionBall`. */
+  ballPosition = new Vector();
+
+  /** Position of the player ship, read by `CScriptPositionPlayerShip`. */
+  shipPosition = new Vector();
+
   // -- Lookup --------------------------------------------------------------
 
   /**
@@ -357,6 +363,12 @@ export class BrickLayout {
 
       case 'CScriptPositionThisBrick':
         return context.brick?.position ?? new Vector();
+
+      case 'CScriptPositionBall':
+        return this.ballPosition.clone();
+
+      case 'CScriptPositionPlayerShip':
+        return this.shipPosition.clone();
 
       case 'CScriptPositionCalculatedPoint':
         return new Vector(

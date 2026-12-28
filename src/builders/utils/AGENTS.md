@@ -112,6 +112,7 @@ const pack = decodeDocument('levelPack', text, { label: 'Choices.RicochetI' });
 | :----------- | :--------------------------------------- |
 | `levelPack`  | `.RicochetI`, `.RicochetLW`              |
 | `levelRound` | a bare `.Ricochet`                       |
+| `brickStyle` | `.BrickStyleSheet`                       |
 | `quest`      | `.Quest.txt`                             |
 | `tutorial`   | `.Tutorial.txt`                          |
 | `stats`      | `Stats.dat`                              |

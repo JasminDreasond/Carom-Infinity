@@ -136,6 +136,77 @@ function num(node, context) {
 }
 
 /**
+ * Reads a value that may be a nested expression or a constant, as text.
+ *
+ * @param {unknown} node Value to read.
+ * @param {ExpressionContext} context World the value is read from.
+ * @returns {string} The text it evaluates to.
+ */
+function text(node, context) {
+  const value = evaluate(node, context);
+
+  if (value === undefined) return '';
+  return String(value);
+}
+
+/**
+ * Converts a positive integer to Roman numerals.
+ *
+ * @param {number} value Number to convert.
+ * @returns {string} The Roman numeral, or the number as text when it cannot be
+ *   represented.
+ */
+function toRoman(value) {
+  if (!Number.isFinite(value) || value <= 0) return String(value);
+
+  const whole = Math.floor(value);
+  /** @type {Array<[number, string]>} */
+  const numerals = [
+    [1000, 'M'],
+    [900, 'CM'],
+    [500, 'D'],
+    [400, 'CD'],
+    [100, 'C'],
+    [90, 'XC'],
+    [50, 'L'],
+    [40, 'XL'],
+    [10, 'X'],
+    [9, 'IX'],
+    [5, 'V'],
+    [4, 'IV'],
+    [1, 'I'],
+  ];
+
+  let remaining = whole;
+  let result = '';
+
+  for (const [amount, symbol] of numerals) {
+    while (remaining >= amount) {
+      result += symbol;
+      remaining -= amount;
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Draws a random number from the round generator, when it has one.
+ *
+ * The round seeds a deterministic generator so a replay produces the same
+ * result. A caller that evaluates an expression outside a full round still
+ * gets a valid random number from `Math.random()`.
+ *
+ * @param {ExpressionContext} context World the expression is read from.
+ * @returns {number} A number in `[0, 1)`.
+ */
+function random(context) {
+  const generator = context.level?.random;
+
+  return typeof generator?.next === 'function' ? generator.next() : Math.random();
+}
+
+/**
  * Builds a comparison handler.
  *
  * The engine stores the operator in the class name and leaves `Operator`
@@ -345,27 +416,27 @@ const HANDLERS = {
   /**
    * Concatenates both operands as text.
    *
-   * Both sides go through `num` first, so this joins numbers, not strings:
-   * `1` and `2` become `"12"`.
+   * Both sides are evaluated as expressions first, so nested text nodes and
+   * numbers are both rendered before they are joined.
    *
    * @type {ExpressionHandler}
    */
   CExpressionAppendText: (node, context) =>
-    `${num(node['Operand A'], context)}${num(node['Operand B'], context)}`,
+    `${text(node['Operand A'], context)}${text(node['Operand B'], context)}`,
 
   /**
    * Code point of the first character of `Text`, or `0` when `Text` is empty.
    *
    * @type {ExpressionHandler}
    */
-  CExpressionAsciiValue: (node, context) => String(num(node.Text, context)).charCodeAt(0) || 0,
+  CExpressionAsciiValue: (node, context) => text(node.Text, context).charCodeAt(0) || 0,
 
   /**
    * Number of characters of `Operand`, as a number.
    *
    * @type {ExpressionHandler}
    */
-  CExpressionCountTextCharacters: (node, context) => String(num(node.Operand, context)).length,
+  CExpressionCountTextCharacters: (node, context) => text(node.Operand, context).length,
 
   /**
    * Substring of `Text`, starting at `Number Of Characters To Skip` and
@@ -374,11 +445,11 @@ const HANDLERS = {
    * @type {ExpressionHandler}
    */
   CExpressionPartOfText: (node, context) => {
-    const text = String(num(node.Text, context));
+    const value = text(node.Text, context);
     const skip = num(node['Number Of Characters To Skip'], context);
     const take = num(node['Number Of Characters To Include'], context);
 
-    return text.slice(skip, skip + take);
+    return value.slice(skip, skip + take);
   },
 
   // --- Level state --------------------------------------------------------
@@ -467,7 +538,9 @@ const HANDLERS = {
    * How many bricks fall inside the box `Position` ± `Range`.
    *
    * `Range` is a two-item array; a missing or malformed range becomes `[0, 0]`,
-   * which counts the bricks exactly on `Position`.
+   * which counts the bricks exactly on `Position`. `Ignore Position Markers`
+   * excludes markers and `Count Poisonous Spaceships` includes spaceships when
+   * the level asks for them.
    *
    * @type {ExpressionHandler}
    */
@@ -475,8 +548,13 @@ const HANDLERS = {
     const centre = context.level.positionOf(node.Position, context);
     const range = Array.isArray(node.Range) ? node.Range : [0, 0];
     const size = new Vector(Number(range[0]) || 0, Number(range[1]) || 0);
+    const ignoreMarkers = Number(node['Ignore Position Markers'] ?? 0) !== 0;
+    const countSpaceships = Number(node['Count Poisonous Spaceships'] ?? 0) !== 0;
 
-    return context.level.bricksInBox(centre, size).length;
+    return context.level
+      .bricksInBox(centre, size)
+      .filter((brick) => !(ignoreMarkers && brick.type === 'CBrickPositionMarker'))
+      .filter((brick) => countSpaceships || brick.type !== 'CBrickPoisonousSpaceship').length;
   },
 
   // --- The brick itself ---------------------------------------------------
@@ -598,8 +676,8 @@ const HANDLERS = {
   /**
    * A random float in `[Minumum (inclusive), Maximum (inclusive))`.
    *
-   * The upper bound is exclusive because of `Math.random()`; the misspelling
-   * of `Minumum` is the key the file format uses.
+   * The upper bound is exclusive because of the generator; the misspelling of
+   * `Minumum` is the key the file format uses.
    *
    * @type {ExpressionHandler}
    */
@@ -607,7 +685,7 @@ const HANDLERS = {
     const min = num(node['Minumum (inclusive)'], context);
     const max = num(node['Maximum (inclusive)'], context);
 
-    return min + Math.random() * (max - min);
+    return min + random(context) * (max - min);
   },
 
   /**
@@ -622,7 +700,7 @@ const HANDLERS = {
     const min = Math.ceil(num(node['Minumum (inclusive)'], context));
     const max = Math.floor(num(node['Maximum (inclusive)'], context));
 
-    return min + Math.floor(Math.random() * (max - min + 1));
+    return min + Math.floor(random(context) * (max - min + 1));
   },
 
   /**
@@ -650,4 +728,45 @@ const HANDLERS = {
 
     return Math.min(Math.max(scaled, Math.min(outMin, outMax)), Math.max(outMin, outMax));
   },
+
+  // --- Constants and conversion -------------------------------------------
+  /**
+   * A numeric constant.
+   *
+   * @type {ExpressionHandler}
+   */
+  CExpressionNumber: (node, context) => num(node.Value, context),
+
+  /**
+   * Converts `Value to Convert` to Roman numerals.
+   *
+   * @type {ExpressionHandler}
+   */
+  CExpressionAsRomanNumerals: (node, context) => toRoman(num(node['Value to Convert'], context)),
+
+  /**
+   * Distance in pixels between two script positions.
+   *
+   * @type {ExpressionHandler}
+   */
+  CExpressionDistanceBetweenPoints: (node, context) => {
+    const from = context.level.positionOf(node['Point 1'], context);
+    const to = context.level.positionOf(node['Point 2'], context);
+
+    return from.distanceTo(to);
+  },
+
+  /**
+   * The recall button is never pressed in the headless interpreter.
+   *
+   * @type {ExpressionHandler}
+   */
+  CExpressionPlayerIsRecalling: () => 0,
+
+  /**
+   * Number of times the ball bounced off the ship.
+   *
+   * @type {ExpressionHandler}
+   */
+  CExpressionTimmedBallBouncedOffShip: (_node, context) => context.level.shipBounces,
 };

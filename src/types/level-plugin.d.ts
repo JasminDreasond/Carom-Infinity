@@ -15,11 +15,44 @@
  * @module level-plugin
  */
 
+/** Gives the brick an acid effect. */
+interface BrickPlugAcid {
+  __class__?: 'CBrickPlugAcid';
+}
+
+/** Attaches a particle system to the brick. */
+interface BrickPlugInParticleSystem {
+  __class__?: 'CBrickPlugInParticleSystem';
+  /** Particle system to spawn, relative to `Resources/`. */
+  'Particle System'?: string;
+  /** Offset from the owner, in pixels. */
+  'Offset From Owner'?: number;
+}
+
+/** Speeds the ball up when it hits the brick. */
+interface BrickPlugInSpeedUp {
+  __class__?: 'CBrickPlugInSpeedUp';
+  /** Sequence played while the speed-up is active. */
+  'Speed Up Sequence'?: string;
+  /** Multiplier applied to the ball speed. */
+  'Speed Multiplier'?: number;
+  /** Duration of the speed boost, in seconds. */
+  'Speed Boost Time'?: number;
+  /** Sound played when the brick is hit. */
+  'Trigger Sound'?: string;
+  /** Particle generator given to the ball. */
+  'Particle Gen To Give To Ball'?: string;
+  /** Particle generator shown when the brick is activated. */
+  'Activation Particle Gen'?: string;
+}
+
 /** Runs its steps one after the other. */
 interface BrickPlugInSequence {
   __class__?: 'CBrickPlugInSequence' | 'CBrickPlugInRandomOrderSequence';
   /** Steps to run. */
   Steps: ReflexiveList<BrickPlugIn, 'Step'>;
+  /** Editor-only index of the step that is currently running. */
+  'Current Step Index'?: number;
   /** What to do once the last step is done. */
   'When Done'?: ScriptSequenceEnd;
   /** Editor scratch space. */
@@ -92,7 +125,7 @@ interface BrickPlugInWaitXSeconds {
 
 /** Waits for a message. */
 interface BrickPlugInWaitForMessage {
-  __class__?: 'CBrickPlugInWaitMessage' | 'CBrickPlugInWaitForMessage';
+  __class__?: 'CBrickPlugInWaitForMessage';
   /** Message to wait for. */
   'Message To Wait For': string | number;
 }
@@ -582,6 +615,7 @@ interface BrickPlugInExpressionTester {
  * type-checks, it just falls back to the base shape.
  */
 type BrickPlugIn =
+  | BrickPlugAcid
   | BrickPlugInBlendPositions
   | BrickPlugInChangeBrick
   | BrickPlugInChangeNeighborsWhenDestroyed
@@ -608,10 +642,12 @@ type BrickPlugIn =
   | BrickPlugInMoveToPoint
   | BrickPlugInMoveToPointAtConstantSpeed
   | BrickPlugInOrbit
+  | BrickPlugInParticleSystem
   | BrickPlugInPoisoned
   | BrickPlugInReveal
   | BrickPlugInSequence
   | BrickPlugInSimultaneous
+  | BrickPlugInSpeedUp
   | BrickPlugInSpawnFloatingText
   | BrickPlugInSpring
   | BrickPlugInStarFish

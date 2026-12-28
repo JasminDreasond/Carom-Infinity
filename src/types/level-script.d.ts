@@ -108,8 +108,10 @@ interface ScriptExpressionLeaf {
     | 'CExpressionLivesLeft'
     | 'CExpressionNumberOfBallsInPlay'
     | 'CExpressionNumberOfMovingBallsInPlay'
+    | 'CExpressionPlayerIsRecalling'
     | 'CExpressionPlayerName'
     | 'CExpressionRecallButtonPressed'
+    | 'CExpressionTimmedBallBouncedOffShip'
     | 'CExpressionRingsCollectedOnThisLevel'
     | 'CExpressionScore'
     | 'CExpressionSecondsSinceLevelStarted'
@@ -317,13 +319,25 @@ interface ScriptExpressionPartOfText {
   /** Source string. */
   Text: ScriptValue;
   /** Characters to skip. */
-  NumberOfCharactersToSkip?: never;
-  /** Characters to skip. */
   'Number Of Characters To Skip': ScriptValue;
   /** Characters to keep. */
   'Number Of Characters To Include': ScriptValue;
   /** Editor scratch space. */
   'Dynamic Properties'?: DynamicProperties;
+}
+
+/** A numeric constant. */
+interface ScriptExpressionNumber {
+  __class__?: 'CExpressionNumber';
+  /** Constant value. */
+  Value: ScriptValue;
+}
+
+/** Converts a number to Roman numerals. */
+interface ScriptExpressionAsRomanNumerals {
+  __class__?: 'CExpressionAsRomanNumerals';
+  /** Value to convert. */
+  'Value to Convert': ScriptValue;
 }
 
 /** Remaps a value from one range to another. */
@@ -374,6 +388,7 @@ interface ScriptExpressionNumberOfPlayerShips {
 type ScriptExpression =
   | ScriptExpressionAppendText
   | ScriptExpressionAsciiValue
+  | ScriptExpressionAsRomanNumerals
   | ScriptExpressionBinary
   | ScriptExpressionBrickPosition
   | ScriptExpressionBricksNearPosition
@@ -386,6 +401,7 @@ type ScriptExpression =
   | ScriptExpressionLeaf
   | ScriptExpressionLocalVariable
   | ScriptExpressionNot
+  | ScriptExpressionNumber
   | ScriptExpressionNumberOfBricksOfStyle
   | ScriptExpressionNumberOfPlayerShips
   | ScriptExpressionNumberOfRequiredBricksLeft
@@ -539,6 +555,8 @@ type MusicPicker =
 /** Picks the frame a brick renders. */
 type FrameSelector =
   | { __class__?: 'CFrameFrameSelector'; Frame: string }
+  | { __class__?: 'CFrameSelectorFromSequence'; Image: string }
+  | { __class__?: 'CNonAnimatedFrameSelector'; Image?: string }
   | { __class__?: 'CStillFrameSelector'; Image: string; Frame: number }
   | { __class__?: 'CLoopFrameSelector'; Image: string; Speed: number; 'Start Frame': number }
   | {

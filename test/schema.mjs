@@ -26,6 +26,7 @@ import { fileURLToPath } from 'node:url';
 import {
   ACTION_CLASSES,
   BRICK_CLASSES,
+  BRICK_STYLE_CLASSES,
   EXPRESSION_CLASSES,
   LEVEL_CLASSES,
   PLUGIN_CLASSES,
@@ -92,6 +93,7 @@ function vocabularyAssertions() {
       () => {
         const all = [
           ...BRICK_CLASSES,
+          ...BRICK_STYLE_CLASSES,
           ...PLUGIN_CLASSES,
           ...EXPRESSION_CLASSES,
           ...ACTION_CLASSES,
@@ -109,6 +111,27 @@ function vocabularyAssertions() {
         }
 
         if (!LEVEL_CLASSES.has('Array')) throw new Error('LEVEL_CLASSES has no "Array"');
+      },
+    ],
+    [
+      'the level classes are in the vocabulary',
+      () => {
+        const expected = [
+          'CBrickSplitN',
+          'CBrickPlugAcid',
+          'CBrickPlugInParticleSystem',
+          'CBrickPlugInSpeedUp',
+          'CExpressionAsRomanNumerals',
+          'CExpressionNumber',
+          'CExpressionPlayerIsRecalling',
+          'CExpressionTimmedBallBouncedOffShip',
+          'CFrameSelectorFromSequence',
+          'CNonAnimatedFrameSelector',
+        ];
+
+        for (const name of expected) {
+          if (!LEVEL_CLASSES.has(name)) throw new Error(`${name} is missing from LEVEL_CLASSES`);
+        }
       },
     ],
     [
@@ -275,6 +298,59 @@ function validatorAssertions() {
           pack({ 'Dynamic Properties': { __class__: 1 } }),
         );
         if (issues.length > 0) throw new Error(JSON.stringify(issues));
+      },
+    ],
+    [
+      'a brick style is validated like a level',
+      () => {
+        const issues = validateDocument('brickStyle', {
+          __class__: 'CBrickStyleSheetCoin',
+          Name: 'Coin',
+          'Collision Poly': [0, 0, 1, 0, 1, 1],
+          'Break Particle Types': {
+            __class__: 'Array',
+            'Array Count': 1,
+            'Array Item': { __class__: 'CParticleType', 'Particle Type': 'Effects/Coin' },
+          },
+        });
+
+        if (issues.length > 0) throw new Error(JSON.stringify(issues));
+      },
+    ],
+    [
+      'a brick style with a wrong root is rejected',
+      () => {
+        const issues = validateDocument('brickStyle', { __class__: 'CBrickLayout' });
+
+        if (issues[0]?.code !== 'invalid-root') throw new Error(JSON.stringify(issues));
+      },
+    ],
+    [
+      'a wrong legacy Array Count is rejected',
+      () => {
+        const issues = validateDocument('brickStyle', {
+          __class__: 'CBrickStyleSheetNormal',
+          'Break Particle Types': {
+            __class__: 'Array',
+            'Array Count': 2,
+            'Array Item': [{ __class__: 'CParticleType' }],
+          },
+        });
+
+        if (issues[0]?.code !== 'invalid-count') throw new Error(JSON.stringify(issues));
+      },
+    ],
+    [
+      'a brick style with an unknown class is rejected',
+      () => {
+        const issues = validateDocument('brickStyle', {
+          __class__: 'CBrickStyleSheetNormal',
+          'Break Particle Types': { __class__: 'CNope' },
+        });
+
+        if (!issues.some((issue) => issue.code === 'unknown-class')) {
+          throw new Error(JSON.stringify(issues));
+        }
       },
     ],
     [
