@@ -593,11 +593,26 @@ export async function showSettingsMenu(
     wrapper.body.append(upload);
 
     const orderHint = document.createElement('p');
+    const table = document.createElement('table');
+    const thead = document.createElement('thead');
+    const headRow = document.createElement('tr');
+    const tbody = document.createElement('tbody');
 
     orderHint.className = 'settings__hint';
     orderHint.textContent =
       'Mods load from top to bottom. When two mods change the same file, the one lower in the list wins.';
     list.className = 'settings__mods-list';
+    table.className = 'settings__mods-table';
+    for (const label of ['', 'Mod', 'Order', 'Enabled', 'Actions']) {
+      const cell = document.createElement('th');
+
+      cell.scope = 'col';
+      cell.textContent = label;
+      headRow.append(cell);
+    }
+    thead.append(headRow);
+    table.append(thead, tbody);
+    list.append(table);
     wrapper.body.append(orderHint, list);
 
     let dragging: string | undefined;
@@ -635,31 +650,38 @@ export async function showSettingsMenu(
       notice.hidden = !modsChanged;
 
       if (mods.length === 0) {
-        const empty = document.createElement('p');
+        const emptyRow = document.createElement('tr');
+        const empty = document.createElement('td');
 
         empty.className = 'settings__hint';
+        empty.colSpan = 5;
         empty.textContent = 'No mods installed yet.';
-        list.replaceChildren(empty);
+        emptyRow.append(empty);
+        tbody.replaceChildren(emptyRow);
         body.scrollTop = scroll;
 
         return;
       }
 
       const rows = mods.map((mod, index) => {
-        const row = document.createElement('div');
+        const row = document.createElement('tr');
+        const handleCell = document.createElement('td');
         const handle = document.createElement('span');
-        const copy = document.createElement('span');
+        const copy = document.createElement('td');
         const name = document.createElement('span');
         const meta = document.createElement('span');
+        const orderCell = document.createElement('td');
         const controls = document.createElement('div');
         const up = document.createElement('button');
         const down = document.createElement('button');
+        const toggleCell = document.createElement('td');
         const toggleLabel = document.createElement('label');
         const toggleText = document.createElement('span');
         const enabled = document.createElement('input');
+        const actionCell = document.createElement('td');
         const remove = document.createElement('button');
 
-        row.className = 'settings__row settings__mods-row';
+        row.className = 'settings__mods-row';
         row.draggable = true;
         row.dataset.modFile = mod.file;
         row.title = 'Drag to reorder';
@@ -701,11 +723,14 @@ export async function showSettingsMenu(
         handle.textContent = '☰';
         handle.title = 'Drag to reorder';
         handle.setAttribute('aria-hidden', 'true');
-        copy.className = 'settings__text';
+        handleCell.append(handle);
+        copy.className = 'settings__mods-name';
         name.className = 'settings__label';
-        name.textContent = mod.name;
+        name.textContent = truncate(mod.name, 80, { wholeWords: true });
+        name.title = mod.name;
         meta.className = 'settings__hint';
-        meta.textContent = `${mod.file} — ${(mod.size / 1024).toFixed(1)} KiB`;
+        meta.textContent = `${truncate(mod.file, 80, { wholeWords: true })} — ${(mod.size / 1024).toFixed(1)} KiB`;
+        meta.title = `${mod.file} — ${(mod.size / 1024).toFixed(1)} KiB`;
         copy.append(name, meta);
         controls.className = 'settings__mods-controls';
         up.type = 'button';
@@ -734,6 +759,8 @@ export async function showSettingsMenu(
             await refresh();
           })();
         });
+        controls.append(up, down);
+        orderCell.append(controls);
         toggleLabel.className = 'settings__mods-toggle';
         toggleText.textContent = mod.enabled ? 'Enabled' : 'Disabled';
         enabled.type = 'checkbox';
@@ -746,6 +773,7 @@ export async function showSettingsMenu(
           notice.hidden = false;
         });
         toggleLabel.append(toggleText, enabled);
+        toggleCell.append(toggleLabel);
         remove.type = 'button';
         remove.className = 'settings__button settings__button--ghost';
         remove.textContent = 'Delete';
@@ -756,12 +784,12 @@ export async function showSettingsMenu(
             await refresh();
           })();
         });
-        controls.append(up, down);
-        row.append(handle, copy, controls, toggleLabel, remove);
+        actionCell.append(remove);
+        row.append(handleCell, copy, orderCell, toggleCell, actionCell);
         return row;
       });
 
-      list.replaceChildren(...rows);
+      tbody.replaceChildren(...rows);
       body.scrollTop = scroll;
     };
 
