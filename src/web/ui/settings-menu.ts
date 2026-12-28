@@ -12,6 +12,7 @@
 import type { Game } from '#api/Game.js';
 import { LEVELS } from '#data/Difficulty.js';
 
+import { playMusic } from '#web/audio/music.js';
 import { playSound } from '#web/audio/sfx.js';
 import {
   GAMEPAD_ACTIONS,
@@ -36,7 +37,15 @@ import {
 
 /** Every tab of the Options dialog. */
 type SettingsTab =
-  'sound' | 'controls' | 'gameplay' | 'display' | 'editors' | 'trophies' | 'help' | 'credits';
+  | 'sound'
+  | 'controls'
+  | 'gameplay'
+  | 'display'
+  | 'mainMenu'
+  | 'editors'
+  | 'trophies'
+  | 'help'
+  | 'credits';
 
 /** The categories shown in the tab bar, in order. */
 const TABS: ReadonlyArray<{ id: SettingsTab; label: string }> = [
@@ -44,6 +53,7 @@ const TABS: ReadonlyArray<{ id: SettingsTab; label: string }> = [
   { id: 'controls', label: 'Control Options' },
   { id: 'gameplay', label: 'Gameplay' },
   { id: 'display', label: 'Display' },
+  { id: 'mainMenu', label: 'Main Menu' },
   { id: 'editors', label: 'Level Editor' },
   { id: 'trophies', label: 'Trophy Room' },
   { id: 'help', label: 'Help and Information' },
@@ -68,6 +78,7 @@ const TAB_SETTINGS: Readonly<Record<SettingsTab, readonly SettingKey[]>> = {
   ],
   gameplay: ['difficulty', 'showTutorials'],
   display: ['ballTrail'],
+  mainMenu: ['menuMusic'],
   editors: ['showHandles', 'snapToGrid'],
   trophies: [],
   help: [],
@@ -266,6 +277,7 @@ function selectSetting(
   key: SettingKey,
   options: ReadonlyArray<{ value: string; label: string }>,
   hint?: string,
+  onChange?: (value: string) => void,
 ): { row: HTMLLabelElement; select: HTMLSelectElement } {
   const row = document.createElement('label');
   const text = document.createElement('span');
@@ -298,6 +310,7 @@ function selectSetting(
   select.addEventListener('change', () => {
     settings.set(key, select.value);
     logLoad(`settings: ${key} = ${select.value}`);
+    onChange?.(select.value);
   });
 
   row.append(text, select);
@@ -419,6 +432,27 @@ export async function showSettingsMenu(
     const soundRange = range('Sound volume', 'sound', { onCommit: playTestSound });
     audio.body.append(musicToggle.row, musicRange.row, soundToggle.row, soundRange.row);
     fragment.append(audio.section);
+    return fragment as unknown as HTMLElement;
+  };
+
+  const mainMenuTab = (): HTMLElement => {
+    const fragment = document.createDocumentFragment();
+    const menu = section('Main menu music');
+    const theme = selectSetting(
+      'Theme music',
+      'menuMusic',
+      [
+        { value: 'Music/Theme', label: 'Default theme (Ricochet Infinity)' },
+        { value: 'Music/Rock/Rockfast', label: 'Ricochet Xtreme theme' },
+      ],
+      'Music played while the main menu is open.',
+      (value) => {
+        void playMusic(game, value);
+      },
+    );
+
+    menu.body.append(theme.row);
+    fragment.append(menu.section);
     return fragment as unknown as HTMLElement;
   };
 
@@ -1296,6 +1330,7 @@ export async function showSettingsMenu(
     controls: controlsTab,
     gameplay: gameplayTab,
     display: displayTab,
+    mainMenu: mainMenuTab,
     editors: editorsTab,
     trophies: trophiesTab,
     help: helpTab,

@@ -174,7 +174,8 @@ loaded, total)` and finish with `await done()`. Never build a second loading
 - **Options go through `utils/settings.ts`.** `ui/settings-menu.ts` is a
   tabbed dialog: Sound (music/sound toggles and volume), Controls (the control
   scheme read from `shipControls`), Gameplay (difficulty and tutorials),
-  Display (fullscreen and ball trail), Level Editor (handles and grid snap),
+  Display (fullscreen and ball trail), Main Menu (theme music), Level Editor
+  (handles and grid snap),
   Trophy Room (filterable, read-only), Help and Information (paged help from
   the dump) and Credits (auto-scrolling from `game.credits()`, stopped by the
   wheel). "Reset defaults" only resets the settings owned by the active tab

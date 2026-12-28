@@ -164,8 +164,10 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
 
   logLoad(`boot: ${fonts.length} font(s) ready`);
 
+  const menuMusic = String(settings.get('menuMusic') || 'Music/Theme');
+
   await playSplashScreen(game, () => {
-    void playMusic(game, 'Music/Theme');
+    void playMusic(game, menuMusic);
   });
 
   const loading = await createLoadingScreen(game);

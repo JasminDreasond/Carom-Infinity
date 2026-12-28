@@ -31,6 +31,8 @@ import { storage } from '#api/storage.platform';
 export const DEFAULTS = Object.freeze({
   /** Master volume, `0` to `1`. */
   music: 0.7,
+  /** Music played on the main menu, as an audio manifest key. */
+  menuMusic: 'Music/Theme',
   /** Sound-effect volume, `0` to `1`. */
   sound: 0.9,
   /** Whether the music plays at all. */

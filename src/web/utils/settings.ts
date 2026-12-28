@@ -65,6 +65,7 @@ export function normalizeSetting<K extends SettingKey>(key: K, value: unknown): 
   if (BOOLEAN_KEYS.has(key)) return Boolean(value) as SettingValues[K];
 
   if (
+    key === 'menuMusic' ||
     key === 'controlScheme' ||
     key === 'gamepadExpectedId' ||
     key === 'gamepadIgnoreIds' ||
