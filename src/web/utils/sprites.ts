@@ -74,7 +74,7 @@ export async function spriteFrameInfo(game: Game, key: string): Promise<SpriteFr
   }
 
   try {
-    const document = await game.document('sprites', key);
+    const document = await game.document<SpriteEntry>('sprites', key);
     const width = Number(document?.sheetW ?? 0);
     const height = Number(document?.sheetH ?? 0);
 
@@ -184,9 +184,9 @@ export interface SpriteSequence {
  * @param sequence Raw `CSequence` block.
  * @returns The coordinates, in document order.
  */
-function readCoordinates(sequence: Record<string, any>): SpriteCoordinate[] {
-  const raw =
-    sequence?.['Dynamic Properties']?.['Sequence of Coordinates']?.Coordinates?.Coordinate;
+function readCoordinates(sequence: Partial<RawSpriteSequence>): SpriteCoordinate[] {
+  const raw = sequence['Dynamic Properties']?.['Sequence of Coordinates']?.Coordinates
+    ?.Coordinate as unknown;
   const list = Array.isArray(raw) ? raw : raw === undefined ? [] : [raw];
   const coordinates: SpriteCoordinate[] = [];
 
@@ -215,11 +215,14 @@ function readCoordinates(sequence: Record<string, any>): SpriteCoordinate[] {
  */
 export async function spriteSequence(game: Game, key: string): Promise<SpriteSequence | undefined> {
   try {
-    const document = await game.document('sprites', key);
+    const document = await game.document<SpriteEntry & { data?: { metadata?: SpriteMetadata } }>(
+      'sprites',
+      key,
+    );
     const metadata = document?.metadata ?? document?.data?.metadata;
-    const sequence = (metadata?.CSequence ?? {}) as Record<string, any>;
-    const frameInfoList = (metadata?.CSequenceFrameInfoList ?? {}) as Record<string, any>;
-    const frameListFps = Number(frameInfoList.FPS ?? 0);
+    const sequence = (metadata?.CSequence ?? {}) as Partial<RawSpriteSequence>;
+    const frameInfoList = metadata?.CSequenceFrameInfoList;
+    const frameListFps = Number(frameInfoList?.FPS ?? 0);
     const rawFps = [sequence['Frames Per Second'], frameListFps]
       .map(Number)
       .find((value) => Number.isFinite(value) && value > 0);
@@ -229,10 +232,10 @@ export async function spriteSequence(game: Game, key: string): Promise<SpriteSeq
     const centerHotSpot = Number(sequence['Center Hot Spot'] ?? 0) !== 0;
     const offsetX = Number(sequence['X Offset'] ?? 0);
     const offsetY = Number(sequence['Y Offset'] ?? 0);
-    const raw = frameInfoList['Frame Infos']?.['Frame Info'];
+    const raw = frameInfoList?.['Frame Infos']?.['Frame Info'];
     const rawFrames = Array.isArray(raw) ? raw : raw === undefined ? [] : [raw];
     const declaredFrameCount = Number(
-      frameInfoList['Frame Infos']?.['Item Count'] ?? rawFrames.length,
+      frameInfoList?.['Frame Infos']?.['Item Count'] ?? rawFrames.length,
     );
 
     if (Number.isFinite(declaredFrameCount) && declaredFrameCount !== rawFrames.length) {
@@ -249,7 +252,7 @@ export async function spriteSequence(game: Game, key: string): Promise<SpriteSeq
     }
 
     const list = rawFrames.filter(
-      (frame): frame is Record<string, unknown> => frame !== null && typeof frame === 'object',
+      (frame): frame is RawSpriteFrameInfo => frame !== null && typeof frame === 'object',
     );
 
     if (list.length === 0) return undefined;
@@ -293,9 +296,9 @@ export async function spriteSequence(game: Game, key: string): Promise<SpriteSeq
       offsetX,
       offsetY,
       frameListFps,
-      wasRLE: Number(frameInfoList.WasRLE ?? 0) !== 0,
-      flags: Number(frameInfoList.Flags ?? 0),
-      blitType: Number(frameInfoList.BlitType ?? 0),
+      wasRLE: Number(frameInfoList?.WasRLE ?? 0) !== 0,
+      flags: Number(frameInfoList?.Flags ?? 0),
+      blitType: Number(frameInfoList?.BlitType ?? 0),
       declaredFrameCount: Number.isFinite(declaredFrameCount)
         ? declaredFrameCount
         : rawFrames.length,
@@ -480,7 +483,7 @@ export interface SpriteHotspot {
 export async function spriteHotspot(game: Game, name: string): Promise<SpriteHotspot | undefined> {
   try {
     const key = (await findSpriteKey(game, name)) ?? name;
-    const document = await game.document('sprites', key);
+    const document = await game.document<SpriteEntry>('sprites', key);
     const hotspot = document?.hotspot;
 
     if (!Array.isArray(hotspot) || hotspot.length < 2) return undefined;

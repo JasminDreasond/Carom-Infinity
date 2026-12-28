@@ -114,7 +114,7 @@ function writeCatalogFile(file, url) {
     throw new TypeError('writeStoredCatalogUrl: "url" must be a non-empty string.');
   }
 
-  /** @type {Record<string, any>} */
+  /** @type {ReflexiveObject} */
   let document = {};
 
   try {

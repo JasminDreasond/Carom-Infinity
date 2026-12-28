@@ -36,7 +36,7 @@ import { levelKindOf } from '#builders/utils/schema.js';
  * `CQuest`. The root class is the only thing that tells them apart, so it is
  * also what picks the validator.
  *
- * @param {Record<string, any>} json Parsed tree.
+ * @param {ReflexiveObject} json Parsed tree.
  * @returns {'levelPack' | 'levelRound' | 'quest'} The kind of `json`.
  */
 function kindOf(json) {
@@ -103,7 +103,7 @@ export function encodeRicochet(text, options = {}) {
  * @param {string} [label] Name used in error messages.
  * @param {{ coerce?: boolean }} [options] Set `coerce: false` to keep every leaf
  *   as the original string (lossless round-trip, used by the `ricochet` CLI).
- * @returns {Record<string, any>} Parsed Reflexive tree.
+ * @returns {ReflexiveObject} Parsed Reflexive tree.
  * @throws {import('#builders/utils/schema.js').SchemaError} When the file is not a valid level.
  */
 export function ricochetToJson(buffer, label = 'level', options = {}) {
@@ -118,7 +118,7 @@ export function ricochetToJson(buffer, label = 'level', options = {}) {
  * The document is validated against its schema before anything is written, so an
  * invalid level is never encoded.
  *
- * @param {Record<string, any>} json Coerced Reflexive tree.
+ * @param {ReflexiveObject} json Coerced Reflexive tree.
  * @param {{ compress?: boolean, version?: number }} [options] Encoding options.
  * @returns {Buffer} The encoded level file.
  * @throws {TypeError} When `json` is not a plain object.

@@ -951,21 +951,25 @@ export async function showSettingsMenu(
   const helpTab = async (): Promise<HTMLElement> => {
     const fragment = document.createDocumentFragment();
     const wrapper = section('Help and Information');
-    const product = await game.document('uiOptions', 'Product Info').catch(() => undefined);
-    const productData = product?.data ?? product;
-    const options = await game
-      .document('uiOptions', 'Interface/HelpMenu/Help Menu Options')
+    const product = await game
+      .document<ReflexiveObject>('uiOptions', 'Product Info')
       .catch(() => undefined);
-    const optionsData = options?.data ?? options;
+    const productData = (product?.data ?? product ?? {}) as ReflexiveObject;
+    const options = await game
+      .document<ReflexiveObject>('uiOptions', 'Interface/HelpMenu/Help Menu Options')
+      .catch(() => undefined);
+    const optionsData = (options?.data ?? options ?? {}) as ReflexiveObject;
     const structureKey = optionsData?.['Structure Overlay'];
     const structure =
       typeof structureKey === 'string'
-        ? await game.document('overlays', structureKey).catch(() => undefined)
+        ? await game.document<ReflexiveObject>('overlays', structureKey).catch(() => undefined)
         : undefined;
-    const structureItems = (structure?.data ?? structure)?.['Text Overlays']?.['Array Item'];
+    const structureData = (structure?.data ?? structure ?? {}) as ReflexiveObject;
+    const structureOverlays = structureData['Text Overlays'] as ReflexiveObject | undefined;
+    const structureItems = structureOverlays?.['Array Item'];
     const structureList = (
       Array.isArray(structureItems) ? structureItems : structureItems ? [structureItems] : []
-    ) as Array<Record<string, any>>;
+    ) as ReflexiveObject[];
     const buttonImage = (id: string, fallback: string): string => {
       const button = structureList.find((item) => item?.ID === id);
 
@@ -980,7 +984,8 @@ export async function showSettingsMenu(
       wrapper.body.append(info);
     }
 
-    const pageList = optionsData?.['Page Frame Overlays List']?.['Page Frame Overlay'];
+    const pageOverlays = optionsData?.['Page Frame Overlays List'] as ReflexiveObject | undefined;
+    const pageList = pageOverlays?.['Page Frame Overlay'];
     let pages = (Array.isArray(pageList) ? pageList : pageList ? [pageList] : []).map(String);
 
     if (pages.length === 0) {
@@ -1077,12 +1082,13 @@ export async function showSettingsMenu(
         return;
       }
 
-      const page = await game.document('overlays', key).catch(() => undefined);
-      const data = page?.data ?? page;
-      const raw = data?.['Text Overlays']?.['Array Item'];
+      const page = await game.document<ReflexiveObject>('overlays', key).catch(() => undefined);
+      const data = (page?.data ?? page ?? {}) as ReflexiveObject;
+      const overlays = data['Text Overlays'] as ReflexiveObject | undefined;
+      const raw = overlays?.['Array Item'];
       const items = (Array.isArray(raw) ? raw : raw ? [raw] : []).filter(
         (item: unknown) => item !== null && typeof item === 'object',
-      ) as Array<Record<string, any>>;
+      ) as ReflexiveObject[];
       const grid = document.createElement('div');
       const title = document.createElement('h4');
 

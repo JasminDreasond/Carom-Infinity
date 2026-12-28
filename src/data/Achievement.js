@@ -18,7 +18,7 @@
  */
 export class Achievement {
   /**
-   * @param {Record<string, any>} raw Parsed `CAchievement` node.
+   * @param {ReflexiveObject} raw Parsed `CAchievement` node.
    * @param {string} [key] Name of the file, without the extension.
    */
   constructor(raw = {}, key = '') {
@@ -39,7 +39,7 @@ export class Achievement {
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw))
       return new Achievement({}, key);
 
-    return new Achievement(/** @type {Record<string, any>} */ (raw), key);
+    return new Achievement(/** @type {ReflexiveObject} */ (raw), key);
   }
 
   /**
@@ -165,16 +165,16 @@ export class AchievementHistory {
    * @returns {AchievementHistory} The history.
    */
   static from(raw) {
-    const node = /** @type {any} */ (raw);
-    if (node === null || typeof node !== 'object') return new AchievementHistory();
+    if (raw === null || typeof raw !== 'object') return new AchievementHistory();
 
+    const node = /** @type {ReflexiveObject} */ (raw);
     const container = node['Have Been Earned'];
     let list;
 
     if (Array.isArray(container) || typeof container === 'string') {
       list = container;
     } else if (container !== null && typeof container === 'object') {
-      list = container['Has Been Earned'];
+      list = /** @type {ReflexiveObject} */ (container)['Has Been Earned'];
     }
 
     if (list === undefined) list = node.Achievement;
@@ -183,7 +183,7 @@ export class AchievementHistory {
     return new AchievementHistory(
       (Array.isArray(list) ? list : [list])
         .filter((name) => typeof name === 'string' && name.length > 0)
-        .map((name) => name.split('/').pop() ?? '')
+        .map((name) => String(name).split('/').pop() ?? '')
         .filter((name) => name.length > 0),
     );
   }

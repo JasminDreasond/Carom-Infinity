@@ -17,6 +17,15 @@ import {
  * @typedef {import('#builders/config.js').BuildConfig} BuildConfig
  */
 
+/**
+ * The manifest produced by the `movies` builder.
+ *
+ * Keys are the path of the `.swf` file relative to `Movies/`, without the
+ * extension; the value is the URL of the transcoded `.mp4`.
+ *
+ * @typedef {Record<string, AssetUrl>} MovieManifest
+ */
+
 const execFileAsync = promisify(execFile);
 
 /** Flash movies are the only accepted input. */

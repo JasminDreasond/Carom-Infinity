@@ -40,7 +40,7 @@ export class Cursor {
    * @param {string} name Name the game shows, without the folder.
    * @param {object} [options] Cursor options.
    * @param {string} [options.sprite] Key of the sequence in the sprite manifest.
-   * @param {Record<string, any>} [options.sequence] Parsed `.Sequence` document.
+   * @param {SpriteEntry} [options.sequence] Parsed `.Sequence` document.
    */
   constructor(name, options = {}) {
     /** Name the game shows. */
@@ -55,7 +55,7 @@ export class Cursor {
    * Reads a cursor from the key of the sprite manifest.
    *
    * @param {unknown} key Key as it appears in the sprite manifest.
-   * @param {Record<string, any>} [sequence] Parsed `.Sequence` document.
+   * @param {SpriteEntry} [sequence] Parsed `.Sequence` document.
    * @returns {Cursor | undefined} The cursor, when the key is one.
    */
   static from(key, sequence) {
@@ -97,7 +97,9 @@ export class Cursor {
    *   relative to the hot spot.
    */
   get frames() {
-    const sequence = this.sequence?.metadata?.CSequence ?? {};
+    const sequence = /** @type {Partial<SpriteSequence>} */ (
+      this.sequence?.metadata?.CSequence ?? {}
+    );
     const list = this.sequence?.metadata?.CSequenceFrameInfoList?.['Frame Infos']?.['Frame Info'];
 
     if (list === undefined || list === null) return [];
@@ -219,7 +221,9 @@ export class Cursor {
    * @returns {{ blitType: string; blendedWithBlack: boolean; cropColor0: boolean; use8BitAlpha: boolean; runLengthEncode: boolean; doDither: boolean; lossLess2: boolean; jpegQuality: number }} The codec.
    */
   get codec() {
-    const sequence = this.sequence?.metadata?.CSequence ?? {};
+    const sequence = /** @type {Partial<SpriteSequence>} */ (
+      this.sequence?.metadata?.CSequence ?? {}
+    );
 
     return {
       blitType: String(sequence['Blit Type'] ?? ''),
@@ -319,7 +323,7 @@ export class CursorCatalogue {
    * Reads the catalogue out of the sprite manifest.
    *
    * @param {Iterable<string>} keys Keys of the sprite manifest.
-   * @param {Map<string, Record<string, any>>} [sequences] Parsed sequence
+   * @param {Map<string, SpriteEntry>} [sequences] Parsed sequence
    *   documents, keyed like the manifest, for the callers that read them.
    * @returns {CursorCatalogue} The catalogue.
    */

@@ -25,7 +25,7 @@ export const storage = {
    * Reads a document.
    *
    * @param {string} name Name of the document.
-   * @returns {any} The parsed document, or `undefined` when there is none.
+   * @returns {unknown} The parsed document, or `undefined` when there is none.
    */
   read(name) {
     try {
@@ -45,7 +45,7 @@ export const storage = {
    * @returns {boolean} Always `true`.
    */
   write(name, value) {
-    store.setJson(name, /** @type {any} */ (value));
+    store.setJson(name, /** @type {Parameters<typeof store.setJson>[1]} */ (value));
 
     return true;
   },

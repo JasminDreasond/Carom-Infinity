@@ -6,7 +6,7 @@
  * The game keeps one entry per level set it has seen so the level browser can
  * list it without opening every level pack.
  */
-interface LevelsetEntry {
+interface LevelsetEntry extends ReflexiveObject {
   __class__?: 'CRoundSetInfoCacheItem';
   /** File name of the level set, without extension. */
   'File Name'?: string;

@@ -58,6 +58,7 @@ export class Events {
    */
   constructor(options = {}) {
     /** Listeners, keyed by event name. */
+    /** @type {Map<string, Set<(payload?: unknown) => void>>} */
     this.listeners = new Map();
     /** Events that already fired, oldest first.
      *
@@ -72,12 +73,12 @@ export class Events {
    * Registers a listener.
    *
    * @param {string} name Event to listen to.
-   * @param {(payload?: any) => void} listener Callback.
+   * @param {(payload?: unknown) => void} listener Callback.
    * @returns {() => void} A function that removes the listener.
    */
   on(name, listener) {
     if (!this.listeners.has(name)) this.listeners.set(name, new Set());
-    this.listeners.get(name).add(listener);
+    this.listeners.get(name)?.add(listener);
 
     return () => this.off(name, listener);
   }
@@ -86,7 +87,7 @@ export class Events {
    * Registers a listener that fires once.
    *
    * @param {string} name Event to listen to.
-   * @param {(payload?: any) => void} listener Callback.
+   * @param {(payload?: unknown) => void} listener Callback.
    * @returns {() => void} A function that removes the listener.
    */
   once(name, listener) {
@@ -102,7 +103,7 @@ export class Events {
    * Removes a listener.
    *
    * @param {string} name Event the listener is attached to.
-   * @param {(payload?: any) => void} listener Callback to remove.
+   * @param {(payload?: unknown) => void} listener Callback to remove.
    * @returns {void}
    */
   off(name, listener) {

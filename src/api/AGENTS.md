@@ -247,6 +247,14 @@ give the same run, which is what a replay and a regression test need.
   paths and identifiers come from the dump as they are. Converting them to CSS,
   canvas coordinates, labels or any other modern-environment representation is
   the responsibility of `src/web/` and `src/canvas/`.
+- **Type the boundary, not `any`.** Public methods and `Dump`/`Game` helpers
+  use the interfaces from [`src/types/`](../types/AGENTS.md) (`Stats`,
+  `Levelsets`, `LevelPackSummary`, `SpriteEntry`, `ReflexiveObject`, ...) for
+  the original game documents, and local JSDoc types for API-only options and
+  results. `src/types/` is not for project types. `any` is reserved for the
+  raw JSON escape hatch (`Game#document`, `Dump#json`) and must be narrowed by
+  the caller. Use generics (`@template`) when a helper can return more than one
+  document shape.
 - **The API only unwraps the save container.** `SaveGame` inflates the 9-byte
   header + zlib container of `Stats.dat` and `Levelsets.dat` with Web Streams
   and validates the tree through `document.js`; every other binary format is

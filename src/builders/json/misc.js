@@ -12,17 +12,29 @@ import { decodeDocument } from '#builders/utils/document.js';
  */
 
 /**
+ * The manifest produced by the `misc` builder.
+ *
+ * Each key is only present when the source file exists, so both are optional.
+ * The builder writes one file per key (`misc/credits.txt.json`,
+ * `misc/affiliate.txt.json`), never the object as a whole.
+ *
+ * @typedef {object} MiscManifest
+ * @property {CreditLine[]} [credits] `Credits.txt`, one entry per non-comment line.
+ * @property {ReflexiveObject} [affiliate] `Affiliate.txt`, kept as the raw Reflexive tree.
+ */
+
+/**
  * Parses the plain-text `Credits.txt` script. Every non-empty line is kept in
  * order; `//` lines are comments and `FRAME:` lines reference a texture.
  *
  * @param {string} text Raw `Credits.txt` contents.
- * @returns {Array<{ type: 'frame' | 'text'; value: string }>} Parsed lines, in order.
+ * @returns {CreditLine[]} Parsed lines, in order.
  */
 export function parseCredits(text) {
   /**
    * Parsed lines, in order.
    *
-   * @type {Array<{ type: 'frame' | 'text'; value: string }>}
+   * @type {CreditLine[]}
    */
   const lines = [];
 

@@ -22,7 +22,7 @@
  */
 export class BrickStyle {
   /**
-   * @param {Record<string, any>} raw Parsed `.BrickStyleSheet` document.
+   * @param {ReflexiveObject} raw Parsed `.BrickStyleSheet` document.
    * @param {string} [key] Path of the style, without the extension.
    */
   constructor(raw = {}, key = '') {
@@ -44,7 +44,7 @@ export class BrickStyle {
       return new BrickStyle({}, key);
     }
 
-    return new BrickStyle(/** @type {Record<string, any>} */ (raw), key);
+    return new BrickStyle(/** @type {ReflexiveObject} */ (raw), key);
   }
 
   /**

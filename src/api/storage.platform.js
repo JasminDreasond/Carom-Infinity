@@ -24,7 +24,7 @@ export const storage = {
    * Reads a document.
    *
    * @param {string} name Name of the document.
-   * @returns {any} The parsed document, or `undefined` when there is none.
+   * @returns {unknown} The parsed document, or `undefined` when there is none.
    */
   read(name) {
     try {

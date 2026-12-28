@@ -171,6 +171,26 @@ table; the short version:
   ~2 500-file report readable.
 - **Types are JSDoc + `tsc --noEmit`.** There is no build step for the source;
   `npm run build` runs the CLI. Type-check with `npx tsc --noEmit -p tsconfig.json`.
+  Every document the builders write is described in [`src/types/`](src/types/AGENTS.md);
+  read that guide before adding a shape or touching a builder, a model class or
+  an API method.
+- **Never use `any` for game data.** If a type already exists in `src/types/`,
+  use it. For open Reflexive trees use `ReflexiveObject` / `ReflexiveValue`;
+  for untrusted input use `unknown` and narrow it; for a value with more than
+  one valid shape use a union, a generic (`@template`) or a template literal
+  type. `Record<string, any>` and `@type {any}` are only acceptable at a
+  documented runtime boundary (for example `JSON.parse` or a third-party
+  callback), never as a shortcut around our types. When a class name shadows
+  the ambient interface (e.g. `BrickLayout`, `Achievement`, `PowerUp`), use
+  `ReflexiveObject` or a type alias instead of `any`. When you change the
+  shape of a document, update the matching `src/types/*.d.ts` (and
+  `DUMP_TYPES` / `EXPECTED_TYPES` / `schema.js`) in the same change.
+- **`src/types/` is only for original game files.** It describes the formats
+  the game ships (`.RicochetI`, `.Sequence`, `Stats.dat`, `.PowerUp`, ...), not
+  project concepts. Types for our own API, options, UI state, cache entries or
+  helpers belong in the file that owns them, written in JSDoc (`@typedef`,
+  `@template`, unions) with the same no-`any` rules. Do not add a project type
+  to `src/types/` just to avoid defining it next to its consumer.
 - **The build type-checks its own output.** After the builders run,
   [`src/builders/utils/typecheck.js`](src/builders/utils/typecheck.js) assigns
   every file in `dump/data/` to the interface in `src/types/` that describes it

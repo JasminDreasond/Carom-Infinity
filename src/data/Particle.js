@@ -46,18 +46,18 @@ import { Random } from '#data/Random.js';
  *
  * @param {unknown} value Raw array node.
  * @param {string} key Property that holds the items.
- * @returns {any[]} The items, in file order.
+ * @returns {ReflexiveObject[]} The items, in file order.
  */
 function listOf(value, key) {
   if (value === null || typeof value !== 'object') return [];
-  if (Array.isArray(value)) return value;
+  if (Array.isArray(value)) return /** @type {ReflexiveObject[]} */ (value);
 
-  const node = /** @type {Record<string, any>} */ (value);
+  const node = /** @type {ReflexiveObject} */ (value);
   const list = node[key] ?? node.Item;
 
   if (list === undefined || list === null || typeof list !== 'object') return [];
 
-  return Array.isArray(list) ? list : [list];
+  return /** @type {ReflexiveObject[]} */ (Array.isArray(list) ? list : [list]);
 }
 
 /**
@@ -84,7 +84,7 @@ function numbersOf(value) {
 function numberList(value, key) {
   if (value === null || typeof value !== 'object') return [];
 
-  return numbersOf(/** @type {Record<string, any>} */ (value)[key]);
+  return numbersOf(/** @type {ReflexiveObject} */ (value)[key]);
 }
 
 /**
@@ -92,7 +92,7 @@ function numberList(value, key) {
  */
 export class ParticleDefinition {
   /**
-   * @param {Record<string, any>} [raw] Parsed `CParticleDefinition` node.
+   * @param {ReflexiveObject} [raw] Parsed `CParticleDefinition` node.
    */
   constructor(raw = {}) {
     /** Parsed node. */
@@ -110,7 +110,7 @@ export class ParticleDefinition {
       return new ParticleDefinition();
     }
 
-    const candidate = /** @type {Record<string, any>} */ (raw);
+    const candidate = /** @type {ReflexiveObject} */ (raw);
     const node =
       typeof candidate.__class__ !== 'string' &&
       candidate.data !== null &&
@@ -149,11 +149,13 @@ export class ParticleDefinition {
 
   /** @returns {number[][]} Colour curve, as RGB triples. */
   get colors() {
-    const value = this.raw.Colors?.Color;
+    const value = /** @type {ReflexiveObject | undefined} */ (this.raw.Colors)?.Color;
 
     if (value === undefined) return [];
     if (Array.isArray(value) && value.length > 0 && Array.isArray(value[0])) {
-      return value.map((color) => color.map(Number));
+      return /** @type {number[][]} */ (value).map((color) =>
+        /** @type {number[]} */ (color).map(Number),
+      );
     }
 
     return Array.isArray(value) ? [value.map(Number)] : [];
@@ -202,7 +204,7 @@ export class ParticleDefinition {
  */
 export class ParticleGenerator {
   /**
-   * @param {Record<string, any>} [raw] Parsed `CParticleGeneratorInfo` node.
+   * @param {ReflexiveObject} [raw] Parsed `CParticleGeneratorInfo` node.
    * @param {string} [name] Name the level uses to reference it.
    */
   constructor(raw = {}, name = '') {
@@ -224,7 +226,7 @@ export class ParticleGenerator {
       return new ParticleGenerator({}, name);
     }
 
-    const candidate = /** @type {Record<string, any>} */ (raw);
+    const candidate = /** @type {ReflexiveObject} */ (raw);
     const node =
       typeof candidate.__class__ !== 'string' &&
       candidate.data !== null &&
@@ -278,7 +280,9 @@ export class ParticleGenerator {
    * @returns {number | undefined} The declared count.
    */
   get declaredTypeCount() {
-    const value = this.raw['Particle Types']?.['Array Count'];
+    const value = /** @type {ReflexiveObject | undefined} */ (this.raw['Particle Types'])?.[
+      'Array Count'
+    ];
 
     return value === undefined ? undefined : Number(value);
   }
@@ -382,7 +386,7 @@ export class ParticleGenerator {
  */
 export class ParticleSystem {
   /**
-   * @param {Iterable<ParticleGenerator> | Record<string, any>} [generators]
+   * @param {Iterable<ParticleGenerator> | ReflexiveObject} [generators]
    *   Generators to start with, or a parsed `CParticleSystem` node.
    */
   constructor(generators = []) {
@@ -392,7 +396,7 @@ export class ParticleSystem {
     this.raw = {};
 
     if (generators !== null && typeof generators === 'object' && !(Symbol.iterator in generators)) {
-      const candidate = /** @type {Record<string, any>} */ (generators);
+      const candidate = /** @type {ReflexiveObject} */ (generators);
       this.raw =
         typeof candidate.__class__ !== 'string' &&
         candidate.data !== null &&
@@ -418,7 +422,7 @@ export class ParticleSystem {
       return new ParticleSystem();
     }
 
-    return new ParticleSystem(/** @type {Record<string, any>} */ (raw));
+    return new ParticleSystem(/** @type {ReflexiveObject} */ (raw));
   }
 
   /**

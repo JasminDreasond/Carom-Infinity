@@ -63,13 +63,15 @@ export function encodeLevelsets(text, options = {}) {
  * @param {Buffer} buffer Raw file contents.
  * @param {{ coerce?: boolean }} [options] Set `coerce: false` to keep every leaf
  *   as the original string (lossless round-trip, used by the `levelsets` CLI).
- * @returns {Record<string, any>} Parsed Reflexive tree.
+ * @returns {Levelsets} Parsed Reflexive tree.
  * @throws {import('#builders/utils/schema.js').SchemaError} When the file is not a valid cache.
  */
 export function levelsetsToJson(buffer, options = {}) {
   const { text } = decodeLevelsets(buffer);
 
-  return decodeDocument('levelsets', text, { coerce: options.coerce, label: 'Levelsets.dat' });
+  return /** @type {Levelsets} */ (
+    decodeDocument('levelsets', text, { coerce: options.coerce, label: 'Levelsets.dat' })
+  );
 }
 
 /**
@@ -78,7 +80,7 @@ export function levelsetsToJson(buffer, options = {}) {
  * The document is validated against the `levelsets` kind before anything is
  * written, so an invalid cache is never encoded.
  *
- * @param {Record<string, any>} json Coerced Reflexive tree.
+ * @param {Levelsets} json Coerced Reflexive tree.
  * @param {{ version?: number }} [options] Container options (version override).
  * @returns {Buffer} The encoded `Levelsets.dat` buffer.
  * @throws {TypeError} When `json` is not a plain object.

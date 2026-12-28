@@ -18,7 +18,7 @@ const INTRO_KEY = /(^|\/)(intro|opening|startup|splash)$/i;
 
 /** Picks the opening movie out of the movie manifest. */
 async function findIntro(game: Game): Promise<string | undefined> {
-  const movies = await game.documents('movies');
+  const movies = await game.documents<string>('movies');
   const entries = [...movies.entries()];
 
   if (entries.length === 0) return undefined;

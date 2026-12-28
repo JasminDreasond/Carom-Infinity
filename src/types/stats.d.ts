@@ -7,7 +7,7 @@
  * `Last Game Played`, `All Players Totals`, `All Players Best` and
  * `Current Game`.
  */
-interface ProfileGameStats {
+interface ProfileGameStats extends ReflexiveObject {
   __class__?: 'CGameStats';
   /** First round of the run. */
   'Starting Round Number'?: number;
@@ -50,7 +50,7 @@ interface ProfileGameStats {
 /**
  * One `CPlayerStatsForRoundSet` entry of `Stats.dat`.
  */
-interface PlayerRoundSetStats {
+interface PlayerRoundSetStats extends ReflexiveObject {
   __class__?: 'CPlayerStatsForRoundSet';
   /** Name of the level set. */
   'Round Set Name'?: string;
@@ -93,7 +93,7 @@ interface PlayerRoundSetStats {
 /**
  * One `CPlayerStatsForQuest` entry of `Stats.dat`.
  */
-interface PlayerQuestStats {
+interface PlayerQuestStats extends ReflexiveObject {
   __class__?: 'CPlayerStatsForQuest';
   /** Name of the campaign. */
   'Quest Name'?: string;
@@ -104,7 +104,7 @@ interface PlayerQuestStats {
 /**
  * One `CPlayerStats` entry of `Stats.dat`.
  */
-interface PlayerStats {
+interface PlayerStats extends ReflexiveObject {
   __class__?: 'CPlayerStats';
   /** Tutorials, achievements and achievement work variables. */
   'Dynamic Properties'?: ReflexiveObject;

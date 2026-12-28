@@ -150,7 +150,12 @@ function createNodeFsBackend() {
 
       return options === undefined
         ? fs.readFile(path)
-        : fs.readFile(path, /** @type {any} */ (options));
+        : fs.readFile(
+            path,
+            /** @type {{ encoding?: BufferEncoding | null } | BufferEncoding} */ (
+              /** @type {unknown} */ (options)
+            ),
+          );
     },
     async mkdir(path, options) {
       return (await loadNodeFs()).mkdir(path, options);
@@ -170,7 +175,10 @@ function createNodeFsBackend() {
  * @returns {'browser' | 'tauri' | 'node'} The platform name.
  */
 export function detectVfsPlatform() {
-  const scope = /** @type {any} */ (globalThis);
+  const scope =
+    /** @type {{ isTauri?: unknown; __TAURI_INTERNALS__?: unknown; window?: { isTauri?: unknown } }} */ (
+      /** @type {unknown} */ (globalThis)
+    );
   const tauri =
     scope.isTauri === true ||
     scope.__TAURI_INTERNALS__ !== undefined ||

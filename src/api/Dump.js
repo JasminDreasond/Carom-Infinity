@@ -82,10 +82,13 @@ export class Dump {
     /** Backing store. */
     this.source = source;
     /** Manifest name to parsed index. */
+    /** @type {Map<ManifestName, Manifest>} */
     this.indexes = new Map();
     /** Path to parsed JSON, so a file is only read once. */
+    /** @type {Map<string, unknown>} */
     this.cache = new Map();
     /** Asset folder to its file index, built on first use. */
+    /** @type {Map<string, Map<string, string>>} */
     this.assetIndexes = new Map();
   }
 
@@ -120,17 +123,18 @@ export class Dump {
   /**
    * Reads and parses a JSON file, once.
    *
+   * @template [T = unknown]
    * @param {string} path Path relative to the root.
-   * @returns {Promise<any>} The parsed document.
+   * @returns {Promise<T>} The parsed document.
    */
   async json(path) {
     const cached = this.cache.get(path);
-    if (cached !== undefined) return cached;
+    if (cached !== undefined) return /** @type {T} */ (cached);
 
     const value = await this.source.json(path);
     this.cache.set(path, value);
 
-    return value;
+    return /** @type {T} */ (value);
   }
 
   /**
@@ -153,12 +157,15 @@ export class Dump {
     const definition = MANIFESTS[name];
     if (definition === undefined) throw new Error(`Unknown manifest "${name}".`);
 
-    if (!this.indexes.has(name)) {
+    let index = this.indexes.get(name);
+
+    if (index === undefined) {
       const path = `data/${definition.index}.json`;
-      this.indexes.set(name, (await this.source.has(path)) ? await this.json(path) : {});
+      index = (await this.source.has(path)) ? /** @type {Manifest} */ (await this.json(path)) : {};
+      this.indexes.set(name, index);
     }
 
-    return this.indexes.get(name);
+    return index;
   }
 
   /**
@@ -178,8 +185,9 @@ export class Dump {
    * Reads one entry of a manifest.
    *
    * @param {ManifestName} name Manifest to read.
+   * @template [T = unknown]
    * @param {string} key Key the game uses.
-   * @returns {Promise<any>} The parsed document.
+   * @returns {Promise<T>} The parsed document.
    * @throws {Error} When the key is not in the manifest.
    */
   async entry(name, key) {
@@ -196,8 +204,9 @@ export class Dump {
   /**
    * Reads every entry of a manifest.
    *
+   * @template [T = unknown]
    * @param {ManifestName} name Manifest to read.
-   * @returns {Promise<Map<string, any>>} The entries, keyed like the manifest.
+   * @returns {Promise<Map<string, T>>} The entries, keyed like the manifest.
    */
   async entries(name) {
     const index = await this.index(name);
@@ -214,7 +223,7 @@ export class Dump {
    * The level manifest also carries the `_quests` and `_packs` indexes, which
    * are not packs, so they are filtered out here.
    *
-   * @returns {Promise<Map<string, Record<string, any>>>} The packs, keyed by round set.
+   * @returns {Promise<Map<string, LevelPack>>} The packs, keyed by round set.
    */
   async levels() {
     const index = await this.index('levels');
@@ -230,25 +239,25 @@ export class Dump {
   /**
    * The campaign index the level browser shows.
    *
-   * @returns {Promise<Record<string, any>>} The `_quests` document, keyed by file name.
+   * @returns {Promise<Record<string, Quest>>} The `_quests` document, keyed by file name.
    */
   async quests() {
     const path = 'data/levels/_quests.json';
     if (!(await this.source.has(path))) return {};
 
-    return this.json(path);
+    return /** @type {Promise<Record<string, Quest>>} */ (this.json(path));
   }
 
   /**
    * The summary of every level pack.
    *
-   * @returns {Promise<Array<Record<string, any>>>} One entry per pack.
+   * @returns {Promise<LevelPackSummary[]>} One entry per pack.
    */
   async packs() {
     const path = 'data/levels/_packs.json';
     if (!(await this.source.has(path))) return [];
 
-    return this.json(path);
+    return /** @type {Promise<LevelPackSummary[]>} */ (this.json(path));
   }
 
   /**
@@ -385,9 +394,9 @@ export class Dump {
     /** @type {Record<string, unknown>} */
     const model = {};
 
-    for (const name of Object.keys(MANIFESTS)) {
+    for (const name of /** @type {ManifestName[]} */ (Object.keys(MANIFESTS))) {
       if (name === 'levels') continue;
-      model[name] = await this.entries(/** @type {any} */ (name));
+      model[name] = await this.entries(name);
     }
 
     model.levels = await this.levels();

@@ -37,7 +37,9 @@ export class Lottery {
   static fromLayout(layout) {
     // The round stores its dynamic blocks under `Dynamic Properties`, with a
     // space; `DynamicProperties` is accepted for the hand-written fixtures.
-    const dynamic = layout.raw?.['Dynamic Properties'] ?? layout.raw?.DynamicProperties;
+    const dynamic = /** @type {DynamicProperties | undefined} */ (
+      layout.raw?.['Dynamic Properties'] ?? layout.raw?.DynamicProperties
+    );
     const lists = dynamic?.['Lottery Lists']?.['Lottery Lists List']?.['Lottery Lists'];
 
     if (lists === undefined) return new Lottery();

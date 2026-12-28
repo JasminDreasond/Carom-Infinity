@@ -157,7 +157,7 @@ export class Game {
   /**
    * The campaign, as the level browser shows it.
    *
-   * @returns {Promise<Array<Record<string, any>>>} One entry per level pack.
+   * @returns {Promise<LevelPackSummary[]>} One entry per level pack.
    */
   async campaign() {
     return this.dump.packs();
@@ -432,7 +432,9 @@ export class Game {
    * @returns {Promise<Map<string, GameType>>} The modes, keyed by path.
    */
   async gameTypes() {
-    const entries = await this.dump.entries('gameTypes');
+    const entries = /** @type {Map<string, ReflexiveObject>} */ (
+      await this.dump.entries('gameTypes')
+    );
     const out = new Map();
 
     for (const [key, raw] of entries) out.set(key, GameType.from(raw?.data ?? raw));
@@ -446,7 +448,9 @@ export class Game {
    * @returns {Promise<Map<string, Achievement>>} The achievements, keyed by name.
    */
   async achievements() {
-    const entries = await this.dump.entries('achievements');
+    const entries = /** @type {Map<string, ReflexiveObject>} */ (
+      await this.dump.entries('achievements')
+    );
     const out = new Map();
 
     for (const [key, raw] of entries) {
@@ -464,7 +468,9 @@ export class Game {
    * @returns {Promise<Map<string, Hud>>} The layouts, keyed by path.
    */
   async huds() {
-    const entries = await this.dump.entries('overlays');
+    const entries = /** @type {Map<string, ReflexiveObject>} */ (
+      await this.dump.entries('overlays')
+    );
     const out = new Map();
 
     for (const [key, raw] of entries) out.set(key, Hud.from(raw?.data ?? raw));
@@ -531,7 +537,9 @@ export class Game {
    * @returns {Promise<Mascot>} The mascot, with every clip the dump has.
    */
   async mascot() {
-    const entries = await this.dump.entries('mascotAnimations');
+    const entries = /** @type {Map<string, ReflexiveObject>} */ (
+      await this.dump.entries('mascotAnimations')
+    );
 
     return Mascot.from([...entries.values()].map((raw) => raw?.data ?? raw));
   }
@@ -542,10 +550,14 @@ export class Game {
    * @returns {Promise<Array<{ type: 'frame' | 'text'; value: string }>>} The lines.
    */
   async credits() {
-    const misc = await this.dump.entry('misc', 'credits').catch(() => undefined);
+    const misc = /** @type {ReflexiveObject | undefined} */ (
+      await this.dump.entry('misc', 'credits').catch(() => undefined)
+    );
     const credits = misc?.credits ?? misc;
 
-    return Array.isArray(credits) ? credits : [];
+    return /** @type {Array<{ type: 'frame' | 'text'; value: string }>} */ (
+      Array.isArray(credits) ? credits : []
+    );
   }
 
   /**
@@ -554,7 +566,7 @@ export class Game {
    * The catalog itself comes from the network, so the profile only carries
    * the filter the player left it on.
    *
-   * @returns {Promise<Record<string, string>>} The filter, empty when the
+   * @returns {Promise<ReflexiveObject>} The filter, empty when the
    *   profile has none.
    */
   async catalogFilter() {
@@ -602,7 +614,7 @@ export class Game {
 
       this.saveCache = new SaveGame({
         profile: Profile.from(stats),
-        levelsets: levelsets,
+        levelsets: /** @type {Levelsets | undefined} */ (levelsets),
       });
     }
 
@@ -654,7 +666,7 @@ export class Game {
   /**
    * Exports the current save in our own format.
    *
-   * @returns {Promise<{ version: number; stats: Record<string, any>; levelsets: Record<string, any> }>}
+   * @returns {Promise<{ version: number; stats: Stats; levelsets: Levelsets }>}
    *   The serializable save.
    */
   async exportSave() {
@@ -865,14 +877,19 @@ export class Game {
    * @returns {Promise<{ ships: string[]; balls: string[] }>} The paths.
    */
   async preUnlocked() {
-    const document = await this.dump.entry('uiOptions', 'Ranks/Ranks').catch(() => undefined);
-    const data = document?.data ?? {};
+    const document = /** @type {ReflexiveObject | undefined} */ (
+      await this.dump.entry('uiOptions', 'Ranks/Ranks').catch(() => undefined)
+    );
+    const data = /** @type {ReflexiveObject} */ (document?.data ?? {});
     /** @param {unknown} value @returns {unknown[]} */
     const list = (value) => (value === undefined ? [] : Array.isArray(value) ? value : [value]);
 
+    const ships = /** @type {ReflexiveObject | undefined} */ (data['PreUnlocked Ships']);
+    const balls = /** @type {ReflexiveObject | undefined} */ (data['PreUnlocked Balls']);
+
     return {
-      ships: list(data['PreUnlocked Ships']?.['PreUnlocked Ship']).map(String),
-      balls: list(data['PreUnlocked Balls']?.['PreUnlocked Ball']).map(String),
+      ships: list(ships?.['PreUnlocked Ship']).map(String),
+      balls: list(balls?.['PreUnlocked Ball']).map(String),
     };
   }
 
@@ -888,16 +905,23 @@ export class Game {
   async progressionRanks() {
     if (this.ranks.length > 0) return this.ranks;
 
-    const document = await this.dump.entry('uiOptions', 'Ranks/Ranks').catch(() => undefined);
-    const list = document?.data?.Ranks?.Rank;
+    const document = /** @type {ReflexiveObject | undefined} */ (
+      await this.dump.entry('uiOptions', 'Ranks/Ranks').catch(() => undefined)
+    );
+    const data = /** @type {ReflexiveObject | undefined} */ (document?.data);
+    const list = /** @type {ReflexiveObject | undefined} */ (data?.Ranks)?.Rank;
     if (list === undefined) return [];
 
-    this.ranks = (Array.isArray(list) ? list : [list]).map((rank) => ({
-      name: String(rank.Name ?? ''),
-      experience: Number(rank['Experience Points'] ?? 0),
-      ship: unlockOf(rank['Ship Style Sheet To Unlock']),
-      ball: unlockOf(rank['Ball To Unlock']),
-    }));
+    this.ranks = (Array.isArray(list) ? list : [list]).map((rank) => {
+      const entry = /** @type {ReflexiveObject} */ (rank);
+
+      return {
+        name: String(entry.Name ?? ''),
+        experience: Number(entry['Experience Points'] ?? 0),
+        ship: unlockOf(entry['Ship Style Sheet To Unlock']),
+        ball: unlockOf(entry['Ball To Unlock']),
+      };
+    });
 
     return this.ranks;
   }
@@ -1030,9 +1054,10 @@ export class Game {
    * The escape hatch for the twenty manifests the API does not model yet: the
    * document comes back as the builder wrote it.
    *
+   * @template [T = unknown]
    * @param {ManifestName} name Manifest to read.
    * @param {string} key Key the game uses.
-   * @returns {Promise<any>} The parsed document.
+   * @returns {Promise<T>} The parsed document.
    */
   async document(name, key) {
     return this.dump.entry(name, key);
@@ -1051,8 +1076,9 @@ export class Game {
   /**
    * Every document of a manifest.
    *
+   * @template [T = unknown]
    * @param {ManifestName} name Manifest to read.
-   * @returns {Promise<Map<string, any>>} The documents, keyed like the manifest.
+   * @returns {Promise<Map<string, T>>} The documents, keyed like the manifest.
    */
   async documents(name) {
     return this.dump.entries(name);

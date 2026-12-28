@@ -11,7 +11,7 @@ import { Vector } from '#data/Vector.js';
  * works, and the list cannot go stale.
  *
  * @param {unknown} value Value to test.
- * @returns {boolean} `true` when `value` is a brick.
+ * @returns {value is LevelBrick} `true` when `value` is a brick.
  */
 export function isBrick(value) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -36,7 +36,7 @@ export function isBrick(value) {
  */
 export class Brick {
   /**
-   * @param {Record<string, any>} raw Parsed node, as it appears in the file.
+   * @param {LevelBrick} raw Parsed node, as it appears in the file.
    * @param {import('#data/BrickLayout.js').BrickLayout} [layout] Round the brick belongs to.
    */
   constructor(raw, layout) {
@@ -206,7 +206,7 @@ export class Brick {
     const raw = this.raw.PlugIns;
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
 
-    return new BrickPlugIn(/** @type {Record<string, any>} */ (raw), this);
+    return new BrickPlugIn(/** @type {ReflexiveObject} */ (raw), this);
   }
 
   /**

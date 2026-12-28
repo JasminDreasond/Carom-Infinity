@@ -230,7 +230,7 @@ function actionOf(control: Record<string, unknown>): GameAction {
  * @param control Parsed control module.
  * @returns A human readable line.
  */
-export function describeControl(control: Record<string, any>): string {
+export function describeControl(control: Record<string, unknown>): string {
   const button = typeof control['Which Button'] === 'string' ? control['Which Button'] : '';
 
   switch (control.__class__) {
@@ -257,10 +257,11 @@ export function describeControl(control: Record<string, any>): string {
 export function parseControlScheme(key: string, document: unknown): ControlScheme {
   const data = ((document as { data?: Record<string, unknown> } | null)?.data ??
     document ??
-    {}) as Record<string, any>;
-  const rawList = data?.['Controls List']?.Controls;
+    {}) as Record<string, unknown>;
+  const rawList = (data?.['Controls List'] as { Controls?: unknown } | undefined)?.Controls;
   const list = (Array.isArray(rawList) ? rawList : rawList === undefined ? [] : [rawList]).filter(
-    (entry: unknown): entry is Record<string, any> => entry !== null && typeof entry === 'object',
+    (entry: unknown): entry is Record<string, unknown> =>
+      entry !== null && typeof entry === 'object',
   );
   const controls = list.map((raw) => {
     const button = typeof raw['Which Button'] === 'string' ? raw['Which Button'] : undefined;

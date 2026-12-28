@@ -12,10 +12,24 @@ import { buildDocuments } from '#builders/json/documents.js';
  */
 
 /**
+ * The manifest produced by the `fonts` builder.
+ *
+ * It mixes two kinds of entries under a single folder:
+ *
+ * - `CFont` documents (`.font.txt`), kept as the `ReflexiveDocument` wrapper
+ *   that every `documents.js` builder emits;
+ * - the copied TTF files, stored as the public URL of the font.
+ *
+ * @typedef {Record<string, ReflexiveDocument | AssetUrl>} FontManifest
+ */
+
+/**
  * The `.font.txt` documents that describe a `CFont`.
  *
  * This lives here (instead of `DOCUMENT_TYPES`) because the `fonts` builder also
  * copies the TTF files themselves, so it needs its own `run` function.
+ *
+ * @type {import('#builders/json/documents.js').DocumentType}
  */
 export const FONT_DOCUMENT_TYPE = {
   name: 'fonts',

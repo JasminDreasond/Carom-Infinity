@@ -19,7 +19,7 @@ import { Vector } from '#data/Vector.js';
  */
 export class Scenery {
   /**
-   * @param {Record<string, any>} [raw] Parsed `CDecorationSet` node.
+   * @param {DecorationSet} [raw] Parsed `CDecorationSet` node.
    */
   constructor(raw = {}) {
     /** Parsed node. */
@@ -35,13 +35,13 @@ export class Scenery {
   static from(raw) {
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return new Scenery();
 
-    return new Scenery(/** @type {Record<string, any>} */ (raw));
+    return new Scenery(/** @type {DecorationSet} */ (raw));
   }
 
   /**
    * Every decoration, with the groups flattened.
    *
-   * @returns {Record<string, any>[]} The decorations, in draw order.
+   * @returns {Decoration[]} The decorations, in draw order.
    */
   get decorations() {
     return flatten(this.raw.Decorations?.Decoration);
@@ -50,7 +50,7 @@ export class Scenery {
   /**
    * The vector shapes.
    *
-   * @returns {Record<string, any>[]} The shapes, in draw order.
+   * @returns {Decoration[]} The shapes, in draw order.
    */
   get shapes() {
     return this.decorations.filter((item) => item.__class__ === 'CDecorationShape');
@@ -59,10 +59,10 @@ export class Scenery {
   /**
    * The bitmap decals.
    *
-   * @returns {Record<string, any>[]} The decals, in draw order.
+   * @returns {Decal[]} The decals, in draw order.
    */
   get decals() {
-    return this.decorations.filter((item) => item.__class__ === 'CDecal');
+    return /** @type {Decal[]} */ (this.decorations.filter((item) => item.__class__ === 'CDecal'));
   }
 
   /**
@@ -86,7 +86,7 @@ export class Scenery {
   /**
    * The frame a decal draws.
    *
-   * @param {Record<string, any>} decal Decoration to read.
+   * @param {Decal} decal Decoration to read.
    * @returns {FrameSelector | undefined} The selector, when the decal has one.
    */
   static frameOf(decal) {
@@ -104,20 +104,22 @@ export class Scenery {
 /**
  * Flattens the `CDecorationGroup` nodes into a single draw order.
  *
- * @param {unknown} node Decoration list to flatten.
- * @returns {Record<string, any>[]} The decorations, in draw order.
+ * @param {Decoration | string | Array<Decoration | string> | undefined} node Decoration list to flatten.
+ * @returns {Decoration[]} The decorations, in draw order.
  */
 function flatten(node) {
   if (node === undefined) return [];
 
   const list = Array.isArray(node) ? node : [node];
+  /** @type {Decoration[]} */
   const out = [];
 
   for (const item of list) {
     if (item === null || typeof item !== 'object') continue;
 
     if (item.__class__ === 'CDecorationGroup') {
-      out.push(...flatten(item['Decoration Group']?.['Grouped Decoration']));
+      const group = /** @type {DecorationGroup} */ (item);
+      out.push(...flatten(group['Decoration Group']?.['Grouped Decoration']));
       continue;
     }
 

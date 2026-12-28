@@ -263,7 +263,7 @@ function renderEditable(buffer, path) {
    *
    * @type {Record<string, unknown>}
    */
-  const { [TAIL_KEY]: encoded, ...document } = /** @type {Record<string, unknown>} */ (tree);
+  const { [TAIL_KEY]: encoded, ...document } = /** @type {ReflexiveObject} */ (tree);
 
   if (encoded !== undefined && typeof encoded !== 'string') {
     throw new Error(`${path} has an invalid ${TAIL_KEY} entry.`);
@@ -271,7 +271,7 @@ function renderEditable(buffer, path) {
 
   return {
     name,
-    text: encodeDocument('reflexive', document, { label: path }),
+    text: encodeDocument('reflexive', /** @type {ReflexiveObject} */ (document), { label: path }),
     tail: encoded === undefined ? Buffer.alloc(0) : Buffer.from(encoded, 'base64'),
   };
 }

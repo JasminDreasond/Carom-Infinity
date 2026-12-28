@@ -72,7 +72,7 @@ export function coerceScalar(value) {
  * Recursively coerces every scalar of a parsed Reflexive tree.
  *
  * @param {unknown} value Parsed value to coerce.
- * @returns {any} The same tree with its scalars coerced.
+ * @returns {ReflexiveValue} The same tree with its scalars coerced.
  */
 export function coerceTree(value) {
   if (Array.isArray(value)) return value.map((item) => coerceTree(item));
@@ -80,19 +80,20 @@ export function coerceTree(value) {
   if (value !== null && typeof value === 'object') {
     // Opaque binary blocks are kept exactly as parsed so they can be written
     // back byte-for-byte.
-    if (Array.isArray(/** @type {any} */ (value).__binary__)) return value;
+    const node = /** @type {ReflexiveObject} */ (value);
+    if (Array.isArray(node.__binary__)) return node;
 
     /**
      * Copy of the object with every value coerced.
      *
-     * @type {Record<string, unknown>}
+     * @type {ReflexiveObject}
      */
     const result = {};
-    for (const [key, item] of Object.entries(value)) {
+    for (const [key, item] of Object.entries(node)) {
       result[key] = coerceTree(item);
     }
     return result;
   }
 
-  return typeof value === 'string' ? coerceScalar(value) : value;
+  return typeof value === 'string' ? coerceScalar(value) : /** @type {ReflexiveValue} */ (value);
 }

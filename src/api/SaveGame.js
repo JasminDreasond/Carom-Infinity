@@ -11,7 +11,7 @@ const CONTAINER_VERSION = 1;
 
 /**
  * @param {unknown} value Value to test.
- * @returns {value is Record<string, any>} `true` for a plain object.
+ * @returns {value is Record<string, unknown>} `true` for a plain object.
  */
 function isObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -122,7 +122,7 @@ async function deflateContainer(text) {
  * @param {unknown} value Value to read.
  * @param {'stats' | 'levelsets'} kind Document kind.
  * @param {string} label Name used in error messages.
- * @returns {Promise<Record<string, any>>} The parsed tree.
+ * @returns {Promise<Stats | Levelsets>} The parsed tree.
  */
 async function readDocument(value, kind, label) {
   const bytes = asBytes(value);
@@ -147,7 +147,7 @@ async function readDocument(value, kind, label) {
 
   if (!isObject(value)) return {};
 
-  return value;
+  return /** @type {Stats | Levelsets} */ (value);
 }
 
 /**
@@ -167,7 +167,7 @@ async function readDocument(value, kind, label) {
  */
 export class SaveGame {
   /**
-   * @param {{ profile?: Profile | Record<string, any>; levelsets?: LevelsetCatalogue | Record<string, any> }} [options]
+   * @param {{ profile?: Profile | Stats; levelsets?: LevelsetCatalogue | Levelsets }} [options]
    *   The two halves of the save.
    */
   constructor({ profile = undefined, levelsets = undefined } = {}) {
@@ -190,7 +190,7 @@ export class SaveGame {
 
     if (!isObject(raw)) return new SaveGame();
 
-    const source = /** @type {Record<string, any>} */ (raw);
+    const source = /** @type {Record<string, unknown>} */ (raw);
 
     if ('stats' in source || 'levelsets' in source || 'Stats' in source || 'Levelsets' in source) {
       return new SaveGame({
@@ -224,7 +224,7 @@ export class SaveGame {
     if (input instanceof SaveGame) return input;
     if (!isObject(input)) return new SaveGame();
 
-    const source = /** @type {Record<string, any>} */ (input);
+    const source = /** @type {Record<string, unknown>} */ (input);
     const hasBundle =
       'stats' in source || 'levelsets' in source || 'Stats' in source || 'Levelsets' in source;
 
@@ -244,7 +244,7 @@ export class SaveGame {
   /**
    * Exports the save as the two original JSON trees.
    *
-   * @returns {{ stats: Record<string, any>; levelsets: Record<string, any> }} The trees.
+   * @returns {{ stats: Stats; levelsets: Levelsets }} The trees.
    */
   toOriginal() {
     return {
@@ -256,7 +256,7 @@ export class SaveGame {
   /**
    * Serializes the save in our own format.
    *
-   * @returns {{ version: number; stats: Record<string, any>; levelsets: Record<string, any> }} The document.
+   * @returns {{ version: number; stats: Stats; levelsets: Levelsets }} The document.
    */
   toJSON() {
     return {
@@ -285,7 +285,7 @@ export class SaveGame {
   /**
    * Every level set of the cache, plus any extra one only `Stats.dat` knows.
    *
-   * @returns {Array<{ name: string; levelset: import('#data/Levelset.js').Levelset | undefined; stats: Record<string, any> | undefined; progress: ReturnType<SaveGame['progressFor']> }>}
+   * @returns {Array<{ name: string; levelset: import('#data/Levelset.js').Levelset | undefined; stats: PlayerRoundSetStats | undefined; progress: ReturnType<SaveGame['progressFor']> }>}
    *   The merged entries, in cache order.
    */
   get entries() {
@@ -311,7 +311,7 @@ export class SaveGame {
    * Reads one merged level set entry.
    *
    * @param {string} name Level set name or path.
-   * @returns {{ name: string; levelset: import('#data/Levelset.js').Levelset | undefined; stats: Record<string, any> | undefined; progress: ReturnType<SaveGame['progressFor']> }}
+   * @returns {{ name: string; levelset: import('#data/Levelset.js').Levelset | undefined; stats: PlayerRoundSetStats | undefined; progress: ReturnType<SaveGame['progressFor']> }}
    *   The merged entry.
    */
   entry(name) {
@@ -350,7 +350,7 @@ export class SaveGame {
    * completed, and `save-100` stores completion without ring masks at all.
    *
    * @param {string} name Level set name or path.
-   * @returns {{ name: string; totalRounds: number; recordedRounds: number; completedRounds: number; rings: number; totalRings: number; percent: number; completed: boolean; revealed: boolean; checkMarked: boolean; lastSelectedStartingRound: number; ringCrcs: number[]; ratingData: Record<string, any> }}
+   * @returns {{ name: string; totalRounds: number; recordedRounds: number; completedRounds: number; rings: number; totalRings: number; percent: number; completed: boolean; revealed: boolean; checkMarked: boolean; lastSelectedStartingRound: number; ringCrcs: number[]; ratingData: ReflexiveObject }}
    *   The progress.
    */
   progressFor(name) {
@@ -363,7 +363,7 @@ export class SaveGame {
     const recordedRounds = masks.length;
     const completedField = stats?.['Number Of Rounds Completed'];
     const completedRounds =
-      completedField === undefined || completedField === null || completedField === ''
+      completedField === undefined || completedField === null || String(completedField) === ''
         ? masks.filter((mask) => mask !== 0).length
         : Number(completedField) || 0;
     const rawRating = stats?.['Rating Data'];

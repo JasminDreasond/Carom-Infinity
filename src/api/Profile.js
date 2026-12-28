@@ -48,7 +48,7 @@ export const DEFAULT_BALL = 'Ball/Selectable Player Balls/Ball';
  */
 export class Profile {
   /**
-   * @param {Record<string, any>} raw Parsed `CStats` node, or `{}` for a blank one.
+   * @param {Stats} [raw] Parsed `CStats` node, or `{}` for a blank one.
    */
   constructor(raw = {}) {
     /** Parsed node. */
@@ -65,7 +65,7 @@ export class Profile {
     if (raw instanceof Profile) return raw;
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return new Profile();
 
-    return new Profile(/** @type {Record<string, any>} */ (raw));
+    return new Profile(/** @type {Stats} */ (raw));
   }
 
   /**
@@ -80,7 +80,7 @@ export class Profile {
   /**
    * The raw `CPlayerStats` node.
    *
-   * @returns {Record<string, any>} The player.
+   * @returns {PlayerStats} The player.
    */
   get player() {
     const players = this.raw.Players?.Player;
@@ -92,7 +92,7 @@ export class Profile {
   /**
    * The mutable `CPlayerStats` node, creating it when the save is blank.
    *
-   * @returns {Record<string, any>} The player node.
+   * @returns {PlayerStats} The player node.
    */
   #playerNode() {
     if (
@@ -318,7 +318,7 @@ export class Profile {
   /**
    * Every campaign the player has touched, keyed by round set.
    *
-   * @returns {Map<string, Record<string, any>>} One entry per round set.
+   * @returns {Map<string, PlayerRoundSetStats>} One entry per round set.
    */
   get roundSets() {
     const list = this.player['Stats For Round Sets']?.['Round Set'];
@@ -342,7 +342,7 @@ export class Profile {
    * only, so the lookup goes through the basename.
    *
    * @param {string} name Round set, with or without the folder.
-   * @returns {Record<string, any> | undefined} The entry, when the profile has it.
+   * @returns {PlayerRoundSetStats | undefined} The entry, when the profile has it.
    */
   roundSet(name) {
     if (typeof name !== 'string' || name.length === 0) return undefined;
@@ -371,7 +371,7 @@ export class Profile {
    * @param {string} roundSet Round set the round belongs to.
    * @param {'best' | 'totals' | 'last'} [block] Block to read.
    * @param {number} [index] Round to read when the block is an array.
-   * @returns {Record<string, any> | undefined} The raw block.
+   * @returns {ProfileGameStats | undefined} The raw block.
    */
   gameStatsFor(roundSet, block = 'best', index = 0) {
     const entry = this.roundSet(roundSet);
@@ -385,7 +385,9 @@ export class Profile {
     const value = entry[key] ?? (block === 'best' ? entry['Best Game Stats'] : undefined);
     const selected = Array.isArray(value) ? value[index] : value;
 
-    return selected !== null && typeof selected === 'object' ? selected : undefined;
+    return selected !== null && typeof selected === 'object' && !Array.isArray(selected)
+      ? /** @type {ProfileGameStats} */ (selected)
+      : undefined;
   }
 
   /**
@@ -421,7 +423,7 @@ export class Profile {
   /**
    * Converts one `CGameStats` block into {@link RoundStats}.
    *
-   * @param {Record<string, any> | undefined} raw Raw block.
+   * @param {ProfileGameStats | undefined} raw Raw block.
    * @returns {RoundStats} The counters.
    */
   #toRoundStats(raw) {
@@ -495,13 +497,13 @@ export class Profile {
       this.player['Standard Quest Win Stats'];
     const best = Array.isArray(win) ? win[index] : win;
 
-    return this.#toRoundStats(best);
+    return this.#toRoundStats(/** @type {ProfileGameStats | undefined} */ (best));
   }
 
   /**
    * The raw `CStats` tree.
    *
-   * @returns {Record<string, any>} The parsed document.
+   * @returns {Stats} The parsed document.
    */
   toJSON() {
     return this.raw;
@@ -510,7 +512,7 @@ export class Profile {
   /**
    * The player's dynamic properties.
    *
-   * @returns {Record<string, any>} The `Dynamic Properties` node.
+   * @returns {ReflexiveObject} The `Dynamic Properties` node.
    */
   get dynamicProperties() {
     const raw = this.player['Dynamic Properties'];
@@ -521,7 +523,7 @@ export class Profile {
   /**
    * The achievement work variables, as stored.
    *
-   * @returns {Record<string, any>} The `CAchievementWorkVariables` node.
+   * @returns {ReflexiveObject} The `CAchievementWorkVariables` node.
    */
   get workVariables() {
     const raw = this.dynamicProperties['Achievement Work Variables'];
@@ -535,8 +537,11 @@ export class Profile {
    * @returns {unknown[]} The raw history list.
    */
   get tutorialHistory() {
-    const raw =
-      this.dynamicProperties['Tutorial History']?.['Have Been Displayed']?.['Has Been Displayed'];
+    const history = /** @type {ReflexiveObject | undefined} */ (
+      this.dynamicProperties['Tutorial History']
+    );
+    const displayed = /** @type {ReflexiveObject | undefined} */ (history?.['Have Been Displayed']);
+    const raw = displayed?.['Has Been Displayed'];
 
     if (raw === undefined) return [];
 
@@ -546,7 +551,7 @@ export class Profile {
   /**
    * The achievement history, as stored.
    *
-   * @returns {Record<string, any>} The `CAchievementHistory` node.
+   * @returns {ReflexiveObject} The `CAchievementHistory` node.
    */
   get achievementHistory() {
     const raw = this.dynamicProperties['Achievement History'];
@@ -557,7 +562,7 @@ export class Profile {
   /**
    * The per-quest lives, keyed by quest name.
    *
-   * @returns {Map<string, Record<string, any>>} The quest stats.
+   * @returns {Map<string, PlayerQuestStats>} The quest stats.
    */
   get quests() {
     const list = this.player['Stats For Quests']?.Quest;
@@ -604,7 +609,7 @@ export class Profile {
    * The win stats of a quest, as stored.
    *
    * @param {string} [name] Quest name; the standard quest when omitted.
-   * @returns {Record<string, any>} The `CWinStats` node.
+   * @returns {ReflexiveObject} The `CWinStats` node.
    */
   winStats(name) {
     const key = name === undefined ? 'Standard Quest Win Stats' : `${name} Win Stats`;
@@ -661,7 +666,7 @@ export class Profile {
   /**
    * Totals across every player.
    *
-   * @returns {Record<string, any>} The `CGameStats` node.
+   * @returns {ProfileGameStats} The `CGameStats` node.
    */
   get allPlayersTotals() {
     const raw = this.raw['All Players Totals'];
@@ -672,7 +677,7 @@ export class Profile {
   /**
    * Best run across every player.
    *
-   * @returns {Record<string, any>} The `CGameStats` node.
+   * @returns {ProfileGameStats} The `CGameStats` node.
    */
   get allPlayersBest() {
     const raw = this.raw['All Players Best'];
@@ -683,7 +688,7 @@ export class Profile {
   /**
    * The game in progress.
    *
-   * @returns {Record<string, any>} The `CGameStats` node.
+   * @returns {ProfileGameStats} The `CGameStats` node.
    */
   get currentGame() {
     const raw = this.raw['Current Game'];
@@ -750,7 +755,7 @@ export class Profile {
   /**
    * The catalog endpoints the game last talked to.
    *
-   * @returns {Record<string, any>} The `CCatalogWebResponse` node.
+   * @returns {ReflexiveObject} The `CCatalogWebResponse` node.
    */
   get urlDirectory() {
     const raw = this.raw['URL Directory'];
@@ -791,7 +796,7 @@ export class Profile {
    * The catalog itself comes from the network, so the profile only carries the
    * filter the player left it on.
    *
-   * @returns {Record<string, string>} The filter, empty when there is none.
+   * @returns {ReflexiveObject} The filter, empty when there is none.
    */
   get catalogFilter() {
     const raw = this.player.CatalogFilter;

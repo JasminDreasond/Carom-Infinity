@@ -11,36 +11,3 @@
  * @example "assets/sounds/Recall.ogg"
  */
 type AssetUrl = string;
-
-/**
- * The manifest produced by the `audio` builder.
- *
- * Keys are the logical audio names (`Music/<path>` or `Sounds/<path>`, without
- * the extension) and the values are the public URL of the copied file.
- */
-interface AudioManifest {
-  [key: string]: AssetUrl;
-}
-
-/**
- * The manifest produced by the `movies` builder.
- *
- * Keys are the path of the `.swf` file relative to `Movies/`, without the
- * extension; the value is the URL of the transcoded `.mp4`.
- */
-interface MovieManifest {
-  [key: string]: AssetUrl;
-}
-
-/**
- * The manifest produced by the `fonts` builder.
- *
- * It mixes two kinds of entries under a single folder:
- *
- * - `CFont` documents (`.font.txt`), kept as the `ReflexiveDocument` wrapper
- *   that every `documents.js` builder emits;
- * - the copied TTF files, stored as the public URL of the font.
- */
-interface FontManifest {
-  [key: string]: ReflexiveDocument | AssetUrl;
-}

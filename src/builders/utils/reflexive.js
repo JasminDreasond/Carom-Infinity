@@ -1,16 +1,4 @@
 /**
- * A value stored in a Reflexive tree.
- *
- * @typedef {string | ReflexiveNode | ReflexiveNode[]} ReflexiveValue
- */
-
-/**
- * A parsed Reflexive object.
- *
- * @typedef {{ [key: string]: ReflexiveValue }} ReflexiveNode
- */
-
-/**
  * Matches the value of a `Key=<n> bytes of binary in ASCII esc` header.
  *
  * Some fields (the `Compressed Thumbnail` of a level, for example) embed an
@@ -34,7 +22,7 @@ const BINARY_HEADER = /^\d+ bytes of binary in ASCII esc$/;
  * }
  * ```
  *
- * @template {ReflexiveNode} T
+ * @template {ReflexiveObject} T
  * @param {string} text Raw file contents (latin1 decoded).
  * @returns {T} Nested representation of the object tree.
  * @throws {TypeError} When `text` is not a string.
@@ -67,7 +55,7 @@ export function parseReflexiveObjectText(text) {
   /**
    * Stores a value, turning repeated keys into arrays.
    *
-   * @param {ReflexiveNode} target Object that receives the value.
+   * @param {ReflexiveObject} target Object that receives the value.
    * @param {string} key Key to write.
    * @param {ReflexiveValue} value Value to store.
    * @returns {void}
@@ -75,9 +63,9 @@ export function parseReflexiveObjectText(text) {
   const assign = (target, key, value) => {
     if (Object.hasOwn(target, key)) {
       if (!Array.isArray(target[key])) {
-        target[key] = /** @type {ReflexiveNode[]} */ ([target[key]]);
+        target[key] = /** @type {ReflexiveObject[]} */ ([target[key]]);
       }
-      /** @type {ReflexiveNode[]} */ (target[key]).push(/** @type {ReflexiveNode} */ (value));
+      /** @type {ReflexiveObject[]} */ (target[key]).push(/** @type {ReflexiveObject} */ (value));
       return;
     }
     target[key] = value;
@@ -114,13 +102,13 @@ export function parseReflexiveObjectText(text) {
    * Parses one braced block.
    *
    * @param {string} className Class name of the block.
-   * @returns {ReflexiveNode} The parsed block.
+   * @returns {ReflexiveObject} The parsed block.
    */
   const parseBlock = (className) => {
     /**
      * The block being built.
      *
-     * @type {ReflexiveNode}
+     * @type {ReflexiveObject}
      */
     const node = { __class__: className };
 
@@ -145,7 +133,7 @@ export function parseReflexiveObjectText(text) {
         if (BINARY_HEADER.test(value)) {
           const data = readBinaryBlock();
           if (data !== null) {
-            assign(node, key, /** @type {any} */ ({ __class__: value, __binary__: data }));
+            assign(node, key, { __class__: value, __binary__: data });
             continue;
           }
         }
@@ -173,7 +161,7 @@ export function parseReflexiveObjectText(text) {
   /**
    * Top-level blocks, keyed by class name.
    *
-   * @type {ReflexiveNode}
+   * @type {ReflexiveObject}
    */
   const roots = {};
 
@@ -191,14 +179,14 @@ export function parseReflexiveObjectText(text) {
 
   const keys = Object.keys(roots);
   return /** @type {T} */ (
-    keys.length === 1 ? /** @type {ReflexiveNode} */ (roots[keys[0]]) : roots
+    keys.length === 1 ? /** @type {ReflexiveObject} */ (roots[keys[0]]) : roots
   );
 }
 
 /**
  * Checks whether a node holds several top-level objects.
  *
- * @param {ReflexiveNode} node Parsed tree.
+ * @param {ReflexiveObject} node Parsed tree.
  * @returns {boolean} `true` when `node` is a document with several top-level
  *   objects (a `.Sequence` file, for example, holds a `CSequence` and a
  *   `CSequenceFrameInfoList` side by side).
@@ -228,7 +216,7 @@ export function isReflexiveDocument(node) {
  * is written as one block per root, which is how the retail `.Sequence` files
  * are stored.
  *
- * @param {ReflexiveNode} node Parsed tree, usually the root object.
+ * @param {ReflexiveObject} node Parsed tree, usually the root object.
  * @param {{ indent?: string; eol?: string }} [options] Formatting options.
  * @returns {string} Serialised document, terminated by a newline.
  * @throws {TypeError} When `node` is not a plain object.
@@ -251,7 +239,7 @@ export function stringifyReflexiveObjectText(node, options = {}) {
    * Emits one `Key=Value` entry.
    *
    * @param {string} key Key to write.
-   * @param {ReflexiveValue} value Value to write.
+   * @param {ReflexiveValue | undefined} value Value to write.
    * @param {number} depth Indentation depth.
    * @returns {void}
    */
@@ -271,11 +259,10 @@ export function stringifyReflexiveObjectText(node, options = {}) {
 
     if (value !== null && typeof value === 'object') {
       // Binary payloads are written back exactly as they were read.
-      if (Array.isArray(/** @type {any} */ (value).__binary__)) {
-        const binary = /** @type {any} */ (value);
-        lines.push(`${pad}${key}=${binary.__class__}`);
+      if (Array.isArray(value.__binary__)) {
+        lines.push(`${pad}${key}=${String(value.__class__)}`);
         lines.push(`${pad}{`);
-        for (const raw of binary.__binary__) lines.push(raw);
+        for (const raw of value.__binary__) lines.push(String(raw));
         lines.push(`${pad}}`);
         return;
       }
@@ -304,7 +291,7 @@ export function stringifyReflexiveObjectText(node, options = {}) {
    * a multi-root document (`.Sequence`) round-trip.
    *
    * @param {string} key Key to write.
-   * @param {ReflexiveNode} value Value to write.
+   * @param {ReflexiveObject} value Value to write.
    * @returns {void}
    */
   const emitRoot = (key, value) => {
@@ -322,7 +309,7 @@ export function stringifyReflexiveObjectText(node, options = {}) {
 
   if (isReflexiveDocument(node)) {
     for (const [key, value] of Object.entries(node)) {
-      emitRoot(key, /** @type {ReflexiveNode} */ (value));
+      emitRoot(key, /** @type {ReflexiveObject} */ (value));
     }
 
     return lines.join(eol) + eol;

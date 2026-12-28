@@ -147,3 +147,10 @@ reachable by both `http` and `https`.
 - Builders **never** call `process.exit()`; throw and let `main()` handle it.
 - Builders **never** write outside `config.outDir` / `config.dataDir`.
 - The build must be idempotent: running it twice produces the same tree.
+- **Type the document you emit.** Use the interface from
+  [`src/types/`](../types/AGENTS.md) in the builder's JSDoc (`@returns`,
+  `@type`) instead of `any` / `Record<string, any>`. `src/types/` is only for
+  the original game files; builder-internal shapes stay in the builder with
+  JSDoc. If the document shape changes, update the matching `*.d.ts`,
+  `DUMP_TYPES` / `EXPECTED_TYPES` in `src/builders/utils/typecheck.js` and, for
+  vocabulary changes, `src/builders/utils/schema.js` in the same change.

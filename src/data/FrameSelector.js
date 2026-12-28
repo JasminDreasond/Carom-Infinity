@@ -19,7 +19,7 @@
  */
 export class FrameSelector {
   /**
-   * @param {Record<string, any>} raw Parsed `C*FrameSelector` node.
+   * @param {ReflexiveObject} raw Parsed `C*FrameSelector` node.
    */
   constructor(raw = {}) {
     /** Parsed node. */
@@ -35,7 +35,7 @@ export class FrameSelector {
   static from(raw) {
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
 
-    return new FrameSelector(/** @type {Record<string, any>} */ (raw));
+    return new FrameSelector(/** @type {ReflexiveObject} */ (raw));
   }
 
   /**

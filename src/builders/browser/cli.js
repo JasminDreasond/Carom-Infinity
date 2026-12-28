@@ -69,7 +69,10 @@ function captureOutput(onLine) {
     };
   }
 
-  const runtime = /** @type {any} */ (process);
+  const runtime =
+    /** @type {{ stdout?: { write: (chunk: unknown) => void }, stderr?: { write: (chunk: unknown) => void } }} */ (
+      /** @type {unknown} */ (process)
+    );
   const previousStdout = runtime.stdout;
   const previousStderr = runtime.stderr;
 
@@ -112,7 +115,7 @@ export async function runCli(argv, options = {}) {
   };
 
   const restore = captureOutput(push);
-  const runtime = /** @type {any} */ (process);
+  const runtime = /** @type {{ platform?: string }} */ (/** @type {unknown} */ (process));
   const previousCwd = process.cwd;
   const previousPlatform = process.platform;
   const previousHome = process.env.HOME;

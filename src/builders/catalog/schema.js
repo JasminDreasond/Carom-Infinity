@@ -24,38 +24,50 @@
  */
 
 /**
- * Kind of value a field holds.
+ * Contract a catalog value must satisfy.
  *
- * - `string` — anything, including the empty string.
- * - `text` — like `string`, but an empty value is suspicious (warning).
- * - `integer` — `^-?\d+$`.
- * - `number` — a finite decimal number.
- * - `url` — an absolute `http(s)` URL.
- * - `date` — `YYYY-MM-DD`.
- * - `flag` — `0`, `1` or the empty string.
- * - `list` — `;`-separated values (may be empty).
- * - `id-list` — `;`-separated integers (may be empty).
- *
- * @typedef {'string' | 'text' | 'integer' | 'number' | 'url' | 'date' | 'flag' | 'list' | 'id-list'} CatalogFieldType Kind of value a field holds.
+ * @typedef {'string' | 'text' | 'integer' | 'number' | 'url' | 'date' | 'flag' | 'list' | 'id-list'} CatalogFieldType
  */
 
 /**
- * Description of one header or column field.
+ * One field of the catalog, as described by this module.
  *
+ * @template {string} [K = string]
  * @typedef {object} CatalogFieldSchema
- * @property {string} key Name of the field, exactly as it appears on the wire.
+ * @property {K} key Name of the field, exactly as it appears on the wire.
  * @property {CatalogFieldType} type Contract the value must satisfy.
  * @property {boolean} required When `true`, a missing field is an error.
- * @property {string} description One line, shown by `catalog schema`.
+ * @property {string} description One line, printed by `catalog schema`.
  * @property {readonly string[]} [values] Closed set of accepted values.
  * @property {number} [min] Inclusive lower bound (`integer`/`number` only).
  * @property {number} [max] Inclusive upper bound (`integer`/`number` only).
  */
 
 /**
+ * One problem found while validating a catalog.
+ *
+ * @typedef {object} CatalogIssue
+ * @property {'error' | 'warning'} severity `error` fails the validation.
+ * @property {string} code Machine-readable identifier of the problem.
+ * @property {string} path Location of the value (`header.SessionID`, `entries[3].rating`).
+ * @property {string} message Human readable explanation.
+ */
+
+/**
+ * Result of validating a catalog.
+ *
+ * @typedef {object} CatalogValidationResult
+ * @property {boolean} ok `true` when no issue has `severity: 'error'`.
+ * @property {CatalogIssue[]} issues Every problem found, in document order.
+ * @property {number} checked Number of values that were validated.
+ * @property {string[]} columns Columns the document actually declared.
+ * @property {string[]} headerFields Header fields the document actually declared.
+ */
+
+/**
  * Header fields the game understands, in the order the gateway writes them.
  *
- * @type {readonly CatalogFieldSchema[]} The header schema.
+ * @type {readonly CatalogFieldSchema<CatalogHeaderKey>[]} The header schema.
  */
 export const CATALOG_HEADER_SCHEMA = Object.freeze([
   {
@@ -127,7 +139,7 @@ export const CATALOG_HEADER_SCHEMA = Object.freeze([
 /**
  * CSV columns of the catalog body, in the order the gateway writes them.
  *
- * @type {readonly CatalogFieldSchema[]} The column schema.
+ * @type {readonly CatalogFieldSchema<CatalogColumn>[]} The column schema.
  */
 export const CATALOG_COLUMN_SCHEMA = Object.freeze([
   {
@@ -276,9 +288,11 @@ export const CATALOG_COLUMN_SCHEMA = Object.freeze([
 ]);
 
 /** Every header field, in wire order. */
+/** @type {readonly string[]} */
 export const CATALOG_HEADER_KEYS = Object.freeze(CATALOG_HEADER_SCHEMA.map((field) => field.key));
 
 /** Every CSV column, in wire order. */
+/** @type {readonly string[]} */
 export const CATALOG_COLUMN_NAMES = Object.freeze(CATALOG_COLUMN_SCHEMA.map((field) => field.key));
 
 /** Header fields without which the CLI cannot talk to the server. */
@@ -295,27 +309,6 @@ export const REQUIRED_COLUMN_NAMES = Object.freeze(
 export const OPTIONAL_COLUMN_NAMES = Object.freeze(
   CATALOG_COLUMN_SCHEMA.filter((field) => !field.required).map((field) => field.key),
 );
-
-/**
- * One problem found while validating a catalog.
- *
- * @typedef {object} CatalogIssue
- * @property {'error' | 'warning'} severity `error` fails the validation.
- * @property {string} code Machine-readable identifier of the problem.
- * @property {string} path Location of the value (`header.SessionID`, `entries[3].rating`).
- * @property {string} message Human readable explanation.
- */
-
-/**
- * Result of validating a catalog.
- *
- * @typedef {object} CatalogValidationResult
- * @property {boolean} ok `true` when no issue has `severity: 'error'`.
- * @property {CatalogIssue[]} issues Every problem found, in document order.
- * @property {number} checked Number of values that were validated.
- * @property {string[]} columns Columns the document actually declared.
- * @property {string[]} headerFields Header fields the document actually declared.
- */
 
 /**
  * Checks whether a string is an integer.

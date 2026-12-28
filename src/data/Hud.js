@@ -64,7 +64,7 @@ export function overlayKind(name) {
  */
 export class Overlay {
   /**
-   * @param {Record<string, any>} raw Parsed `CFrameOverlay*` node.
+   * @param {ReflexiveObject} raw Parsed `CFrameOverlay*` node.
    */
   constructor(raw = {}) {
     /** Parsed node. */
@@ -125,7 +125,7 @@ export class Overlay {
  */
 export class Hud {
   /**
-   * @param {Record<string, any>} [raw] Parsed layout node.
+   * @param {ReflexiveObject} [raw] Parsed layout node.
    */
   constructor(raw = {}) {
     /** Parsed node. */
@@ -141,7 +141,7 @@ export class Hud {
   static from(raw) {
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return new Hud();
 
-    return new Hud(/** @type {Record<string, any>} */ (raw));
+    return new Hud(/** @type {ReflexiveObject} */ (raw));
   }
 
   /**
@@ -201,7 +201,7 @@ function flatten(node) {
 
   if (Array.isArray(node)) return node.flatMap((item) => flatten(item));
 
-  const value = /** @type {Record<string, any>} */ (node);
+  const value = /** @type {ReflexiveObject} */ (node);
 
   // A layout nests its children under `Overlays`, `Overlay` or a numbered key.
   for (const key of ['Overlays', 'Overlay', 'Items', 'Children']) {

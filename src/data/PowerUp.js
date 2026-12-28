@@ -56,7 +56,7 @@ import { Random } from '#data/Random.js';
  */
 export class PowerUp {
   /**
-   * @param {Record<string, any>} raw Parsed `.PowerUp` document.
+   * @param {ReflexiveObject} raw Parsed `.PowerUp` document.
    * @param {string} [key] Name of the file, without the extension.
    */
   constructor(raw, key = '') {
@@ -78,7 +78,7 @@ export class PowerUp {
       return new PowerUp({}, key);
     }
 
-    const candidate = /** @type {Record<string, any>} */ (raw);
+    const candidate = /** @type {ReflexiveObject} */ (raw);
     const document =
       typeof candidate.__class__ !== 'string' &&
       candidate.data !== null &&
@@ -233,7 +233,7 @@ export class PowerUp {
   /**
    * The `CBallPlugIn*` the power-up attaches to every ball.
    *
-   * @returns {Record<string, any> | undefined} The plug-in, when it has one.
+   * @returns {ReflexiveObject | undefined} The plug-in, when it has one.
    */
   get plugin() {
     for (const key of ['Plug-In to add to balls', 'Ball Plug-In', 'Ball Plug In']) {
@@ -248,7 +248,7 @@ export class PowerUp {
   /**
    * The `CAccessory*` the power-up mounts on the ship.
    *
-   * @returns {Record<string, any> | undefined} The accessory, when it has one.
+   * @returns {ReflexiveObject | undefined} The accessory, when it has one.
    */
   get accessory() {
     const node = this.raw['Ship Accessory'];
@@ -259,7 +259,7 @@ export class PowerUp {
   /**
    * The `CShot*` the mounted weapon fires.
    *
-   * @returns {Record<string, any> | undefined} The shot, when there is one.
+   * @returns {ReflexiveObject | undefined} The shot, when there is one.
    */
   get shot() {
     for (const candidate of [
@@ -278,7 +278,7 @@ export class PowerUp {
   /**
    * The brick the power-up spawns, when it spawns one.
    *
-   * @returns {Record<string, any> | undefined} The brick, when it has one.
+   * @returns {ReflexiveObject | undefined} The brick, when it has one.
    */
   get spawns() {
     const node = this.raw['Brick to Spawn'];

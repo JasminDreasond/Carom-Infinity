@@ -66,6 +66,10 @@ interface BrickLayout {
   'Additional Chance Of Getting Conditional Extra Life'?: number;
   /** Every brick, decoration and position marker of the round. */
   Bricks?: ReflexiveList<LevelBrick, 'Brick'>;
+  /** Editor scratch space, including the lottery tables. */
+  'Dynamic Properties'?: DynamicProperties;
+  /** Legacy spelling accepted by the hand-written fixtures. */
+  DynamicProperties?: DynamicProperties;
   /** `[x, y]` the editor centres the thumbnail capture on. */
   'Capture Center'?: [number, number];
   /** Width of the thumbnail capture rectangle. */
@@ -133,6 +137,12 @@ interface BrickLayout {
    */
   'Brick Layer Effects'?: ReflexiveList<BrickLayout | string, 'Brick Layer Effect'>;
 }
+
+/**
+ * Alias for {@link BrickLayout}, for modules whose class name shadows the
+ * global interface.
+ */
+type BrickLayoutDocument = BrickLayout;
 
 /**
  * Fields every brick has, whatever its `__class__` is.

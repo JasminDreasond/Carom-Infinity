@@ -83,8 +83,10 @@ export const BUILDERS = [
     aliases: [],
     dir: 'sprites',
     run: buildSprites,
-    extension: (/** @type {string} */ _key, /** @type {any} */ entry) =>
-      entry?.type === 'sequence' ? '.Sequence' : '.Frame',
+    extension: (/** @type {string} */ _key, /** @type {unknown} */ entry) =>
+      /** @type {{ type?: unknown } | null | undefined} */ (entry)?.type === 'sequence'
+        ? '.Sequence'
+        : '.Frame',
   },
   {
     name: 'bricks',
@@ -107,9 +109,10 @@ export const BUILDERS = [
     aliases: ['quests'],
     dir: 'levels',
     run: buildQuestsAndLevels,
-    extension: (/** @type {string} */ _key, /** @type {any} */ entry) => {
+    extension: (/** @type {string} */ _key, /** @type {unknown} */ entry) => {
       // `_quests` and `_packs` are indexes, not level packs.
-      if (typeof entry?.extension === 'string') return entry.extension;
+      const value = /** @type {{ extension?: unknown } | null | undefined} */ (entry);
+      if (typeof value?.extension === 'string') return value.extension;
       return _key.startsWith('_') ? '' : '.RicochetI';
     },
   },
@@ -119,7 +122,7 @@ export const BUILDERS = [
     dir: 'audio',
     run: copyAudioAndFonts,
     // The value is the public URL, so the extension is the source one.
-    extension: (/** @type {string} */ _key, /** @type {any} */ entry) =>
+    extension: (/** @type {string} */ _key, /** @type {unknown} */ entry) =>
       typeof entry === 'string' ? extname(entry) : '',
   },
   {
@@ -128,7 +131,7 @@ export const BUILDERS = [
     dir: 'fonts',
     run: buildFonts,
     // A `.font.txt` document is an object; a copied TTF is its public URL.
-    extension: (/** @type {string} */ _key, /** @type {any} */ entry) =>
+    extension: (/** @type {string} */ _key, /** @type {unknown} */ entry) =>
       typeof entry === 'string' ? '.ttf' : '.font.txt',
   },
   { name: 'movies', aliases: ['videos'], dir: 'movies', run: buildMovies, extension: '.swf' },

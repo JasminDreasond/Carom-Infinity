@@ -21,7 +21,7 @@
  */
 export class Levelset {
   /**
-   * @param {Record<string, any>} [raw] Parsed `CRoundSetInfoCacheItem` node.
+   * @param {LevelsetEntry} [raw] Parsed `CRoundSetInfoCacheItem` node.
    */
   constructor(raw = {}) {
     /** Parsed node. */
@@ -38,7 +38,7 @@ export class Levelset {
     if (raw instanceof Levelset) return raw;
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return new Levelset();
 
-    return new Levelset(/** @type {Record<string, any>} */ (raw));
+    return new Levelset(/** @type {LevelsetEntry} */ (raw));
   }
 
   /**
@@ -91,7 +91,7 @@ export class Levelset {
 export class LevelsetCatalogue {
   /**
    * @param {Levelset[]} [items] Level sets, in file order.
-   * @param {Record<string, any>} [raw] Original `CRoundSetInfoCache` root.
+   * @param {Levelsets} [raw] Original `CRoundSetInfoCache` root.
    */
   constructor(items = [], raw = undefined) {
     /** @type {Levelset[]} */
@@ -112,7 +112,7 @@ export class LevelsetCatalogue {
       return new LevelsetCatalogue();
     }
 
-    const root = /** @type {Record<string, any>} */ (raw);
+    const root = /** @type {Levelsets} */ (raw);
     const list = root['Level Sets']?.['Level Set'];
 
     if (list === undefined) return new LevelsetCatalogue([], root);
@@ -198,7 +198,7 @@ export class LevelsetCatalogue {
   /**
    * The raw nodes, in file order.
    *
-   * @returns {Array<Record<string, any>>} The raw nodes.
+   * @returns {LevelsetEntry[]} The raw nodes.
    */
   toJSON() {
     return this.items.map((item) => item.raw);
@@ -207,7 +207,7 @@ export class LevelsetCatalogue {
   /**
    * The full `CRoundSetInfoCache` document, preserving unknown fields.
    *
-   * @returns {Record<string, any>} The root node.
+   * @returns {Levelsets} The root node.
    */
   toDocument() {
     if (

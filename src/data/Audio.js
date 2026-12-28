@@ -44,7 +44,7 @@
  */
 export class AudioNode {
   /**
-   * @param {Record<string, any>} raw Parsed `CAudio*` node.
+   * @param {AudioGroup} raw Parsed `CAudio*` node.
    */
   constructor(raw = {}) {
     /** Parsed node. */
@@ -82,14 +82,14 @@ export class AudioNode {
   static from(raw) {
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return new AudioNode();
 
-    const node = /** @type {Record<string, any>} */ (raw);
+    const node = /** @type {ReflexiveObject} */ (raw);
     const isEnvelope =
       typeof node.__class__ !== 'string' &&
       node.data !== null &&
       typeof node.data === 'object' &&
       !Array.isArray(node.data);
 
-    return new AudioNode(isEnvelope ? node.data : node);
+    return new AudioNode(/** @type {AudioGroup} */ (isEnvelope ? node.data : node));
   }
 
   /**

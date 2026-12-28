@@ -10,6 +10,8 @@
  * change here plus the interface itself.
  */
 interface DocumentTypeMap {
+  /** `.font.txt` — `data/fonts/`. */
+  fonts: ReflexiveDocument;
   /** `.ParticleSystem.txt` — `data/particle_systems/`. */
   particle_systems: ReflexiveDocument<ParticleSystem>;
   /** `.foo` — `data/overlays/`. */

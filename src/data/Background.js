@@ -48,7 +48,7 @@ export const LAYERS = Object.freeze([
  */
 export class Background {
   /**
-   * @param {Record<string, any>} [raw] Parsed `CBackgroundDefinition` node.
+   * @param {ReflexiveObject} [raw] Parsed `CBackgroundDefinition` node.
    */
   constructor(raw = {}) {
     /** Parsed node. */
@@ -64,7 +64,7 @@ export class Background {
   static from(raw) {
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return new Background();
 
-    return new Background(/** @type {Record<string, any>} */ (raw));
+    return new Background(/** @type {ReflexiveObject} */ (raw));
   }
 
   /**
@@ -106,7 +106,7 @@ export class Background {
    * @returns {{ x: number; y: number }} The offset.
    */
   get shadowOffset() {
-    const value = this.raw['Shadow Offset'];
+    const value = /** @type {number[] | undefined} */ (this.raw['Shadow Offset']);
 
     return { x: Number(value?.[0] ?? 0), y: Number(value?.[1] ?? 0) };
   }
@@ -117,18 +117,21 @@ export class Background {
    * @returns {BackgroundSprite[]} The generators, in file order.
    */
   get generators() {
-    const list = this.raw['Sprite Generators']?.['Array Item'];
+    const list = /** @type {ReflexiveObject | undefined} */ (this.raw['Sprite Generators'])?.[
+      'Array Item'
+    ];
     if (list === undefined) return [];
 
     return (Array.isArray(list) ? list : [list]).map((item) => {
-      const type = item?.Type ?? {};
+      const entry = /** @type {ReflexiveObject} */ (item);
+      const type = /** @type {ReflexiveObject} */ (entry?.Type ?? {});
       const ai = Object.keys(type).find((key) => key.endsWith('AI')) ?? '';
-      const node = type[ai] ?? {};
+      const node = /** @type {ReflexiveObject} */ (type[ai] ?? {});
 
       return {
         sequence: String(node.Sequence ?? ''),
-        layer: String(item?.Layer ?? ''),
-        count: Number(item?.Count ?? 0),
+        layer: String(entry?.Layer ?? ''),
+        count: Number(entry?.Count ?? 0),
         ai,
         speed: { min: Number(node['Min Speed'] ?? 0), max: Number(node['Max Speed'] ?? 0) },
         angle: { min: Number(node['Min Angle'] ?? 0), max: Number(node['Max Angle'] ?? 0) },

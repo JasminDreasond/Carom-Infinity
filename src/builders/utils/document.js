@@ -26,7 +26,7 @@ import { assertDocument } from '#builders/utils/schema.js';
  * Picks the kind of a document from its parsed tree.
  *
  * @callback KindResolver
- * @param {Record<string, any>} tree Parsed document.
+ * @param {ReflexiveObject} tree Parsed document.
  * @returns {string} One of the `DOCUMENT_KINDS` keys.
  */
 
@@ -39,7 +39,7 @@ import { assertDocument } from '#builders/utils/schema.js';
  * @param {{ coerce?: boolean, label?: string }} [options]
  *   `coerce: false` keeps every leaf as the original string (lossless
  *   round-trip); `label` names the document in the error message.
- * @returns {Record<string, any>} The parsed tree.
+ * @returns {ReflexiveObject} The parsed tree.
  * @throws {import('#builders/utils/schema.js').SchemaError} When the document is not a valid `kind`.
  * @throws {TypeError} When `kind` is unknown.
  */
@@ -47,9 +47,13 @@ export function decodeDocument(kind, text, options = {}) {
   const tree = parseReflexiveObjectText(text);
   const json = options.coerce === false ? tree : coerceTree(tree);
 
-  assertDocument(typeof kind === 'function' ? kind(json) : kind, json, { label: options.label });
+  assertDocument(
+    typeof kind === 'function' ? kind(/** @type {ReflexiveObject} */ (json)) : kind,
+    json,
+    { label: options.label },
+  );
 
-  return /** @type {Record<string, any>} */ (json);
+  return /** @type {ReflexiveObject} */ (json);
 }
 
 /**
@@ -60,11 +64,11 @@ export function decodeDocument(kind, text, options = {}) {
  * `.red` converter, which walks a folder of mixed content).
  *
  * @param {string} text Decoded Reflexive object text.
- * @returns {Record<string, any> | null} The parsed tree, or `null` when `text`
+ * @returns {ReflexiveObject | null} The parsed tree, or `null` when `text`
  *   is not a Reflexive document.
  */
 export function tryDecodeDocument(text) {
-  /** @type {Record<string, any>} */
+  /** @type {ReflexiveObject} */
   let tree;
 
   try {
@@ -84,7 +88,7 @@ export function tryDecodeDocument(text) {
  *
  * @param {string | KindResolver} kind Kind of document, or a function that
  *   derives it from the tree.
- * @param {Record<string, any>} json Tree to encode.
+ * @param {ReflexiveObject} json Tree to encode.
  * @param {{ label?: string }} [options] `label` names the document in the error message.
  * @returns {string} The Reflexive object text, terminated by a newline.
  * @throws {import('#builders/utils/schema.js').SchemaError} When `json` is not a valid `kind`.
@@ -95,7 +99,11 @@ export function encodeDocument(kind, json, options = {}) {
     throw new TypeError('encodeDocument: "json" must be an object.');
   }
 
-  assertDocument(typeof kind === 'function' ? kind(json) : kind, json, { label: options.label });
+  assertDocument(
+    typeof kind === 'function' ? kind(/** @type {ReflexiveObject} */ (json)) : kind,
+    json,
+    { label: options.label },
+  );
 
-  return stringifyReflexiveObjectText(json);
+  return stringifyReflexiveObjectText(/** @type {ReflexiveObject} */ (json));
 }

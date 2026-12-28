@@ -20,7 +20,7 @@
  */
 export class Projectile {
   /**
-   * @param {Record<string, any>} raw Parsed `CShot*` node.
+   * @param {ReflexiveObject} raw Parsed `CShot*` node.
    */
   constructor(raw = {}) {
     /** Parsed node. */
@@ -36,7 +36,7 @@ export class Projectile {
   static from(raw) {
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
 
-    const candidate = /** @type {Record<string, any>} */ (raw);
+    const candidate = /** @type {ReflexiveObject} */ (raw);
     const node =
       typeof candidate.__class__ !== 'string' &&
       candidate.data !== null &&
@@ -140,7 +140,7 @@ export class Projectile {
 /**
  * Reads the direction a `CProjectileAngle*` node points at.
  *
- * @param {Record<string, any> | undefined} node Angle node.
+ * @param {ProjectileAngle | undefined} node Angle node.
  * @param {{ angle?: number; target?: { x: number; y: number }; origin?: { x: number; y: number } }} [state]
  *   Current angle, target and origin, for the strategies that need them.
  * @returns {number} The angle, in degrees, `0` being straight up.

@@ -18,7 +18,7 @@ import { evaluate, evaluateNumber } from '#data/Expression.js';
  */
 export class BrickPlugIn {
   /**
-   * @param {Record<string, any>} raw Parsed node.
+   * @param {ReflexiveObject} raw Parsed node.
    * @param {import('#data/Brick.js').Brick} [brick] Brick the node belongs to.
    */
   constructor(raw, brick) {
@@ -54,7 +54,7 @@ export class BrickPlugIn {
 
       return items
         .filter((item) => item !== null && typeof item === 'object')
-        .map((item) => new BrickPlugIn(item, this.brick));
+        .map((item) => new BrickPlugIn(/** @type {ReflexiveObject} */ (item), this.brick));
     }
 
     return [];
@@ -134,7 +134,7 @@ export class BrickPlugIn {
    */
   context() {
     return {
-      level: /** @type {any} */ (this.brick?.layout),
+      level: /** @type {import('#data/BrickLayout.js').BrickLayout} */ (this.brick?.layout),
       brick: this.brick,
       variables: this.brick?.variables,
       resolve: (name) => this.brick?.layout?.find(name),

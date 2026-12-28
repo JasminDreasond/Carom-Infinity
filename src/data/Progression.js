@@ -67,15 +67,20 @@ export class Progression {
    * @returns {Rank[]} The table, lowest experience first.
    */
   static readRanks(raw) {
-    const list = /** @type {any} */ (raw)?.Ranks?.Rank;
+    const node = /** @type {ReflexiveObject | undefined} */ (raw);
+    const list = /** @type {ReflexiveObject | undefined} */ (node?.Ranks)?.Rank;
     if (list === undefined) return [];
 
-    return (Array.isArray(list) ? list : [list]).map((rank) => ({
-      name: String(rank.Name ?? ''),
-      experience: Number(rank['Experience Points'] ?? 0),
-      ship: Progression.readUnlock(rank['Ship Style Sheet To Unlock']),
-      ball: Progression.readUnlock(rank['Ball To Unlock']),
-    }));
+    return (Array.isArray(list) ? list : [list]).map((rank) => {
+      const entry = /** @type {ReflexiveObject} */ (rank);
+
+      return {
+        name: String(entry.Name ?? ''),
+        experience: Number(entry['Experience Points'] ?? 0),
+        ship: Progression.readUnlock(entry['Ship Style Sheet To Unlock']),
+        ball: Progression.readUnlock(entry['Ball To Unlock']),
+      };
+    });
   }
 
   /**
@@ -85,12 +90,13 @@ export class Progression {
    * @returns {number} The experience, or `0` when the profile is empty.
    */
   static readExperience(raw) {
-    const players = /** @type {any} */ (raw)?.Players?.Player;
+    const node = /** @type {ReflexiveObject | undefined} */ (raw);
+    const players = /** @type {ReflexiveObject | undefined} */ (node?.Players)?.Player;
     if (players === undefined) return 0;
 
     const player = Array.isArray(players) ? players[0] : players;
 
-    return Number(player?.['Experience Points'] ?? 0);
+    return Number(/** @type {ReflexiveObject | undefined} */ (player)?.['Experience Points'] ?? 0);
   }
 
   /**
@@ -243,7 +249,7 @@ export class RoundStats {
  */
 export class GameType {
   /**
-   * @param {Record<string, any>} [raw] Parsed `CGameType` node.
+   * @param {ReflexiveObject} [raw] Parsed `CGameType` node.
    */
   constructor(raw = {}) {
     /** Parsed node. */
@@ -265,7 +271,7 @@ export class GameType {
 
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return new GameType();
 
-    return new GameType(/** @type {Record<string, any>} */ (raw));
+    return new GameType(/** @type {ReflexiveObject} */ (raw));
   }
 
   /** @returns {string} Name shown in the menu. */
@@ -292,7 +298,7 @@ export class GameType {
  */
 export class SuspendedGame {
   /**
-   * @param {Record<string, any>} [raw] Parsed `CSuspendedGameStats` node.
+   * @param {ReflexiveObject} [raw] Parsed `CSuspendedGameStats` node.
    */
   constructor(raw = {}) {
     /** Parsed node. */
@@ -308,7 +314,7 @@ export class SuspendedGame {
   static from(raw) {
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return new SuspendedGame();
 
-    return new SuspendedGame(/** @type {Record<string, any>} */ (raw));
+    return new SuspendedGame(/** @type {ReflexiveObject} */ (raw));
   }
 
   /** @returns {string} Level set the round belongs to. */

@@ -62,8 +62,9 @@ export class Statistics {
    * @returns {Statistics} The counters.
    */
   static from(raw) {
-    const node = /** @type {any} */ (raw);
-    if (node === null || typeof node !== 'object') return new Statistics();
+    if (raw === null || typeof raw !== 'object') return new Statistics();
+
+    const node = /** @type {ReflexiveObject} */ (raw);
 
     /** @type {Record<string, number>} */
     const values = {};

@@ -10,6 +10,15 @@ import { stripExtension, toPosixRelative, walkFiles } from '#builders/utils/fs-u
  * @typedef {import('#builders/config.js').BuildConfig} BuildConfig
  */
 
+/**
+ * The manifest produced by the `audio` builder.
+ *
+ * Keys are the logical audio names (`Music/<path>` or `Sounds/<path>`, without
+ * the extension) and the values are the public URL of the copied file.
+ *
+ * @typedef {Record<string, AssetUrl>} AudioManifest
+ */
+
 const AUDIO_EXTENSIONS = new Set(['.ogg', '.wav']);
 
 /**

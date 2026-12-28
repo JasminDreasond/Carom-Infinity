@@ -22,7 +22,7 @@
  */
 export class Planet {
   /**
-   * @param {Record<string, any>} raw Parsed `CPlanetInfo` node.
+   * @param {QuestPlanet} [raw] Parsed `CPlanetInfo` node.
    */
   constructor(raw = {}) {
     /** Parsed node. */
@@ -98,7 +98,7 @@ export class Planet {
   image(size = 'small') {
     const key = { small: 'Small', medium: 'Medium', large: 'Large' }[size] ?? 'Small';
 
-    return String(this.raw[`${key} Planet Image`] ?? '');
+    return String(/** @type {Record<string, unknown>} */ (this.raw)[`${key} Planet Image`] ?? '');
   }
 
   /**
@@ -114,7 +114,7 @@ export class Planet {
  */
 export class Quest {
   /**
-   * @param {Record<string, any>} raw Parsed `CQuest` node.
+   * @param {ReflexiveObject} raw Parsed `CQuest` node.
    * @param {string} [key] Name of the file, without the extension.
    */
   constructor(raw = {}, key = '') {
@@ -136,7 +136,7 @@ export class Quest {
       return new Quest({}, key);
     }
 
-    return new Quest(/** @type {Record<string, any>} */ (raw), key);
+    return new Quest(/** @type {ReflexiveObject} */ (raw), key);
   }
 
   /**
@@ -172,7 +172,9 @@ export class Quest {
    * @returns {Planet[]} The planets.
    */
   get planets() {
-    const list = this.raw.Planets?.Planet;
+    const list = /** @type {{ Planet?: QuestPlanet | QuestPlanet[] } | undefined} */ (
+      this.raw.Planets
+    )?.Planet;
     if (list === undefined) return [];
 
     return (Array.isArray(list) ? list : [list]).map((planet) => new Planet(planet));

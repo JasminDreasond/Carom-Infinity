@@ -161,6 +161,14 @@ both of them load. A new platform is a new wrapper around layer 5 — never a
   reserved to be the only place that draws when the canvas renderer lands.
 - **Keep `src/types/` in step with the builders.** The build type-checks its
   own output; a document without an interface fails the suite.
+- **No vague types.** Never add `any` or `Record<string, any>` to game data:
+  use the ambient interface from [`src/types/`](types/AGENTS.md), an open
+  `ReflexiveObject` / `ReflexiveValue`, or a union/generic/template literal
+  type when a value has more than one valid shape. If you change a document
+  shape, update `src/types/` in the same change.
+- **`src/types/` is only for original game files.** API options, UI state,
+  cache entries and helper types belong in the file that owns them, with JSDoc
+  (`@typedef`, `@template`, unions) and no `any`.
 - **Every layer is tested against the real dump.** `test/dump.mjs` (with
   `test/lib/classes.mjs`) runs the model over `dump/`; `test/api.mjs` (with
   `test/lib/api.mjs`) runs the API over the same dump and requires every

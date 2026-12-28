@@ -21,7 +21,7 @@ import { FrameSelector } from '#data/FrameSelector.js';
  */
 export class MascotClip {
   /**
-   * @param {Record<string, any>} raw Parsed `CMascotAnimation*` node.
+   * @param {MascotAnimation} raw Parsed `CMascotAnimation*` node.
    */
   constructor(raw = {}) {
     /** Parsed node. */
@@ -74,7 +74,7 @@ export class MascotClip {
     if (list === undefined || typeof list !== 'object') return [];
 
     return (Array.isArray(list) ? list : [list])
-      .map((item) => String(item?.Name ?? ''))
+      .map((item) => String(/** @type {ReflexiveObject | undefined} */ (item)?.Name ?? ''))
       .filter((name) => name.length > 0);
   }
 
@@ -154,7 +154,7 @@ export class Mascot {
  */
 export class Tutorial {
   /**
-   * @param {Record<string, any>} raw Parsed `CTutorial` node.
+   * @param {ReflexiveObject} raw Parsed `CTutorial` node.
    */
   constructor(raw = {}) {
     /** Parsed node. */
@@ -170,7 +170,7 @@ export class Tutorial {
   static from(raw) {
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return new Tutorial();
 
-    return new Tutorial(/** @type {Record<string, any>} */ (raw));
+    return new Tutorial(/** @type {ReflexiveObject} */ (raw));
   }
 
   /**
@@ -229,7 +229,7 @@ export class TutorialHistory {
    * @returns {TutorialHistory} The history.
    */
   static from(raw) {
-    const list = /** @type {any} */ (raw)?.Tutorial;
+    const list = /** @type {ReflexiveObject | undefined} */ (raw)?.Tutorial;
     if (list === undefined) return new TutorialHistory();
 
     return new TutorialHistory((Array.isArray(list) ? list : [list]).map(String));

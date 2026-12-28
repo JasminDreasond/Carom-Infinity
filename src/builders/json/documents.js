@@ -16,7 +16,7 @@ import { decodeDocument } from '#builders/utils/document.js';
  *
  * @typedef {object} DocumentType
  * @property {string} name Builder name (also the `--only` value).
- * @property {string} dir Folder (under `data/`) that receives one JSON file per entry.
+ * @property {DocumentTypeName} dir Folder (under `data/`) that receives one JSON file per entry.
  * @property {string[]} aliases Alternate builder names.
  * @property {string[]} suffixes Lower-case file suffixes handled by this type.
  * @property {string} [rootClass] Keep only documents whose root class matches.
@@ -260,8 +260,9 @@ export function createDocumentBuilders() {
     run: (/** @type {BuildConfig} */ config) => buildDocuments(config, type),
     // `entry.path` keeps the original casing of the file on disk, so the JSON
     // is written as `<name><suffix>.json` (e.g. `Brick.ParticleSystem.txt.json`).
-    extension: (/** @type {string} */ _key, /** @type {any} */ entry) => {
-      const path = typeof entry?.path === 'string' ? entry.path : '';
+    extension: (/** @type {string} */ _key, /** @type {unknown} */ entry) => {
+      const value = /** @type {{ path?: unknown } | null | undefined} */ (entry);
+      const path = typeof value?.path === 'string' ? value.path : '';
       const suffix = type.suffixes.find((candidate) => path.toLowerCase().endsWith(candidate));
       return suffix === undefined ? '' : path.slice(path.length - suffix.length);
     },

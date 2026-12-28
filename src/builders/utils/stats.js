@@ -62,13 +62,15 @@ export function encodeStats(text, options = {}) {
  * @param {Buffer} buffer Raw file contents.
  * @param {{ coerce?: boolean }} [options] Set `coerce: false` to keep every leaf
  *   as the original string (lossless round-trip, used by the `stats` CLI).
- * @returns {Record<string, any>} Parsed Reflexive tree.
+ * @returns {Stats} Parsed Reflexive tree.
  * @throws {import('#builders/utils/schema.js').SchemaError} When the file is not a valid profile.
  */
 export function statsToJson(buffer, options = {}) {
   const { text } = decodeStats(buffer);
 
-  return decodeDocument('stats', text, { coerce: options.coerce, label: 'Stats.dat' });
+  return /** @type {Stats} */ (
+    decodeDocument('stats', text, { coerce: options.coerce, label: 'Stats.dat' })
+  );
 }
 
 /**
@@ -77,7 +79,7 @@ export function statsToJson(buffer, options = {}) {
  * The document is validated against the `stats` kind before anything is
  * written, so an invalid profile is never encoded.
  *
- * @param {Record<string, any>} json Coerced Reflexive tree.
+ * @param {Stats} json Coerced Reflexive tree.
  * @param {{ version?: number }} [options] Container options (version override).
  * @returns {Buffer} The encoded `Stats.dat` buffer.
  * @throws {TypeError} When `json` is not a plain object.

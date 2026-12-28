@@ -423,7 +423,9 @@ export function checkTypes(groups, options) {
         encoding: 'utf8',
       });
     } catch (error) {
-      const failure = /** @type {any} */ (error);
+      const failure = /** @type {{ stdout?: unknown; stderr?: unknown; message?: unknown }} */ (
+        error
+      );
       const output = [failure.stdout, failure.stderr]
         .filter((chunk) => typeof chunk === 'string' && chunk.length > 0)
         .join('\n');
@@ -439,7 +441,7 @@ export function checkTypes(groups, options) {
       // here would turn a crashed check into a green build, so the failure
       // becomes a diagnostic of its own.
       if (errors.length === 0) {
-        errors = [`tsc did not run to completion: ${failure.message}`];
+        errors = [`tsc did not run to completion: ${String(failure.message ?? '')}`];
       }
     }
 

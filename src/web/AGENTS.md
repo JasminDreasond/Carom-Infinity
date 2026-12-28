@@ -558,9 +558,16 @@ These rules keep it from becoming a public API by accident:
 - **May import** `#api/`, `#canvas/`, `#data/`, `#types/` and `#utils/`. It is
   the only layer allowed to import all of them, and the only one nothing else
   may import.
-- **Types come from [`src/types/`](../types/AGENTS.md).** The `.ts` files here
-  are type-checked against the same ambient interfaces as the rest of the
-  project (`tsc --noEmit`), so a document is described once.
+- **Types come from [`src/types/`](../types/AGENTS.md) for game documents.**
+  The `.ts` files here are type-checked against the same ambient interfaces as
+  the rest of the project (`tsc --noEmit`), so a document is described once.
+  Do not introduce `any` / `Record<string, any>` for game data: use
+  `ReflexiveObject` for open documents, the specific interface from
+  `src/types/` when one exists, or `unknown` plus narrowing at the DOM
+  boundary. `Game#document<T>()` is generic — pass the document type instead of
+  casting the result to `any`. Types that only exist for the UI (component
+  state, options, view models) stay in `src/web/` next to the screen that owns
+  them, with the same JSDoc/TS rigour.
 - **One entry point.** `main.ts` is what `index.html` loads; everything else is
   imported from it. A new screen is a module, not a second `<script>`.
 - **The frame is sacred.** Work that can happen once (load, decode, measure)

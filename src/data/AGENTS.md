@@ -129,6 +129,12 @@ reader has to put the behaviour somewhere.
   this folder over every document in `dump/data/`, so a renamed field, a list
   that changes shape or a new builder folder without a model is caught. Both
   run over the retail campaign when the game is installed.
+- **Type the raw tree, never `any`.** Constructors and `from()` helpers take
+  the ambient interface from [`src/types/`](../types/AGENTS.md) or
+  `ReflexiveObject` when the tree is open. Do not add `Record<string, any>`
+  shortcuts; if a class name shadows the interface, use `ReflexiveObject` or a
+  type alias. Remember that `src/types/` is only for the original game files:
+  model-only helper types stay in their module with JSDoc.
 
 ## Editing this folder means editing its tests
 

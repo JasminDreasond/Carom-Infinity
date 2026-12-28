@@ -48,7 +48,7 @@ import { listZipEntries, readZipEntry } from '#builders/zip/zip.js';
  *
  * @typedef {object} FileSystem
  * @property {(path: string) => Promise<Uint8Array>} readFile Reads a whole file.
- * @property {(path: string, options: { withFileTypes: true }) => Promise<any[]>} readdir
+ * @property {(path: string, options: { withFileTypes: true }) => Promise<Array<{ name: string; isDirectory: () => boolean }>>} readdir
  *   Lists a folder.
  * @property {(path: string) => Promise<{ size: number }>} stat Reads the metadata.
  */
@@ -105,8 +105,9 @@ export class Source {
   /**
    * Reads and parses a JSON file.
    *
+   * @template [T = unknown]
    * @param {string} path Path relative to the root.
-   * @returns {Promise<any>} The parsed document.
+   * @returns {Promise<T>} The parsed document.
    */
   async json(path) {
     return JSON.parse(await this.text(path));

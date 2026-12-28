@@ -70,7 +70,7 @@ export class Rings {
    * The profile keeps one `CPlayerStatsForRoundSet` per pack, and inside it
    * one mask per round.
    *
-   * @param {Map<string, Record<string, any>>} roundSets Profile entry per pack.
+   * @param {Map<string, PlayerRoundSetStats>} roundSets Profile entry per pack.
    * @returns {Rings} The collection.
    */
   static from(roundSets) {

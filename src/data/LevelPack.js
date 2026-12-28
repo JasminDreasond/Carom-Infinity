@@ -16,7 +16,7 @@ import { BrickLayout } from '#data/BrickLayout.js';
  */
 export class LevelPack {
   /**
-   * @param {Record<string, any>} raw Parsed `CRoundSetUserMade` node.
+   * @param {LevelPackFile} raw Parsed `CRoundSetUserMade` node.
    */
   constructor(raw) {
     /** Parsed node. Mutate it to change the pack. */
@@ -113,7 +113,7 @@ export class LevelPack {
   /**
    * The pack as it is written to disk.
    *
-   * @returns {Record<string, any>} The parsed tree, live.
+   * @returns {LevelPackFile} The parsed tree, live.
    */
   toJSON() {
     return this.raw;

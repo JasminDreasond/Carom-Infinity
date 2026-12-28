@@ -30,7 +30,7 @@ import { BOARD, Vector } from '#data/Vector.js';
  */
 export class BrickLayout {
   /**
-   * @param {Record<string, any>} raw Parsed `CBrickLayout` node.
+   * @param {BrickLayoutDocument} raw Parsed `CBrickLayout` node.
    * @param {{ seed?: string | number }} [options] `seed` makes the round
    *   reproducible, which is what a test wants.
    */
@@ -271,7 +271,7 @@ export class BrickLayout {
   /**
    * Adds a brick to the round.
    *
-   * @param {Record<string, any> | Brick} brick Brick to add.
+   * @param {LevelBrick | Brick} brick Brick to add.
    * @returns {Brick} The brick that was added.
    * @throws {TypeError} When `brick` is not a brick.
    */
@@ -351,7 +351,7 @@ export class BrickLayout {
   positionOf(node, context = { level: this }) {
     if (node === null || typeof node !== 'object') return new Vector();
 
-    const value = /** @type {Record<string, any>} */ (node);
+    const value = /** @type {ScriptPosition} */ (node);
 
     switch (value.__class__) {
       case 'CScriptPositionAbsolutePoint':
@@ -391,13 +391,13 @@ export class BrickLayout {
     const raw = brick.raw.PlugIns;
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
 
-    return new BrickPlugIn(/** @type {Record<string, any>} */ (raw), brick);
+    return new BrickPlugIn(/** @type {ReflexiveObject} */ (raw), brick);
   }
 
   /**
    * The round as it is written to disk.
    *
-   * @returns {Record<string, any>} The parsed tree, live.
+   * @returns {BrickLayoutDocument} The parsed tree, live.
    */
   toJSON() {
     return this.raw;
@@ -406,7 +406,7 @@ export class BrickLayout {
   /**
    * The bricks array of the parsed tree.
    *
-   * @returns {Record<string, any>[]} The live array.
+   * @returns {LevelBrick[]} The live array.
    */
   list() {
     const bricks = this.raw.Bricks;
@@ -424,7 +424,7 @@ export class BrickLayout {
    * A one-item list is inlined as a bare object and has no `Item Count`; that
    * is the only shape the game reads back.
    *
-   * @param {Record<string, any>[]} bricks Bricks to write.
+   * @param {LevelBrick[]} bricks Bricks to write.
    * @returns {void}
    */
   write(bricks) {

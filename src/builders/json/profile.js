@@ -13,6 +13,14 @@ import { levelsetsToJson } from '#builders/utils/levelsets.js';
  */
 
 /**
+ * The parsed save files, keyed by the name of the file they came from.
+ *
+ * @typedef {object} ProfileManifest
+ * @property {Stats} [Stats] Parsed `Stats.dat`.
+ * @property {Levelsets} [Levelsets] Parsed `Levelsets.dat`.
+ */
+
+/**
  * Reads the player profile and the level set cache.
  *
  * `Stats.dat` is the only save file the game has: the campaign, the ranks, the
@@ -26,8 +34,8 @@ import { levelsetsToJson } from '#builders/utils/levelsets.js';
  * profile.
  *
  * @param {BuildConfig} config The resolved build configuration.
- * @returns {Promise<Record<string, Record<string, any>>>} The parsed files,
- *   keyed by the name of the file they came from.
+ * @returns {Promise<ProfileManifest>} The parsed files, keyed by the name of
+ *   the file they came from.
  * @throws {TypeError} When `config` is not a valid build configuration.
  */
 export async function buildProfile(config) {
@@ -38,7 +46,7 @@ export async function buildProfile(config) {
     throw new TypeError('buildProfile: "config.gameOutDir" must be a non-empty string.');
   }
 
-  /** @type {Record<string, Record<string, any>>} */
+  /** @type {ProfileManifest} */
   const files = {};
 
   const stats = join(config.gameOutDir, 'Stats.dat');

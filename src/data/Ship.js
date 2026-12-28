@@ -1,4 +1,5 @@
 import { Projectile } from '#data/Projectile.js';
+import { PowerUp } from '#data/PowerUp.js';
 
 /**
  * The player ship and the accessories it can carry.
@@ -18,12 +19,12 @@ import { Projectile } from '#data/Projectile.js';
  * Reads a wrapped `ReflexiveDocument` or a bare node.
  *
  * @param {unknown} raw Parsed node.
- * @returns {Record<string, any> | undefined} The node, when `raw` is an object.
+ * @returns {ReflexiveObject | undefined} The node, when `raw` is an object.
  */
 function unwrap(raw) {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
 
-  const node = /** @type {Record<string, any>} */ (raw);
+  const node = /** @type {ReflexiveObject} */ (raw);
 
   if (
     typeof node.__class__ !== 'string' &&
@@ -45,7 +46,7 @@ function unwrap(raw) {
  */
 export class ShipControl {
   /**
-   * @param {Record<string, any>} raw Parsed `CShipControlMethod` node.
+   * @param {ReflexiveObject} raw Parsed `CShipControlMethod` node.
    */
   constructor(raw = {}) {
     /** Parsed node. */
@@ -72,13 +73,15 @@ export class ShipControl {
     return String(this.raw.Description ?? '');
   }
 
-  /** @returns {Record<string, any>[]} Control modules, in file order. */
+  /** @returns {ReflexiveObject[]} Control modules, in file order. */
   get controls() {
-    const list = this.raw['Controls List']?.Controls;
+    const list = /** @type {ReflexiveObject | undefined} */ (this.raw['Controls List'])?.Controls;
     if (list === undefined) return [];
 
-    return (Array.isArray(list) ? list : [list]).filter(
-      (control) => control !== null && typeof control === 'object',
+    return /** @type {ReflexiveObject[]} */ (
+      (Array.isArray(list) ? list : [list]).filter(
+        (control) => control !== null && typeof control === 'object',
+      )
     );
   }
 
@@ -95,7 +98,7 @@ export class ShipControl {
  */
 export class ShipAccessory {
   /**
-   * @param {Record<string, any>} raw Parsed `CAccessory*` node.
+   * @param {ReflexiveObject} raw Parsed `CAccessory*` node.
    */
   constructor(raw = {}) {
     /** Parsed node. */
@@ -233,7 +236,7 @@ export class ShipAccessory {
  */
 export class Ship {
   /**
-   * @param {Record<string, any>} [raw] Parsed `CPlayerShipStyleSheet` node.
+   * @param {ReflexiveObject} [raw] Parsed `CPlayerShipStyleSheet` node.
    */
   constructor(raw = {}) {
     /** Parsed node. */
@@ -284,7 +287,9 @@ export class Ship {
    * @returns {string[]} Power-up names, in file order.
    */
   get specialties() {
-    const list = this.raw['Ship Specialty Power-Ups']?.['Ship Specialty Power-Up'];
+    const list = /** @type {ReflexiveObject | undefined} */ (
+      this.raw['Ship Specialty Power-Ups']
+    )?.['Ship Specialty Power-Up'];
     if (list === undefined) return [];
 
     return (Array.isArray(list) ? list : [list]).map(String);
@@ -299,8 +304,8 @@ export class Ship {
    * `Safety Bumper`, `Shield Expander`). The mismatch is in the game, so the
    * two lists are reported apart instead of being papered over.
    *
-   * @param {{ get: (name: string) => any }} catalogue Catalogue to resolve against.
-   * @returns {{ powerUps: any[]; missing: string[] }} What the catalogue knows,
+   * @param {{ get: (name: string) => PowerUp | undefined }} catalogue Catalogue to resolve against.
+   * @returns {{ powerUps: PowerUp[]; missing: string[] }} What the catalogue knows,
    *   and the names it does not.
    */
   resolveSpecialties(catalogue) {
@@ -320,8 +325,8 @@ export class Ship {
   /**
    * The specialty power-ups the catalogue knows.
    *
-   * @param {{ get: (name: string) => any }} catalogue Catalogue to resolve against.
-   * @returns {any[]} The power-ups, in file order.
+   * @param {{ get: (name: string) => PowerUp | undefined }} catalogue Catalogue to resolve against.
+   * @returns {PowerUp[]} The power-ups, in file order.
    */
   specialtyPowerUps(catalogue) {
     return this.resolveSpecialties(catalogue).powerUps;
@@ -343,7 +348,7 @@ export class Ship {
    * @returns {ShipAccessory | undefined} The accessory, when `node` is one.
    */
   mount(node) {
-    const candidate = /** @type {any} */ (node);
+    const candidate = /** @type {ReflexiveObject | null | undefined} */ (node);
     const accessory = ShipAccessory.from(candidate?.accessory ?? node);
 
     if (accessory === undefined) return undefined;

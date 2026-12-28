@@ -96,8 +96,9 @@ export class Frame {
    * @returns {Frame} The frame, empty when `raw` is not one.
    */
   static from(raw) {
-    const node = /** @type {any} */ (raw);
-    if (node === null || typeof node !== 'object') return new Frame();
+    if (raw === null || typeof raw !== 'object') return new Frame();
+
+    const node = /** @type {ReflexiveObject} */ (raw);
 
     return new Frame({
       width: Number(node.Width ?? node.width ?? 0),
@@ -317,13 +318,17 @@ export class Palette {
    * @returns {Palette} The palette.
    */
   static from(raw) {
-    const list = /** @type {any} */ (raw)?.Colors ?? /** @type {any} */ (raw)?.Color;
+    const node = /** @type {ReflexiveObject | undefined} */ (raw);
+    const list = node?.Colors ?? node?.Color;
     if (!Array.isArray(list)) return new Palette();
 
     return new Palette(
       list
         .filter((entry) => Array.isArray(entry) && entry.length >= 3)
-        .map(([r, g, b]) => [Number(r), Number(g), Number(b)]),
+        .map((entry) => {
+          const [r, g, b] = /** @type {unknown[]} */ (entry);
+          return [Number(r), Number(g), Number(b)];
+        }),
     );
   }
 
@@ -376,8 +381,9 @@ export class SkinBorder {
    * @returns {SkinBorder} The border.
    */
   static from(raw) {
-    const node = /** @type {any} */ (raw);
-    if (node === null || typeof node !== 'object') return new SkinBorder();
+    if (raw === null || typeof raw !== 'object') return new SkinBorder();
+
+    const node = /** @type {ReflexiveObject} */ (raw);
 
     return new SkinBorder({
       size: Number(node.Size ?? 0),

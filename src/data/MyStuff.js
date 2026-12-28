@@ -99,14 +99,18 @@ function readString(value) {
  * Reads the overlay root, whether it has the `{ data }` envelope or not.
  *
  * @param {unknown} raw Parsed overlay document.
- * @returns {Record<string, any> | undefined} The root object.
+ * @returns {FrameOverlay | undefined} The root object.
  */
 function readRoot(raw) {
   if (raw === null || typeof raw !== 'object') return undefined;
 
-  const document = /** @type {Record<string, any>} */ (raw);
+  const document = /** @type {ReflexiveDocument<FrameOverlay> | FrameOverlay} */ (raw);
 
-  return document.data !== null && typeof document.data === 'object' ? document.data : document;
+  if ('data' in document && document.data !== null && typeof document.data === 'object') {
+    return /** @type {FrameOverlay} */ (document.data);
+  }
+
+  return /** @type {FrameOverlay} */ (document);
 }
 
 /**
@@ -130,19 +134,15 @@ function readVector(value) {
  * Reads the overlay items, whether the array has one entry or many.
  *
  * @param {unknown} raw Parsed overlay document, with or without its envelope.
- * @returns {any[]} The items, in file order.
+ * @returns {ReflexiveObject[]} The items, in file order.
  */
 function readItems(raw) {
-  if (raw === null || typeof raw !== 'object') return [];
-
-  const document = /** @type {Record<string, any>} */ (raw);
-  const root =
-    document.data !== null && typeof document.data === 'object' ? document.data : document;
-  const list = root['Text Overlays']?.['Array Item'];
+  const root = readRoot(raw);
+  const list = root?.['Text Overlays']?.['Array Item'];
 
   if (list === undefined) return [];
 
-  return Array.isArray(list) ? list : [list];
+  return /** @type {ReflexiveObject[]} */ (Array.isArray(list) ? list : [list]);
 }
 
 /**

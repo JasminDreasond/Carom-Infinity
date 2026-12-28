@@ -152,7 +152,7 @@ function createLogger(id) {
     'Emit logs of debug mode set to: OFF',
     'Custom logger assigned.',
   ]);
-  /** @type {Record<string, (...args: any[]) => void>} */
+  /** @type {Record<string, (...args: unknown[]) => void>} */
   const logger = {};
 
   for (const method of /** @type {const} */ (['log', 'info', 'warn', 'error', 'debug'])) {

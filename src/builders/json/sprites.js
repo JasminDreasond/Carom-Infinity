@@ -86,7 +86,9 @@ export async function buildSprites(config) {
        * @type {SpriteMetadata}
        */
       const metadata = /** @type {SpriteMetadata} */ (
-        decodeDocument('reflexive', decodeRicochet(buffer, fullPath).text, { label: fullPath })
+        /** @type {unknown} */ (
+          decodeDocument('reflexive', decodeRicochet(buffer, fullPath).text, { label: fullPath })
+        )
       );
       entry.metadata = metadata;
       remainder = buffer.subarray(9 + compressedSize);

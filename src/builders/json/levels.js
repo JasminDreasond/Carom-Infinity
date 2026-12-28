@@ -50,14 +50,14 @@ function slugify(value) {
  * A `.RicochetI` file wraps them in a `Round List`; a bare `.Ricochet` file is
  * a single `CBrickLayout` round.
  *
- * @param {any} object Parsed level document.
- * @returns {any[]} The rounds it declares.
+ * @param {LevelDocument} object Parsed level document.
+ * @returns {BrickLayout[]} The rounds it declares.
  */
 export function extractRounds(object) {
   if (object === null || typeof object !== 'object') return [];
   if (object.__class__ === 'CBrickLayout') return [object];
 
-  const list = object['Round List']?.Round;
+  const list = /** @type {LevelPackFile} */ (object)['Round List']?.Round;
   if (list === undefined) return [];
 
   return Array.isArray(list) ? list : [list];
@@ -82,7 +82,7 @@ function collectRoundSets(quests) {
   const roundSets = new Set();
 
   for (const quest of Object.values(quests)) {
-    const planets = /** @type {any} */ (quest)?.Planets?.Planet;
+    const planets = quest.Planets?.Planet;
     const list = Array.isArray(planets) ? planets : planets === undefined ? [] : [planets];
 
     for (const planet of list) {
@@ -174,22 +174,25 @@ export async function buildQuestsAndLevels(config) {
 
     // `ricochetToJson` decodes both the compressed container and the plain
     // text flavour, so the raw tree below is exactly what the game reads.
-    const object = /** @type {Record<string, any>} */ (ricochetToJson(buffer, basename(fullPath)));
+    const object = /** @type {LevelDocument} */ (ricochetToJson(buffer, basename(fullPath)));
     const rounds = extractRounds(object);
 
     // The `Round Set` value is the path of the JSON, so the folder mirrors the
     // quest hierarchy (e.g. `levels/Rounds/Planets STANDARD Pack/<name>.json`).
     levels[roundSet] = /** @type {LevelPack} */ (object);
 
+    const pack = /** @type {LevelPackFile} */ (object);
     packs.push({
       key: roundSet,
       slug: slugify(roundSet),
       extension: extname(fullPath),
       name: basename(fullPath, extname(fullPath)),
-      author: object?.Author ?? '',
-      description: object?.Description ?? '',
+      author: String(pack.Author ?? ''),
+      description: String(pack.Description ?? ''),
       roundCount: rounds.length,
-      roundNames: rounds.map((round, index) => round?.['Display Name'] || `Round ${index + 1}`),
+      roundNames: rounds.map((round, index) =>
+        round?.['Display Name'] ? String(round['Display Name']) : `Round ${index + 1}`,
+      ),
     });
   }
 

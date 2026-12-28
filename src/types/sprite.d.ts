@@ -92,6 +92,12 @@ interface SpriteSequence {
   'Dynamic Properties'?: SpriteDynamicProperties;
 }
 
+/** Alias for the raw `CSequence` block, for modules that shadow `SpriteSequence`. */
+type RawSpriteSequence = SpriteSequence;
+
+/** Alias for one raw frame rectangle, for modules that shadow `SpriteFrameInfo`. */
+type RawSpriteFrameInfo = SpriteFrameInfo;
+
 /**
  * `CSequenceFrameInfoList` block of a `.Sequence` file.
  */

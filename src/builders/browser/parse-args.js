@@ -25,11 +25,18 @@ function parseError(code, message) {
 }
 
 /**
+ * @typedef {object} OptionConfig
+ * @property {'string' | 'boolean'} type Value kind.
+ * @property {string} [short] Single-letter alias.
+ * @property {unknown} [default] Default value.
+ */
+
+/**
  * Finds the option descriptor for a long name.
  *
- * @param {Record<string, any>} options Option table.
+ * @param {Record<string, OptionConfig>} options Option table.
  * @param {string} name Option name, without dashes.
- * @returns {{ name: string, config: any } | undefined} The option, if known.
+ * @returns {{ name: string, config: OptionConfig } | undefined} The option, if known.
  */
 function findLong(options, name) {
   return Object.prototype.hasOwnProperty.call(options, name)
@@ -40,9 +47,9 @@ function findLong(options, name) {
 /**
  * Finds the option descriptor for a short name.
  *
- * @param {Record<string, any>} options Option table.
+ * @param {Record<string, OptionConfig>} options Option table.
  * @param {string} short Short name, without the dash.
- * @returns {{ name: string, config: any } | undefined} The option, if known.
+ * @returns {{ name: string, config: OptionConfig } | undefined} The option, if known.
  */
 function findShort(options, short) {
   for (const [name, config] of Object.entries(options)) {
@@ -57,13 +64,13 @@ function findShort(options, short) {
  *
  * @param {object} config Parser configuration.
  * @param {string[]} config.args Arguments to parse.
- * @param {Record<string, { type: 'string' | 'boolean', short?: string, default?: any }>} config.options Option table.
+ * @param {Record<string, OptionConfig>} [config.options] Option table.
  * @param {boolean} [config.allowPositionals] Whether positional arguments are accepted.
  * @param {boolean} [config.strict] Reject unknown options and positionals.
- * @returns {{ values: Record<string, any>, positionals: string[] }} The parsed arguments.
+ * @returns {{ values: Record<string, unknown>, positionals: string[] }} The parsed arguments.
  */
 export function parseArgs({ args, options = {}, allowPositionals = false, strict = true }) {
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const values = {};
   /** @type {string[]} */
   const positionals = [];
@@ -77,7 +84,7 @@ export function parseArgs({ args, options = {}, allowPositionals = false, strict
   /**
    * Stores a value, rejecting `--flag=value` on booleans the same way Node does.
    *
-   * @param {{ name: string, config: any }} option Option being set.
+   * @param {{ name: string, config: OptionConfig }} option Option being set.
    * @param {string | true} raw Value, or `true` for a bare flag.
    * @returns void
    */

@@ -4,6 +4,51 @@ Global `.d.ts` files that describe the shapes produced by the builders. They are
 **not** imported: `tsconfig.json` includes `src`, so every `interface` here is
 global and picked up by `tsc --noEmit` and by editors.
 
+## Scope: original game files only
+
+This folder is the schema of the **original game files** — the documents the
+builders decode from the installation (`.RicochetI`, `.Sequence`, `Stats.dat`,
+`.PowerUp`, `.foo`, `.PGen`, ...). It is not a general-purpose `types/` folder.
+
+- If a type describes a file the game ships, it belongs here (and in
+  `DUMP_TYPES` / `EXPECTED_TYPES` when a builder produces it).
+- If a type describes **our** code — API options/results, UI state, cache
+  entries, internal helper structures — write it in the file that owns it using
+  JSDoc (`@typedef`, `@template`, unions, `import()` types). Follow the same
+  rules: no `any`, no `Record<string, any>` for game data, and narrow
+  `unknown` at the boundaries.
+- Never add a project type here just to share it between layers. Import it from
+  the module that owns it (or use `import('#api/...').Type` in JSDoc) so the
+  source of truth stays next to the behaviour.
+
+## Rules for agents
+
+- **Check this folder before inventing a type.** If a document already has an
+  interface here, use it — in JSDoc (`@param`, `@returns`, `@type`) and in the
+  code.
+- **No `any` / `Record<string, any>` for game data.** Use the interface in this
+  folder, `ReflexiveObject` / `ReflexiveValue` for open Reflexive trees,
+  `unknown` for untrusted input, and unions, generics (`@template`) or template
+  literal types when a value has more than one valid shape.
+- **Project types stay with their code.** If you are about to add something to
+  this folder, ask first whether the game file format changed. If the answer is
+  no, the type belongs in `src/api/`, `src/data/`, `src/web/` or wherever it is
+  consumed.
+- **Class names can shadow ambient interfaces.** `Achievement`, `Background`,
+  `BrickLayout`, `BrickStyle`, `FrameSelector`, `GameType`, `MusicPicker`,
+  `ParticleDefinition`, `ParticleGenerator`, `ParticleSystem`, `PowerUp`,
+  `Ship`, `ShipControl` and `Tutorial` are declared both here and as classes in
+  `src/data/`. Inside those modules either use `ReflexiveObject` or add/use a
+  type alias (for example `BrickLayoutDocument`) instead of falling back to
+  `any`.
+- **Keep the runtime mirror in sync.** When you add or rename a document, class
+  or field, update the matching `*.d.ts` here, `DUMP_TYPES` / `EXPECTED_TYPES`
+  in [`src/builders/utils/typecheck.js`](../builders/utils/typecheck.js), the
+  runtime schema in [`src/builders/utils/schema.js`](../builders/utils/schema.js)
+  when the vocabulary changed, and the tables in this file.
+- **Validate before finishing:** `npx tsc --noEmit -p tsconfig.json` and
+  `npm test -- --no-pass`.
+
 ## Files
 
 | File                    | Describes                                                                                                          |
@@ -19,10 +64,10 @@ global and picked up by `tsc --noEmit` and by editors.
 | `brick-style.d.ts`      | `BrickStyle`.                                                                                                      |
 | `powerup.d.ts`          | `PowerUp`.                                                                                                         |
 | `ship.d.ts`             | `Ship`.                                                                                                            |
-| `misc.d.ts`             | `MiscManifest`, `CreditLine`.                                                                                      |
+| `misc.d.ts`             | `CreditLine` (a line of `Credits.txt`).                                                                            |
 | `scc.d.ts`              | `SccManifestEntry`, `SccEntry` (the `vssver2.scc` index).                                                          |
-| `asset.d.ts`            | `AssetUrl`, `AudioManifest`, `MovieManifest`, `FontManifest`.                                                      |
-| `catalog.d.ts`          | `CatalogHeader`, `CatalogEntry`, `CatalogFieldSchema`, `CatalogIssue`, `CatalogValidationResult`.                  |
+| `asset.d.ts`            | `AssetUrl` (the URL type shared by the asset builders).                                                            |
+| `catalog.d.ts`          | `CatalogHeader`, `CatalogHeaderKey`, `CatalogEntry`, `CatalogColumn` (the catalog wire format).                    |
 | `texture.d.ts`          | `Texture` (a `CStandAloneFrame` document).                                                                         |
 | `overlay.d.ts`          | `FrameOverlay` (`.foo`).                                                                                           |
 | `particle.d.ts`         | `ParticleGenerator` (`.PGen`).                                                                                     |

@@ -51,7 +51,7 @@ export class MusicPicker {
       return new MusicPicker('default');
     }
 
-    const candidate = /** @type {Record<string, any>} */ (raw);
+    const candidate = /** @type {ReflexiveObject} */ (raw);
     const node =
       typeof candidate.__class__ !== 'string' &&
       candidate.data !== null &&
@@ -152,7 +152,7 @@ export class MusicMixer {
   static from(raw) {
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return new MusicMixer();
 
-    const document = /** @type {Record<string, any>} */ (raw);
+    const document = /** @type {ReflexiveObject} */ (raw);
     const data = MusicMixerData.from(document['Mixer Data'] ?? document);
 
     return new MusicMixer({
@@ -240,7 +240,7 @@ export class MusicMixer {
  */
 export class MusicMixerData {
   /**
-   * @param {string[] | Record<string, any>} [tracks] Tracks to choose from, or
+   * @param {string[] | ReflexiveObject} [tracks] Tracks to choose from, or
    *   a parsed `CMusicMixerData` node.
    * @param {{ duration?: number }} [options] Extra options when `tracks` is an array.
    */
@@ -253,8 +253,10 @@ export class MusicMixerData {
           : raw['Ambiant Song'];
 
       /** @type {string[]} */
-      const parsed = [raw['Full Mix Song'], raw['Med Mix Song'], ambient].filter(
-        (track) => typeof track === 'string' && track.length > 0,
+      const parsed = /** @type {string[]} */ (
+        [raw['Full Mix Song'], raw['Med Mix Song'], ambient].filter(
+          (track) => typeof track === 'string' && track.length > 0,
+        )
       );
 
       /** Tracks to choose from. */
@@ -298,7 +300,7 @@ export class MusicMixerData {
       return new MusicMixerData();
     }
 
-    const candidate = /** @type {Record<string, any>} */ (raw);
+    const candidate = /** @type {ReflexiveObject} */ (raw);
     const node =
       typeof candidate.__class__ !== 'string' &&
       candidate.data !== null &&

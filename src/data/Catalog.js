@@ -68,14 +68,14 @@ export class Catalog {
    * @returns {Catalog} The catalog.
    */
   static from(raw) {
-    const value = /** @type {any} */ (raw);
-    if (value === null || typeof value !== 'object') return new Catalog();
+    if (raw === null || typeof raw !== 'object') return new Catalog();
 
+    const value = /** @type {ReflexiveObject} */ (raw);
     const header = Catalog.header(value.header);
     const entries = Array.isArray(value.entries) ? value.entries : [];
 
     return new Catalog(
-      entries.map((/** @type {any} */ entry) => Catalog.entry(entry, header)),
+      entries.map((entry) => Catalog.entry(/** @type {ReflexiveObject} */ (entry), header)),
       header,
     );
   }
@@ -100,7 +100,7 @@ export class Catalog {
   /**
    * Normalises one CSV row into the entry the game reads.
    *
-   * @param {any} raw Row as `parseCatalog` returns it.
+   * @param {ReflexiveObject} raw Row as `parseCatalog` returns it.
    * @param {Record<string, string>} header Header of the catalog that owns it.
    * @returns {CatalogEntry} The entry.
    */

@@ -97,7 +97,12 @@ export class Settings {
 
     const parsed = await storage.read(path);
 
-    return new Settings(path, parsed !== null && typeof parsed === 'object' ? parsed : {});
+    return new Settings(
+      path,
+      parsed !== null && typeof parsed === 'object'
+        ? /** @type {Record<string, unknown>} */ (parsed)
+        : {},
+    );
   }
 
   /**

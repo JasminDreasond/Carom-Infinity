@@ -61,8 +61,8 @@ export function evaluate(node, context) {
   if (typeof node === 'string') return node;
   if (!isExpression(node)) return undefined;
 
-  const value = /** @type {Record<string, any>} */ (node);
-  const handler = HANDLERS[value.__class__];
+  const value = /** @type {ReflexiveObject} */ (node);
+  const handler = HANDLERS[String(value.__class__)];
 
   if (handler === undefined) return undefined;
 
@@ -107,7 +107,7 @@ export function evaluateBoolean(node, context) {
 export function resolveTarget(reference, context) {
   if (!isExpression(reference)) return undefined;
 
-  const name = /** @type {Record<string, any>} */ (reference).Name;
+  const name = /** @type {ReflexiveObject} */ (reference).Name;
   if (typeof name !== 'string' || name.length === 0) return undefined;
 
   return context.resolve?.(name);
@@ -213,7 +213,7 @@ function random(context) {
  * empty, so each comparison gets its own entry.
  *
  * @param {(a: number, b: number) => boolean} compare Comparison to apply.
- * @returns {(node: Record<string, any>, context: ExpressionContext) => number} Handler.
+ * @returns {(node: ReflexiveObject, context: ExpressionContext) => number} Handler.
  */
 function comparison(compare) {
   return (node, context) =>
@@ -224,7 +224,7 @@ function comparison(compare) {
  * Builds an arithmetic handler.
  *
  * @param {(a: number, b: number) => number} apply Operator to apply.
- * @returns {(node: Record<string, any>, context: ExpressionContext) => number} Handler.
+ * @returns {(node: ReflexiveObject, context: ExpressionContext) => number} Handler.
  */
 function arithmetic(apply) {
   return (node, context) => apply(num(node['Operand A'], context), num(node['Operand B'], context));
@@ -251,7 +251,7 @@ export function formatDuration(seconds) {
  * read as `0` or `''`, because a level must keep loading.
  *
  * @callback ExpressionHandler
- * @param {Record<string, any>} node Node being evaluated, already known to be an object.
+ * @param {ReflexiveObject} node Node being evaluated, already known to be an object.
  * @param {ExpressionContext} context World the expression is read from.
  * @returns {ExpressionValue} The value of the node.
  */
@@ -516,7 +516,9 @@ const HANDLERS = {
    * @type {ExpressionHandler}
    */
   CExpressionNumberOfBricksWithName: (node, context) =>
-    context.level.bricksNamed(String(node.Brick?.Name ?? '')).length,
+    context.level.bricksNamed(
+      String(/** @type {ReflexiveObject | undefined} */ (node.Brick)?.Name ?? ''),
+    ).length,
 
   /**
    * How many live bricks use the style in `Brick Style`.
@@ -532,7 +534,11 @@ const HANDLERS = {
    * @type {ExpressionHandler}
    */
   CExpressionBrickWithNameExists: (node, context) =>
-    context.resolve?.(String(node.Brick?.Name ?? '')) === undefined ? 0 : 1,
+    context.resolve?.(
+      String(/** @type {ReflexiveObject | undefined} */ (node.Brick)?.Name ?? ''),
+    ) === undefined
+      ? 0
+      : 1,
 
   /**
    * How many bricks fall inside the box `Position` ± `Range`.
@@ -611,7 +617,9 @@ const HANDLERS = {
    * @type {ExpressionHandler}
    */
   CExpressionForeignVariable: (node, context) =>
-    context.resolve?.(String(node.Brick?.Name ?? ''))?.variable(String(node['Variable Name'])) ?? 0,
+    context
+      .resolve?.(String(/** @type {ReflexiveObject | undefined} */ (node.Brick)?.Name ?? ''))
+      ?.variable(String(node['Variable Name'])) ?? 0,
 
   // --- Ball ---------------------------------------------------------------
   /**

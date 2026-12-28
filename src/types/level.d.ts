@@ -16,6 +16,8 @@
 interface LevelPackFile {
   /** Discriminator written by the serializer. */
   __class__?: 'CRoundSetUserMade';
+  /** Optional pack title, when the editor wrote one. */
+  'Display Name'?: string | number;
   /** Pack author, shown by the level browser. */
   Author?: string | number;
   /** Pack description, shown by the level browser. */

@@ -23,47 +23,8 @@
  * the single source of truth for the field list, the types and the required
  * flags; these interfaces are the compile-time mirror of that module.
  *
- * @see {@link CatalogFieldType} for the value contract of a single field.
+ * @see src/builders/catalog/schema.js for the validator schema.
  */
-
-/**
- * Contract a catalog value must satisfy.
- *
- * - `string` — anything, including the empty string.
- * - `text` — like `string`, but an empty value is suspicious.
- * - `integer` — `^-?\d+$`.
- * - `number` — a finite decimal number.
- * - `url` — an absolute `http(s)` URL.
- * - `date` — `YYYY-MM-DD`.
- * - `flag` — `0`, `1` or the empty string.
- * - `list` — `;`-separated values (may be empty).
- * - `id-list` — `;`-separated integers (may be empty).
- */
-type CatalogFieldType =
-  'string' | 'text' | 'integer' | 'number' | 'url' | 'date' | 'flag' | 'list' | 'id-list';
-
-/**
- * One field of the catalog, as described by the schema module.
- *
- * `key` is the name on the wire, so it is the same string used by
- * {@link CatalogHeader} and {@link CatalogEntry}.
- */
-interface CatalogFieldSchema {
-  /** Name of the field, exactly as it appears on the wire. */
-  key: string;
-  /** Contract the value must satisfy. */
-  type: CatalogFieldType;
-  /** When `true`, a document without the field is rejected. */
-  required: boolean;
-  /** One line, printed by `catalog schema`. */
-  description: string;
-  /** Closed set of accepted values, when the field is an enumeration. */
-  values?: readonly string[];
-  /** Inclusive lower bound (`integer`/`number` only). */
-  min?: number;
-  /** Inclusive upper bound (`integer`/`number` only). */
-  max?: number;
-}
 
 /**
  * The `Key=Value` block that precedes the CSV body.
@@ -153,34 +114,3 @@ interface CatalogEntry {
 
 /** Name of a catalog column. */
 type CatalogColumn = keyof CatalogEntry;
-
-/**
- * A single problem found by `validateCatalog()`.
- *
- * `path` locates the offending value (`header.SessionID`,
- * `entries[3].rating`), so it can be printed as-is.
- */
-interface CatalogIssue {
-  /** `error` fails the validation, `warning` does not. */
-  severity: 'error' | 'warning';
-  /** Machine-readable identifier of the problem. */
-  code: string;
-  /** Location of the value, e.g. `entries[3].rating`. */
-  path: string;
-  /** Human readable explanation. */
-  message: string;
-}
-
-/** Result of {@link validateCatalog}. */
-interface CatalogValidationResult {
-  /** `true` when no issue has `severity: 'error'`. */
-  ok: boolean;
-  /** Every problem found, in document order. */
-  issues: CatalogIssue[];
-  /** Number of values that were validated. */
-  checked: number;
-  /** Columns the document actually declared. */
-  columns: string[];
-  /** Header fields the document actually declared. */
-  headerFields: string[];
-}

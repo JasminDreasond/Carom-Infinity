@@ -13,7 +13,7 @@
 /**
  * Degrees a brick has turned, given the strategy it was given.
  *
- * @param {Record<string, any> | undefined} node `C*OrbitSpeed` node.
+ * @param {OrbitSpeed | undefined} node `C*OrbitSpeed` node.
  * @param {number} seconds Seconds the brick has been orbiting.
  * @returns {number} Degrees.
  */
@@ -38,12 +38,12 @@ export function orbitAngle(node, seconds) {
 /**
  * Seconds a leg of a two-point move takes.
  *
- * @param {Record<string, any> | undefined} node `C*MoveBetweenPointsSpeed` node.
+ * @param {MoveBetweenPointsSpeed | undefined} node `C*MoveBetweenPointsSpeed` node.
  * @param {number} distance Length of the leg, in pixels.
  * @returns {number} Seconds.
  */
 export function legDuration(node, distance) {
-  const speed = Number(node?.Speed ?? node?.speed ?? 0);
+  const speed = Number(/** @type {{ Speed?: number }} */ (node).Speed);
   if (speed <= 0) return 0;
 
   switch (node?.__class__) {
@@ -62,7 +62,7 @@ export function legDuration(node, distance) {
 /**
  * Scale of a brick a spawner creates.
  *
- * @param {Record<string, any> | undefined} node `C*Scale` node.
+ * @param {ScaleType | undefined} node `C*Scale` node.
  * @param {{ current?: number; distance?: number }} [state]
  *   `current` is the scale of the source brick, `distance` the distance
  *   between the two reference points.
@@ -94,7 +94,7 @@ export function scaleOf(node, state = {}) {
 /**
  * Angle a brick faces.
  *
- * @param {Record<string, any> | undefined} node `CFaceAngle*` node.
+ * @param {FaceAngle | undefined} node `CFaceAngle*` node.
  * @param {{ angle?: number; origin?: { x: number; y: number }; target?: { x: number; y: number } }} [state]
  *   Current angle, and the two points the angle is measured between.
  * @returns {number} Degrees.

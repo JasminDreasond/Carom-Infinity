@@ -337,7 +337,7 @@ export class LevelBuilder {
     const before = targets.map((brick) => brick.raw.PlugIns);
 
     /**
-     * @param {unknown} value Plug-ins to write.
+     * @param {BrickPlugIn | undefined} value Plug-ins to write.
      */
     const apply = (value) => () => {
       for (const brick of targets) brick.raw.PlugIns = value;
@@ -378,7 +378,7 @@ export class LevelBuilder {
  */
 export class ScrapBook {
   /**
-   * @param {Map<string, Record<string, any>[]>} [pages] Groups, keyed by name.
+   * @param {Map<string, LevelBrick[]>} [pages] Groups, keyed by name.
    */
   constructor(pages = new Map()) {
     /** Groups, keyed by the name the editor shows. */
@@ -405,7 +405,7 @@ export class ScrapBook {
    * Reads a group back.
    *
    * @param {string} name Group to read.
-   * @returns {Record<string, any>[]} The bricks, or an empty list.
+   * @returns {LevelBrick[]} The bricks, or an empty list.
    */
   load(name) {
     return this.pages.get(name) ?? [];
