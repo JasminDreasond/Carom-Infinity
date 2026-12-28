@@ -94,6 +94,25 @@ textarea:disabled,
   cursor: var(--cursor-tailgunner-cursor), progress;
 }
 
+// -- Scrollbars -------------------------------------------------------------
+
+// The browser paints scrollbars outside the element box, so they need the
+// cursor declared on their own pseudo-elements. Without this, hovering a
+// scrollbar falls back to the system arrow even when the rest of the page is
+// wearing the game's pointer.
+::-webkit-scrollbar,
+::-webkit-scrollbar-button,
+::-webkit-scrollbar-thumb,
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-track-piece,
+::-webkit-scrollbar-corner {
+  &, 
+  &:hover,
+  &:active {
+    cursor: var(--cursor-mouse-cursor), default;
+  }
+}
+
 // -- Links and text ---------------------------------------------------------
 
 .cursor-alias,
