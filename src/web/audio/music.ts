@@ -92,12 +92,14 @@ export async function playMusic(game: Game, name: string): Promise<void> {
     audio.muted = audio.volume <= 0;
     current = { key, audio, url };
 
-    if (audio.volume > 0) {
-      await whenUserActivated();
-      await audio.play().catch((error: unknown) => {
-        logLoad(`music: could not play ${name}`, error);
-      });
-    }
+    // Start the track even when it is muted: a silent track is already
+    // playing when the player enables music, so the checkbox only has to
+    // unmute it. Calling play() only after the click can be rejected by the
+    // browser's autoplay policy and leave the checkbox on with silence.
+    await whenUserActivated();
+    await audio.play().catch((error: unknown) => {
+      logLoad(`music: could not play ${name}`, error);
+    });
 
     logLoad(`music: playing ${key}`);
   } catch (error) {
