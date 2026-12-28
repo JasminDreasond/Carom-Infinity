@@ -104,22 +104,16 @@ export function installGameScrollbars(): void {
 
   const onScroll = (event: Event): void => {
     const target = event.target;
+    const element = target === document || target === window ? document.scrollingElement : target;
 
-    if (target === document || target === window) {
-      const scrolling = document.scrollingElement;
+    // Only refresh a scrollbar that is already active (pointer over the
+    // scrollable area or dragging its thumb). A background animation — the
+    // credits auto-scroll is the common one — must not make the scrollbar
+    // appear or steal focus while the player is interacting with something
+    // else.
+    if (!(element instanceof HTMLElement) || active !== element) return;
+    if (element.scrollHeight <= element.clientHeight + 1) return;
 
-      if (scrolling instanceof HTMLElement && scrolling.scrollHeight > scrolling.clientHeight + 1) {
-        active = scrolling;
-        update();
-      }
-
-      return;
-    }
-
-    if (!(target instanceof HTMLElement)) return;
-    if (target.scrollHeight <= target.clientHeight + 1) return;
-
-    active = target;
     update();
   };
 
@@ -169,6 +163,24 @@ export function installGameScrollbars(): void {
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) hide();
+  });
+  window.addEventListener('pagehide', hide);
+
+  // Minimizing a Tauri window does not always emit `visibilitychange` on
+  // every platform, so listen to the native window events as well.
+  void import('@tauri-apps/api/window').then(({ getCurrentWindow }) => {
+    const appWindow = getCurrentWindow();
+
+    void appWindow.onResized(() => {
+      void appWindow.isMinimized().then((minimized) => {
+        if (minimized) hide();
+        else update();
+      });
+    });
+
+    void appWindow.onFocusChanged(({ payload: focused }: { payload: boolean }) => {
+      if (!focused) hide();
+    });
   });
 
   thumb.addEventListener('pointerdown', (event) => {
