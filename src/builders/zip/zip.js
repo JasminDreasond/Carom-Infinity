@@ -75,7 +75,12 @@ export function listZipEntries(buffer) {
   const eocd = findEndOfCentralDirectory(buffer);
 
   const entryCount = buffer.readUInt16LE(eocd + 10);
+  const directorySize = buffer.readUInt32LE(eocd + 12);
   const directoryOffset = buffer.readUInt32LE(eocd + 16);
+  // A ZIP appended to another file (or to a stub executable) has a non-zero
+  // start offset. Every offset stored in the archive is relative to the start
+  // of the archive, not to the start of the buffer.
+  const archiveOffset = Math.max(0, eocd - directorySize - directoryOffset);
 
   /**
    * Entries decoded so far.
@@ -83,7 +88,7 @@ export function listZipEntries(buffer) {
    * @type {ZipEntry[]}
    */
   const entries = [];
-  let cursor = directoryOffset;
+  let cursor = archiveOffset + directoryOffset;
 
   for (let index = 0; index < entryCount; index += 1) {
     if (cursor + 46 > buffer.length || buffer.readUInt32LE(cursor) !== CENTRAL_SIGNATURE) {
@@ -98,7 +103,7 @@ export function listZipEntries(buffer) {
     const nameLength = buffer.readUInt16LE(cursor + 28);
     const extraLength = buffer.readUInt16LE(cursor + 30);
     const commentLength = buffer.readUInt16LE(cursor + 32);
-    const localHeaderOffset = buffer.readUInt32LE(cursor + 42);
+    const localHeaderOffset = archiveOffset + buffer.readUInt32LE(cursor + 42);
     const name = buffer.toString('utf8', cursor + 46, cursor + 46 + nameLength);
 
     if (!name.endsWith('/')) {

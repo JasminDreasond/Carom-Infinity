@@ -93,6 +93,20 @@ export async function run() {
     if (listZipEntries(archive)[0].name !== 'a/b.txt') throw new Error('not normalised');
   });
 
+  test('reads a ZIP appended after another file', async () => {
+    const archive = createZip(files);
+    const appended = Buffer.concat([Buffer.from('MZ-stub-prefix'), archive]);
+    const entries = listZipEntries(appended);
+
+    if (entries.length !== files.length) throw new Error(`entries = ${entries.length}`);
+    for (const entry of entries) {
+      const original = files.find((file) => file.name === entry.name);
+      if (!(await readZipEntry(appended, entry)).equals(original.data)) {
+        throw new Error(`content of ${entry.name}`);
+      }
+    }
+  });
+
   test('createZip rejects a duplicate entry', () => {
     const error = caught(() =>
       createZip([
