@@ -69,7 +69,9 @@ export async function loadShipSpecialty(
   }
 
   const iconKey =
-    (await findSpriteKey(game, `Player Ship/Main Menu Ships/Icon ${ship.name}`)) ?? ship.path;
+    (await findSpriteKey(game, `Player Ship/Main Menu Ships/Big ${ship.name}`)) ??
+    (await findSpriteKey(game, `Player Ship/Main Menu Ships/Icon ${ship.name}`)) ??
+    ship.path;
   const [iconUrl, iconSequence] = await Promise.all([
     spriteUrlByKey(game, iconKey),
     spriteSequence(game, iconKey),
@@ -141,9 +143,12 @@ export function createShipSpecialtyTooltip(game: Game): ShipSpecialtyTooltip {
         list.replaceChildren();
         shipImage.hidden = data.iconUrl === undefined;
         if (data.iconUrl !== undefined) {
+          const frame = data.iconSequence?.frames[0];
+          const scale =
+            frame === undefined ? 1 : Math.min(1, 72 / frame.width, 40 / frame.height);
           const sprite = createAnimatedSprite({
-            width: 72,
-            height: 40,
+            width: Math.max(1, Math.round((frame?.width ?? 72) * scale)),
+            height: Math.max(1, Math.round((frame?.height ?? 40) * scale)),
             className: 'ship-tooltip__ship-sprite',
           });
 
