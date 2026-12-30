@@ -225,7 +225,9 @@ async function deflateZlib(bytes) {
  */
 async function decodeJpeg(bytes) {
   if (typeof createImageBitmap === 'function' && typeof document !== 'undefined') {
-    const bitmap = await createImageBitmap(new Blob([Uint8Array.from(bytes)], { type: 'image/jpeg' }));
+    const bitmap = await createImageBitmap(
+      new Blob([Uint8Array.from(bytes)], { type: 'image/jpeg' }),
+    );
 
     try {
       const canvas = document.createElement('canvas');
@@ -327,6 +329,123 @@ async function decodeImageStream(input) {
   }
 
   throw new Error(`Mods: unsupported image stream mode ${mode}.`);
+}
+
+/**
+ * Decodes an uncompressed or RLE true-color TGA into RGBA.
+ *
+ * Some editor exports ship a `CSequence` text file next to a `.tga` instead of
+ * a `.Sequence`. The engine understands both; the browser needs the same RGBA
+ * buffer the `.Sequence` path produces.
+ *
+ * @param {Uint8Array} input TGA bytes.
+ * @returns {{ data: Uint8Array; width: number; height: number }} RGBA pixels.
+ */
+function decodeTga(input) {
+  const buffer = Buffer.from(input);
+  if (buffer.length < 18) throw new Error('Mods: truncated TGA header.');
+
+  const idLength = buffer[0];
+  const colorMapType = buffer[1];
+  const imageType = buffer[2];
+  const width = buffer.readUInt16LE(12);
+  const height = buffer.readUInt16LE(14);
+  const bitDepth = buffer[16];
+  const descriptor = buffer[17];
+
+  if (colorMapType !== 0) throw new Error('Mods: color-mapped TGA is not supported.');
+  if (imageType !== 2 && imageType !== 10) {
+    throw new Error(`Mods: unsupported TGA image type ${imageType}.`);
+  }
+  if (bitDepth !== 24 && bitDepth !== 32) {
+    throw new Error(`Mods: unsupported TGA bit depth ${bitDepth}.`);
+  }
+  if (width === 0 || height === 0) throw new Error('Mods: empty TGA image.');
+
+  const bytesPerPixel = bitDepth / 8;
+  const pixelCount = width * height;
+  const pixels = new Uint8Array(pixelCount * 4);
+  const dataOffset = 18 + idLength;
+  let offset = dataOffset;
+  let written = 0;
+
+  /**
+   * Copies one TGA pixel into the RGBA output.
+   *
+   * @param {number} index Pixel index in the output buffer.
+   * @param {number} at Byte offset in the TGA file.
+   * @returns {void}
+   */
+  const readPixel = (index, at) => {
+    const dst = index * 4;
+    pixels[dst] = buffer[at + 2];
+    pixels[dst + 1] = buffer[at + 1];
+    pixels[dst + 2] = buffer[at];
+    pixels[dst + 3] = bytesPerPixel === 4 ? buffer[at + 3] : 255;
+  };
+
+  if (imageType === 2) {
+    if (offset + pixelCount * bytesPerPixel > buffer.length) {
+      throw new Error('Mods: truncated TGA pixel data.');
+    }
+
+    for (let index = 0; index < pixelCount; index += 1) {
+      readPixel(index, offset + index * bytesPerPixel);
+    }
+  } else {
+    while (written < pixelCount) {
+      if (offset >= buffer.length) throw new Error('Mods: truncated TGA RLE data.');
+      const header = buffer[offset++];
+      const count = (header & 0x7f) + 1;
+
+      if ((header & 0x80) !== 0) {
+        if (offset + bytesPerPixel > buffer.length) {
+          throw new Error('Mods: truncated TGA RLE pixel.');
+        }
+
+        for (let index = 0; index < count && written < pixelCount; index += 1) {
+          readPixel(written, offset);
+          written += 1;
+        }
+        offset += bytesPerPixel;
+      } else {
+        for (let index = 0; index < count; index += 1) {
+          if (offset + bytesPerPixel > buffer.length) {
+            throw new Error('Mods: truncated TGA raw data.');
+          }
+          if (written < pixelCount) {
+            readPixel(written, offset);
+            written += 1;
+          }
+          offset += bytesPerPixel;
+        }
+      }
+    }
+  }
+
+  const originBottom = (descriptor & 0x20) === 0;
+  const originRight = (descriptor & 0x10) !== 0;
+
+  if (!originBottom && !originRight) return { data: pixels, width, height };
+
+  const flipped = new Uint8Array(pixels.length);
+
+  for (let y = 0; y < height; y += 1) {
+    const sourceY = originBottom ? height - 1 - y : y;
+
+    for (let x = 0; x < width; x += 1) {
+      const sourceX = originRight ? width - 1 - x : x;
+      const src = (sourceY * width + sourceX) * 4;
+      const dst = (y * width + x) * 4;
+
+      flipped[dst] = pixels[src];
+      flipped[dst + 1] = pixels[src + 1];
+      flipped[dst + 2] = pixels[src + 2];
+      flipped[dst + 3] = pixels[src + 3];
+    }
+  }
+
+  return { data: flipped, width, height };
 }
 
 /**
@@ -519,6 +638,14 @@ export async function buildModOverlay(files, getDocument) {
   const outFiles = new Map();
   /** @type {Map<string, unknown>} */
   const outDocuments = new Map();
+  /** Sprite keys already provided by a `.Sequence`/`.Frame` entry. */
+  const spriteKeys = new Set();
+  /** TGA + CSequence text pairs, decoded only when no real sprite wins. */
+  const tgaSprites = new Map();
+  /** Case-insensitive lookup for archive entries. */
+  const byLowerPath = new Map(
+    [...files.keys()].map((path) => [normalizeModPath(path).toLowerCase(), normalizeModPath(path)]),
+  );
 
   /**
    * Registers one manifest entry and its document.
@@ -567,12 +694,21 @@ export async function buildModOverlay(files, getDocument) {
           sheetW: decoded.width,
           sheetH: decoded.height,
         });
+        spriteKeys.add(key);
         outFiles.set(url, decoded.png);
       } catch {
         // Keep the raw file available even when the image stream cannot be
         // decoded, so the rest of the mod still loads.
       }
 
+      continue;
+    }
+
+    // --- Editor export: Cache/**.tga + matching CSequence .txt ------------
+    const tga = /^cache\/(.+\.tga)$/i.exec(path);
+
+    if (tga !== null) {
+      tgaSprites.set(tga[1], { path, data });
       continue;
     }
 
@@ -621,6 +757,42 @@ export async function buildModOverlay(files, getDocument) {
     const entry = type.wrapper ? { key, class: rootClass, path: relativePath, data: tree } : tree;
 
     addDocument(type.manifest, key, `${relativePath}.json`, entry);
+  }
+
+  // A few editors export a sequence as `Name.tga` + `Name.txt` instead of a
+  // `.Sequence`. Use it only when the archive does not already ship the real
+  // sprite with the same key.
+  for (const [relativeCache, candidate] of tgaSprites) {
+    const logical = relativeCache.replace(/^Resources\//i, '');
+    const key = stripExtension(logical);
+
+    if (spriteKeys.has(key)) continue;
+
+    const textPath = byLowerPath.get(`${candidate.path.slice(0, -4)}.txt`.toLowerCase());
+
+    if (textPath === undefined) continue;
+
+    const metadata = getDocument(textPath);
+
+    if (metadata === undefined || metadata === null || typeof metadata !== 'object') continue;
+
+    try {
+      const image = decodeTga(candidate.data);
+      const png = await encodePng(image.data, image.width, image.height);
+      const url = `assets/sprites/${stripExtension(relativeCache)}.png`;
+
+      addDocument('sprites', key, `${key}.Sequence.json`, {
+        metadata,
+        type: 'sequence',
+        key,
+        url,
+        sheetW: image.width,
+        sheetH: image.height,
+      });
+      outFiles.set(url, png);
+    } catch {
+      // Leave undecodable editor exports as raw overlay files.
+    }
   }
 
   return { files: outFiles, documents: outDocuments };

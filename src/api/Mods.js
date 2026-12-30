@@ -646,7 +646,7 @@ export class ModdedSource extends Source {
     if (file !== undefined) return file.byteLength;
 
     if (this.overlay.documents.has(key)) {
-      return Buffer.byteLength(JSON.stringify(this.overlay.documents.get(key)), 'utf8');
+      return (await this.read(path)).byteLength;
     }
 
     return this.base.size(path);

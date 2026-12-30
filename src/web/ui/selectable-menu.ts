@@ -14,7 +14,13 @@ import { playSelectSound } from '#web/ui/effect.js';
 import { createShipSpecialtyTooltip } from '#web/ui/ship-specialty.js';
 import { logLoad } from '#web/utils/log.js';
 import { closeModal } from '#web/utils/modal.js';
-import { findSpriteKey, spriteFrameInfo, spriteUrlByKey } from '#web/utils/sprites.js';
+import {
+  createAnimatedSprite,
+  findSpriteKey,
+  spriteFrameInfo,
+  spriteSequence,
+  spriteUrlByKey,
+} from '#web/utils/sprites.js';
 import { truncate } from '#web/utils/text.js';
 
 /** Which list the picker shows. */
@@ -45,22 +51,39 @@ async function preview(
   game: Game,
   kind: SelectableKind,
   option: SelectableOption,
+  animations: Array<{ destroy(): void }>,
 ): Promise<HTMLElement | undefined> {
   if (kind === 'ship') {
     const key =
       (await findSpriteKey(game, `Player Ship/Main Menu Ships/Big ${option.name}`)) ?? option.path;
-    const url = await spriteUrlByKey(game, key);
+    const [url, sequence] = await Promise.all([
+      spriteUrlByKey(game, key),
+      spriteSequence(game, key),
+    ]);
 
     if (url === undefined) return undefined;
 
-    const image = document.createElement('img');
+    if (sequence === undefined) {
+      const image = document.createElement('img');
 
-    image.className = 'selectable-menu__image';
-    image.src = url;
-    image.alt = '';
-    image.draggable = false;
+      image.className = 'selectable-menu__image';
+      image.src = url;
+      image.alt = '';
+      image.draggable = false;
 
-    return image;
+      return image;
+    }
+
+    const sprite = createAnimatedSprite({
+      width: 120,
+      height: 72,
+      className: 'selectable-menu__ship',
+    });
+
+    sprite.set(url, sequence);
+    animations.push(sprite);
+
+    return sprite.element;
   }
 
   const url = await spriteUrlByKey(game, option.path);
@@ -132,6 +155,7 @@ export async function showSelectableMenu(game: Game, kind: SelectableKind): Prom
   grid.className = 'selectable-menu__grid';
 
   const shipTooltip = kind === 'ship' ? createShipSpecialtyTooltip(game) : undefined;
+  const animations: Array<{ destroy(): void }> = [];
 
   for (const option of list.options as SelectableOption[]) {
     const card = document.createElement('button');
@@ -148,7 +172,7 @@ export async function showSelectableMenu(game: Game, kind: SelectableKind): Prom
 
     const art = document.createElement('span');
     art.className = 'selectable-menu__preview';
-    const image = await preview(game, kind, option);
+    const image = await preview(game, kind, option, animations);
     if (image !== undefined) art.append(image);
 
     name.className = 'selectable-menu__name';
@@ -230,6 +254,8 @@ export async function showSelectableMenu(game: Game, kind: SelectableKind): Prom
   function close(): void {
     if (closing) return;
     closing = true;
+    for (const animation of animations) animation.destroy();
+    animations.length = 0;
     shipTooltip?.destroy();
     window.removeEventListener('keydown', onKeyDown);
     closeModal(overlay, () => overlay.remove());

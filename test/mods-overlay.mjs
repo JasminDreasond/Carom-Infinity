@@ -50,14 +50,39 @@ function mode1() {
 }
 
 /**
+ * Builds a tiny uncompressed 32-bit TGA.
+ *
+ * @param {number} width Image width.
+ * @param {number} height Image height.
+ * @returns {Buffer} The TGA bytes.
+ */
+function buildTga(width, height) {
+  const header = Buffer.alloc(18);
+  header[2] = 2;
+  header.writeUInt16LE(width, 12);
+  header.writeUInt16LE(height, 14);
+  header[16] = 32;
+  header[17] = 0x20;
+
+  const pixels = Buffer.alloc(width * height * 4);
+
+  for (let index = 0; index < width * height; index += 1) {
+    pixels[index * 4] = 0x30;
+    pixels[index * 4 + 1] = 0x60;
+    pixels[index * 4 + 2] = 0x90;
+    pixels[index * 4 + 3] = 0xff;
+  }
+
+  return Buffer.concat([header, pixels]);
+}
+
+/**
  * Builds a small in-memory `.red` archive.
  *
  * @returns {Buffer} The archive bytes.
  */
 function buildArchive() {
-  const sequence = container(
-    'CSequence\r\n{\r\n\tFrames Per Second=12\r\n\tUse Every=1\r\n}\r\n',
-  );
+  const sequence = container('CSequence\r\n{\r\n\tFrames Per Second=12\r\n\tUse Every=1\r\n}\r\n');
   const frame = Buffer.concat([Buffer.alloc(8), mode1()]);
 
   return createZip(
@@ -81,6 +106,18 @@ function buildArchive() {
       { name: 'Music/Test/Track.ogg', data: Buffer.from('OggS-test', 'latin1') },
       { name: 'Cache/Resources/Test/Frame.Frame', data: frame },
       { name: 'Cache/Resources/Test/Sequence.Sequence', data: Buffer.concat([sequence, mode1()]) },
+      { name: 'Cache/Resources/Test/TgaOnly.tga', data: buildTga(2, 1) },
+      {
+        name: 'Cache/Resources/Test/TgaOnly.txt',
+        data: Buffer.from(
+          'CSequence\r\n{\r\n\tFrames Per Second=12\r\n}\r\n' +
+            'CSequenceFrameInfoList\r\n{\r\n\tFrame Infos=Array\r\n\t{\r\n\t\tItem Count=1\r\n' +
+            '\t\tFrame Info=CFrameInfo\r\n\t\t{\r\n\t\t\tLeft=0\r\n\t\t\tTop=0\r\n' +
+            '\t\t\tRight=2\r\n\t\t\tBottom=1\r\n\t\t\tUpperLeftXOffset=0\r\n' +
+            '\t\t\tUpperLeftYOffset=0\r\n\t\t}\r\n\t}\r\n}\r\n',
+          'latin1',
+        ),
+      },
     ],
     { mtime: new Date('2020-01-01T00:00:00Z') },
   );
@@ -164,7 +201,9 @@ export async function run() {
     if (audio?.['Music/Test/Track'] !== 'Music/Test/Track.ogg.json') {
       throw new Error(JSON.stringify(audio));
     }
-    if (mod.documents.get('data/audio/Music/Test/Track.ogg.json') !== 'assets/music/Test/Track.ogg') {
+    if (
+      mod.documents.get('data/audio/Music/Test/Track.ogg.json') !== 'assets/music/Test/Track.ogg'
+    ) {
       throw new Error('audio URL missing');
     }
   });
@@ -185,6 +224,21 @@ export async function run() {
     const sprites = mod.documents.get('data/sprites.json');
     if (sprites?.['Test/Frame'] !== 'Test/Frame.Frame.json') {
       throw new Error(JSON.stringify(sprites));
+    }
+  });
+
+  test('maps TGA + CSequence text editor exports', () => {
+    const sprites = mod.documents.get('data/sprites.json');
+    if (sprites?.['Test/TgaOnly'] !== 'Test/TgaOnly.Sequence.json') {
+      throw new Error(JSON.stringify(sprites));
+    }
+
+    const png = mod.files.get('assets/sprites/Resources/Test/TgaOnly.png');
+    if (png === undefined || png[0] !== 0x89 || png[1] !== 0x50) {
+      throw new Error('TGA was not decoded to PNG');
+    }
+    if (png.readUInt32BE(16) !== 2 || png.readUInt32BE(20) !== 1) {
+      throw new Error(`unexpected TGA size ${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`);
     }
   });
 
@@ -211,7 +265,8 @@ export async function run() {
 
     if (document.Name !== 'Test') throw new Error(JSON.stringify(document));
     if (!(await source.has('data/powerups/Test.PowerUp.json'))) throw new Error('has() failed');
-    if ((await source.size('data/powerups/Test.PowerUp.json')) <= 0) throw new Error('size() failed');
+    if ((await source.size('data/powerups/Test.PowerUp.json')) <= 0)
+      throw new Error('size() failed');
 
     const listed = (await source.list('data/powerups')).map((entry) => entry.path);
     if (!listed.includes('data/powerups/Test.PowerUp.json')) {

@@ -28,6 +28,7 @@ export interface ShipSpecialtyPowerUp {
 export interface ShipSpecialtyData {
   readonly powerUps: readonly ShipSpecialtyPowerUp[];
   readonly iconUrl?: string;
+  readonly iconSequence?: Awaited<ReturnType<typeof spriteSequence>>;
 }
 
 /** The tooltip element and its lifecycle. */
@@ -69,10 +70,15 @@ export async function loadShipSpecialty(
 
   const iconKey =
     (await findSpriteKey(game, `Player Ship/Main Menu Ships/Icon ${ship.name}`)) ?? ship.path;
+  const [iconUrl, iconSequence] = await Promise.all([
+    spriteUrlByKey(game, iconKey),
+    spriteSequence(game, iconKey),
+  ]);
 
   return {
     powerUps: [...merged.values()],
-    iconUrl: await spriteUrlByKey(game, iconKey),
+    iconUrl,
+    iconSequence,
   };
 }
 
@@ -86,7 +92,7 @@ export function createShipSpecialtyTooltip(game: Game): ShipSpecialtyTooltip {
   const element = document.createElement('aside');
   const panel = document.createElement('div');
   const title = document.createElement('p');
-  const shipImage = document.createElement('img');
+  const shipImage = document.createElement('span');
   const list = document.createElement('ul');
   const cache = new Map<string, ShipSpecialtyData>();
   let sprites: Array<{ destroy(): void }> = [];
@@ -99,8 +105,6 @@ export function createShipSpecialtyTooltip(game: Game): ShipSpecialtyTooltip {
   title.className = 'ship-tooltip__title';
   title.textContent = 'Ship Specialty';
   shipImage.className = 'ship-tooltip__ship';
-  shipImage.alt = '';
-  shipImage.draggable = false;
   list.className = 'ship-tooltip__list';
   panel.append(title, shipImage, list);
   element.append(panel);
@@ -109,6 +113,7 @@ export function createShipSpecialtyTooltip(game: Game): ShipSpecialtyTooltip {
   const clearSprites = (): void => {
     for (const sprite of sprites) sprite.destroy();
     sprites = [];
+    shipImage.replaceChildren();
   };
 
   const hide = (): void => {
@@ -135,7 +140,17 @@ export function createShipSpecialtyTooltip(game: Game): ShipSpecialtyTooltip {
         clearSprites();
         list.replaceChildren();
         shipImage.hidden = data.iconUrl === undefined;
-        if (data.iconUrl !== undefined) shipImage.src = data.iconUrl;
+        if (data.iconUrl !== undefined) {
+          const sprite = createAnimatedSprite({
+            width: 72,
+            height: 40,
+            className: 'ship-tooltip__ship-sprite',
+          });
+
+          sprite.set(data.iconUrl, data.iconSequence);
+          sprites.push(sprite);
+          shipImage.append(sprite.element);
+        }
 
         if (data.powerUps.length === 0) {
           const empty = document.createElement('li');

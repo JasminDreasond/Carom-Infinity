@@ -390,9 +390,77 @@ export interface AnimatedSprite {
   destroy(): void;
 }
 
+/** One entry of the shared sprite animation loop. */
+interface AnimatedSpriteState {
+  readonly sheet: HTMLSpanElement;
+  current: { sequence: SpriteSequence; scale: number } | undefined;
+}
+
+/** Every sprite currently using the shared animation loop. */
+const animatedSprites = new Set<AnimatedSpriteState>();
+let animationFrame: number | undefined;
+
+/**
+ * Advances every animated sprite with one shared `requestAnimationFrame`.
+ *
+ * The loop stops as soon as the last sprite calls `destroy()` (or clears its
+ * sequence) and is only scheduled again when another sprite needs it.
+ *
+ * @param time High-resolution timestamp supplied by the browser.
+ * @returns Nothing.
+ */
+function tickAnimatedSprites(time: number): void {
+  animationFrame = undefined;
+
+  for (const sprite of animatedSprites) {
+    if (sprite.current === undefined) continue;
+
+    const { sequence, scale } = sprite.current;
+    const index = Math.floor((time / 1000) * sequence.fps) % sequence.frames.length;
+
+    paintSprite(sprite.sheet, sequence, index, scale);
+  }
+
+  if (animatedSprites.size > 0) {
+    animationFrame = window.requestAnimationFrame(tickAnimatedSprites);
+  }
+}
+
+/**
+ * Adds a sprite to the shared animation loop, starting it when needed.
+ *
+ * @param sprite Sprite to animate.
+ * @returns Nothing.
+ */
+function startAnimatedSprite(sprite: AnimatedSpriteState): void {
+  animatedSprites.add(sprite);
+
+  if (animationFrame === undefined) {
+    animationFrame = window.requestAnimationFrame(tickAnimatedSprites);
+  }
+}
+
+/**
+ * Removes a sprite from the shared animation loop.
+ *
+ * @param sprite Sprite to stop.
+ * @returns Nothing.
+ */
+function stopAnimatedSprite(sprite: AnimatedSpriteState): void {
+  animatedSprites.delete(sprite);
+
+  if (animatedSprites.size === 0 && animationFrame !== undefined) {
+    window.cancelAnimationFrame(animationFrame);
+    animationFrame = undefined;
+  }
+}
+
 /**
  * Builds an animated sprite element using the same per-frame painting as the
  * main menu.
+ *
+ * All sprites share one `requestAnimationFrame` loop; it is cancelled when the
+ * last sprite is destroyed.
  *
  * @param options Box size and optional class for the frame.
  * @returns The animated sprite handle.
@@ -404,8 +472,7 @@ export function createAnimatedSprite(options: {
 }): AnimatedSprite {
   const element = document.createElement('span');
   const sheet = document.createElement('span');
-  let current: { sequence: SpriteSequence; scale: number } | undefined;
-  let raf: number | undefined;
+  const state: AnimatedSpriteState = { sheet, current: undefined };
 
   element.className = options.className ?? 'sprite';
   element.style.position = 'relative';
@@ -423,25 +490,11 @@ export function createAnimatedSprite(options: {
   sheet.style.transformOrigin = '0 0';
   element.append(sheet);
 
-  const tick = (time: number): void => {
-    if (current === undefined) return;
-
-    const { sequence, scale } = current;
-    const index = Math.floor((time / 1000) * sequence.fps) % sequence.frames.length;
-
-    paintSprite(sheet, sequence, index, scale);
-    raf = window.requestAnimationFrame(tick);
-  };
-
   return {
     element,
     set(url, sequence) {
-      if (raf !== undefined) {
-        window.cancelAnimationFrame(raf);
-        raf = undefined;
-      }
-
-      current = undefined;
+      stopAnimatedSprite(state);
+      state.current = undefined;
       sheet.style.backgroundImage = url === undefined ? '' : `url("${url}")`;
 
       if (url === undefined || sequence === undefined || sequence.frames.length === 0) return;
@@ -450,14 +503,13 @@ export function createAnimatedSprite(options: {
 
       sheet.style.left = `${left}px`;
       sheet.style.top = `${top}px`;
-      current = { sequence, scale };
+      state.current = { sequence, scale };
       paintSprite(sheet, sequence, 0, scale);
-      raf = window.requestAnimationFrame(tick);
+      startAnimatedSprite(state);
     },
     destroy() {
-      if (raf !== undefined) window.cancelAnimationFrame(raf);
-      raf = undefined;
-      current = undefined;
+      stopAnimatedSprite(state);
+      state.current = undefined;
     },
   };
 }

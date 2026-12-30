@@ -25,6 +25,7 @@ import { isTauri } from '#web/utils/environment.js';
 import { fontVariable } from '#web/utils/fonts.js';
 import { logLoad } from '#web/utils/log.js';
 import {
+  createAnimatedSprite,
   findSpriteKey,
   fitSprite,
   paintSprite,
@@ -33,6 +34,7 @@ import {
   spriteSequence,
   spriteUrl,
   spriteUrlByKey,
+  type AnimatedSprite,
   type SpriteSequence,
 } from '#web/utils/sprites.js';
 import { truncate } from '#web/utils/text.js';
@@ -185,17 +187,31 @@ async function shipIconUrl(
 
 /** Builds the ship icon shown in the grid, when the dump has one. */
 async function shipIcon(game: Game, option: MenuOption): Promise<HTMLElement | undefined> {
-  const url = await shipIconUrl(game, option);
+  const key =
+    (await findSpriteKey(game, `Player Ship/Main Menu Ships/Icon ${option.name}`)) ?? option.path;
+  const [url, sequence] = await Promise.all([spriteUrlByKey(game, key), spriteSequence(game, key)]);
 
   if (url === undefined) return undefined;
 
-  const image = document.createElement('img');
+  if (sequence === undefined) {
+    const image = document.createElement('img');
 
-  image.src = url;
-  image.alt = '';
-  image.draggable = false;
+    image.src = url;
+    image.alt = '';
+    image.draggable = false;
 
-  return image;
+    return image;
+  }
+
+  const sprite = createAnimatedSprite({
+    width: 32,
+    height: 32,
+    className: 'menu__slot-sprite',
+  });
+
+  sprite.set(url, sequence);
+
+  return sprite.element;
 }
 
 /**
@@ -248,7 +264,6 @@ export async function showMainMenu(
   const ships = document.createElement('div');
   const balls = document.createElement('div');
   const shipPreview = document.createElement('div');
-  const shipImage = document.createElement('img');
   const ballPreview = document.createElement('div');
   const nav = document.createElement('nav');
   const actions = document.createElement('div');
@@ -279,10 +294,6 @@ export async function showMainMenu(
     shipPreview.style.transform = `translate(-50%, -50%) ${shipOverlayTransform()}`;
     if (layout.shipOverlay.toolTip.length > 0) shipPreview.title = layout.shipOverlay.toolTip;
   }
-  shipImage.alt = '';
-  shipImage.draggable = false;
-  shipPreview.append(shipImage);
-
   ballPreview.className = 'menu__preview menu__preview--ball';
   if (layout.ball !== undefined) center(ballPreview, layout.ball.x, layout.ball.y);
   if (layout.ballOverlay !== undefined) {
@@ -299,8 +310,60 @@ export async function showMainMenu(
   const slots: Array<{ kind: SelectableKind; option: MenuOption; button: HTMLButtonElement }> = [];
   const shipCache = new Map<string, string | undefined>();
   const ballCache = new Map<string, { url: string; frames: number; fps: number } | undefined>();
+  let shipAnimation: AnimatedSprite | undefined;
+  let shipAnimationUrl: string | undefined;
+  let shipAnimationSequence: SpriteSequence | undefined;
+  let shipAnimationSize = '';
   let tooltip: HTMLDivElement;
   let suppressedHover: string | undefined;
+
+  const renderShipAnimation = (): void => {
+    if (shipAnimationUrl === undefined || shipAnimationSequence === undefined) return;
+
+    const rect = shipPreview.getBoundingClientRect();
+    const width = Math.round(rect.width);
+    const height = Math.round(rect.height);
+
+    if (width < 1 || height < 1) return;
+
+    const size = `${width}x${height}`;
+
+    if (size === shipAnimationSize) return;
+    shipAnimationSize = size;
+    shipAnimation?.destroy();
+    shipAnimation = createAnimatedSprite({ width, height, className: 'menu__preview-image' });
+    shipAnimation.set(shipAnimationUrl, shipAnimationSequence);
+    shipPreview.replaceChildren(shipAnimation.element);
+  };
+
+  let resizeFrame: number | undefined;
+  const shipObserver = new ResizeObserver(() => {
+    if (resizeFrame !== undefined) return;
+
+    resizeFrame = window.requestAnimationFrame(() => {
+      resizeFrame = undefined;
+      renderShipAnimation();
+    });
+  });
+  shipObserver.observe(shipPreview);
+
+  // The menu is the root screen today, but keep the observer and the shared
+  // animation loop clean if it is ever unmounted and mounted again.
+  const disconnectObserver = new MutationObserver(() => {
+    if (menu.isConnected) return;
+
+    disconnectObserver.disconnect();
+    shipObserver.disconnect();
+
+    if (resizeFrame !== undefined) {
+      window.cancelAnimationFrame(resizeFrame);
+      resizeFrame = undefined;
+    }
+
+    shipAnimation?.destroy();
+    shipAnimation = undefined;
+  });
+  disconnectObserver.observe(document.body, { childList: true });
 
   /** Updates the preview and the highlighted slot of one list. */
   async function applySelection(kind: SelectableKind, path: string): Promise<void> {
@@ -335,11 +398,6 @@ export async function showMainMenu(
       }
 
       const url = shipCache.get(option.path);
-
-      if (url !== undefined && selected.ship === option.path) {
-        shipImage.src = url;
-      }
-
       const shipKey =
         (await findSpriteKey(game, `Player Ship/Main Menu Ships/Big ${option.name}`)) ??
         (layout.shipOverlay?.sequence === undefined
@@ -352,12 +410,22 @@ export async function showMainMenu(
       const sequence = await spriteSequence(game, shipKey);
       const frame = sequence?.frames[0];
 
-      if (frame !== undefined && layout.ship !== undefined && selected.ship === option.path) {
+      if (
+        url !== undefined &&
+        sequence !== undefined &&
+        frame !== undefined &&
+        layout.ship !== undefined &&
+        selected.ship === option.path
+      ) {
+        shipAnimationUrl = url;
+        shipAnimationSequence = sequence;
+        shipAnimationSize = '';
         shipPreview.style.width = `${(frame.width / FRAME_WIDTH) * 100}%`;
         shipPreview.style.height = `${(frame.height / FRAME_HEIGHT) * 100}%`;
         shipPreview.style.left = `${((layout.ship.x + frame.offsetX) / FRAME_WIDTH) * 100}%`;
         shipPreview.style.top = `${((layout.ship.y + frame.offsetY) / FRAME_HEIGHT) * 100}%`;
         shipPreview.style.transform = shipOverlayTransform();
+        renderShipAnimation();
       }
       return;
     }
