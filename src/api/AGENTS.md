@@ -268,7 +268,10 @@ give the same run, which is what a replay and a regression test need.
   `node:fs`/`fetch` outside a `Source`: `ModdedSource` in
   [`Mods.js`](Mods.js) overlays enabled mods in memory. New manifests, assets
   or parsed documents must be reachable through `Dump`/`Game` and safe to
-  override or extend from a mod. Keep `Mods.js` sandboxed (path validation,
+  override or extend from a mod. The main menu interface (`Interface/**`) is
+  intentionally **not** overridable by mods because the client owns that UI
+  (widescreen/ultrawide); keep ships, balls and the remaining documents
+  working through the overlay. Keep `Mods.js` sandboxed (path validation,
   size/entry limits, no disk extraction), keep Safe mode working and update
   `src/api/Mods.js` when a new file format needs conversion.
 - **The simulation is headless.** If it needs a renderer to run, it belongs in

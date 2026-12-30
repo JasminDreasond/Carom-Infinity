@@ -1,7 +1,7 @@
 import { Buffer } from 'buffer';
 
 import { decodeReflexiveBuffer } from '#builders/mods/convert.js';
-import { buildModOverlay } from '#builders/mods/overlay.js';
+import { buildModOverlay, isProtectedModPath } from '#builders/mods/overlay.js';
 import { coerceTree } from '#builders/utils/coerce.js';
 import { tryDecodeDocument } from '#builders/utils/document.js';
 import { listZipEntries, readZipEntry } from '#builders/zip/zip.js';
@@ -244,6 +244,10 @@ export async function parseModArchive(input, fallbackName = 'mod') {
     if (total > MOD_LIMITS.maxTotalBytes) {
       throw new Error('Mod is too large once extracted.');
     }
+
+    // The main menu UI belongs to the client. Ignore its files even if a mod
+    // ships them, so ships/balls keep working with the new responsive menu.
+    if (isProtectedModPath(path)) continue;
 
     const data = new Uint8Array(await readZipEntry(buffer, entry));
 
@@ -496,9 +500,12 @@ export class ModOverlay {
    * @returns {void}
    */
   add(mod) {
-    this.mods.push({ name: mod.name, files: mod.files.size });
+    let added = 0;
 
     for (const [path, data] of mod.files) {
+      if (isProtectedModPath(path)) continue;
+
+      added += 1;
       this.files.set(path, data);
 
       const alias = movieAlias(path);
@@ -506,7 +513,11 @@ export class ModOverlay {
       if (alias !== undefined) this.files.set(alias, data);
     }
 
+    this.mods.push({ name: mod.name, files: added });
+
     for (const [path, document] of mod.documents) {
+      if (isProtectedModPath(path)) continue;
+
       const current = this.documents.get(path);
 
       this.documents.set(

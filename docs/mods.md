@@ -46,6 +46,14 @@ This means a mod can:
   [Adding menu music with a mod](#adding-menu-music-with-a-mod));
 - ship several of the above in the same archive.
 
+The **main menu interface is owned by the client** and is not moddable. The
+client is being updated for widescreen/ultrawide with a different UI API, so
+entries under `Interface/`, `Resources/Interface/`, `Cache/Interface/` and
+`Cache/Resources/Interface/` are ignored when a `.red` is read. Ships and
+balls (for example `Resources/Player Ship/**`, `Resources/Power Ups/**`,
+`Resources/Ball/**` and `Cache/Resources/Addon/**`) are unaffected and keep
+showing up in **Select Ship / Ball**.
+
 If two mods touch the same file, the last one in load order wins. Load order
 is alphabetical by file name; the Mods tab shows the same order.
 
@@ -122,9 +130,11 @@ and has no Node-only dependency:
    - `Cache/Resources/**/*.Sequence` and `.Frame` are decoded to PNG and the
      matching `data/sprites/**.json` document is generated;
    - `Resources/Brick Style Sheets/**`, `Resources/Power Ups/**`,
-     `Resources/Environments/**`, `Resources/Interface/**`, `Resources/Fonts/**`
-     and the other Reflexive documents are wrapped in the same envelope the
-     builder writes (`{ key, class, path, data }` when needed);
+     `Resources/Environments/**`, `Resources/Fonts/**` and the other Reflexive
+     documents are wrapped in the same envelope the builder writes
+     (`{ key, class, path, data }` when needed);
+   - the main menu interface (`Interface/**`) is skipped: the client owns that
+     UI and uses a different responsive API;
    - `Music/**` and `Sounds/**` are added to the audio manifest;
    - `Movies/**` is exposed as an intro movie replacement.
 6. Build a `ModOverlay` and wrap the base source in a `ModdedSource`, which

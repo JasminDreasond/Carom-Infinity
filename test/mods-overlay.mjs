@@ -96,16 +96,43 @@ function buildArchive() {
         data: Buffer.from('CBrickStyleSheetNormal\r\n{\r\n\tName=Brick\r\n}\r\n', 'latin1'),
       },
       {
+        name: 'Resources/Test/Test.foo',
+        data: Buffer.from('CFrameOverlayOptions\r\n{\r\n\tText Font=Fonts/Test\r\n}\r\n', 'latin1'),
+      },
+      {
         name: 'Resources/Interface/Test.foo',
         data: Buffer.from('CFrameOverlayOptions\r\n{\r\n\tText Font=Fonts/Test\r\n}\r\n', 'latin1'),
+      },
+      {
+        name: 'Resources/Interface/Main Menu.foo',
+        data: Buffer.from('CFrameOverlayOptions\r\n{\r\n\tText Font=Fonts/Test\r\n}\r\n', 'latin1'),
+      },
+      {
+        name: 'Resources/Interface/MyStuff/MyStuff.foo',
+        data: Buffer.from('CFrameOverlayOptions\r\n{\r\n\tText Font=Fonts/Test\r\n}\r\n', 'latin1'),
+      },
+      {
+        name: 'Resources/Interface/ShipSpecialtyOverlay.FOO',
+        data: Buffer.from('CFrameOverlayOptions\r\n{\r\n\tText Font=Fonts/Test\r\n}\r\n', 'latin1'),
+      },
+      {
+        name: 'Resources/Interface/Main Menu Options.Object.txt',
+        data: Buffer.from('CMainMenuOptions\r\n{\r\n\tPlay Game=Play\r\n}\r\n', 'latin1'),
       },
       {
         name: 'Resources/Interface/Textures/Frame.txt',
         data: Buffer.from('CStandAloneFrame\r\n{\r\n\tRun Length Encode=1\r\n}\r\n', 'latin1'),
       },
+      {
+        name: 'Resources/Test/Textures/Frame.txt',
+        data: Buffer.from('CStandAloneFrame\r\n{\r\n\tRun Length Encode=1\r\n}\r\n', 'latin1'),
+      },
       { name: 'Music/Test/Track.ogg', data: Buffer.from('OggS-test', 'latin1') },
       { name: 'Cache/Resources/Test/Frame.Frame', data: frame },
       { name: 'Cache/Resources/Test/Sequence.Sequence', data: Buffer.concat([sequence, mode1()]) },
+      { name: 'Cache/Resources/Interface/Main Menu.Frame', data: frame },
+      { name: 'Cache/Interface/Textures/Window Texture.Frame', data: frame },
+      { name: 'Cache/Resources/Addon/Interface/Allowed.Frame', data: frame },
       { name: 'Cache/Resources/Test/TgaOnly.tga', data: buildTga(2, 1) },
       {
         name: 'Cache/Resources/Test/TgaOnly.txt',
@@ -183,17 +210,17 @@ export async function run() {
     }
 
     const overlays = mod.documents.get('data/overlays.json');
-    if (overlays?.['Interface/Test'] !== 'Interface/Test.foo.json') {
+    if (overlays?.['Test/Test'] !== 'Test/Test.foo.json') {
       throw new Error(JSON.stringify(overlays));
     }
 
-    const overlay = mod.documents.get('data/overlays/Interface/Test.foo.json');
-    if (overlay?.class !== 'CFrameOverlayOptions' || overlay?.path !== 'Interface/Test.foo') {
+    const overlay = mod.documents.get('data/overlays/Test/Test.foo.json');
+    if (overlay?.class !== 'CFrameOverlayOptions' || overlay?.path !== 'Test/Test.foo') {
       throw new Error(JSON.stringify(overlay));
     }
 
     const textures = mod.documents.get('data/textures.json');
-    if (textures?.['Interface/Textures/Frame'] !== 'Interface/Textures/Frame.txt.json') {
+    if (textures?.['Test/Textures/Frame'] !== 'Test/Textures/Frame.txt.json') {
       throw new Error(JSON.stringify(textures));
     }
 
@@ -240,6 +267,55 @@ export async function run() {
     if (png.readUInt32BE(16) !== 2 || png.readUInt32BE(20) !== 1) {
       throw new Error(`unexpected TGA size ${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`);
     }
+  });
+
+  test('ignores main menu interface overrides', () => {
+    const overlays = mod.documents.get('data/overlays.json') ?? {};
+    const textures = mod.documents.get('data/textures.json') ?? {};
+    const sprites = mod.documents.get('data/sprites.json') ?? {};
+    const uiOptions = mod.documents.get('data/ui_options.json') ?? {};
+
+    for (const key of [
+      'Interface/Test',
+      'Interface/Main Menu',
+      'Interface/MyStuff/MyStuff',
+      'Interface/ShipSpecialtyOverlay',
+    ]) {
+      if (key in overlays) throw new Error(`overlay leaked: ${key}`);
+    }
+
+    if ('Interface/Textures/Frame' in textures) throw new Error('texture leaked');
+    if ('Interface/Main Menu Options' in uiOptions) throw new Error('ui option leaked');
+    if ('Interface/Main Menu' in sprites) throw new Error('sprite leaked');
+    if (mod.files.has('assets/sprites/Interface/Main Menu.png')) {
+      throw new Error('main menu sprite file leaked');
+    }
+    if (mod.files.has('assets/sprites/Interface/Textures/Window Texture.png')) {
+      throw new Error('main menu texture file leaked');
+    }
+
+    // Addon icons are not the main menu and must keep working.
+    if (sprites['Addon/Interface/Allowed'] !== 'Addon/Interface/Allowed.Frame.json') {
+      throw new Error(JSON.stringify(sprites));
+    }
+    if (!mod.files.has('assets/sprites/Resources/Addon/Interface/Allowed.png')) {
+      throw new Error('addon sprite was blocked');
+    }
+  });
+
+  test('ModOverlay also filters protected paths built by hand', () => {
+    const overlay = new ModOverlay();
+
+    overlay.add({
+      name: 'manual',
+      files: new Map([['Resources/Interface/Main Menu.foo', new Uint8Array([1])]]),
+      documents: new Map([['Resources/Interface/Main Menu.foo', { data: {} }]]),
+      menuMusic: [],
+      movies: [],
+    });
+
+    if (!overlay.isEmpty) throw new Error('protected files were overlaid');
+    if (overlay.mods[0]?.files !== 0) throw new Error(JSON.stringify(overlay.mods));
   });
 
   test('ModdedSource merges JSON documents and serves files', async () => {

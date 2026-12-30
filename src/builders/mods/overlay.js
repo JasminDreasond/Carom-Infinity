@@ -512,6 +512,38 @@ export function normalizeModPath(name) {
 }
 
 /**
+ * Whether a `.red` entry targets the main menu interface.
+ *
+ * The main menu is owned by the client and is being replaced by a responsive
+ * implementation (widescreen/ultrawide), so mods must not override its
+ * overlays, sprites or textures. Ship and ball data live outside this
+ * namespace and keep working in "Select Ship / Ball".
+ *
+ * @param {string} path Entry path inside the archive.
+ * @returns {boolean} `true` when the entry must be ignored.
+ */
+export function isProtectedModPath(path) {
+  const normalized = normalizeModPath(path).toLowerCase();
+
+  return (
+    normalized === 'interface' ||
+    normalized.startsWith('interface/') ||
+    normalized === 'resources/interface' ||
+    normalized.startsWith('resources/interface/') ||
+    normalized === 'cache/interface' ||
+    normalized.startsWith('cache/interface/') ||
+    normalized === 'cache/resources/interface' ||
+    normalized.startsWith('cache/resources/interface/') ||
+    normalized.startsWith('data/overlays/interface/') ||
+    normalized.startsWith('data/textures/interface/') ||
+    normalized.startsWith('data/ui_options/interface/') ||
+    normalized.startsWith('data/sprites/interface/') ||
+    normalized.startsWith('assets/sprites/interface/') ||
+    normalized.startsWith('assets/sprites/resources/interface/')
+  );
+}
+
+/**
  * Returns the last extension of a path, lower-cased, dot included.
  *
  * @param {string} path Path to inspect.
@@ -670,6 +702,9 @@ export async function buildModOverlay(files, getDocument) {
 
   for (const [rawPath, data] of files) {
     const path = normalizeModPath(rawPath);
+
+    if (isProtectedModPath(path)) continue;
+
     const lower = path.toLowerCase();
 
     // --- Sprites: Cache/Resources/**/*.Sequence and *.Frame ----------------
