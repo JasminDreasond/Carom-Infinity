@@ -1024,6 +1024,7 @@ export async function showMainMenu(
   const navLabel = (labelKey: string, dumpButton?: DumpButton): string => {
     if (dumpButton === undefined) return t(labelKey);
     if (dumpButton.id === 'Stop') return t('menu.exit');
+    if (dumpButton.id === 'Continue') return t('menu.play');
     if (dumpButton.title.length > 0) {
       return t(dumpKeys.myStuffTitle(dumpButton.id), undefined, dumpButton.title);
     }
