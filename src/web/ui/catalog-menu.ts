@@ -1,0 +1,809 @@
+/**
+ * The community level set catalog.
+ *
+ * The screen is the same one the retail game opens from "Other Galactic
+ * Adventures": a filterable list on top, the selected set details and actions
+ * below, and the rating/stats screen of the selected set.
+ *
+ * @module web/ui/catalog-menu
+ */
+
+import type { Game } from '#api/Game.js';
+import { CatalogService } from '#api/Catalog.js';
+import type { Profile } from '#api/Profile.js';
+import type { LevelPack } from '#data/LevelPack.js';
+
+import { t } from '#web/i18n/index.js';
+import { showLevelSelect, startLevel } from '#web/ui/level-select.js';
+import { showResumeGameDialog } from '#web/ui/resume-game.js';
+import {
+  downloadLevelSet,
+  listDownloadedLevelSets,
+  loadDownloadedLevelSet,
+} from '#web/utils/catalog-library.js';
+import { logLoad } from '#web/utils/log.js';
+import { closeModal } from '#web/utils/modal.js';
+import { notify } from '#web/utils/notify.js';
+import {
+  catalogVersions,
+  filterCatalog,
+  formatPlayTime,
+  suspendedCheckpoint,
+  type CatalogRow,
+  type CatalogSort,
+} from '#web/utils/play.js';
+
+/** Shape of the fields the catalog screen reads from the server row. */
+interface RawCatalogEntry {
+  readonly id?: unknown;
+  readonly name?: unknown;
+  readonly author?: unknown;
+  readonly description?: unknown;
+  readonly image?: unknown;
+  readonly file?: unknown;
+  readonly rounds?: unknown;
+  readonly rating?: unknown;
+  readonly downloads?: unknown;
+  readonly date?: unknown;
+  readonly tags?: unknown;
+  readonly gameVersion?: unknown;
+}
+
+/** Profile key of a community level set: the file name without its extension. */
+function roundSetName(row: Pick<CatalogRow, 'name' | 'file'>): string {
+  const base = row.file.replace(/\\/g, '/').split('/').pop() ?? '';
+  const withoutExtension = base.replace(/\.[^.]+$/, '');
+
+  return withoutExtension.length > 0 ? withoutExtension : row.name;
+}
+
+/** Converts a server row into the view model. */
+function toRow(raw: RawCatalogEntry, profile: Profile, downloaded: Set<string>): CatalogRow {
+  const id = String(raw.id ?? '');
+  const name = String(raw.name ?? '');
+  const file = String(raw.file ?? (name.length > 0 ? `${name}.RicochetI` : ''));
+  const rounds = Number(raw.rounds ?? 0) || 0;
+  const key = roundSetName({ name, file });
+  const entry = profile.roundSet(key) ?? profile.roundSet(name);
+  const completed = Number(entry?.['Number Of Rounds Completed'] ?? 0) || 0;
+  const played = rounds > 0 ? Math.min(100, Math.round((completed / rounds) * 100)) : 0;
+
+  return {
+    id: id.length > 0 ? id : file,
+    name,
+    author: String(raw.author ?? ''),
+    description: String(raw.description ?? ''),
+    image: String(raw.image ?? ''),
+    file,
+    rounds,
+    rating: Number(raw.rating ?? 0) || 0,
+    downloads: Number(raw.downloads ?? 0) || 0,
+    date: String(raw.date ?? ''),
+    tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
+    gameVersion: String(raw.gameVersion ?? ''),
+    local: false,
+    downloaded: downloaded.has(id) || downloaded.has(file) || downloaded.has(name),
+    played,
+  };
+}
+
+/**
+ * Opens the community catalog.
+ *
+ * @param game Game whose profile and dump are read.
+ * @returns The overlay element.
+ */
+export async function showCatalogMenu(game: Game): Promise<HTMLElement> {
+  const existing = document.querySelector<HTMLElement>('.catalog:not(.is-closing)');
+
+  if (existing !== null) return existing;
+
+  const profile = await game.profile();
+  let service: CatalogService | undefined;
+  let rows: CatalogRow[] = [];
+  let selectedId: string | undefined;
+  let search = '';
+  let category = 'all';
+  let sort: CatalogSort = 'rating';
+  let playedFilter: 'all' | 'played' | 'unplayed' = 'all';
+  let minRating = 0;
+  let dateFrom = '';
+  let dateTo = '';
+  let status = '';
+  let loading = true;
+  let busy = false;
+
+  const overlay = document.createElement('div');
+  const panel = document.createElement('section');
+  const heading = document.createElement('header');
+  const title = document.createElement('h2');
+  const subtitle = document.createElement('p');
+  const toolbar = document.createElement('div');
+  const categoryLabel = document.createElement('label');
+  const categorySelect = document.createElement('select');
+  const sortLabel = document.createElement('label');
+  const sortSelect = document.createElement('select');
+  const searchLabel = document.createElement('label');
+  const searchInput = document.createElement('input');
+  const clearSearch = document.createElement('button');
+  const list = document.createElement('div');
+  const details = document.createElement('div');
+  const actions = document.createElement('footer');
+
+  overlay.className = 'play-flow catalog';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-labelledby', 'catalog-title');
+  panel.className = 'play-flow__panel catalog__panel';
+
+  title.className = 'play-flow__title';
+  title.id = 'catalog-title';
+  title.textContent = t('catalog.title');
+  subtitle.className = 'catalog__subtitle';
+  heading.className = 'catalog__header';
+  heading.append(title, subtitle);
+
+  toolbar.className = 'catalog__toolbar';
+  categoryLabel.className = 'catalog__filter';
+  categoryLabel.textContent = t('catalog.category');
+  categorySelect.className = 'catalog__select';
+  categorySelect.setAttribute('aria-label', t('catalog.categoryAria'));
+  sortLabel.className = 'catalog__filter';
+  sortLabel.textContent = t('catalog.sortBy');
+  sortSelect.className = 'catalog__select';
+  sortSelect.setAttribute('aria-label', t('catalog.sortAria'));
+  searchLabel.className = 'catalog__search';
+  searchInput.type = 'search';
+  searchInput.className = 'catalog__input';
+  searchInput.placeholder = t('catalog.search');
+  searchInput.setAttribute('aria-label', t('catalog.searchAria'));
+  clearSearch.type = 'button';
+  clearSearch.className = 'catalog__clear';
+  clearSearch.textContent = '×';
+  clearSearch.setAttribute('aria-label', t('catalog.clearSearch'));
+  searchLabel.append(searchInput, clearSearch);
+
+  for (const [value, key] of [
+    ['rating', 'catalog.sort.rating'],
+    ['name', 'catalog.sort.name'],
+    ['author', 'catalog.sort.author'],
+    ['rounds', 'catalog.sort.rounds'],
+    ['downloads', 'catalog.sort.downloads'],
+    ['date', 'catalog.sort.date'],
+    ['played', 'catalog.sort.played'],
+  ] as const) {
+    const option = document.createElement('option');
+
+    option.value = value;
+    option.textContent = t(key);
+    sortSelect.append(option);
+  }
+
+  toolbar.append(categoryLabel, categorySelect, sortLabel, sortSelect, searchLabel);
+  list.className = 'catalog__list';
+  details.className = 'catalog__details';
+  actions.className = 'catalog__actions';
+
+  const selectedRow = (): CatalogRow | undefined =>
+    rows.find((row) => row.id === selectedId) ?? rows[0];
+
+  let closed = false;
+  const closeOverlay = (after?: () => void): void => {
+    if (closed) return;
+    closed = true;
+    window.removeEventListener('keydown', onKeyDown);
+    closeModal(overlay, () => {
+      overlay.remove();
+      after?.();
+    });
+  };
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape') return;
+    if (document.querySelector('.resume-game') !== null) return;
+
+    const top = overlay.querySelector<HTMLElement>('.catalog__options, .catalog__stats');
+
+    if (top !== null) {
+      event.preventDefault();
+      top.remove();
+      return;
+    }
+
+    event.preventDefault();
+    closeOverlay();
+  };
+
+  window.addEventListener('keydown', onKeyDown);
+
+  const openLevels = (row: CatalogRow, pack: LevelPack): void => {
+    const levels = pack.rounds.map((round) => round.name);
+    const backgrounds = pack.rounds.map((round) => round.background);
+    const roundSet = roundSetName(row);
+    const checkpoint = suspendedCheckpoint(profile, roundSet);
+    const open = (): void => {
+      closeOverlay(() => {
+        void showLevelSelect(game, {
+          title: row.name,
+          roundSet,
+          levels,
+          backgrounds,
+        });
+      });
+    };
+
+    if (checkpoint !== undefined && checkpoint.round < levels.length) {
+      showResumeGameDialog({
+        onResume: () => {
+          closeOverlay(() => {
+            startLevel(game, {
+              roundSet,
+              level: checkpoint.round,
+              name: levels[checkpoint.round] ?? '',
+              difficulty: profile.difficulty.id,
+            });
+          });
+        },
+        onNewGame: open,
+      });
+      return;
+    }
+
+    open();
+  };
+
+  const playRow = async (row: CatalogRow): Promise<void> => {
+    if (busy) return;
+
+    busy = true;
+    status = t('catalog.opening', { name: row.name });
+    render();
+
+    try {
+      if (row.local) {
+        const { pack } = await loadDownloadedLevelSet(row.id);
+
+        openLevels(row, pack);
+        return;
+      }
+
+      if (service === undefined) {
+        throw new Error(t('catalog.offline'));
+      }
+
+      const { pack } = await downloadLevelSet(service, row);
+
+      row = { ...row, local: true, downloaded: true };
+      rows = rows.map((candidate) => (candidate.id === row.id ? row : candidate));
+      openLevels(row, pack);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+
+      status = t('catalog.downloadFailed', { error: message });
+      logLoad(`catalog: could not open ${row.name}`, error);
+      notify(status);
+    } finally {
+      busy = false;
+      render();
+    }
+  };
+
+  const renderToolbar = (): void => {
+    const versions = catalogVersions(rows);
+    const options = ['all', ...versions];
+
+    categorySelect.replaceChildren();
+
+    for (const version of options) {
+      const option = document.createElement('option');
+
+      option.value = version;
+      option.textContent =
+        version === 'all'
+          ? t('catalog.allCategories')
+          : version === '2'
+            ? t('catalog.gameVersion2')
+            : version === '3'
+              ? t('catalog.gameVersion3')
+              : t('catalog.gameVersion', { version });
+      option.selected = version === category;
+      categorySelect.append(option);
+    }
+
+    sortSelect.value = sort;
+  };
+
+  const renderList = (): void => {
+    let source = rows;
+
+    if (service !== undefined && search.trim().length > 0) {
+      const allowed = new Set(service.filter({ query: search }).map((entry) => String(entry.name)));
+
+      source = rows.filter((row) => row.local || allowed.has(row.name));
+    }
+
+    const visible = filterCatalog(source, {
+      search,
+      gameVersion: category,
+      played: playedFilter,
+      minRating,
+      dateFrom,
+      dateTo,
+      sort,
+    });
+
+    subtitle.textContent = t('catalog.summary', {
+      sets: rows.length,
+      levels: rows.reduce((total, row) => total + row.rounds, 0),
+    });
+    list.replaceChildren();
+
+    if (loading) {
+      const message = document.createElement('p');
+
+      message.className = 'catalog__empty';
+      message.textContent = t('common.loading');
+      list.append(message);
+      return;
+    }
+
+    if (visible.length === 0) {
+      const message = document.createElement('p');
+
+      message.className = 'catalog__empty';
+      message.textContent = t('catalog.empty');
+      list.append(message);
+      return;
+    }
+
+    const header = document.createElement('div');
+
+    header.className = 'catalog__row catalog__row--header';
+    header.append(
+      Object.assign(document.createElement('span'), { textContent: t('catalog.column.name') }),
+      Object.assign(document.createElement('span'), { textContent: t('catalog.column.played') }),
+      Object.assign(document.createElement('span'), { textContent: t('catalog.column.rating') }),
+    );
+    list.append(header);
+
+    for (const row of visible) {
+      const item = document.createElement('button');
+      const name = document.createElement('span');
+      const played = document.createElement('span');
+      const rating = document.createElement('span');
+
+      item.type = 'button';
+      item.className = 'catalog__row';
+      item.classList.toggle('is-selected', row.id === selectedId);
+      name.className = 'catalog__row-name';
+      name.textContent = row.local ? `↻ ${row.name}` : row.name;
+      played.className = 'catalog__row-played';
+      played.textContent = `${row.played}%`;
+      rating.className = 'catalog__row-rating';
+      rating.textContent = row.rating > 0 ? row.rating.toFixed(1) : '—';
+      item.append(name, played, rating);
+      item.addEventListener('click', () => {
+        selectedId = row.id;
+        status = '';
+        render();
+      });
+      item.addEventListener('dblclick', () => {
+        void playRow(row);
+      });
+      list.append(item);
+    }
+  };
+
+  const openOptions = (): void => {
+    const options = document.createElement('div');
+    const card = document.createElement('section');
+    const optionsTitle = document.createElement('h3');
+    const close = document.createElement('button');
+    const fields: Array<[string, HTMLSelectElement]> = [];
+    const rows: HTMLElement[] = [];
+
+    options.className = 'catalog__options';
+    card.className = 'catalog__options-card';
+    optionsTitle.textContent = t('catalog.filters');
+    close.type = 'button';
+    close.className = 'play-flow__link';
+    close.textContent = t('common.close');
+    close.addEventListener('click', () => options.remove());
+
+    const addSelect = (
+      label: string,
+      values: Array<{ value: string; label: string }>,
+      value: string,
+    ): void => {
+      const row = document.createElement('label');
+      const select = document.createElement('select');
+
+      row.className = 'catalog__option-row';
+      row.textContent = label;
+      select.className = 'catalog__select';
+      for (const entry of values) {
+        const option = document.createElement('option');
+
+        option.value = entry.value;
+        option.textContent = entry.label;
+        option.selected = entry.value === value;
+        select.append(option);
+      }
+      row.append(select);
+      fields.push([label, select]);
+      rows.push(row);
+    };
+
+    addSelect(
+      t('catalog.filter.gameVersion'),
+      [
+        { value: 'all', label: t('catalog.allGames') },
+        { value: '2', label: t('catalog.gameVersion2') },
+        { value: '3', label: t('catalog.gameVersion3') },
+      ],
+      'all',
+    );
+    addSelect(
+      t('catalog.filter.date'),
+      [
+        { value: 'all', label: t('catalog.anyDate') },
+        { value: '2020-01-01', label: t('catalog.dateRecent') },
+      ],
+      'all',
+    );
+    addSelect(
+      t('catalog.filter.played'),
+      [
+        { value: 'all', label: t('catalog.anyStatus') },
+        { value: 'played', label: t('catalog.playedOnly') },
+        { value: 'unplayed', label: t('catalog.unplayedOnly') },
+      ],
+      playedFilter,
+    );
+    addSelect(
+      t('catalog.filter.rating'),
+      [
+        { value: '0', label: t('catalog.anyRating') },
+        { value: '3', label: '3+' },
+        { value: '4', label: '4+' },
+      ],
+      String(minRating),
+    );
+    addSelect(t('catalog.filter.extra1'), [{ value: 'all', label: t('catalog.blank') }], 'all');
+    addSelect(t('catalog.filter.extra2'), [{ value: 'all', label: t('catalog.blank') }], 'all');
+
+    const apply = (): void => {
+      const values = fields.map(([, select]) => select.value);
+
+      category = values[0] ?? 'all';
+      dateFrom = values[1] === 'all' ? '' : (values[1] ?? '');
+      playedFilter = (values[2] as 'all' | 'played' | 'unplayed') ?? 'all';
+      minRating = Number(values[3] ?? 0) || 0;
+      options.remove();
+      render();
+    };
+
+    close.addEventListener('click', apply);
+    card.append(optionsTitle, ...rows, close);
+    options.append(card);
+    overlay.append(options);
+  };
+
+  const openStats = (row: CatalogRow): void => {
+    const stats = profile.statsFor(roundSetName(row));
+    const modal = document.createElement('div');
+    const card = document.createElement('section');
+    const modalTitle = document.createElement('h3');
+    const subtitleElement = document.createElement('p');
+    const grid = document.createElement('div');
+    const left = document.createElement('div');
+    const right = document.createElement('div');
+    const continueButton = document.createElement('button');
+
+    modal.className = 'catalog__stats';
+    card.className = 'catalog__stats-card';
+    modalTitle.textContent = t('catalog.infoTitle');
+    subtitleElement.className = 'catalog__stats-subtitle';
+    subtitleElement.textContent = row.name;
+    grid.className = 'catalog__stats-grid';
+    left.className = 'catalog__stats-box';
+    right.className = 'catalog__stats-box';
+
+    const statRows: Array<[string, string]> = [
+      [t('catalog.stats.player'), profile.name],
+      [t('catalog.stats.score'), String(stats.score)],
+      [t('catalog.stats.bestScore'), String(stats.score)],
+      [t('catalog.stats.timePlayed'), formatPlayTime(stats.totalTimePlayed)],
+      [t('catalog.stats.bricks'), String(stats.bricksDestroyed)],
+      [t('catalog.stats.livesLost'), String(stats.ballsLost)],
+      [t('catalog.stats.progress'), `${row.played}%`],
+    ];
+
+    for (const [label, value] of statRows) {
+      const line = document.createElement('p');
+
+      line.textContent = `${label}: ${value}`;
+      left.append(line);
+    }
+
+    const rateTitle = document.createElement('h4');
+    const rateText = document.createElement('p');
+    const ratings = document.createElement('div');
+    const submit = document.createElement('button');
+    const statusLine = document.createElement('p');
+    const tagRow = document.createElement('label');
+    const tagSelect = document.createElement('select');
+
+    rateTitle.textContent = t('catalog.rateTitle');
+    rateText.textContent = t('catalog.rateText');
+    ratings.className = 'catalog__ratings';
+    const ratingSelects: HTMLSelectElement[] = [];
+
+    for (const label of [
+      t('catalog.overallRating'),
+      t('catalog.gameplayRating'),
+      t('catalog.visualsRating'),
+    ]) {
+      const field = document.createElement('label');
+      const select = document.createElement('select');
+
+      field.className = 'catalog__option-row';
+      field.textContent = label;
+      select.className = 'catalog__select';
+      for (const [value, text] of [
+        ['0', t('catalog.cannotRate')],
+        ['1', '★'],
+        ['2', '★★'],
+        ['3', '★★★'],
+        ['4', '★★★★'],
+        ['5', '★★★★★'],
+      ]) {
+        const option = document.createElement('option');
+
+        option.value = value;
+        option.textContent = text;
+        select.append(option);
+      }
+      field.append(select);
+      ratings.append(field);
+      ratingSelects.push(select);
+    }
+
+    tagRow.className = 'catalog__option-row';
+    tagRow.textContent = t('catalog.tagsLabel');
+    tagSelect.className = 'catalog__select';
+    for (const tag of [t('catalog.cannotAddTag'), ...row.tags]) {
+      const option = document.createElement('option');
+
+      option.value = tag;
+      option.textContent = tag;
+      tagSelect.append(option);
+    }
+    tagRow.append(tagSelect);
+
+    submit.type = 'button';
+    submit.className = 'play-flow__link';
+    submit.textContent = t('catalog.submitRating');
+    submit.addEventListener('click', () => {
+      const stars = Number(ratingSelects[0]?.value ?? 0);
+
+      if (service === undefined || row.local || stars <= 0) {
+        statusLine.textContent = t('catalog.ratingLocal');
+
+        return;
+      }
+
+      void service
+        .rate(profile.name.trim().slice(0, 13) || t('play.player'), [{ id: row.id, stars }])
+        .then(() => {
+          statusLine.textContent = t('catalog.ratingSent');
+        })
+        .catch((error: unknown) => {
+          statusLine.textContent = error instanceof Error ? error.message : String(error);
+        });
+    });
+
+    right.append(rateTitle, rateText, ratings, tagRow, submit, statusLine);
+
+    const playedTitle = document.createElement('h4');
+    const playedText = document.createElement('p');
+    const relatedTitle = document.createElement('h4');
+    const related = document.createElement('p');
+    const tags = document.createElement('p');
+
+    playedTitle.textContent = t('catalog.justPlayed');
+    playedText.textContent = `${row.name} — ${row.author}`;
+    relatedTitle.textContent = t('catalog.alsoEnjoyed');
+    related.textContent = rows
+      .filter((candidate) => candidate.id !== row.id && candidate.gameVersion === row.gameVersion)
+      .slice(0, 4)
+      .map((candidate) => candidate.name)
+      .join(', ');
+    tags.textContent = row.tags.length > 0 ? `${t('catalog.sameTags')} ${row.tags.join(', ')}` : '';
+
+    left.append(playedTitle, playedText, tags);
+    right.append(relatedTitle, related);
+    continueButton.type = 'button';
+    continueButton.className = 'play-flow__link';
+    continueButton.textContent = t('catalog.continue');
+    continueButton.addEventListener('click', () => modal.remove());
+    grid.append(left, right);
+    card.append(modalTitle, subtitleElement, grid, continueButton);
+    modal.append(card);
+    overlay.append(modal);
+  };
+
+  const renderDetails = (): void => {
+    const row = selectedRow();
+
+    details.replaceChildren();
+    actions.replaceChildren();
+
+    if (row === undefined) {
+      const empty = document.createElement('p');
+
+      empty.className = 'catalog__empty';
+      empty.textContent = t('catalog.select');
+      details.append(empty);
+    } else {
+      const preview = document.createElement('div');
+      const info = document.createElement('div');
+      const name = document.createElement('h3');
+      const author = document.createElement('p');
+      const tags = document.createElement('p');
+      const description = document.createElement('p');
+      const count = document.createElement('p');
+
+      preview.className = 'catalog__preview';
+      if (row.image.length > 0) {
+        const image = document.createElement('img');
+
+        image.src = row.image;
+        image.alt = '';
+        image.draggable = false;
+        preview.append(image);
+      }
+      info.className = 'catalog__info';
+      name.textContent = row.name;
+      author.textContent = t('catalog.by', { author: row.author || t('catalog.unknownAuthor') });
+      tags.className = 'catalog__tags';
+      tags.textContent = row.tags.length > 0 ? row.tags.join(' · ') : t('catalog.noTags');
+      description.textContent = row.description;
+      count.textContent = t('catalog.levels', { count: row.rounds });
+      info.append(name, author, tags, description, count);
+      details.append(preview, info);
+    }
+
+    const play = document.createElement('button');
+    const stats = document.createElement('button');
+    const options = document.createElement('button');
+    const close = document.createElement('button');
+    const update = document.createElement('button');
+
+    play.type = 'button';
+    play.className = 'play-flow__link catalog__play';
+    play.textContent = t('catalog.play');
+    play.disabled = busy || row === undefined;
+    play.addEventListener('click', () => {
+      if (row !== undefined) void playRow(row);
+    });
+    stats.type = 'button';
+    stats.className = 'play-flow__link';
+    stats.textContent = t('catalog.statsRate');
+    stats.disabled = row === undefined;
+    stats.addEventListener('click', () => {
+      if (row !== undefined) openStats(row);
+    });
+    options.type = 'button';
+    options.className = 'play-flow__link';
+    options.textContent = t('catalog.options');
+    options.addEventListener('click', openOptions);
+    close.type = 'button';
+    close.className = 'play-flow__link';
+    close.textContent = t('common.close');
+    close.addEventListener('click', () => closeOverlay());
+    update.type = 'button';
+    update.className = 'play-flow__link';
+    update.textContent = t('catalog.updateList');
+    update.disabled = busy;
+    update.addEventListener('click', () => {
+      void load();
+    });
+    actions.append(play, stats, options, close, update);
+  };
+
+  const render = (): void => {
+    renderToolbar();
+    renderList();
+    renderDetails();
+
+    if (status.length > 0) {
+      const line = document.createElement('p');
+
+      line.className = 'catalog__status';
+      line.textContent = status;
+      actions.append(line);
+    }
+  };
+
+  const load = async (): Promise<void> => {
+    loading = true;
+    status = '';
+    render();
+
+    const downloaded = new Set(
+      listDownloadedLevelSets().flatMap((entry) => [entry.id, entry.file, entry.name]),
+    );
+
+    try {
+      service = await CatalogService.open();
+      rows = (service.entries as unknown as RawCatalogEntry[]).map((entry) =>
+        toRow(entry, profile, downloaded),
+      );
+    } catch (error) {
+      service = undefined;
+      rows = [];
+      status = t('catalog.offlineDetail', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+
+    const known = new Set(rows.flatMap((row) => [row.id, row.file, row.name]));
+
+    for (const entry of listDownloadedLevelSets()) {
+      if (known.has(entry.id) || known.has(entry.file) || known.has(entry.name)) continue;
+
+      const key = roundSetName(entry);
+      const stats = profile.roundSet(key) ?? profile.roundSet(entry.name);
+      const completed = Number(stats?.['Number Of Rounds Completed'] ?? 0) || 0;
+
+      rows.unshift({
+        id: entry.id,
+        name: entry.name,
+        author: entry.author,
+        description: entry.description,
+        image: '',
+        file: entry.file,
+        rounds: entry.rounds,
+        rating: entry.rating ?? 0,
+        downloads: entry.downloads ?? 0,
+        date: entry.date ?? entry.downloadedAt.slice(0, 10),
+        tags: [...(entry.tags ?? [])],
+        gameVersion: entry.gameVersion ?? '',
+        local: true,
+        downloaded: true,
+        played: entry.rounds > 0 ? Math.min(100, Math.round((completed / entry.rounds) * 100)) : 0,
+      });
+    }
+
+    if (selectedId === undefined || !rows.some((row) => row.id === selectedId)) {
+      selectedId = rows[0]?.id;
+    }
+    loading = false;
+    render();
+  };
+
+  categorySelect.addEventListener('change', () => {
+    category = categorySelect.value;
+    render();
+  });
+  sortSelect.addEventListener('change', () => {
+    sort = sortSelect.value as CatalogSort;
+    render();
+  });
+  searchInput.addEventListener('input', () => {
+    search = searchInput.value;
+    render();
+  });
+  clearSearch.addEventListener('click', () => {
+    search = '';
+    searchInput.value = '';
+    render();
+  });
+
+  panel.append(heading, toolbar, list, details, actions);
+  overlay.append(panel);
+  document.body.append(overlay);
+  await load();
+
+  return overlay;
+}

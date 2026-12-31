@@ -29,6 +29,8 @@ export const storage = {
    */
   read(name) {
     try {
+      if (store.getItem(name) === null) return undefined;
+
       return store.getJson(name, 'obj') ?? undefined;
     } catch {
       // A document written by an older version is not worth failing over: the

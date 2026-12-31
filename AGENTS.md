@@ -189,6 +189,11 @@ support:
   `TinyScrollbar` directly from a screen, or style native scrollbars
   (`::-webkit-scrollbar`, `scrollbar-color`, `scrollbar-width`). The overlay
   must keep working for every scrollable panel, including the Credits tab.
+- **Every toast goes through `src/web/utils/notify.ts`.** That module owns the
+  single `TinyToastNotify` instance for the whole client. Import `notify` from
+  `#web/utils/notify.js` and call `notify(message)`; never import
+  `TinyToastNotify` directly from a screen, create a second instance or call
+  `new TinyToastNotify(...)` outside `src/web/utils/notify.ts`.
 - **Every colour token lives in `src/web/sass/_variables.scss`.** That file's
   `:root` block is the single source of truth for the palette (`--color-*`,
   `--menu-*` and the `*-rgb` channels). Never hardcode `#hex`, `rgb()` or

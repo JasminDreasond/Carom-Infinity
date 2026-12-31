@@ -9,8 +9,6 @@
  * @module web/main
  */
 
-import TinyToastNotify from 'tiny-essentials/libs/html/notification/TinyToastNotify.js';
-
 import 'tiny-essentials/css/TinyNotify.min.css';
 
 import { setDefaultCatalogUrl } from '#api/Catalog.js';
@@ -29,6 +27,7 @@ import { createLoadingScreen } from '#web/ui/loading-screen.js';
 import { showMainMenu } from '#web/ui/main-menu.js';
 import { mountMobileControls } from '#web/ui/mobile-controls.js';
 import { needsPlayerName, promptForPlayerName } from '#web/ui/player-name.js';
+import { showQuestSelect } from '#web/ui/quest-select.js';
 import { showSelectKindMenu } from '#web/ui/select-menu.js';
 import { showSettingsMenu } from '#web/ui/settings-menu.js';
 import { playSplashScreen } from '#web/ui/splash-screen.js';
@@ -40,6 +39,7 @@ import { loadFonts } from '#web/utils/fonts.js';
 import { applyGameMods, openGame } from '#web/utils/game.js';
 import { loadPlayerLevel } from '#web/utils/level.js';
 import { logLoad } from '#web/utils/log.js';
+import { notify } from '#web/utils/notify.js';
 import { preloadGame } from '#web/utils/preload.js';
 import { installGameScrollbars } from '#web/utils/scrollbar.js';
 import { settings } from '#web/utils/settings.js';
@@ -48,18 +48,10 @@ import { settings } from '#web/utils/settings.js';
 // is a screen that says so, and not a black window.
 const fail = installErrorScreen();
 
-/**
- * Where the client says what it is doing.
- *
- * A toast instead of a line under the board: the page is the game, so a status
- * line would either move the canvas or sit on top of it forever.
- */
-const notify = new TinyToastNotify('bottom', 'right');
-
 window.addEventListener('carom:sprite-warning', (event) => {
   const message = (event as CustomEvent<{ message?: string }>).detail?.message;
 
-  if (message !== undefined) notify.show(message);
+  if (message !== undefined) notify(message);
 });
 
 /**
@@ -81,7 +73,7 @@ setDefaultCatalogUrl(__CATALOG_URL__);
 // The page is the game: the right button belongs to the board, and the two
 // keys the browser keeps for itself are the two a game needs.
 installContextMenu(canvas);
-installShortcuts((error) => notify.show(t('app.shortcutFailed', { error: String(error) })));
+installShortcuts((error) => notify(t('app.shortcutFailed', { error: String(error) })));
 installMenuNavigation();
 installGameScrollbars();
 mountMobileControls();
@@ -220,7 +212,9 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
   });
   await showMainMenu(game, {
     onAction: (action) => {
-      if (action === 'select') {
+      if (action === 'play') {
+        void showQuestSelect(game);
+      } else if (action === 'select') {
         showSelectKindMenu(game);
       } else if (action === 'options') {
         void showSettingsMenu(game);
@@ -229,7 +223,7 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
       }
     },
   });
-  notify.show(t('app.ready', { width, height }));
+  notify(t('app.ready', { width, height }));
 }
 
 async function start(screen: HTMLCanvasElement): Promise<void> {

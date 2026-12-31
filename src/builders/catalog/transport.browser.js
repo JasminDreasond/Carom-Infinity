@@ -79,6 +79,36 @@ function client() {
 }
 
 /**
+ * Routes the request through the Vite dev server when running in a browser
+ * tab.
+ *
+ * The retail catalog does not send CORS headers, so a tab talking to it
+ * directly is blocked by the browser. The desktop window uses the Tauri HTTP
+ * plugin (no CORS), and a production browser build is expected to sit behind a
+ * reverse proxy; the dev server proxies the request for us so `npm run dev`
+ * works out of the box.
+ *
+ * @param {string} url Absolute request URL.
+ * @returns {string} The URL the runtime should fetch.
+ */
+function proxyUrl(url) {
+  if (import.meta.env?.DEV !== true) return url;
+  if (isTauri()) return url;
+  if (typeof window === 'undefined') return url;
+
+  try {
+    const parsed = new URL(url, window.location.href);
+
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return url;
+    if (parsed.origin === window.location.origin) return url;
+
+    return `/__catalog_proxy?url=${encodeURIComponent(parsed.toString())}`;
+  } catch {
+    return url;
+  }
+}
+
+/**
  * Performs a single HTTP(S) request.
  *
  * @param {string} url URL to request.
@@ -89,8 +119,9 @@ function client() {
 export async function send(url, request = {}) {
   const { method = 'GET', headers = {}, body, timeout = DEFAULT_TIMEOUT } = request;
   const runtime = await client();
+  const target = proxyUrl(url);
 
-  const response = await runtime.fetch(url, {
+  const response = await runtime.fetch(target, {
     method,
     headers: { ...runtime.headers, ...headers },
     body: body === undefined ? undefined : new Uint8Array(body),

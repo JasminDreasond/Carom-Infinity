@@ -316,6 +316,11 @@ MyTheme.red
 The client exposes the parsed theme through `Game#modUi()` (see
 [`src/api/ModUi.js`](../src/api/ModUi.js)).
 
+The Play Game flow (quest picker, planet picker, universal level picker,
+resume dialog and the community level catalog) uses the same `--menu-*` and
+`--color-*` tokens from `_variables.scss`, so a theme that overrides those
+variables also themes every screen reached from **Play Game**.
+
 ## Replacing the intro movie
 
 The retail game stores its opening reel as `Movies/REFLEXIVE.swf`; the dump

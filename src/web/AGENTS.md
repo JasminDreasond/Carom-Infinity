@@ -55,8 +55,8 @@ list and `main.ts` in sync.
    this check.
 10. **Main menu** — `ui/main-menu.ts` mounts the menu (`boot: ready` is logged
     and the `Ready — WxH.` toast is shown). `main.ts` wires its actions:
-    `select` opens `ui/select-menu.ts`, `options` opens
-    `ui/settings-menu.ts` and `exit` calls `closeWindow()`.
+    `play` opens `ui/quest-select.ts`, `select` opens `ui/select-menu.ts`,
+    `options` opens `ui/settings-menu.ts` and `exit` calls `closeWindow()`.
 
 Rules that keep this predictable:
 
@@ -103,6 +103,9 @@ src/web/
   utils/browser-builder.ts  Runs the builder in the webview when Node.js is missing.
   utils/builder.ts          Runs the builder, and picks the folder it runs on.
   utils/catalog.ts          Loads and persists the default catalog URL in the app data folder.
+  utils/catalog-library.ts  Downloads, stores and parses community level sets.
+  utils/notify.ts           Single TinyToastNotify instance shared by the client.
+  utils/play.ts             Unlock rules, suspended checkpoints and catalog filtering/sorting.
   utils/web-builder.ts      Builds r-dump.dat from a folder picked in a browser tab.
   utils/workspace.ts        Files under /workspace for the Developer CLI.
   utils/cursors.ts          Publishes `Game#cursors()` as `--cursor-*`.
@@ -138,6 +141,11 @@ src/web/
   ui/main-menu.ts           The main menu, with direct ship and ball selection.
   ui/mobile-controls.ts     Opt-in touch HUD; enabled from the console only.
   ui/player-name.ts         The mandatory first-run prompt that names the save.
+  ui/quest-select.ts        The Play Game quest picker opened by the main menu.
+  ui/planet-select.ts       The story planet picker with progress and statistics.
+  ui/level-select.ts        The universal level picker shared by story and community sets.
+  ui/resume-game.ts         The suspended-game dialog shown before a checkpoint is resumed.
+  ui/catalog-menu.ts        The community level catalog, filters and stats/rating screens.
   ui/select-menu.ts         The "Select Ship or Ball" chooser.
   ui/selectable-menu.ts     The ship and ball pickers opened from the chooser.
   ui/settings-menu.ts       The tabbed Options dialog opened from the menu.
@@ -252,6 +260,18 @@ loaded, total)` and finish with `await done()`. Never build a second loading
   immediately so the choice survives a reload. They stay in sync through the
   `carom:selectable` event; selecting also plays the sound/sprite effect from
   `ui/effect.ts`.
+- **Play Game is data-driven.** The main menu's `play` action opens
+  `ui/quest-select.ts`, which lists the dump's `.Quest.txt` files. A quest with
+  planets opens `ui/planet-select.ts`; the quest without planets opens
+  `ui/catalog-menu.ts`. Both story planets and community level sets open the
+  universal `ui/level-select.ts`, which reads `utils/play.ts`
+  (`levelProgress()`) so the lock/unlock rules stay identical to the original
+  game: a level is available after the previous one is completed, and a
+  suspended game opens `ui/resume-game.ts` first. The community catalog uses
+  `CatalogService` directly (`open`, `filter`, `download`, `rate`) and
+  `utils/catalog-library.ts` to cache downloaded sets. Every new screen uses
+  the shared `--menu-*`/`--color-*` tokens so `ModUi` keeps theming the
+  client.
 - **The main menu is data-driven.** `ui/main-menu.ts` reads `game.mainMenu()`,
   `game.myStuff()`, `game.shipSpecialty()`, `game.modUi()`,
   `game.selectables()` and `game.ships()`. Its buttons come from the dump's
@@ -322,10 +342,14 @@ left` → `Mouse0`, `Mouse right` → `Mouse2`, …) and exposes the logical
     `gameInput.setVirtualAction()` and are enabled only from the console with
     `window.carom.mobile.show()` / `toggle()` / `hide()`. Do not auto-enable
     them on touch devices until the gameplay loop is ready.
-  - **Toasts — `sass/_notify.scss`.** `TinyNotify.min.css` is imported by
-    `main.ts`; the `_notify.scss` partial overrides its custom properties and
-    `.notify` surface to match the modal palette (deep blue gradient, cyan
-    border, light text). Change both together if the modal palette changes.
+  - **Toasts — `utils/notify.ts` (`TinyToastNotify`).** The whole client shares
+    one `TinyToastNotify` instance owned by `src/web/utils/notify.ts`. Call
+    `notify(message)` from `#web/utils/notify.js`; never import
+    `TinyToastNotify` directly from a screen and never create another instance.
+    `TinyNotify.min.css` is imported once by `main.ts`, and the
+    `sass/_notify.scss` partial overrides its custom properties and `.notify`
+    surface to match the modal palette (deep blue gradient, cyan border, light
+    text). Change both together if the modal palette changes.
 - **Keyboard and gamepad drive every menu.** `input/menu-navigation.ts` turns
   arrows/D-pad/left stick into spatial focus movement and scrolls the nearest
   scrollable ancestor so the focused control stays visible, Enter/Space/A into

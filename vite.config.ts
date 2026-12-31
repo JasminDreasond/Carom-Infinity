@@ -1,4 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { request as httpRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
 import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -58,6 +60,86 @@ const POLYFILLS: NonNullable<PolyfillOptions['include']> = [
 ];
 
 const TRUTHY = new Set(['1', 'true', 'yes']);
+
+/** One response of the development catalog proxy. */
+interface ProxyResponse {
+  status: number;
+  headers: import('node:http').IncomingHttpHeaders;
+  body: Buffer;
+}
+
+/**
+ * Sends one request for the development catalog proxy.
+ *
+ * The gateway publishes an unreachable AAAA record, so the proxy pins IPv4
+ * instead of making the browser wait for the TLS timeout.
+ */
+function proxyRequest(
+  target: URL,
+  method: string,
+  headers: Record<string, string>,
+  body: Buffer | undefined,
+): Promise<ProxyResponse> {
+  return new Promise((resolve, reject) => {
+    const request = target.protocol === 'https:' ? httpsRequest : httpRequest;
+    const req = request(
+      target,
+      {
+        method,
+        family: 4,
+        headers: {
+          ...headers,
+          ...(body === undefined ? {} : { 'content-length': String(body.length) }),
+        },
+      },
+      (response) => {
+        const chunks: Buffer[] = [];
+
+        response.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
+        response.on('end', () =>
+          resolve({
+            status: response.statusCode ?? 502,
+            headers: response.headers,
+            body: Buffer.concat(chunks),
+          }),
+        );
+      },
+    );
+
+    req.setTimeout(20_000, () => req.destroy(new Error('Catalog proxy timeout')));
+    req.on('error', reject);
+    if (body !== undefined && body.length > 0) req.write(body);
+    req.end();
+  });
+}
+
+/** Follows redirects for the development catalog proxy. */
+async function proxyFetch(
+  target: URL,
+  method: string,
+  headers: Record<string, string>,
+  body: Buffer | undefined,
+  redirects = 0,
+): Promise<ProxyResponse> {
+  const response = await proxyRequest(target, method, headers, body);
+
+  if (
+    response.status >= 300 &&
+    response.status < 400 &&
+    typeof response.headers.location === 'string' &&
+    redirects < 5
+  ) {
+    return proxyFetch(
+      new URL(response.headers.location, target),
+      'GET',
+      {},
+      undefined,
+      redirects + 1,
+    );
+  }
+
+  return response;
+}
 
 function isRecord(value: unknown): value is ProjectConfig {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -156,6 +238,72 @@ export default defineConfig(({ command }) => ({
       },
       async buildStart() {
         await assertDevEnvironment(process.cwd());
+      },
+    },
+    {
+      name: 'carom-catalog-proxy',
+      configureServer(server) {
+        const configured = readCatalogUrl();
+        let allowedOrigin = '';
+
+        try {
+          if (configured.length > 0) allowedOrigin = new URL(configured).origin;
+        } catch {
+          allowedOrigin = '';
+        }
+
+        server.middlewares.use('/__catalog_proxy', async (request, response) => {
+          const requestUrl = new URL(request.url ?? '/', 'http://localhost');
+          const target = requestUrl.searchParams.get('url');
+
+          try {
+            if (target === null) throw new Error('Missing url');
+
+            const parsed = new URL(target);
+
+            if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+              throw new Error('Unsupported protocol');
+            }
+
+            if (allowedOrigin.length > 0 && parsed.origin !== allowedOrigin) {
+              throw new Error('Blocked origin');
+            }
+
+            const chunks: Buffer[] = [];
+
+            for await (const chunk of request) chunks.push(Buffer.from(chunk));
+
+            const headers: Record<string, string> = {};
+
+            if (request.headers['user-agent'] !== undefined) {
+              headers['user-agent'] = request.headers['user-agent'];
+            }
+            if (request.headers['content-type'] !== undefined) {
+              headers['content-type'] = request.headers['content-type'];
+            }
+
+            const upstream = await proxyFetch(
+              parsed,
+              request.method ?? 'GET',
+              headers,
+              chunks.length === 0 || request.method === 'GET' || request.method === 'HEAD'
+                ? undefined
+                : Buffer.concat(chunks),
+            );
+            const contentType = upstream.headers['content-type'];
+
+            response.statusCode = upstream.status;
+            response.setHeader(
+              'content-type',
+              typeof contentType === 'string' ? contentType : 'application/octet-stream',
+            );
+            response.end(upstream.body);
+          } catch (error) {
+            response.statusCode = 502;
+            response.setHeader('content-type', 'text/plain; charset=utf-8');
+            response.end(error instanceof Error ? error.message : String(error));
+          }
+        });
       },
     },
     nodePolyfills({
