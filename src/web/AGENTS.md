@@ -114,7 +114,7 @@ src/web/
   utils/safe-mode.ts        Safe mode flag that boots the game without loading mods.
   utils/modal.ts            Plays the shared close animation of every modal.
   utils/preload.ts          Decodes cursors and menu assets into memory.
-  utils/scrollbar.ts        Tauri overlay scrollbar that keeps the game cursor.
+  utils/scrollbar.ts        Mounts TinyScrollbar inside Tauri so the game cursor stays visible.
   utils/settings.ts         Live settings store shared by Options and audio.
   utils/sprites.ts          Finds sprites, reads CSequence/sheetW/sheetH and paints frames.
   utils/text.ts             Single wrapper around tiny-essentials truncateText.
@@ -161,6 +161,8 @@ src/web/
 loaded, total)` and finish with `await done()`. Never build a second loading
   overlay in a feature: extend the shared screen instead so the splash art,
   the animated ball, the fonts and the fade out stay identical everywhere.
+  The one exception is [`ui/mod-boot-screen.ts`](ui/mod-boot-screen.ts), which
+  runs before the dump is ready and must list the mods being loaded.
 - **Screens are modules under `ui/`.** Each one owns its DOM, its stylesheet
   partial (`sass/_<name>.scss`, imported from `main.scss`) and its cleanup.
   A screen never reaches into another screen's elements.
@@ -196,8 +198,8 @@ loaded, total)` and finish with `await done()`. Never build a second loading
   scheme read from `shipControls`), Gameplay (difficulty and tutorials),
   Display (fullscreen and ball trail), Main Menu (theme music, including tracks
   contributed by mods), Mods (upload, enable/disable and delete `.red` files;
-  editing the list warns that closing Options restarts the game), Level Editor
-  (handles and grid snap),
+  after a change the footer action becomes **Restart game to apply** so the
+  reload is explicit), Level Editor (handles and grid snap),
   Trophy Room (filterable, read-only), Help and Information (paged help from
   the dump) and Credits (auto-scrolling from `game.credits()`, stopped by the
   wheel). "Reset defaults" only resets the settings owned by the active tab
@@ -215,8 +217,9 @@ loaded, total)` and finish with `await done()`. Never build a second loading
   `carom:selectable` event; selecting also plays the sound/sprite effect from
   `ui/effect.ts`.
 - **The main menu is data-driven.** `ui/main-menu.ts` reads `game.mainMenu()`,
-  `game.myStuff()`, `game.shipSpecialty()`, `game.selectables()` and
-  `game.ships()`. Its buttons come from the dump's `MainMenu` overlay
+  `game.myStuff()`, `game.shipSpecialty()`, `game.modUi()`,
+  `game.selectables()` and `game.ships()`. Its buttons come from the dump's
+  `MainMenu` overlay
   (`Continue` maps to `play`, `Stop` to `exit`; the latter is shown only on the
   desktop window or when the dump provides it) with fallback labels for the
   rest, and the ship grid/ball ring are positioned in the `800x600` frame.
@@ -272,6 +275,11 @@ left` → `Mouse0`, `Mouse right` → `Mouse2`, …) and exposes the logical
     that needs shortening calls `truncate()` from this module; components
     never import `tiny-essentials/basics/text` directly. Keep the full string
     in `title` when the shortened text would otherwise hide it.
+  - **Scrollbars — `utils/scrollbar.ts` (`TinyScrollbar`).** The desktop shell
+    mounts one `TinyScrollbar` instance with the game's rail and thumb theme;
+    never import `TinyScrollbar` directly from a screen or add a second
+    scrollbar implementation. The browser keeps the native scrollbar styled by
+    `sass/_scrollbar.scss`.
   - **Mobile HUD — `ui/mobile-controls.ts`.** The touch controls are mounted
     hidden and must stay disabled by default while gameplay is under
     development. They emit `move`, `shoot`, `rotate` and `pull` through
@@ -509,9 +517,9 @@ scrollbar implementation or style `::-webkit-scrollbar` to change the cursor.
 implementation detail: `_variables` holds what the others are allowed to name (a
 colour, a font, the size of the board), and `_base` (including the shared
 modal keyframes), `_cursors`, `_dialog`, `_effect`, `_loading`, `_main-menu`,
-`_mobile-controls`, `_movie`, `_notify`, `_player-name`, `_selectable-menu`,
-`_settings-menu` and `_splash` are the rules. A partial starts with an
-underscore and is never linked.
+`_mobile-controls`, `_mod-boot`, `_movie`, `_notify`, `_player-name`,
+`_scrollbar`, `_selectable-menu`, `_settings-menu` and `_splash` are the
+rules. A partial starts with an underscore and is never linked.
 
 ## Where the game comes from
 

@@ -77,6 +77,7 @@ test/
   catalog-command.mjs     The 12 `catalog` sub-commands (local HTTP server).
   catalog-dates.mjs       Publication-date filters of the catalog (no game data).
   mods-command.mjs        mods list/extract/pack/check (no game data).
+  mods-overlay.mjs        runtime .red overlay: UI API, TGA fallback, protected paths.
   logger.mjs              Console formatting (no game data).
   schemas.mjs             The two JSON Schemas in the repository root.
   dev-guard.mjs           Validates extracted/ and dump/ before the dev server or a production build starts.
@@ -161,6 +162,12 @@ Builds a `.red` in memory and covers `mods list` (table, `--json`, empty
 folder, unreadable archive), `extract` (with and without `--force`), `pack`
 (rebuild, unknown compression) and `check` (empty archive, missing path,
 unreadable archive). Needs no game data.
+
+### `mods-overlay.mjs`
+
+Builds a small `.red` in memory and checks the runtime overlay: document and
+audio mapping, `.Frame`/`.Sequence`/TGA sprite decoding, the `UI/menu.json`
+API, protected main-menu paths and `ModdedSource` merging/listing.
 
 ### `logger.mjs`
 
@@ -561,6 +568,7 @@ node test/build.mjs
 node test/catalog-client.mjs
 node test/catalog-command.mjs
 node test/mods-command.mjs
+node test/mods-overlay.mjs
 node test/logger.mjs
 node test/schemas.mjs
 node test/docs.mjs

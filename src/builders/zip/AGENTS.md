@@ -17,6 +17,10 @@ just to read `data.dat` and write `.red` mods / the production archive.
 from `PK\x05\x06` to `RE\x05\x06`. **Always** call `restoreZipSignature()`
 before `listZipEntries()` on a raw game archive.
 
+`listZipEntries()` also supports ZIP archives appended after a prefix (a stub,
+executable or another archive): the EOCD is used to calculate the archive
+offset and every local-header offset is rebased automatically.
+
 ## Writer defaults
 
 - `compression: 'stored'` by default — the retail `.red` mods are stored, and

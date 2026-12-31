@@ -163,12 +163,12 @@ support:
   hand-roll `/ 1024` or hardcode `KB`/`MB`/`KiB`/`MiB` strings. This applies
   to the UI, CLI output, build logs and tests.
 - **Scrollbars in Tauri go through `src/web/utils/scrollbar.ts`.** The desktop
-  shell hides the native scrollbar (which always paints with the OS cursor) and
-  renders the shared `.game-scrollbar` overlay installed by
-  `installGameScrollbars()` in `main.ts`. Do not add another scrollbar
-  implementation or style `::-webkit-scrollbar` for cursors; keep the overlay
-  working for every scrollable panel, including the Credits tab. The browser
-  keeps the native scrollbar.
+  shell mounts `TinyScrollbar` (`tiny-essentials/libs/html/scroll/TinyScrollbar`)
+  with the game's 12 px rail, 8 px cyan thumb and 32 px minimum thumb. Do not
+  add another scrollbar implementation or style `::-webkit-scrollbar` for
+  cursors; keep the browser's native scrollbar styled by
+  `src/web/sass/_scrollbar.scss`. The overlay must keep working for every
+  scrollable panel, including the Credits tab.
 - **Cursors come from the game's SASS list.** Every `cursor:` rule must use the
   `--cursor-*` variables (or `.cursor-*` classes) defined in
   `src/web/sass/_cursors.scss` — never raw keywords such as `grab`,
@@ -257,8 +257,9 @@ support:
 - **Keep every `AGENTS.md` in sync.** A change to a standard feature, pattern,
   UI or file-loading rule in a folder must update that folder's `AGENTS.md` in
   the same change. In particular, every loading screen must reuse
-  `src/web/ui/loading-screen.ts` — see [`src/web/AGENTS.md`](src/web/AGENTS.md)
-  for the UI and loading conventions. Tiny Essentials integrations also have
+  `src/web/ui/loading-screen.ts` (the boot-time mod gate in
+  `src/web/ui/mod-boot-screen.ts` is the documented exception) — see
+  [`src/web/AGENTS.md`](src/web/AGENTS.md) for the UI and loading conventions. Tiny Essentials integrations also have
   single owners there: `TinyGamepad` (`src/web/input/gamepad.ts`, keyboard,
   gamepad and mouse actions, configured from the Control Options tab),
   `TinyLevelUp` (`src/web/utils/level.ts`),

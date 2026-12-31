@@ -148,6 +148,23 @@ await game.exportOriginalSave(); // { stats: Uint8Array, levelsets: Uint8Array }
 `game.importSave()` also accepts our own `{ stats, levelsets }` bundle, so the
 same path upgrades an old save or imports a backup.
 
+## `ModUi` — the mod menu theme
+
+The original `Resources/Interface/**` UI is owned by the client and blocked for
+mods. The supported customization hook is `UI/menu.json`, read through
+`game.modUi()` into a `ModUi` instance (`background`, `frame`, `font` and
+validated `colors`). A mod can ship the manifest plus images relative to `UI/`;
+unsupported versions or invalid fields are ignored. See
+[`src/api/ModUi.js`](ModUi.js) and `docs/mods.md`.
+
+```js
+const ui = await game.modUi();
+
+ui.isEmpty; // true when no mod provides UI/menu.json
+ui.background; // { path, mime, data } | undefined
+ui.colors; // { accent?, panel?, panelBorder?, text?, muted? }
+```
+
 ## `Selectable` — what the player can pick
 
 A ship and a ball are the only things the player chooses, and neither has a
