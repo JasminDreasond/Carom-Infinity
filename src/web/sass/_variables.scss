@@ -20,3 +20,67 @@ $line-height: 24px;
 /// The size the game is drawn at, which is also the size of a level.
 $board-width: 800px;
 $board-height: 600px;
+
+// -- Colors ------------------------------------------------------------
+
+:root {
+  /* Core palette */
+  --color-black: #000000;
+  --color-white: #ffffff;
+  --color-foreground: #f6f6f6;
+  --color-accent: #c0392b;
+  --color-accent-bright: #e05a4d;
+  --color-danger: #ff6b5e;
+  --color-danger-soft: #ff8a80;
+  --color-danger-soft-alt: #ff8a8a;
+  --color-danger-soft-2: #ff9e94;
+  --color-danger-light: #ff9a91;
+  --color-danger-lighter: #ff9d9d;
+  --color-danger-pale: #ffb4ab;
+  --color-danger-pale-strong: #ffd9d9;
+  --color-warning: #ffd84a;
+  --color-warning-light: #ffd36a;
+  --color-warning-text: #ffe6a8;
+  --color-warning-text-strong: #fff3d1;
+  --color-success: #5be49b;
+  --color-success-light: #8ef0bb;
+  --color-cyan-soft: #9fe9ff;
+  --color-surface-dark: #06131b;
+  --color-surface-darker: #02070b;
+  --color-surface-panel: #061821;
+  --color-surface-crash: #140b0b;
+
+  /* Main menu semantic tokens */
+  --menu-accent: #7fe9ff;
+  --menu-panel: rgba(8, 32, 46, 0.9);
+  --menu-panel-border: rgba(98, 219, 255, 0.42);
+  --menu-text: #e9fbff;
+  --menu-muted: rgba(233, 251, 255, 0.72);
+
+  /* RGB channels used by translucent colors */
+  --color-cyan-rgb: 98, 219, 255;
+  --color-sky-rgb: 0, 200, 255;
+  --color-blue-rgb: 0, 190, 255;
+  --color-blue-bright-rgb: 0, 170, 255;
+  --color-aqua-rgb: 127, 233, 255;
+  --color-cyan-soft-rgb: 159, 233, 255;
+  --color-ice-rgb: 233, 251, 255;
+  --color-panel-rgb: 8, 32, 46;
+  --color-panel-deep-rgb: 2, 10, 16;
+  --color-panel-mid-rgb: 8, 52, 72;
+  --color-surface-rgb: 2, 16, 26;
+  --color-muted-blue-rgb: 4, 20, 30;
+  --color-teal-rgb: 16, 76, 104;
+  --color-navy-rgb: 4, 24, 36;
+  --color-black-rgb: 0, 0, 0;
+  --color-white-rgb: 255, 255, 255;
+  --color-foreground-rgb: 246, 246, 246;
+  --color-accent-rgb: 192, 57, 43;
+  --color-danger-rgb: 255, 107, 94;
+  --color-danger-soft-rgb: 255, 138, 138;
+  --color-warning-rgb: 255, 196, 64;
+  --color-amber-rgb: 255, 170, 32;
+  --color-gold-rgb: 255, 190, 64;
+  --color-orange-rgb: 120, 72, 0;
+  --color-brown-rgb: 60, 32, 0;
+}
