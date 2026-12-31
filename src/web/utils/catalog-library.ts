@@ -52,6 +52,16 @@ export interface DownloadedLevelSet {
   readonly tags?: readonly string[];
   /** Average rating, `0`-`15`. */
   readonly rating?: number;
+  /** Average overall rating, `0`-`15`. */
+  readonly overallRating?: number;
+  /** Average gameplay rating, `0`-`15`. */
+  readonly gameplayRating?: number;
+  /** Average visuals rating, `0`-`15`. */
+  readonly visualsRating?: number;
+  /** Number of times the set was rated. */
+  readonly ratings?: number;
+  /** Whether the server features the set. */
+  readonly featured?: boolean;
   /** Download count. */
   readonly downloads?: number;
   /** Publication date, `YYYY-MM-DD`. */
@@ -80,6 +90,16 @@ export interface DownloadableEntry {
   readonly tags?: readonly string[];
   /** Average rating, `0`-`15`. */
   readonly rating?: number;
+  /** Average overall rating, `0`-`15`. */
+  readonly overallRating?: number;
+  /** Average gameplay rating, `0`-`15`. */
+  readonly gameplayRating?: number;
+  /** Average visuals rating, `0`-`15`. */
+  readonly visualsRating?: number;
+  /** Number of times the set was rated. */
+  readonly ratings?: number;
+  /** Whether the server features the set. */
+  readonly featured?: boolean;
   /** Download count. */
   readonly downloads?: number;
   /** Publication date, `YYYY-MM-DD`. */
@@ -236,6 +256,11 @@ export async function downloadLevelSet(
     gameVersion: entry.gameVersion ?? '',
     tags: [...(entry.tags ?? [])],
     rating: entry.rating ?? 0,
+    overallRating: entry.overallRating ?? 0,
+    gameplayRating: entry.gameplayRating ?? 0,
+    visualsRating: entry.visualsRating ?? 0,
+    ratings: entry.ratings ?? 0,
+    featured: entry.featured ?? false,
     downloads: entry.downloads ?? 0,
     date: entry.date ?? '',
     downloadedAt: new Date().toISOString(),

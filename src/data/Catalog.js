@@ -33,6 +33,10 @@ const LOST_WORLDS_EXTENSION = '.RicochetLW';
  * @property {string} file File name of the download, extension included.
  * @property {number} rounds Number of rounds.
  * @property {number} rating Average rating, `0`-`15`.
+ * @property {number} overallRating Average overall rating, `0`-`15`.
+ * @property {number} gameplayRating Average gameplay rating, `0`-`15`.
+ * @property {number} visualsRating Average visuals rating, `0`-`15`.
+ * @property {number} ratings Number of overall ratings.
  * @property {number} downloads Times the set was downloaded.
  * @property {string} date Publication date, `YYYY-MM-DD`.
  * @property {string[]} tags Tags the author gave the set.
@@ -119,6 +123,10 @@ export class Catalog {
       file: String(raw.file ?? name + extension),
       rounds: Number(raw.rounds ?? raw.Rounds ?? 0),
       rating: Number(raw.rating ?? raw.Rating ?? 0),
+      overallRating: Number(raw.overall_rating ?? raw.overallRating ?? 0),
+      gameplayRating: Number(raw.fun_rating ?? raw.gameplayRating ?? 0),
+      visualsRating: Number(raw.graphics_rating ?? raw.visualsRating ?? 0),
+      ratings: Number(raw.overall_ratings ?? raw.ratings ?? 0),
       downloads: Number(raw.downloads ?? raw.Downloads ?? 0),
       date: String(raw.date ?? raw.Date ?? ''),
       tags: tags(raw.tags ?? raw.Tags),

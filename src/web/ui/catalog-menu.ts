@@ -11,6 +11,7 @@
 import type { Game } from '#api/Game.js';
 import { CatalogService } from '#api/Catalog.js';
 import type { Profile } from '#api/Profile.js';
+import { countRings } from '#api/Rings.js';
 import type { LevelPack } from '#data/LevelPack.js';
 
 import { t } from '#web/i18n/index.js';
@@ -25,14 +26,13 @@ import { logLoad } from '#web/utils/log.js';
 import { closeModal } from '#web/utils/modal.js';
 import { notify } from '#web/utils/notify.js';
 import {
-  catalogVersions,
   filterCatalog,
   formatPlayTime,
   suspendedCheckpoint,
   type CatalogRow,
   type CatalogSort,
 } from '#web/utils/play.js';
-import { createAnimatedSpriteElement } from '#web/utils/sprites.js';
+import { createAnimatedSpriteElement, spriteUrl } from '#web/utils/sprites.js';
 
 /** Navigation callbacks for the community catalog. */
 export interface CatalogMenuOptions {
@@ -52,10 +52,47 @@ interface RawCatalogEntry {
   readonly file?: unknown;
   readonly rounds?: unknown;
   readonly rating?: unknown;
+  readonly overall_rating?: unknown;
+  readonly overallRating?: unknown;
+  readonly fun_rating?: unknown;
+  readonly gameplayRating?: unknown;
+  readonly graphics_rating?: unknown;
+  readonly visualsRating?: unknown;
+  readonly overall_ratings?: unknown;
+  readonly ratings?: unknown;
+  readonly featured?: unknown;
   readonly downloads?: unknown;
   readonly date?: unknown;
   readonly tags?: unknown;
   readonly gameVersion?: unknown;
+}
+
+/** Counts the rings the profile collected in a round set. */
+function profileRings(profile: Profile, roundSet: string, name: string): number {
+  const entry = profile.roundSet(roundSet) ?? profile.roundSet(name);
+  const raw = entry?.['Which Rings Found Each Round']?.['Which Rings Found'];
+  const list = Array.isArray(raw) ? raw : raw === undefined ? [] : [raw];
+
+  return list.reduce((total, mask) => total + countRings(Number(mask) || 0), 0);
+}
+
+/** Converts the 0-15 overall rating into the original rank badge. */
+function ratingGrade(rating: number): string {
+  const value = rating > 5 ? rating : rating * 3;
+
+  if (value >= 14.5) return 'A+';
+  if (value >= 13.5) return 'A';
+  if (value >= 12.5) return 'A-';
+  if (value >= 11.5) return 'B+';
+  if (value >= 10.5) return 'B';
+  if (value >= 9.5) return 'B-';
+  if (value >= 8.5) return 'C+';
+  if (value >= 7.5) return 'C';
+  if (value >= 6.5) return 'C-';
+  if (value >= 5.5) return 'D+';
+  if (value >= 4.5) return 'D';
+  if (value >= 3.5) return 'D-';
+  return 'F';
 }
 
 /** Profile key of a community level set: the file name without its extension. */
@@ -87,10 +124,16 @@ function toRow(raw: RawCatalogEntry, profile: Profile, downloaded: Set<string>):
     file,
     rounds,
     rating: Number(raw.rating ?? 0) || 0,
+    overallRating: Number(raw.overall_rating ?? raw.overallRating ?? 0) || 0,
+    gameplayRating: Number(raw.fun_rating ?? raw.gameplayRating ?? 0) || 0,
+    visualsRating: Number(raw.graphics_rating ?? raw.visualsRating ?? 0) || 0,
+    ratings: Number(raw.overall_ratings ?? raw.ratings ?? 0) || 0,
+    rings: profileRings(profile, key, name),
     downloads: Number(raw.downloads ?? 0) || 0,
     date: String(raw.date ?? ''),
     tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
     gameVersion: String(raw.gameVersion ?? ''),
+    featured: Boolean(raw.featured),
     local: isDownloaded,
     downloaded: isDownloaded,
     played,
@@ -117,6 +160,7 @@ export async function showCatalogMenu(
   let selectedId: string | undefined;
   let search = '';
   let category = 'all';
+  let gameVersion = 'all';
   let sort: CatalogSort = 'rating';
   let playedFilter: 'all' | 'played' | 'unplayed' = 'all';
   let minRating = 0;
@@ -185,10 +229,19 @@ export async function showCatalogMenu(
     ['rating', 'catalog.sort.rating'],
     ['name', 'catalog.sort.name'],
     ['author', 'catalog.sort.author'],
-    ['rounds', 'catalog.sort.rounds'],
+    ['gameplay', 'catalog.sort.gameplay'],
+    ['visuals', 'catalog.sort.visuals'],
+    ['dateDesc', 'catalog.sort.dateDesc'],
+    ['dateAsc', 'catalog.sort.dateAsc'],
     ['downloads', 'catalog.sort.downloads'],
-    ['date', 'catalog.sort.date'],
-    ['played', 'catalog.sort.played'],
+    ['installed', 'catalog.sort.installed'],
+    ['playedDesc', 'catalog.sort.playedDesc'],
+    ['playedAsc', 'catalog.sort.playedAsc'],
+    ['ringsDesc', 'catalog.sort.ringsDesc'],
+    ['ringsAsc', 'catalog.sort.ringsAsc'],
+    ['ratings', 'catalog.sort.ratings'],
+    ['roundsAsc', 'catalog.sort.roundsAsc'],
+    ['roundsDesc', 'catalog.sort.roundsDesc'],
   ] as const) {
     const option = document.createElement('option');
 
@@ -247,10 +300,16 @@ export async function showCatalogMenu(
         file: entry.file,
         rounds: entry.rounds,
         rating: entry.rating ?? 0,
+        overallRating: entry.overallRating ?? 0,
+        gameplayRating: entry.gameplayRating ?? 0,
+        visualsRating: entry.visualsRating ?? 0,
+        ratings: entry.ratings ?? 0,
+        rings: profileRings(profile, key, entry.name),
         downloads: entry.downloads ?? 0,
         date: entry.date ?? entry.downloadedAt.slice(0, 10),
         tags: [...(entry.tags ?? [])],
         gameVersion: entry.gameVersion ?? '',
+        featured: entry.featured ?? false,
         local: true,
         downloaded: true,
         played: entry.rounds > 0 ? Math.min(100, Math.round((completed / entry.rounds) * 100)) : 0,
@@ -395,24 +454,24 @@ export async function showCatalogMenu(
   };
 
   const renderToolbar = (): void => {
-    const versions = catalogVersions(rows);
-    const options = ['all', ...versions];
+    const tags = [...new Set(rows.flatMap((row) => row.tags))].sort((left, right) =>
+      left.localeCompare(right),
+    );
+    const options = ['all', 'featured', ...tags];
 
     categorySelect.replaceChildren();
 
-    for (const version of options) {
+    for (const value of options) {
       const option = document.createElement('option');
 
-      option.value = version;
+      option.value = value;
       option.textContent =
-        version === 'all'
+        value === 'all'
           ? t('catalog.allCategories')
-          : version === '2'
-            ? t('catalog.gameVersion2')
-            : version === '3'
-              ? t('catalog.gameVersion3')
-              : t('catalog.gameVersion', { version });
-      option.selected = version === category;
+          : value === 'featured'
+            ? t('catalog.featuredCategory')
+            : value;
+      option.selected = value === category;
       categorySelect.append(option);
     }
 
@@ -431,14 +490,59 @@ export async function showCatalogMenu(
     return Math.max(10, visibleRows * 10);
   };
 
+  type ExtraColumn = {
+    readonly label: string;
+    readonly value: (row: CatalogRow) => string;
+  };
+
+  const extraColumn = (): ExtraColumn | undefined => {
+    switch (sort) {
+      case 'downloads':
+        return { label: t('catalog.column.downloads'), value: (row) => String(row.downloads) };
+      case 'author':
+        return { label: t('catalog.column.author'), value: (row) => row.author };
+      case 'gameplay':
+        return {
+          label: t('catalog.column.gameplay'),
+          value: (row) => row.gameplayRating.toFixed(1),
+        };
+      case 'visuals':
+        return {
+          label: t('catalog.column.visuals'),
+          value: (row) => row.visualsRating.toFixed(1),
+        };
+      case 'date':
+      case 'dateDesc':
+      case 'dateAsc':
+        return { label: t('catalog.column.date'), value: (row) => row.date };
+      case 'installed':
+        return {
+          label: t('catalog.column.installed'),
+          value: (row) => (row.local || row.downloaded ? t('catalog.installed') : '—'),
+        };
+      case 'ringsDesc':
+      case 'ringsAsc':
+        return { label: t('catalog.column.rings'), value: (row) => String(row.rings) };
+      case 'ratings':
+        return { label: t('catalog.column.ratings'), value: (row) => String(row.ratings) };
+      case 'rounds':
+      case 'roundsAsc':
+      case 'roundsDesc':
+        return { label: t('catalog.column.levels'), value: (row) => String(row.rounds) };
+      default:
+        return undefined;
+    }
+  };
+
   const createRow = (row: CatalogRow): HTMLButtonElement => {
     const item = document.createElement('button');
     const name = document.createElement('span');
     const played = document.createElement('span');
     const rating = document.createElement('span');
+    const extra = extraColumn();
 
     item.type = 'button';
-    item.className = 'catalog__row';
+    item.className = `catalog__row${extra === undefined ? '' : ' catalog__row--extra'}`;
     item.dataset.id = row.id;
     item.classList.toggle('is-selected', row.id === selectedId);
     name.className = 'catalog__row-name';
@@ -457,6 +561,13 @@ export async function showCatalogMenu(
     rating.className = 'catalog__row-rating';
     rating.textContent = row.rating > 0 ? row.rating.toFixed(1) : '—';
     item.append(name, played, rating);
+    if (extra !== undefined) {
+      const value = document.createElement('span');
+
+      value.className = 'catalog__row-extra';
+      value.textContent = extra.value(row);
+      item.append(value);
+    }
     item.addEventListener('click', () => {
       selectedId = row.id;
       status = '';
@@ -487,7 +598,8 @@ export async function showCatalogMenu(
   const renderList = (reset = true): void => {
     const visible = filterCatalog(rows, {
       search,
-      gameVersion: category,
+      category,
+      gameVersion,
       played: playedFilter,
       minRating,
       dateFrom,
@@ -513,13 +625,17 @@ export async function showCatalogMenu(
     }
 
     const header = document.createElement('div');
+    const extra = extraColumn();
 
-    header.className = 'catalog__row catalog__row--header';
+    header.className = `catalog__row catalog__row--header${extra === undefined ? '' : ' catalog__row--extra'}`;
     header.append(
       Object.assign(document.createElement('span'), { textContent: t('catalog.column.name') }),
       Object.assign(document.createElement('span'), { textContent: t('catalog.column.played') }),
       Object.assign(document.createElement('span'), { textContent: t('catalog.column.rating') }),
     );
+    if (extra !== undefined) {
+      header.append(Object.assign(document.createElement('span'), { textContent: extra.label }));
+    }
     list.append(header);
     renderedCount = 0;
 
@@ -578,7 +694,7 @@ export async function showCatalogMenu(
         { value: '2', label: t('catalog.gameVersion2') },
         { value: '3', label: t('catalog.gameVersion3') },
       ],
-      'all',
+      gameVersion,
     );
     addSelect(
       t('catalog.filter.date'),
@@ -612,7 +728,7 @@ export async function showCatalogMenu(
     const apply = (): void => {
       const values = fields.map(([, select]) => select.value);
 
-      category = values[0] ?? 'all';
+      gameVersion = values[0] ?? 'all';
       dateFrom = values[1] === 'all' ? '' : (values[1] ?? '');
       playedFilter = (values[2] as 'all' | 'played' | 'unplayed') ?? 'all';
       minRating = Number(values[3] ?? 0) || 0;
@@ -785,11 +901,18 @@ export async function showCatalogMenu(
     } else {
       const preview = document.createElement('div');
       const info = document.createElement('div');
+      const titleRow = document.createElement('div');
       const name = document.createElement('h3');
+      const versionIcon = document.createElement('img');
       const author = document.createElement('p');
       const tags = document.createElement('p');
       const description = document.createElement('p');
       const count = document.createElement('p');
+      const rank = document.createElement('div');
+      const rankBackground = document.createElement('img');
+      const rankGrade = document.createElement('img');
+      const versionLabel =
+        row.gameVersion === '2' ? t('catalog.gameVersion2') : t('catalog.gameVersion3');
 
       preview.className = 'catalog__preview';
       if (row.image.length > 0) {
@@ -800,15 +923,45 @@ export async function showCatalogMenu(
         image.draggable = false;
         preview.append(image);
       }
+      titleRow.className = 'catalog__title-row';
       info.className = 'catalog__info';
       name.textContent = row.name;
+      versionIcon.className = 'catalog__version-icon';
+      versionIcon.alt = versionLabel;
+      versionIcon.title = versionLabel;
+      versionIcon.draggable = false;
+      void spriteUrl(
+        game,
+        row.gameVersion === '2'
+          ? 'Interface/Roundset Stats and Rating/IconLostWorlds'
+          : 'Interface/Roundset Stats and Rating/IconInfinity',
+      ).then((url) => {
+        if (url !== undefined) versionIcon.src = url;
+      });
+      titleRow.append(name, versionIcon);
       author.textContent = t('catalog.by', { author: row.author || t('catalog.unknownAuthor') });
       tags.className = 'catalog__tags';
       tags.textContent = row.tags.length > 0 ? row.tags.join(' · ') : t('catalog.noTags');
       description.textContent = row.description;
       count.textContent = t('catalog.levels', { count: row.rounds });
-      info.append(name, author, tags, description, count);
-      details.append(preview, info);
+      info.append(titleRow, author, tags, description, count);
+      rank.className = 'catalog__rank';
+      rankBackground.className = 'catalog__rank-image';
+      rankBackground.alt = '';
+      rankBackground.draggable = false;
+      rankGrade.className = 'catalog__rank-grade';
+      rankGrade.alt = ratingGrade(row.overallRating || row.rating * 3);
+      rankGrade.title = rankGrade.alt;
+      rankGrade.draggable = false;
+      void Promise.all([
+        spriteUrl(game, 'Interface/Roundset Stats and Rating/Rating'),
+        spriteUrl(game, `Interface/Roundset Stats and Rating/Rating ${rankGrade.alt}`),
+      ]).then(([background, grade]) => {
+        if (background !== undefined) rankBackground.src = background;
+        if (grade !== undefined) rankGrade.src = grade;
+      });
+      rank.append(rankBackground, rankGrade);
+      details.append(preview, info, rank);
     }
 
     const play = document.createElement('button');

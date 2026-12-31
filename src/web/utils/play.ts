@@ -67,6 +67,16 @@ export interface CatalogRow {
   readonly rounds: number;
   /** Average rating, `0`-`15`. */
   readonly rating: number;
+  /** Average overall rating, `0`-`15`. */
+  readonly overallRating: number;
+  /** Average gameplay rating, `0`-`15`. */
+  readonly gameplayRating: number;
+  /** Average visuals rating, `0`-`15`. */
+  readonly visualsRating: number;
+  /** Number of times the set was rated. */
+  readonly ratings: number;
+  /** Rings collected by the profile in this set. */
+  readonly rings: number;
   /** Download count. */
   readonly downloads: number;
   /** Publication date, `YYYY-MM-DD`. */
@@ -75,6 +85,8 @@ export interface CatalogRow {
   readonly tags: readonly string[];
   /** `2` for Lost Worlds, `3` for Ricochet Infinity. */
   readonly gameVersion: string;
+  /** Whether the server features the set. */
+  readonly featured: boolean;
   /** Whether the level set is stored locally. */
   readonly local: boolean;
   /** Whether the level set is already downloaded. */
@@ -84,12 +96,33 @@ export interface CatalogRow {
 }
 
 /** How the catalog list can be sorted. */
-export type CatalogSort = 'rating' | 'name' | 'author' | 'rounds' | 'downloads' | 'date' | 'played';
+export type CatalogSort =
+  | 'rating'
+  | 'name'
+  | 'author'
+  | 'gameplay'
+  | 'visuals'
+  | 'dateDesc'
+  | 'dateAsc'
+  | 'downloads'
+  | 'installed'
+  | 'playedDesc'
+  | 'playedAsc'
+  | 'ringsDesc'
+  | 'ringsAsc'
+  | 'ratings'
+  | 'roundsAsc'
+  | 'roundsDesc'
+  | 'rounds'
+  | 'date'
+  | 'played';
 
 /** Filters the catalog list understands. */
 export interface CatalogQuery {
   /** Free text matched against name, author, description and tags. */
   readonly search?: string;
+  /** Category filter: `all`, `featured` or a tag name. */
+  readonly category?: string;
   /** Game version (`all`, `2` or `3`). */
   readonly gameVersion?: string;
   /** Played state filter. */
@@ -261,6 +294,7 @@ export function filterCatalog(
   query: CatalogQuery = {},
 ): CatalogRow[] {
   const needle = (query.search ?? '').trim().toLowerCase();
+  const category = (query.category ?? 'all').trim();
   const version = (query.gameVersion ?? 'all').trim();
   const played = query.played ?? 'all';
   const minRating = Number.isFinite(query.minRating) ? Number(query.minRating) : 0;
@@ -271,6 +305,16 @@ export function filterCatalog(
     if (needle.length > 0) {
       const haystack = `${entry.name}\n${entry.author}\n${entry.description}\n${entry.tags.join('\n')}`;
       if (!haystack.toLowerCase().includes(needle)) return false;
+    }
+
+    if (category === 'featured' && !entry.featured) return false;
+    if (
+      category.length > 0 &&
+      category !== 'all' &&
+      category !== 'featured' &&
+      !entry.tags.includes(category)
+    ) {
+      return false;
     }
 
     if (version.length > 0 && version !== 'all' && entry.gameVersion !== version) return false;
@@ -289,7 +333,7 @@ export function filterCatalog(
       ? 1
       : query.direction === 'desc'
         ? -1
-        : sort === 'name' || sort === 'author'
+        : sort === 'name' || sort === 'author' || sort === 'dateAsc' || sort === 'playedAsc'
           ? 1
           : -1;
 
@@ -305,14 +349,41 @@ export function filterCatalog(
         return left.name.localeCompare(right.name) * direction;
       case 'author':
         return left.author.localeCompare(right.author) * direction;
-      case 'rounds':
-        return (left.rounds - right.rounds) * direction;
-      case 'downloads':
-        return (left.downloads - right.downloads) * direction;
+      case 'gameplay':
+        return (left.gameplayRating - right.gameplayRating) * direction;
+      case 'visuals':
+        return (left.visualsRating - right.visualsRating) * direction;
+      case 'dateDesc':
+        return right.date.localeCompare(left.date);
+      case 'dateAsc':
+        return left.date.localeCompare(right.date);
       case 'date':
         return left.date.localeCompare(right.date) * direction;
+      case 'downloads':
+        return (left.downloads - right.downloads) * direction;
+      case 'installed':
+        return (
+          Number(Boolean(right.local || right.downloaded)) -
+          Number(Boolean(left.local || left.downloaded))
+        );
+      case 'playedDesc':
+        return right.played - left.played;
+      case 'playedAsc':
+        return left.played - right.played;
       case 'played':
         return (left.played - right.played) * direction;
+      case 'ringsDesc':
+        return right.rings - left.rings;
+      case 'ringsAsc':
+        return left.rings - right.rings;
+      case 'ratings':
+        return right.ratings - left.ratings;
+      case 'roundsAsc':
+        return left.rounds - right.rounds;
+      case 'roundsDesc':
+        return right.rounds - left.rounds;
+      case 'rounds':
+        return (left.rounds - right.rounds) * direction;
       case 'rating':
       default:
         return (left.rating - right.rating) * direction;
