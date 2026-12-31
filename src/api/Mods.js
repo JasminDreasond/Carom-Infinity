@@ -91,6 +91,7 @@ const AUDIO_MIME = Object.freeze({
  * @property {string} name Mod name.
  * @property {Map<string, Uint8Array>} files Entries by normalized path.
  * @property {Map<string, unknown>} documents Parsed JSON/Reflexive documents.
+ * @property {Map<string, Record<string, unknown>>} i18n Locale dictionaries (`i18n/<locale>.json`).
  * @property {ModMenuTrack[]} menuMusic Menu tracks contributed by the mod.
  * @property {ModMovie[]} movies Movies contributed by the mod.
  */
@@ -301,8 +302,44 @@ export async function parseModArchive(input, fallbackName = 'mod') {
 
   const menuMusic = extractMenuMusic(manifest, files, documents, name);
   const movies = extractMovies(files, name);
+  const i18n = extractI18n(documents);
 
-  return { name, files, documents, menuMusic, movies };
+  return { name, files, documents, i18n, menuMusic, movies };
+}
+
+/**
+ * Reads the TinyI18 dictionaries shipped by a mod.
+ *
+ * A mod can add or override any translation key with
+ * `i18n/<locale>.json` (for example `i18n/pt-BR.json`). The file is a JSON
+ * object; nested objects are merged with the same semantics as any other mod
+ * document. Later mods override earlier ones.
+ *
+ * @param {Map<string, unknown>} documents Parsed documents of the archive.
+ * @returns {Map<string, Record<string, unknown>>} Dictionaries keyed by locale.
+ */
+function extractI18n(documents) {
+  /** @type {Map<string, Record<string, unknown>>} */
+  const i18n = new Map();
+
+  for (const [path, value] of documents) {
+    const match = /^i18n\/([A-Za-z0-9][A-Za-z0-9_-]*)\.json$/i.exec(path);
+
+    if (match === null) continue;
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) continue;
+
+    const locale = match[1];
+    const current = i18n.get(locale) ?? {};
+
+    i18n.set(
+      locale,
+      /** @type {Record<string, unknown>} */ (
+        mergeModValues(current, /** @type {Record<string, unknown>} */ (value))
+      ),
+    );
+  }
+
+  return i18n;
 }
 
 /**
@@ -474,6 +511,9 @@ export class ModOverlay {
     this.files = new Map();
     /** Parsed documents keyed by normalized path. */
     this.documents = new Map();
+    /** TinyI18 dictionaries keyed by locale. */
+    /** @type {Map<string, Record<string, unknown>>} */
+    this.i18n = new Map();
     /** Menu tracks contributed by mods. */
     /** @type {ModMenuTrack[]} */
     this.menuMusic = [];
@@ -491,7 +531,7 @@ export class ModOverlay {
    * @returns {boolean} `true` when there is nothing to overlay.
    */
   get isEmpty() {
-    return this.files.size === 0 && this.documents.size === 0;
+    return this.files.size === 0 && this.documents.size === 0 && this.i18n.size === 0;
   }
 
   /**
@@ -524,6 +564,23 @@ export class ModOverlay {
       this.documents.set(
         path,
         current === undefined ? document : mergeModValues(current, document),
+      );
+    }
+
+    const translations =
+      mod.i18n instanceof Map ? mod.i18n.entries() : Object.entries(mod.i18n ?? {});
+
+    for (const [locale, messages] of translations) {
+      if (messages === null || typeof messages !== 'object' || Array.isArray(messages)) continue;
+
+      const key =
+        [...this.i18n.keys()].find(
+          (candidate) => candidate.toLowerCase() === locale.toLowerCase(),
+        ) ?? locale;
+
+      this.i18n.set(
+        key,
+        /** @type {Record<string, unknown>} */ (mergeModValues(this.i18n.get(key) ?? {}, messages)),
       );
     }
 

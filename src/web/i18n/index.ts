@@ -49,12 +49,83 @@ const LOCALE_LOADERS: Readonly<Record<string, () => Promise<LocaleModule>>> = {
 };
 
 type LocaleListener = (locale: string) => void;
+type ModMessages = Record<string, unknown>;
 
 const listeners = new Set<LocaleListener>();
 const dumpResources: Record<string, string> = {};
+const modResources = new Map<string, ModMessages>();
+let currentBaseMessages: ModMessages = {};
 let currentLocale = DEFAULT_LOCALE;
 let loadToken = 0;
 let instance = createInstance(DEFAULT_LOCALE, {});
+
+/**
+ * Merges two locale dictionaries recursively without mutating either side.
+ *
+ * @param base Base messages.
+ * @param patch Messages that win.
+ * @returns The merged dictionary.
+ */
+function mergeMessages(base: unknown, patch: unknown): ModMessages {
+  const left =
+    base !== null && typeof base === 'object' && !Array.isArray(base) ? (base as ModMessages) : {};
+  const out: ModMessages = { ...left };
+
+  if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) return out;
+
+  for (const [key, value] of Object.entries(patch as ModMessages)) {
+    const current = out[key];
+
+    out[key] =
+      value !== null &&
+      typeof value === 'object' &&
+      !Array.isArray(value) &&
+      current !== null &&
+      typeof current === 'object' &&
+      !Array.isArray(current)
+        ? mergeMessages(current, value)
+        : value;
+  }
+
+  return out;
+}
+
+/**
+ * Normalizes a locale code for case-insensitive lookups.
+ *
+ * @param locale Raw locale code.
+ * @returns The normalized key.
+ */
+function localeKey(locale: string): string {
+  return locale.trim().replace(/_/g, '-').toLowerCase();
+}
+
+/**
+ * Returns the mod messages for a locale, with a base-language fallback.
+ *
+ * @param locale Locale code.
+ * @returns The merged messages, when any mod provides them.
+ */
+function modMessagesFor(locale: string): ModMessages | undefined {
+  const key = localeKey(locale);
+
+  if (key.length === 0) return undefined;
+
+  let messages: ModMessages | undefined;
+  const base = key.split('-')[0];
+
+  if (base !== key) {
+    const baseMessages = modResources.get(base);
+
+    if (baseMessages !== undefined) messages = mergeMessages(messages, baseMessages);
+  }
+
+  const exact = modResources.get(key);
+
+  if (exact !== undefined) messages = mergeMessages(messages, exact);
+
+  return messages;
+}
 
 /**
  * Drops empty translations so TinyI18 can fall back to English.
@@ -87,10 +158,12 @@ function pruneEmpty(value: unknown): unknown {
  */
 function createInstance(locale: string, messages: Record<string, unknown>): TinyI18 {
   const localResources: Record<string, Record<string, unknown>> = {
-    [DEFAULT_LOCALE]: { ...en, ...dumpResources },
+    [DEFAULT_LOCALE]: mergeMessages({ ...en, ...dumpResources }, modMessagesFor(DEFAULT_LOCALE)),
   };
 
-  if (locale !== DEFAULT_LOCALE) localResources[locale] = messages;
+  if (locale !== DEFAULT_LOCALE) {
+    localResources[locale] = mergeMessages(messages, modMessagesFor(locale));
+  }
 
   const i18n = new TinyI18({
     mode: 'local',
@@ -212,12 +285,73 @@ export async function setLocale(locale: unknown): Promise<string> {
 function replaceInstance(locale: string, messages: Record<string, unknown>): void {
   const previous = instance;
 
+  currentBaseMessages = messages;
   instance = createInstance(locale, messages);
   currentLocale = locale;
   previous.destroy();
   applyDocumentLanguage();
 
   for (const listener of listeners) listener(currentLocale);
+}
+
+/**
+ * Re-applies mod translations over the current TinyI18 instance.
+ *
+ * Only English and the selected locale are touched, so a mod that ships an
+ * `es` dictionary never causes Spanish to be loaded while another language is
+ * active.
+ */
+function applyModTranslations(): void {
+  const defaultMessages = modMessagesFor(DEFAULT_LOCALE);
+
+  if (defaultMessages !== undefined) {
+    instance.loadLocaleLocal(DEFAULT_LOCALE, defaultMessages);
+  }
+
+  if (currentLocale !== DEFAULT_LOCALE) {
+    const currentMessages = modMessagesFor(currentLocale);
+
+    if (currentMessages !== undefined) {
+      instance.loadLocaleLocal(currentLocale, currentMessages);
+    }
+  }
+}
+
+/**
+ * Registers the TinyI18 dictionaries contributed by the enabled `.red` mods.
+ *
+ * Mods can add or override any key with `i18n/<locale>.json`. Only English
+ * and the active locale are applied to the live TinyI18 instance; the other
+ * dictionaries stay in memory as plain data until the player selects them.
+ *
+ * @param resources Dictionaries keyed by locale.
+ * @returns Nothing.
+ */
+export function registerModTranslations(
+  resources: ReadonlyMap<string, ModMessages> | Record<string, ModMessages> | undefined,
+): void {
+  modResources.clear();
+
+  if (resources !== undefined) {
+    const entries = resources instanceof Map ? resources.entries() : Object.entries(resources);
+
+    for (const [locale, messages] of entries) {
+      const key = localeKey(locale);
+
+      if (
+        key.length === 0 ||
+        messages === null ||
+        typeof messages !== 'object' ||
+        Array.isArray(messages)
+      ) {
+        continue;
+      }
+
+      modResources.set(key, mergeMessages(modResources.get(key), messages));
+    }
+  }
+
+  replaceInstance(currentLocale, currentBaseMessages);
 }
 
 /**
@@ -239,6 +373,7 @@ export function registerDumpStrings(resources: Readonly<Record<string, string>>)
   }
 
   instance.loadLocaleLocal(DEFAULT_LOCALE, resources);
+  applyModTranslations();
 }
 
 /**

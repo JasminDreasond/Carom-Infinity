@@ -17,7 +17,7 @@ import { setDefaultCatalogUrl } from '#api/Catalog.js';
 
 import { playMenuMusic } from '#web/audio/music.js';
 import { loadDumpStrings } from '#web/i18n/dump.js';
-import { initI18n, t } from '#web/i18n/index.js';
+import { initI18n, registerModTranslations, t } from '#web/i18n/index.js';
 import { installContextMenu } from '#web/input/context-menu.js';
 import { gameInput } from '#web/input/gamepad.js';
 import { installMenuNavigation } from '#web/input/menu-navigation.js';
@@ -148,6 +148,7 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
 
   await applyGameMods(game);
   await loadDumpStrings(game);
+  registerModTranslations(game.modI18n());
   await gameInput.load(game);
   settings.subscribe((values) => {
     const controlScheme = String(values.controlScheme ?? '');

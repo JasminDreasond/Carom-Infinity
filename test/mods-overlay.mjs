@@ -157,6 +157,25 @@ function buildArchive() {
       },
       { name: 'UI/background.png', data: Buffer.from([0x89, 0x50, 0x4e, 0x47]) },
       { name: 'UI/frame.png', data: Buffer.from([0x89, 0x50, 0x4e, 0x47, 1]) },
+      {
+        name: 'i18n/en.json',
+        data: Buffer.from(
+          JSON.stringify({
+            'settings.title': 'Modded Options',
+            'mod.greeting': 'Hello from the mod',
+          }),
+          'utf8',
+        ),
+      },
+      {
+        name: 'i18n/pt-BR.json',
+        data: Buffer.from(
+          JSON.stringify({
+            'settings.title': 'Opções do Mod',
+          }),
+          'utf8',
+        ),
+      },
       { name: 'Cache/Resources/Test/Frame.Frame', data: frame },
       { name: 'Cache/Resources/Test/Sequence.Sequence', data: Buffer.concat([sequence, mode1()]) },
       { name: 'Cache/Resources/Interface/Main Menu.Frame', data: frame },
@@ -329,6 +348,43 @@ export async function run() {
     }
     if (!mod.files.has('assets/sprites/Resources/Addon/Interface/Allowed.png')) {
       throw new Error('addon sprite was blocked');
+    }
+  });
+
+  test('reads TinyI18 dictionaries from i18n/<locale>.json', () => {
+    if (mod.i18n.get('en')?.['mod.greeting'] !== 'Hello from the mod') {
+      throw new Error(JSON.stringify([...mod.i18n]));
+    }
+
+    if (mod.i18n.get('pt-BR')?.['settings.title'] !== 'Opções do Mod') {
+      throw new Error(JSON.stringify([...mod.i18n]));
+    }
+  });
+
+  test('merges TinyI18 dictionaries in load order', () => {
+    const overlay = new ModOverlay();
+
+    overlay.add({
+      name: 'first',
+      files: new Map(),
+      documents: new Map(),
+      i18n: new Map([['pt-BR', { 'settings.title': 'Primeiro', 'mod.only': 'sim' }]]),
+      menuMusic: [],
+      movies: [],
+    });
+    overlay.add({
+      name: 'second',
+      files: new Map(),
+      documents: new Map(),
+      i18n: new Map([['pt-br', { 'settings.title': 'Segundo' }]]),
+      menuMusic: [],
+      movies: [],
+    });
+
+    const messages = overlay.i18n.get('pt-BR');
+
+    if (messages?.['settings.title'] !== 'Segundo' || messages?.['mod.only'] !== 'sim') {
+      throw new Error(JSON.stringify([...overlay.i18n]));
     }
   });
 

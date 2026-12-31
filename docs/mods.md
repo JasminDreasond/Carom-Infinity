@@ -12,6 +12,7 @@ and repack them.
 - [How a `.red` is loaded](#how-a-red-is-loaded)
 - [Sandbox and limits](#sandbox-and-limits)
 - [Adding menu music with a mod](#adding-menu-music-with-a-mod)
+- [Adding or translating texts with a mod](#adding-or-translating-texts-with-a-mod)
 - [Creating a mod](#creating-a-mod)
 - [CLI reference](#cli-reference)
 - [Editable extraction](#editable-extraction)
@@ -44,6 +45,8 @@ This means a mod can:
 - replace an existing document or asset (sprites, sounds, music, videos, …);
 - add or override menu music (see
   [Adding menu music with a mod](#adding-menu-music-with-a-mod));
+- add or translate any TinyI18 text (see
+  [Adding or translating texts with a mod](#adding-or-translating-texts-with-a-mod));
 - ship several of the above in the same archive.
 
 The **main menu interface is owned by the client** and is not moddable. The
@@ -192,6 +195,44 @@ MySoundtrack.red
   automatically using its file name as the title.
 - The track is labelled `Title (Mod Name)` in the theme picker, and the
   player's selection is stored like any built-in theme.
+
+## Adding or translating texts with a mod
+
+Any mod can add or override TinyI18 values by shipping JSON files under
+`i18n/<locale>.json`:
+
+```text
+PortugueseTranslation.red
+└── i18n/
+    ├── en.json
+    └── pt-BR.json
+```
+
+```json
+{
+  "settings.title": "Opções",
+  "dump.achievement.Brick%20Shooter.name": "Atirador de Tijolos",
+  "dump.achievement.Brick%20Shooter.description": "Atire em 100 tijolos com laser ou míssil."
+}
+```
+
+- The file name is the locale code: `en.json`, `pt-BR.json`, `es.json`, and so
+  on. Locale matching is case-insensitive and accepts `_` or `-`.
+- Keys are the same keys used by the client (`settings.*`, `menu.*`, `dump.*`,
+  …). Nested JSON objects are also accepted and flattened by TinyI18.
+- English (`en.json`) is the fallback. If a language does not define a key,
+  the English value is used.
+- This is the supported way to create fan translations, translate a mod that
+  adds new `dump.*` keys, or override a single line without touching the
+  original `.red`.
+- When several mods provide the same locale, they are merged in load order and
+  the last mod wins. Objects are merged recursively; strings and arrays are
+  replaced.
+- Only English and the currently selected language are loaded into TinyI18.
+  Switching the language unloads the previous one and applies the mod
+  dictionaries for the new language automatically.
+- The files are read through the same sandboxed in-memory overlay as the rest
+  of the `.red`: path validation, entry limits and Safe mode still apply.
 
 ## Theming the main menu
 

@@ -160,6 +160,15 @@ export class Game {
   }
 
   /**
+   * TinyI18 dictionaries contributed by the enabled mods.
+   *
+   * @returns {Map<string, Record<string, unknown>>} Dictionaries keyed by locale.
+   */
+  modI18n() {
+    return this.dump.modI18n();
+  }
+
+  /**
    * The opening movie contributed by the enabled mods, if any.
    *
    * @returns {import('#api/Mods.js').ModMovie | undefined} The movie.

@@ -265,6 +265,17 @@ export async function run() {
     }
     if (instance.loadedLocaleCount() !== 2) throw new Error('pt-BR kept another locale');
 
+    instance.registerModTranslations(
+      new Map([
+        ['en', { 'common.back': 'Back (mod)' }],
+        ['pt-BR', { 'common.back': 'Voltar (mod)', 'mod.only': 'Sim' }],
+      ]),
+    );
+    if (instance.t('common.back') !== 'Voltar (mod)' || instance.t('mod.only') !== 'Sim') {
+      throw new Error('mod translations are not applied');
+    }
+    instance.registerModTranslations(new Map());
+
     await instance.setLocale('es');
     if (instance.t('common.back') !== 'Volver') throw new Error('es was not loaded');
     if (instance.loadedLocaleCount() !== 2) throw new Error('es kept another locale');

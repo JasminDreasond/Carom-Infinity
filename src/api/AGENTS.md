@@ -45,29 +45,29 @@ source is.
 
 ## Files
 
-| File                          | Responsibility                                                                             |
-| :---------------------------- | ------------------------------------------------------------------------------------------ |
-| `index.js`                    | `Game`, `load()`, and the public surface.                                                  |
-| `Game.js`                     | `Game` and `load()`: the entry point that ties the dump, the save and the models together. |
-| `Dump.js`                     | `Dump`: the manifests, the assets and the digest.                                          |
-| `source.js`                   | `Source`, `FolderSource`, `ArchiveSource`, `openSource()`.                                 |
-| `Mods.js`                     | Reads `.red` archives into memory and overlays them on a `Source`.                         |
-| `ModUi.js`                    | Reads the `UI/menu.json` theme API exposed to `.red` mods.                                 |
-| `source.platform.js`          | Node `fs` implementation of the dump source (`browser` condition).                         |
-| `source.platform.browser.js`  | OPFS implementation of the dump source (`browser` condition).                              |
-| `storage.platform.js`         | Where the settings and the save live on a server (files).                                  |
-| `storage.platform.browser.js` | Where the settings and the save live in a tab (`localStorage`).                            |
-| `Profile.js`                  | `Profile`: reads `Stats.dat` (round sets, quests, rings, achievements).                    |
-| `SaveGame.js`                 | Joins `Stats.dat` + `Levelsets.dat`; imports/exports the original pair.                    |
-| `Catalog.js`                  | `CatalogService`: the level server, over HTTP.                                             |
-| `Simulation.js`               | `Simulation`: a headless round.                                                            |
-| `Party.js`                    | Local multiplayer party: turn order and per-player scores.                                 |
-| `Rings.js`                    | Decodes the per-round ring bitmask and what it unlocks.                                    |
-| `Selectable.js`               | Builds the selectable ship/ball lists and which option is selected.                        |
-| `Settings.js`                 | Persisted settings document (`save/settings.json`).                                        |
-| `Statistics.js`               | Groups and reads the profile's gameplay counters.                                          |
-| `Story.js`                    | Campaign progress: planets, unlocks and completion percentage.                             |
-| `TrophyRoom.js`               | Joins the dump's achievements with the ones the profile earned.                            |
+| File                          | Responsibility                                                                               |
+| :---------------------------- | -------------------------------------------------------------------------------------------- |
+| `index.js`                    | `Game`, `load()`, and the public surface.                                                    |
+| `Game.js`                     | `Game` and `load()`: the entry point that ties the dump, the save and the models together.   |
+| `Dump.js`                     | `Dump`: the manifests, the assets and the digest.                                            |
+| `source.js`                   | `Source`, `FolderSource`, `ArchiveSource`, `openSource()`.                                   |
+| `Mods.js`                     | Reads `.red` archives into memory and overlays them on a `Source` (including `i18n/*.json`). |
+| `ModUi.js`                    | Reads the `UI/menu.json` theme API exposed to `.red` mods.                                   |
+| `source.platform.js`          | Node `fs` implementation of the dump source (`browser` condition).                           |
+| `source.platform.browser.js`  | OPFS implementation of the dump source (`browser` condition).                                |
+| `storage.platform.js`         | Where the settings and the save live on a server (files).                                    |
+| `storage.platform.browser.js` | Where the settings and the save live in a tab (`localStorage`).                              |
+| `Profile.js`                  | `Profile`: reads `Stats.dat` (round sets, quests, rings, achievements).                      |
+| `SaveGame.js`                 | Joins `Stats.dat` + `Levelsets.dat`; imports/exports the original pair.                      |
+| `Catalog.js`                  | `CatalogService`: the level server, over HTTP.                                               |
+| `Simulation.js`               | `Simulation`: a headless round.                                                              |
+| `Party.js`                    | Local multiplayer party: turn order and per-player scores.                                   |
+| `Rings.js`                    | Decodes the per-round ring bitmask and what it unlocks.                                      |
+| `Selectable.js`               | Builds the selectable ship/ball lists and which option is selected.                          |
+| `Settings.js`                 | Persisted settings document (`save/settings.json`).                                          |
+| `Statistics.js`               | Groups and reads the profile's gameplay counters.                                            |
+| `Story.js`                    | Campaign progress: planets, unlocks and completion percentage.                               |
+| `TrophyRoom.js`               | Joins the dump's achievements with the ones the profile earned.                              |
 
 `Levelset` / `LevelsetCatalogue` live in [`src/data/Levelset.js`](../data/Levelset.js)
 and are re-exported by `index.js`.

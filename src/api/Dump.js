@@ -137,6 +137,15 @@ export class Dump {
   }
 
   /**
+   * TinyI18 dictionaries contributed by the enabled mods.
+   *
+   * @returns {Map<string, Record<string, unknown>>} Dictionaries keyed by locale.
+   */
+  modI18n() {
+    return this.overlay?.i18n ?? new Map();
+  }
+
+  /**
    * The opening movie contributed by the enabled mods, if any.
    *
    * @returns {import('#api/Mods.js').ModMovie | undefined} The movie.

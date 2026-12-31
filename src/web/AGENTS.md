@@ -217,6 +217,11 @@ loaded, total)` and finish with `await done()`. Never build a second loading
     them with the stable helpers in `i18n/dump-keys.ts` (`dumpKeys`). Other
     languages may translate any `dump.*` key freely in their locale file;
     untranslated keys keep the English dump text.
+  - **Mods can add or override any TinyI18 key.** A `.red` may ship
+    `i18n/<locale>.json`; `Mods.js` merges them in load order and `main.ts`
+    calls `registerModTranslations(game.modI18n())` after `loadDumpStrings()`.
+    Keep this path overlay-friendly and never read mod files outside
+    `Game`/`Dump`/`Source`.
   - **Initialization order is part of the contract.** TinyI18 starts before the
     mod boot screen (`main.ts`): English first, then the saved `language`
     setting, so early screens are already translated. The language picker lives
