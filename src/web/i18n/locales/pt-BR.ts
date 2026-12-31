@@ -1,3 +1,4 @@
+import { dumpKeys } from '../dump-keys.js';
 import type { LocaleDictionary } from './en.js';
 
 const ptBR: LocaleDictionary = {
@@ -355,6 +356,270 @@ const ptBR: LocaleDictionary = {
   'error.saveNotWritten': 'Não foi possível gravar o salvamento.',
   'error.archiveFolder': 'Não foi possível resolver a pasta onde o arquivo é salvo.',
   'error.spriteDecode': 'Não foi possível decodificar um sprite do dump.',
+  [dumpKeys.achievementName('Amazing Breath of Life')]: 'Sopro de Vida Incrível',
+  [dumpKeys.achievementDescription('Amazing Breath of Life')]:
+    '30 fases seguidas jogadas sem morrer nenhuma vez. Isso é mantido de um Planeta para o outro. Não pode ser conquistado nas dificuldades Fácil ou Infantil.',
+  [dumpKeys.achievementName('Brick Shooter')]: 'Atirador de Tijolos',
+  [dumpKeys.achievementDescription('Brick Shooter')]: 'Atire em 100 tijolos com laser ou míssil.',
+  [dumpKeys.achievementName('Delta Quadrant Cup')]: 'Copa do Quadrante Delta',
+  [dumpKeys.achievementDescription('Delta Quadrant Cup')]:
+    'Concedido por concluir a Missão do Torneio do Quadrante Delta.',
+  [dumpKeys.achievementName('Fast Ball Special')]: 'Especial de Bola Rápida',
+  [dumpKeys.achievementDescription('Fast Ball Special')]:
+    'Com a bola passando de 200 de velocidade, jogue por PELO MENOS 10 segundos com a bola acertando a raquete pelo menos 3 vezes.',
+  [dumpKeys.achievementName('Frantic Juggler')]: 'Malabarista Frenético',
+  [dumpKeys.achievementDescription('Frantic Juggler')]:
+    'Mantenha pelo menos 3 bolas na tela ao mesmo tempo por mais de 8 segundos.',
+  [dumpKeys.achievementName('Helping Hand')]: 'Mão Amiga',
+  [dumpKeys.achievementDescription('Helping Hand')]:
+    'Vença 20 fases com dois jogadores jogando ao mesmo tempo no modo MouseParty.',
+  [dumpKeys.achievementName('Hoard of the Rings')]: 'Tesouro dos Anéis',
+  [dumpKeys.achievementDescription('Hoard of the Rings')]:
+    'Colete todos os 5 Anéis Dourados em 15 fases seguidas em uma única partida no mesmo planeta, sem repetir fases.',
+  [dumpKeys.achievementName('Longevity')]: 'Longevidade',
+  [dumpKeys.achievementDescription('Longevity')]:
+    '8 fases seguidas jogadas no mesmo Planeta sem morrer nenhuma vez. Não pode ser conquistado nas dificuldades Fácil ou Infantil.',
+  [dumpKeys.achievementName('Power Rush')]: 'Corrida de Poder',
+  [dumpKeys.achievementDescription('Power Rush')]: 'Concedido ao pegar 25 Power-Ups no jogo.',
+  [dumpKeys.achievementName('Power-Up Zen Master')]: 'Mestre Zen dos Power-Ups',
+  [dumpKeys.achievementDescription('Power-Up Zen Master')]:
+    'Nenhum Power-Up coletado por 10 fases seguidas. Isso é mantido entre planetas.',
+  [dumpKeys.achievementName('Ring Master Grand Champion')]: 'Grande Campeão dos Anéis',
+  [dumpKeys.achievementDescription('Ring Master Grand Champion')]:
+    'Concedido por coletar todos os Anéis Dourados do Torneio Ricochet Infinity e do Torneio do Quadrante Delta.',
+  [dumpKeys.achievementName('Solar Traveler')]: 'Viajante Solar',
+  [dumpKeys.achievementDescription('Solar Traveler')]:
+    'Jogue e conclua 20 Planetas diferentes e/ou Conjuntos de Fases do Galactic Adventures online.',
+  [dumpKeys.achievementName('Straight Jacket')]: 'Camisa de Força',
+  [dumpKeys.achievementDescription('Straight Jacket')]:
+    'Vença 10 fases diferentes na dificuldade Insano em uma única partida no mesmo planeta.',
+  [dumpKeys.achievementName('World Cup')]: 'Copa do Mundo',
+  [dumpKeys.achievementDescription('World Cup')]:
+    'Concedido por concluir a Missão do Torneio Principal de Ricochet Infinity.',
+  [dumpKeys.selectableName('Player Ship/Selectable Player Ships/Lightning')]: 'Relâmpago',
+  [dumpKeys.selectableName('Player Ship/Selectable Player Ships/Flame Player Ship')]:
+    'Nave do Jogador Chama',
+  [dumpKeys.selectableName('Player Ship/Selectable Player Ships/Purple and Yellow Player Ship')]:
+    'Nave do Jogador Roxa e Amarela',
+  [dumpKeys.selectableName('Player Ship/Selectable Player Ships/Black and White Player Ship')]:
+    'Nave do Jogador Preta e Branca',
+  [dumpKeys.selectableName('Player Ship/Selectable Player Ships/GreenLantern')]: 'Lanterna Verde',
+  [dumpKeys.selectableName('Player Ship/Selectable Player Ships/British Player Ship')]:
+    'Nave do Jogador Britânica',
+  [dumpKeys.selectableName('Player Ship/Selectable Player Ships/Camo Ship')]: 'Nave Camuflada',
+  [dumpKeys.selectableName('Player Ship/Selectable Player Ships/PowerDrill')]: 'Perfuratriz',
+  [dumpKeys.selectableName('Player Ship/Selectable Player Ships/USA Player Ship')]:
+    'Nave do Jogador EUA',
+  [dumpKeys.selectableName('Player Ship/Selectable Player Ships/Zebra Ship')]: 'Nave Zebra',
+  [dumpKeys.selectableName('Player Ship/Selectable Player Ships/Space Monkey Ship')]:
+    'Nave Macaco Espacial',
+  [dumpKeys.selectableName('Player Ship/Selectable Player Ships/Aqua Striper')]:
+    'Listrada Aquática',
+  [dumpKeys.selectableName('Player Ship/Selectable Player Ships/Translucent')]: 'Translúcida',
+  [dumpKeys.selectableName('Player Ship/Selectable Player Ships/BKR2 Ship')]: 'Nave BKR2',
+  [dumpKeys.selectableName('Player Ship/Selectable Player Ships/Blue Stripe Player Ship')]:
+    'Nave do Jogador Listrada de Azul',
+  [dumpKeys.selectableName('Player Ship/Selectable Player Ships/ReFlame')]: 'Chama Renascida',
+  [dumpKeys.selectableName(
+    'Player Ship/Selectable Player Ships/Blackk and Yellow Stripe Player Ship',
+  )]: 'Nave do Jogador Listrada de Preto e Amarelo',
+  [dumpKeys.selectableName('Player Ship/Selectable Player Ships/Wik Ship')]: 'Nave Wik',
+  [dumpKeys.selectableName('Player Ship/Selectable Player Ships/Default Player Ship')]:
+    'Nave Padrão do Jogador',
+  [dumpKeys.selectableName(
+    'Player Ship/Selectable Player Ships/Gray with Purple Stripe Player Ship',
+  )]: 'Nave do Jogador Cinza com Listra Roxa',
+  [dumpKeys.selectableName('Player Ship/Selectable Player Ships/Silver Player Ship')]:
+    'Nave do Jogador Prateada',
+  [dumpKeys.selectableName('Player Ship/Selectable Player Ships/Red Striper')]: 'Listrada Vermelha',
+  [dumpKeys.selectableName('Player Ship/Selectable Player Ships/Green and Yellow Player Ship')]:
+    'Nave do Jogador Verde e Amarela',
+  [dumpKeys.selectableName('Player Ship/Selectable Player Ships/Golden Ship')]: 'Nave Dourada',
+  [dumpKeys.selectableName('Player Ship/Selectable Player Ships/Red Player Ship')]:
+    'Nave do Jogador Vermelha',
+  [dumpKeys.selectableName('Player Ship/Selectable Player Ships/Number26')]: 'Número 26',
+  [dumpKeys.selectableName('Player Ship/Selectable Player Ships/Number8')]: 'Número 8',
+  [dumpKeys.selectableName('Ball/Selectable Player Balls/Ball')]: 'Bola',
+  [dumpKeys.selectableName('Ball/Selectable Player Balls/Purple Splash')]: 'Respingo Roxo',
+  [dumpKeys.selectableName('Ball/Selectable Player Balls/Basketball')]: 'Basquete',
+  [dumpKeys.selectableName('Ball/Selectable Player Balls/EyeBall')]: 'Olho',
+  [dumpKeys.selectableName('Ball/Selectable Player Balls/Smiley')]: 'Sorridente',
+  [dumpKeys.selectableName('Ball/Selectable Player Balls/BaseBall')]: 'Bola de Beisebol',
+  [dumpKeys.selectableName('Ball/Selectable Player Balls/Candy Cane')]: 'Bengala Doce',
+  [dumpKeys.selectableName('Ball/Selectable Player Balls/Bee Ball')]: 'Bola Abelha',
+  [dumpKeys.selectableName('Ball/Selectable Player Balls/Racer')]: 'Corredora',
+  [dumpKeys.selectableName('Ball/Selectable Player Balls/1 ball')]: '1 bola',
+  [dumpKeys.selectableName('Ball/Selectable Player Balls/CheckerBall')]: 'Bola Xadrez',
+  [dumpKeys.selectableName('Ball/Selectable Player Balls/Nuke')]: 'Bomba Nuclear',
+  [dumpKeys.selectableName('Ball/Selectable Player Balls/Golden Ball')]: 'Bola Dourada',
+  [dumpKeys.selectableName('Ball/Selectable Player Balls/Reversed')]: 'Invertida',
+  [dumpKeys.powerUpName('!Use Level Defaults')]: '!Usar padrões da fase',
+  [dumpKeys.powerUpDescription('!Use Level Defaults')]: 'Tipo de power-up para nenhum power-up',
+  [dumpKeys.powerUpName('Acid Ball')]: 'Bola Ácida',
+  [dumpKeys.powerUpDescription('Acid Ball')]: 'Bola Ácida',
+  [dumpKeys.powerUpName('Ball Generator Ball')]: 'Bola Geradora de Bolas',
+  [dumpKeys.powerUpDescription('Ball Generator Ball')]: 'Transforma tijolos em bolas presas',
+  [dumpKeys.powerUpName('Laser Ball')]: 'Bola Laser',
+  [dumpKeys.powerUpDescription('Laser Ball')]: 'Transforma as bolas em bolas de laser',
+  [dumpKeys.powerUpName('Meg-O-Blaster Gun')]: 'Arma Meg-O-Blaster',
+  [dumpKeys.powerUpDescription('Meg-O-Blaster Gun')]: 'Arma Meg-O-Blaster',
+  [dumpKeys.powerUpName('Blossom')]: 'Flor de Plasma',
+  [dumpKeys.powerUpDescription('Blossom')]: 'Transforma sua bola em uma bomba',
+  [dumpKeys.powerUpName('EMP Bomb')]: 'Bomba EMP',
+  [dumpKeys.powerUpDescription('EMP Bomb')]: 'Transforma sua bola em uma bomba',
+  [dumpKeys.powerUpName('Ball Catcher')]: 'Apanhadora de Bola',
+  [dumpKeys.powerUpDescription('Ball Catcher')]: 'Apanhadora de Bola',
+  [dumpKeys.powerUpName('Shield Expander')]: 'Expansor de Escudo',
+  [dumpKeys.powerUpDescription('Shield Expander')]: 'Expansor de Escudo',
+  [dumpKeys.powerUpName('Extra Ion Sphere')]: 'Esfera de Íons Extra',
+  [dumpKeys.powerUpDescription('Extra Ion Sphere')]: 'Mais uma vida',
+  [dumpKeys.powerUpName('Fast')]: 'Rápido',
+  [dumpKeys.powerUpDescription('Fast')]: 'Acelera todas as bolas em jogo',
+  [dumpKeys.powerUpName('Fire Ball')]: 'Bola de Fogo',
+  [dumpKeys.powerUpDescription('Fire Ball')]: 'Bola de Fogo',
+  [dumpKeys.powerUpName('Freeze')]: 'Congelar',
+  [dumpKeys.powerUpDescription('Freeze')]: 'Congela a nave por alguns segundos',
+  [dumpKeys.powerUpName('Laser Blaster Gun')]: 'Arma Laser',
+  [dumpKeys.powerUpName('Lightning Ball')]: 'Bola de Relâmpago',
+  [dumpKeys.powerUpName('3 Way Ball Split')]: 'Divisão em 3 Bolas',
+  [dumpKeys.powerUpDescription('3 Way Ball Split')]: 'Divisão em 3 Bolas',
+  [dumpKeys.powerUpName('Inline 3 Way Ball Split')]: 'Divisão em 3 Bolas em Linha',
+  [dumpKeys.powerUpDescription('Inline 3 Way Ball Split')]: 'Divisão em 3 Bolas em Linha',
+  [dumpKeys.powerUpName('8 Way Ball Split')]: 'Divisão em 8 Bolas',
+  [dumpKeys.powerUpDescription('8 Way Ball Split')]: 'Divisão em 8 Bolas',
+  [dumpKeys.powerUpName('Normal Ball')]: 'Bola Normal',
+  [dumpKeys.powerUpDescription('Normal Ball')]: 'Bola Normal',
+  [dumpKeys.powerUpName('Normal Ship')]: 'Nave Normal',
+  [dumpKeys.powerUpDescription('Normal Ship')]:
+    'Nave Normal (desarma, remove especial, restaura o tamanho do defletor)',
+  [dumpKeys.powerUpName('Nuclear Beam')]: 'Raio Nuclear',
+  [dumpKeys.powerUpName('Probe')]: 'Sonda',
+  [dumpKeys.powerUpDescription('Probe')]:
+    'Uma sonda destrói tijolos enquanto voa da bola até sua nave',
+  [dumpKeys.powerUpName('Rail Ball')]: 'Bola de Trilho',
+  [dumpKeys.powerUpDescription('Rail Ball')]: 'Bola de Trilho',
+  [dumpKeys.powerUpName('Safety Bumper')]: 'Para-choque de Segurança',
+  [dumpKeys.powerUpDescription('Safety Bumper')]: 'Mantém a bola em jogo',
+  [dumpKeys.powerUpName('Ship Helper')]: 'Ajudante da Nave',
+  [dumpKeys.powerUpName('Ship Specialty')]: 'Especialidade da Nave',
+  [dumpKeys.powerUpName('Shield Shrinker')]: 'Redutor de Escudo',
+  [dumpKeys.powerUpDescription('Shield Shrinker')]: 'Redutor de Escudo',
+  [dumpKeys.powerUpName('Sight')]: 'Mira',
+  [dumpKeys.powerUpDescription('Sight')]: 'Veja para onde a bola está indo',
+  [dumpKeys.powerUpName('Slow')]: 'Lento',
+  [dumpKeys.powerUpDescription('Slow')]: 'Desacelera todas as bolas em jogo',
+  [dumpKeys.powerUpName('Small Ball')]: 'Bola Pequena',
+  [dumpKeys.powerUpDescription('Small Ball')]: 'Bola Pequena',
+  [dumpKeys.powerUpName('Stinger Missiles')]: 'Mísseis Stinger',
+  [dumpKeys.powerUpDescription('Stinger Missiles')]:
+    'Mísseis teleguiados que (quase) sempre acertam o alvo',
+  [dumpKeys.powerUpName('Bomb')]: 'Bomba',
+  [dumpKeys.powerUpName('Bomb, Low Yield')]: 'Bomba de Baixo Rendimento',
+  [dumpKeys.powerUpDescription('Bomb, Low Yield')]: 'Bomba gerada ',
+  [dumpKeys.myStuffTitle('Continue')]: 'Continuar',
+  [dumpKeys.myStuffTitle('Stop')]: 'Salvar e Sair',
+  [dumpKeys.myStuffTitle('Trophies')]: 'Sala de Troféus',
+  [dumpKeys.myStuffTitle('ShipSpecialty')]: 'Especialidade da Nave',
+  [dumpKeys.helpProductName]: 'Ricochet Infinity',
+  [dumpKeys.controlScheme('ShipControlStyleSheets/AngleRotateTriggers')]: 'Gatilhos Giram a Bola',
+  [dumpKeys.controlScheme('ShipControlStyleSheets/RecallTriggers')]: 'Gatilhos Puxam em Ângulos',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page', 0)]: 'Power-Ups que Afetam a Bola',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page', 1)]:
+    'Rápido - Acelera todas as bolas em jogo',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page', 2)]:
+    'Lento - Desacelera todas as bolas em jogo',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page', 3)]:
+    'Divisão em 3 - Divide sua bola em 3',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page', 4)]:
+    'Divisão em 8 - Divide sua bola em 8',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page', 5)]:
+    'Bola Pequena - Reduz o tamanho da sua bola',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page', 6)]:
+    'Bola Laser - Dispara lasers da sua bola',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page', 7)]:
+    'Bola Geradora - Transforma tijolos em bolas inativas',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page', 8)]:
+    'Bola de Fogo - Quebra qualquer tijolo e os próximos',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page', 9)]:
+    'Bola de Trilho - Atravessa tudo em seu caminho',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page', 10)]:
+    'Bola de Relâmpago - Destrói tijolos próximos',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page', 11)]:
+    'Bola Bomba EMP - Clique para destruir tijolos próximos',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page', 12)]:
+    'Sonda - Clique para enviar a sonda até sua nave',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page', 13)]:
+    'Bola Ácida - Destrói qualquer tijolo',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page', 14)]:
+    'Flor de Plasma - Clique para lançar uma rajada de plasma',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page', 15)]:
+    'Mira - Veja para onde a bola está indo',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page', 16)]:
+    'Bola Normal - Devolve sua bola ao normal',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page', 17)]:
+    'Mais Power-Ups na próxima página!',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page2', 0)]: 'Mais Power-Ups',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page2', 1)]: 'Que Afetam a Nave',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page2', 2)]:
+    'Apanhadora de Bola - Segura uma bola no seu escudo',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page2', 3)]:
+    'Expansor de Escudo - Aumenta seu escudo',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page2', 4)]:
+    'Redutor de Escudo - Diminui seu escudo',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page2', 5)]:
+    'Arma Laser - Clique para atirar lasers',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page2', 6)]:
+    'Meg-O-Blaster - Clique para atirar mísseis',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page2', 7)]:
+    'Míssil Stinger - Clique para atirar mísseis teleguiados',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page2', 8)]:
+    'Nave Normal - Devolve sua nave ao normal',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page2', 9)]:
+    'Especialidade da Nave - Concede a habilidade especial da sua nave',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page2', 10)]:
+    'Raio Nuclear - Limpa todos os tijolos acima da sua nave',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page2', 11)]:
+    'Ajudantes da Nave - Ajuda extra nas laterais da sua nave',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page2', 12)]:
+    'Congelar - Congela sua nave por um curto período',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page2', 13)]: 'Outros Tipos',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page2', 14)]:
+    'Para-choque de Segurança - Mantém a bola em jogo',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page2', 15)]:
+    'Esfera de Íons Extra - Dá uma vida extra',
+  [dumpKeys.helpPage('Interface/HelpMenu/Powerup Help Page2', 16)]:
+    'Bomba - Evite a bomba ou sua nave será destruída',
+  [dumpKeys.credits(1)]: 'Apresenta',
+  [dumpKeys.credits(3)]: '+Produção',
+  [dumpKeys.credits(5)]: '_Arte e Animação 3D',
+  [dumpKeys.credits(6)]: '+Líder de Arte',
+  [dumpKeys.credits(8)]: '+Arte',
+  [dumpKeys.credits(10)]: '+Arte Adicional',
+  [dumpKeys.credits(16)]: '_Design de Fases',
+  [dumpKeys.credits(17)]: '+Líder de Design de Fases',
+  [dumpKeys.credits(19)]: '+Designers de Fases pelo Mundo',
+  [dumpKeys.credits(25)]: '_Efeitos Sonoros',
+  [dumpKeys.credits(27)]: '_Música',
+  [dumpKeys.credits(29)]: '_Programação',
+  [dumpKeys.credits(30)]: '+Líder de Programação',
+  [dumpKeys.credits(32)]: '+Programação',
+  [dumpKeys.credits(37)]: '+Programação Adicional',
+  [dumpKeys.credits(40)]: '+Efeitos Especiais',
+  [dumpKeys.credits(42)]: '_Voz de Rico',
+  [dumpKeys.credits(44)]: '_Controle de Qualidade',
+  [dumpKeys.credits(45)]: '+Testes',
+  [dumpKeys.credits(48)]: '+Testes Adicionais',
+  [dumpKeys.credits(108)]: '_A Reflexive é Administrada por',
+  [dumpKeys.credits(109)]: '+Diretor Executivo',
+  [dumpKeys.credits(111)]: '+Diretor Financeiro',
+  [dumpKeys.credits(113)]: '+Diretor de Engenharia de Software',
+  [dumpKeys.credits(115)]: '+Diretor de Desenvolvimento de Produto',
+  [dumpKeys.credits(117)]: '+Diretor de Vendas',
+  [dumpKeys.credits(119)]: '+Presidente do Conselho',
+  [dumpKeys.credits(123)]: 'Usa ZLib para Compressão de Dados',
+  [dumpKeys.credits(124)]: 'Nossos agradecimentos aos seus criadores',
+  [dumpKeys.credits(127)]: 'Usa Descompressão de Áudio Vorbis Sob',
+  [dumpKeys.credits(128)]: 'os seguintes termos',
 };
 
 export default ptBR;

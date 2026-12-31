@@ -257,6 +257,9 @@ export async function run() {
 
     await instance.setLocale('pt-BR');
     if (instance.t('common.back') !== 'Voltar') throw new Error('pt-BR was not loaded');
+    if (instance.t('dump.achievement.Brick%20Shooter.name') !== 'Atirador de Tijolos') {
+      throw new Error('pt-BR dump translations are not loaded');
+    }
     if (instance.t('missing.key', undefined, 'fallback') !== 'fallback') {
       throw new Error('fallback broke with a selected locale');
     }
