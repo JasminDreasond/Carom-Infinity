@@ -198,17 +198,31 @@ loaded, total)` and finish with `await done()`. Never build a second loading
   Mods tab, Safe mode and the error screen's **Start in safe mode** button
   working. When adding a new moddable feature, update the Mods tab and this
   file in the same change.
-- **Texts go through TinyI18 (`i18n/index.ts`).** English is the default and
-  fallback locale and is the only locale always in memory. Every other locale
-  is a dynamic import in `i18n/locales/` loaded by `setLocale()`; switching
-  rebuilds the TinyI18 instance with only English + the selected locale so the
-  previous language is unloaded. Empty/missing values fall back to English.
-  Texts that come from the dump (achievements, help pages, credits, ship/ball
-  names, power-up names, main-menu labels, control schemes) are never put in a
-  locale file: `i18n/dump.ts` registers them in English from the dump after the
-  mods are applied. Other locales can translate any of those keys freely by
-  adding the same `dump.*` key to their locale file. The language picker lives
-  in **Options → Gameplay** and persists through the `language` setting.
+- **All game text is mandatory TinyI18 (`i18n/index.ts`) — never hardcode
+  user-facing strings.** This applies to every screen, component, dialog,
+  toast, tooltip, `title`, `aria-label`, placeholder, loading state, empty
+  state, error, console/CLI copy, help, credits and attribute rendered to the
+  player. Write text only through `t('some.key', params?)` and add the key to
+  `i18n/locales/en.ts` plus every supported locale (`pt-BR.ts`, `es.ts`, …).
+  Raw text in TS/HTML/`innerHTML`/SCSS is a bug.
+  - **English is the default and fallback locale.** It is the only locale
+    always in memory. Every other locale is a dynamic import in
+    `i18n/locales/` loaded by `setLocale()`; switching rebuilds the TinyI18
+    instance with only English + the selected locale so the previous language
+    is unloaded. Missing or empty values must fall back to English.
+  - **Texts that come from the dump must be loaded from the dump.** Never put
+    their English source in a locale file. `i18n/dump.ts` reads them in English
+    through `loadDumpStrings()` / `registerDumpStrings()`, and UI code addresses
+    them with the stable helpers in `i18n/dump-keys.ts` (`dumpKeys`). Other
+    languages may translate any `dump.*` key freely in their locale file;
+    untranslated keys keep the English dump text.
+  - **Initialization order is part of the contract.** TinyI18 starts before the
+    mod boot screen (`main.ts`): English first, then the saved `language`
+    setting, so early screens are already translated. The language picker lives
+    in **Options → Gameplay** and persists through the `language` setting.
+  - **Adding a text is not done until every locale is updated and verified.**
+    Run `npx tsc --noEmit -p tsconfig.json` and `npm run test:unit` (including
+    `test/web.mjs`).
 - **Options go through `utils/settings.ts`.** `ui/settings-menu.ts` is a
   tabbed dialog: Sound (music/sound toggles and volume), Controls (the control
   scheme read from `shipControls`), Gameplay (difficulty, language and tutorials),

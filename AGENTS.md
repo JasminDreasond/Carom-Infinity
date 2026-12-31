@@ -144,6 +144,25 @@ support:
   coordinates, DOM, formatting, display labels) is the job of `src/web/` and
   `src/canvas/` only. If a value needs a different shape for rendering, the
   conversion belongs in the client layer, never in the data model or the API.
+- **All game text is mandatory TinyI18 — never hardcode user-facing strings.**
+  Every visible or assistive string (labels, buttons, titles, tooltips,
+  placeholders, `aria-label`, toasts, dialogs, errors, empty states, loading
+  states, CLI/console copy, credits, help, etc.) must be written through
+  `t()` from `src/web/i18n/index.ts`. Do not write raw text in components,
+  HTML templates, `innerHTML`, attributes, `alert`/`confirm`, or SCSS content.
+  Add the key to `src/web/i18n/locales/en.ts` and translate it in every other
+  locale under `src/web/i18n/locales/` (`pt-BR.ts`, `es.ts`, …). English is the
+  default and fallback locale. Other locales must stay lazy-loaded and the
+  previous locale must be unloaded when switching. The language picker lives
+  in **Options → Gameplay** and is persisted through the `language` setting.
+- **Texts that originate from the dump stay in the dump, not in locale files.**
+  Load them at runtime in English through `src/web/i18n/dump.ts`
+  (`loadDumpStrings()` / `registerDumpStrings()`) and address them with the
+  stable helpers from `src/web/i18n/dump-keys.ts` (`dumpKeys`). Never duplicate
+  dump source strings in `en.ts` or any other translation file. Other languages
+  may translate any `dump.*` key freely in their locale file; missing or empty
+  translations must fall back to the English text loaded from the dump. See
+  [`src/web/AGENTS.md`](src/web/AGENTS.md) for the full i18n rules.
 - **The Reflexive text format is the source of truth.** Builders keep the raw
   tree (key order, casing, values). Only `coerce.js` may convert scalars, and
   only when the value is unambiguous. See `src/builders/utils/AGENTS.md`.
