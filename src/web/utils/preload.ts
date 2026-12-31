@@ -10,6 +10,7 @@
 
 import type { Game } from '#api/Game.js';
 
+import { t } from '#web/i18n/index.js';
 import { logLoad } from '#web/utils/log.js';
 import { getMediaUrl, loadMediaBlob, releaseMedia } from '#web/utils/media-cache.js';
 
@@ -60,7 +61,7 @@ async function decodeImage(key: string, blob: Blob): Promise<PreloadedImage> {
     const image = new Image();
 
     image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error('Could not decode a sprite from the dump.'));
+    image.onerror = () => reject(new Error(t('error.spriteDecode')));
     image.src = url;
   });
 }
@@ -117,7 +118,7 @@ export async function preloadGame(
   const cursors = new Map<string, PreloadedImage>();
   const menu = new Map<string, PreloadedImage>();
 
-  onProgress({ label: 'Loading cursors…', loaded: 0, total: 1 });
+  onProgress({ label: t('loading.cursors'), loaded: 0, total: 1 });
 
   const catalogue = await game.cursors();
   const cursorKeys = catalogue.all.map((cursor) => cursor.sprite);
@@ -134,21 +135,25 @@ export async function preloadGame(
     const image = await loadImage(game, key);
 
     cursors.set(key, image);
-    step(`Cursor: ${key.split('/').pop() ?? key}`);
+    step(t('loading.cursor', { name: key.split('/').pop() ?? key }));
   });
 
   await runPool(menuKeys, async (key) => {
     const image = await loadImage(game, key);
 
     menu.set(key, image);
-    step(`Menu: ${key.split('/').pop() ?? key}`);
+    step(t('loading.menu', { name: key.split('/').pop() ?? key }));
   });
 
-  onProgress({ label: 'Loading save…', loaded, total });
+  onProgress({ label: t('loading.save'), loaded, total });
 
   const profile = await game.profile();
 
-  step(profile.exists ? `Save: ${profile.name || 'Player'}` : 'Save: new player');
+  step(
+    profile.exists
+      ? t('loading.savePlayer', { name: profile.name || t('playerName.placeholder') })
+      : t('loading.saveNew'),
+  );
 
   logLoad(
     `preload: ${cursors.size} cursor(s), ${menu.size} menu asset(s), profile ${profile.exists ? 'loaded' : 'empty'}`,

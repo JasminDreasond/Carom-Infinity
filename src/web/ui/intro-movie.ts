@@ -10,6 +10,7 @@
 
 import type { Game } from '#api/Game.js';
 
+import { t } from '#web/i18n/index.js';
 import { logLoad } from '#web/utils/log.js';
 import { loadMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
 
@@ -119,7 +120,7 @@ export async function playIntroMovie(game: Game): Promise<void> {
     overlay.className = 'movie';
     video.className = 'movie__video';
     hint.className = 'movie__hint';
-    hint.textContent = 'Press any key to skip';
+    hint.textContent = t('intro.skip');
 
     video.src = url;
     video.autoplay = true;

@@ -9,6 +9,7 @@
  * @module web/ui/mod-boot-screen
  */
 
+import { t } from '#web/i18n/index.js';
 import type { ModInfo, ModLoadEntry, ModLoadProgress } from '#web/utils/mods.js';
 
 /** Handle of the boot screen. */
@@ -65,11 +66,14 @@ export async function createModBootScreen(mods: readonly ModInfo[]): Promise<Mod
 
   panel.className = 'mod-boot__panel';
   eyebrow.className = 'mod-boot__eyebrow';
-  eyebrow.textContent = 'Carom Infinity';
+  eyebrow.textContent = t('app.name');
   title.className = 'mod-boot__title';
-  title.textContent = 'Loading mods';
+  title.textContent = t('modBoot.loadingTitle');
   summary.className = 'mod-boot__summary';
-  summary.textContent = `Preparing ${mods.length} mod${mods.length === 1 ? '' : 's'}…`;
+  summary.textContent = t('modBoot.summary', {
+    count: mods.length,
+    s: mods.length === 1 ? '' : 's',
+  });
   track.className = 'mod-boot__track';
   track.setAttribute('role', 'progressbar');
   track.setAttribute('aria-valuemin', '0');
@@ -78,7 +82,7 @@ export async function createModBootScreen(mods: readonly ModInfo[]): Promise<Mod
   bar.className = 'mod-boot__bar';
   track.append(bar);
   current.className = 'mod-boot__current';
-  current.textContent = 'Reading the mod list…';
+  current.textContent = t('modBoot.reading');
   list.className = 'mod-boot__list';
 
   for (const mod of mods) {
@@ -91,14 +95,14 @@ export async function createModBootScreen(mods: readonly ModInfo[]): Promise<Mod
     name.textContent = mod.file;
     name.title = mod.file;
     status.className = 'mod-boot__status';
-    status.textContent = 'Waiting';
+    status.textContent = t('modBoot.waiting');
     item.append(name, status);
     list.append(item);
     rows.set(mod.file, { item, status });
   }
 
   hint.className = 'mod-boot__hint';
-  hint.textContent = 'The game will continue automatically when every mod is loaded.';
+  hint.textContent = t('modBoot.hint');
 
   panel.append(eyebrow, title, summary, track, current, list, hint);
   screen.append(panel);
@@ -132,26 +136,36 @@ export async function createModBootScreen(mods: readonly ModInfo[]): Promise<Mod
     row.item.classList.add(`mod-boot__item--${entry.status}`);
 
     if (entry.status === 'pending') {
-      row.status.textContent = 'Waiting';
+      row.status.textContent = t('modBoot.waiting');
     } else if (entry.status === 'loading') {
-      row.status.textContent = 'Loading…';
+      row.status.textContent = t('modBoot.loading');
     } else if (entry.status === 'error') {
-      row.status.textContent = `Failed: ${entry.error ?? 'unknown error'}`;
+      row.status.textContent = t('modBoot.failed', {
+        error: entry.error ?? t('modBoot.unknownError'),
+      });
       row.item.title = entry.error ?? '';
     } else {
       const files = entry.files ?? 0;
       const documents = entry.documents ?? 0;
       const extras: string[] = [];
 
-      if ((entry.menuMusic ?? 0) > 0) extras.push(`${entry.menuMusic} track(s)`);
-      if ((entry.movies ?? 0) > 0) extras.push(`${entry.movies} movie(s)`);
+      if ((entry.menuMusic ?? 0) > 0) {
+        extras.push(t('modBoot.tracks', { count: entry.menuMusic ?? 0 }));
+      }
+      if ((entry.movies ?? 0) > 0) {
+        extras.push(t('modBoot.movies', { count: entry.movies ?? 0 }));
+      }
 
       row.status.textContent = [
-        `${files} file${files === 1 ? '' : 's'}`,
-        `${documents} document${documents === 1 ? '' : 's'}`,
+        t('modBoot.files', { count: files, s: files === 1 ? '' : 's' }),
+        t('modBoot.documents', { count: documents, s: documents === 1 ? '' : 's' }),
         ...extras,
       ].join(' · ');
-      row.item.title = `${entry.file} (${total} mod${total === 1 ? '' : 's'} in total)`;
+      row.item.title = t('modBoot.total', {
+        file: entry.file,
+        total,
+        s: total === 1 ? '' : 's',
+      });
     }
   };
 
@@ -170,35 +184,38 @@ export async function createModBootScreen(mods: readonly ModInfo[]): Promise<Mod
       bar.style.width = `${percent}%`;
 
       if (active !== undefined) {
-        current.textContent = `Loading ${active.file}…`;
+        current.textContent = t('modBoot.loadingFile', { file: active.file });
       } else if (finished >= total && total > 0) {
         current.textContent =
           progress.failed > 0
-            ? `Finished with ${progress.failed} error${progress.failed === 1 ? '' : 's'}.`
-            : 'All mods loaded.';
+            ? t('modBoot.finishedWithErrors', { count: progress.failed })
+            : t('modBoot.allLoaded');
       } else {
-        current.textContent = 'Preparing the next mod…';
+        current.textContent = t('modBoot.preparingNext');
       }
 
       summary.textContent =
         total === 0
-          ? 'No mods to load.'
-          : `${finished} / ${total} mod${total === 1 ? '' : 's'} processed` +
-            (progress.failed > 0 ? ` · ${progress.failed} failed` : '');
+          ? t('modBoot.noMods')
+          : t('modBoot.processed', {
+              finished,
+              total,
+              s: total === 1 ? '' : 's',
+            }) + (progress.failed > 0 ? t('modBoot.failedCount', { count: progress.failed }) : '');
     },
 
     async done(): Promise<void> {
       if (closing) return;
-      title.textContent = 'Mods loaded';
-      current.textContent = 'Starting the game…';
+      title.textContent = t('modBoot.loadedTitle');
+      current.textContent = t('modBoot.starting');
       await close();
     },
 
     async fail(error: unknown): Promise<void> {
       if (closing) return;
-      title.textContent = 'Could not load mods';
+      title.textContent = t('modBoot.failedTitle');
       summary.textContent = errorMessage(error);
-      current.textContent = 'The game will show the error details.';
+      current.textContent = t('modBoot.failedHint');
       await close();
     },
   };

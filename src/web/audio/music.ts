@@ -12,6 +12,7 @@
 import type { Game } from '#api/Game.js';
 
 import { findAudioKey } from '#web/audio/library.js';
+import { t } from '#web/i18n/index.js';
 import { whenUserActivated } from '#web/utils/activation.js';
 import { logLoad } from '#web/utils/log.js';
 import { loadMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
@@ -27,8 +28,8 @@ export interface MenuMusicTrack {
 
 /** Built-in tracks the main menu can play. */
 export const MENU_MUSIC_TRACKS: ReadonlyArray<MenuMusicTrack> = [
-  { value: 'Music/Theme', label: 'Default theme (Ricochet Infinity)' },
-  { value: 'Music/Rock/Rockfast', label: 'Ricochet Xtreme theme' },
+  { value: 'Music/Theme', label: t('music.defaultTheme') },
+  { value: 'Music/Rock/Rockfast', label: t('music.xtremeTheme') },
 ];
 
 /**
@@ -39,7 +40,10 @@ export const MENU_MUSIC_TRACKS: ReadonlyArray<MenuMusicTrack> = [
  * @returns The tracks, in the order the Options screen lists them.
  */
 export function menuMusicTracks(game?: Game): MenuMusicTrack[] {
-  const tracks: MenuMusicTrack[] = [...MENU_MUSIC_TRACKS];
+  const tracks: MenuMusicTrack[] = [
+    { value: 'Music/Theme', label: t('music.defaultTheme') },
+    { value: 'Music/Rock/Rockfast', label: t('music.xtremeTheme') },
+  ];
   const seen = new Set(tracks.map((track) => track.value));
 
   for (const track of game?.modMenuMusic() ?? []) {

@@ -6,6 +6,7 @@
 
 import type { Game } from '#api/Game.js';
 
+import { t } from '#web/i18n/index.js';
 import { logLoad } from '#web/utils/log.js';
 import { findSpriteKey, releaseSpriteUrl, spriteUrlByKey } from '#web/utils/sprites.js';
 
@@ -41,7 +42,7 @@ export async function playSplashScreen(game: Game, onShow?: () => void): Promise
 
   splash.className = 'splash';
   logo.className = 'splash__logo';
-  logo.alt = 'Reflexive';
+  logo.alt = t('splash.logoAlt');
   logo.src = url;
   splash.append(logo);
   document.body.append(splash);

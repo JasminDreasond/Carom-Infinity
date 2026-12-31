@@ -21,6 +21,7 @@ import {
   statSync,
   WORKSPACE,
 } from '#builders/browser/vfs.js';
+import { t } from '#web/i18n/index.js';
 import { isTauri } from '#web/utils/environment.js';
 
 /** Root of the virtual folder. */
@@ -51,7 +52,7 @@ export function resolveWorkspacePath(cwd: string, input: string): string {
   const resolved = `/${parts.join('/')}`;
 
   if (resolved !== WORKSPACE && !resolved.startsWith(`${WORKSPACE}/`)) {
-    throw new Error(`Access denied: '${input}' is outside ${WORKSPACE}.`);
+    throw new Error(t('error.workspaceOutside', { input, workspace: WORKSPACE }));
   }
 
   return resolved;
@@ -175,7 +176,7 @@ export async function removeWorkspaceEntry(relative: string): Promise<void> {
   const target = resolveWorkspacePath(WORKSPACE, relative);
 
   if (target === WORKSPACE) {
-    throw new Error(`Refusing to remove ${WORKSPACE} itself.`);
+    throw new Error(t('error.workspaceRemoveRoot', { workspace: WORKSPACE }));
   }
 
   await rm(target, { recursive: true, force: true });

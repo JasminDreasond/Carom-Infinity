@@ -15,6 +15,8 @@
 
 import type { Game } from '#api/Game.js';
 
+import { dumpKeys } from '#web/i18n/dump.js';
+import { onLocaleChange, t } from '#web/i18n/index.js';
 import {
   SELECTABLE_EVENT,
   type SelectableEventDetail,
@@ -44,12 +46,12 @@ import { truncate } from '#web/utils/text.js';
 export type MenuAction = 'play' | 'select' | 'multiplayer' | 'options' | 'exit';
 
 /** Entry of the main menu, in the order they are drawn. */
-const ITEMS: ReadonlyArray<{ action: MenuAction; label: string }> = [
-  { action: 'play', label: 'Play Game' },
-  { action: 'select', label: 'Select Ship / Ball' },
-  { action: 'multiplayer', label: 'Multiplayer' },
-  { action: 'options', label: 'Options' },
-  { action: 'exit', label: 'Exit' },
+const ITEMS: ReadonlyArray<{ action: MenuAction; labelKey: string }> = [
+  { action: 'play', labelKey: 'menu.play' },
+  { action: 'select', labelKey: 'menu.select' },
+  { action: 'multiplayer', labelKey: 'menu.multiplayer' },
+  { action: 'options', labelKey: 'menu.options' },
+  { action: 'exit', labelKey: 'menu.exit' },
 ];
 
 /** Size of the frame the overlay coordinates are expressed in. */
@@ -325,7 +327,7 @@ export async function showMainMenu(
   }
 
   frame.className = 'menu__frame';
-  frame.alt = 'Ricochet Infinity';
+  frame.alt = 'Ricochet Infinity'; // Brand name, never translated.
   frame.draggable = false;
   if (modUi.frame !== undefined) {
     const asset = modUi.frame;
@@ -348,14 +350,18 @@ export async function showMainMenu(
   if (layout.shipOverlay !== undefined) {
     shipPreview.style.opacity = String(layout.shipOverlay.opacity);
     shipPreview.style.transform = `translate(-50%, -50%) ${shipOverlayTransform()}`;
-    if (layout.shipOverlay.toolTip.length > 0) shipPreview.title = layout.shipOverlay.toolTip;
+    if (layout.shipOverlay.toolTip.length > 0) {
+      shipPreview.title = t(dumpKeys.myStuffTooltip('SHIP'), undefined, layout.shipOverlay.toolTip);
+    }
   }
   ballPreview.className = 'menu__preview menu__preview--ball';
   if (layout.ball !== undefined) center(ballPreview, layout.ball.x, layout.ball.y);
   if (layout.ballOverlay !== undefined) {
     ballPreview.style.opacity = String(layout.ballOverlay.opacity);
     ballPreview.style.transform = `translate(-50%, -50%) rotate(${layout.ballOverlay.rotate}deg) scale(${layout.ballOverlay.scale})`;
-    if (layout.ballOverlay.toolTip.length > 0) ballPreview.title = layout.ballOverlay.toolTip;
+    if (layout.ballOverlay.toolTip.length > 0) {
+      ballPreview.title = t(dumpKeys.myStuffTooltip('BALL'), undefined, layout.ballOverlay.toolTip);
+    }
   }
   const ballPreviewSheet = document.createElement('img');
   ballPreviewSheet.className = 'menu__ball-sheet';
@@ -373,6 +379,7 @@ export async function showMainMenu(
   const shipIconCleanups: Array<() => void> = [];
   let tooltip: HTMLDivElement;
   let suppressedHover: string | undefined;
+  let stopLocale: (() => void) | undefined;
 
   const renderShipAnimation = (): void => {
     if (shipAnimationUrl === undefined || shipAnimationSequence === undefined) return;
@@ -419,6 +426,8 @@ export async function showMainMenu(
 
     shipAnimation?.destroy();
     shipAnimation = undefined;
+    stopLocale?.();
+    stopLocale = undefined;
     for (const cleanup of shipIconCleanups) cleanup();
     shipIconCleanups.length = 0;
   });
@@ -551,6 +560,7 @@ export async function showMainMenu(
     kind: SelectableKind,
     option: MenuOption,
     slot: {
+      id: string;
       position: { x: number; y: number };
       size: { x: number; y: number };
       title?: string;
@@ -561,8 +571,8 @@ export async function showMainMenu(
     icon: HTMLElement | undefined,
   ): HTMLButtonElement {
     const button = document.createElement('button');
-    const title = slot.title ?? '';
-    const toolTip = slot.toolTip ?? '';
+    const title = t(dumpKeys.myStuffTitle(slot.id), undefined, slot.title ?? '');
+    const toolTip = t(dumpKeys.myStuffTooltip(slot.id), undefined, slot.toolTip ?? '');
 
     button.type = 'button';
     button.className = `menu__slot menu__slot--${kind}`;
@@ -572,17 +582,23 @@ export async function showMainMenu(
     button.setAttribute('aria-disabled', String(!option.unlocked));
     button.style.opacity = String(option.unlocked ? (slot.opacity ?? 1) : 0);
     button.dataset.sizeAutomatically = String(slot.sizeAutomatically ?? false);
+    const displayName = t(dumpKeys.selectableName(option.path), undefined, option.name);
+
     button.title =
       toolTip.length > 0
         ? toolTip
         : option.unlocked
-          ? option.name
+          ? displayName
           : Number.isFinite(option.experience)
-            ? `${option.name} — Locked (${option.experience} XP)`
-            : `${option.name} — Locked`;
+            ? t('menu.lockedXp', { name: displayName, xp: option.experience })
+            : t('menu.locked', { name: displayName });
     button.setAttribute(
       'aria-label',
-      title.length > 0 ? title : option.unlocked ? option.name : `${option.name} (locked)`,
+      title.length > 0
+        ? title
+        : option.unlocked
+          ? displayName
+          : t('menu.lockedAria', { name: displayName }),
     );
     if (!option.unlocked) button.classList.add('menu__slot--locked');
     if (icon !== undefined) button.append(icon);
@@ -760,7 +776,7 @@ export async function showMainMenu(
     const justification = String(title.justification ?? '').toLowerCase();
     const titleFont = fontVariable(title.font);
 
-    tooltipTitle.textContent = title.text;
+    tooltipTitle.textContent = t(dumpKeys.myStuffTitle('ShipSpecialty'), undefined, title.text);
     tooltipTitle.style.left = `${(title.position.x / FRAME_WIDTH) * 100}%`;
     tooltipTitle.style.top = `${(title.position.y / FRAME_HEIGHT) * 100}%`;
     tooltipTitle.style.width = `${(title.width / FRAME_WIDTH) * 100}%`;
@@ -836,8 +852,10 @@ export async function showMainMenu(
       row.icon.hidden = false;
       row.icon.style.opacity = String(style?.iconOpacity ?? 1);
       row.icon.style.transform = `rotate(${style?.iconRotate ?? 0}deg) scale(${style?.iconScale ?? 1})`;
-      row.label.textContent = truncate(powerUp.name, SPECIALTY_NAME_LIMIT);
-      row.label.title = powerUp.name;
+      const powerUpName = t(dumpKeys.powerUpName(powerUp.name), undefined, powerUp.name);
+
+      row.label.textContent = truncate(powerUpName, SPECIALTY_NAME_LIMIT);
+      row.label.title = powerUpName;
       row.label.style.opacity = String(style?.textOpacity ?? 1);
       if (style?.textFont !== undefined) {
         row.label.style.fontFamily = fontVariable(style.textFont) ?? '';
@@ -924,23 +942,33 @@ export async function showMainMenu(
   window.addEventListener(SELECTABLE_EVENT, onSelectable);
 
   nav.className = 'menu__nav';
-  nav.setAttribute('aria-label', 'Main menu');
+  nav.setAttribute('aria-label', t('menu.aria'));
 
-  const buttonActions: Record<string, { action: MenuAction; label: string }> = {
-    Continue: { action: 'play', label: 'Play Game' },
-    Stop: { action: 'exit', label: 'Exit' },
+  const buttonActions: Record<string, { action: MenuAction; labelKey: string }> = {
+    Continue: { action: 'play', labelKey: 'menu.play' },
+    Stop: { action: 'exit', labelKey: 'menu.exit' },
   };
   type DumpButton = (typeof layout.buttons)[number];
-  const dumpButtons = new Map<string, { action: MenuAction; label: string; button: DumpButton }>();
+  const dumpButtons = new Map<
+    string,
+    { action: MenuAction; labelKey: string; label: string; button: DumpButton }
+  >();
 
   for (const button of layout.buttons) {
     const mapped = buttonActions[button.id];
 
     if (mapped === undefined) continue;
 
+    const label =
+      button.id === 'Stop'
+        ? t('menu.exit')
+        : button.title.length > 0
+          ? t(dumpKeys.myStuffTitle(button.id), undefined, button.title)
+          : t(mapped.labelKey);
+
     dumpButtons.set(button.id, {
       ...mapped,
-      label: button.id === 'Stop' ? 'Exit' : button.title.length > 0 ? button.title : mapped.label,
+      label,
       button,
     });
   }
@@ -948,7 +976,7 @@ export async function showMainMenu(
   const defaultByAction = new Map(ITEMS.map((item) => [item.action, item]));
   const navItems: Array<{
     action: MenuAction;
-    label: string;
+    labelKey: string;
     button?: DumpButton;
   }> = [];
   const pushAction = (action: MenuAction): void => {
@@ -959,7 +987,7 @@ export async function showMainMenu(
 
     navItems.push({
       action,
-      label: mapped?.label ?? fallback!.label,
+      labelKey: mapped?.labelKey ?? fallback!.labelKey,
       button: mapped?.button,
     });
   };
@@ -986,13 +1014,49 @@ export async function showMainMenu(
     }
   }
 
-  for (const { action, label, button: dumpButton } of navItems) {
+  const navButtons: Array<{
+    button: HTMLButtonElement;
+    labelKey: string;
+    dumpButton?: DumpButton;
+  }> = [];
+  const specialtyTitle = specialty.title?.text ?? '';
+
+  const navLabel = (labelKey: string, dumpButton?: DumpButton): string => {
+    if (dumpButton === undefined) return t(labelKey);
+    if (dumpButton.id === 'Stop') return t('menu.exit');
+    if (dumpButton.title.length > 0) {
+      return t(dumpKeys.myStuffTitle(dumpButton.id), undefined, dumpButton.title);
+    }
+
+    return t(labelKey);
+  };
+
+  const applyLocale = (): void => {
+    nav.setAttribute('aria-label', t('menu.aria'));
+    version.textContent = t('app.version', { version: __APP_VERSION__ });
+    tooltipTitle.textContent = t(dumpKeys.myStuffTitle('ShipSpecialty'), undefined, specialtyTitle);
+
+    for (const entry of navButtons) {
+      const label = navLabel(entry.labelKey, entry.dumpButton);
+
+      entry.button.textContent = label;
+      if (entry.dumpButton !== undefined) {
+        entry.button.title = entry.dumpButton.toolTip
+          ? t(dumpKeys.myStuffTooltip(entry.dumpButton.id), undefined, entry.dumpButton.toolTip)
+          : entry.dumpButton.title || label;
+      }
+    }
+  };
+
+  for (const { action, labelKey, button: dumpButton } of navItems) {
     const button = document.createElement('button');
+    const label = navLabel(labelKey, dumpButton);
 
     button.type = 'button';
     button.className = 'menu__item';
     button.dataset.action = action;
     button.textContent = label;
+    navButtons.push({ button, labelKey, dumpButton });
     if (dumpButton !== undefined) {
       const art = buttonArt.get(dumpButton.id);
       const align = (value: string): string => {
@@ -1016,7 +1080,9 @@ export async function showMainMenu(
           : align(dumpButton.textJustification) === 'flex-end'
             ? 'right'
             : 'left';
-      button.title = dumpButton.toolTip || dumpButton.title || label;
+      button.title = dumpButton.toolTip
+        ? t(dumpKeys.myStuffTooltip(dumpButton.id), undefined, dumpButton.toolTip)
+        : dumpButton.title || label;
       if (dumpButton.toggleable) button.setAttribute('aria-pressed', 'false');
       if (dumpButton.maximumSize.x > 0) {
         button.style.maxWidth = `${(dumpButton.maximumSize.x / FRAME_WIDTH) * 100}%`;
@@ -1067,7 +1133,8 @@ export async function showMainMenu(
   nav.append(actions);
 
   version.className = 'menu__version';
-  version.textContent = `Version ${__APP_VERSION__} - Relaunched`;
+  applyLocale();
+  stopLocale = onLocaleChange(applyLocale);
 
   selection.append(ballPreview, shipPreview, ships, balls, tooltip);
   stage.append(background, frame, selection, nav, version);

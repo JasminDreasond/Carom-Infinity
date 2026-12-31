@@ -1,5 +1,6 @@
 import type { Game } from '#api/Game.js';
 
+import { t } from '#web/i18n/index.js';
 import { showSelectableMenu } from '#web/ui/selectable-menu.js';
 import { closeModal } from '#web/utils/modal.js';
 
@@ -30,27 +31,27 @@ export function showSelectKindMenu(game: Game): HTMLElement {
   panel.className = 'select-kind__panel';
   title.className = 'select-kind__title';
   title.id = 'select-kind-title';
-  title.textContent = 'Select Ship or Ball';
+  title.textContent = t('selectKind.title');
   text.className = 'select-kind__text';
-  text.textContent = 'What would you like to change?';
+  text.textContent = t('selectKind.text');
 
   ship.type = 'button';
   ship.className = 'select-kind__button';
-  ship.textContent = 'Ship';
+  ship.textContent = t('selectKind.ship');
   ship.addEventListener('click', () => {
     void showSelectableMenu(game, 'ship');
   });
 
   ball.type = 'button';
   ball.className = 'select-kind__button';
-  ball.textContent = 'Ball';
+  ball.textContent = t('selectKind.ball');
   ball.addEventListener('click', () => {
     void showSelectableMenu(game, 'ball');
   });
 
   exit.type = 'button';
   exit.className = 'select-kind__button select-kind__button--ghost';
-  exit.textContent = 'Exit';
+  exit.textContent = t('selectKind.exit');
   exit.addEventListener('click', close);
 
   actions.className = 'select-kind__actions';

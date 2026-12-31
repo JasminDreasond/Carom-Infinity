@@ -21,6 +21,7 @@ import {
 
 import { ModOverlay, parseModArchive } from '#api/Mods.js';
 import { fs, removeFile, writeFile } from '#api/source.platform';
+import { t } from '#web/i18n/index.js';
 import { isTauri } from '#web/utils/environment.js';
 import { logLoad } from '#web/utils/log.js';
 import { isSafeMode } from '#web/utils/safe-mode.js';
@@ -77,7 +78,7 @@ async function ensureModsDirectory(): Promise<string> {
  * @throws {Error} When the client is not running in the desktop window.
  */
 export async function openModsDirectory(): Promise<void> {
-  if (!isTauri()) throw new Error('The mods folder can only be opened in the desktop window.');
+  if (!isTauri()) throw new Error(t('error.modsFolderDesktop'));
 
   const directory = await ensureModsDirectory();
 
@@ -94,11 +95,11 @@ export function modFileName(name: string): string {
   const base = name.replace(/\\/g, '/').split('/').pop() ?? '';
 
   if (base.length === 0 || !base.toLowerCase().endsWith('.red')) {
-    throw new Error(`Not a .red file: ${name}`);
+    throw new Error(t('error.invalidModFile', { name }));
   }
 
   if (base === '.' || base === '..' || base.includes('\0')) {
-    throw new Error(`Invalid mod file name: ${name}`);
+    throw new Error(t('error.invalidModName', { name }));
   }
 
   return base;
@@ -330,7 +331,7 @@ async function writeModFile(file: string, bytes: Uint8Array): Promise<string> {
 export async function installMod(name: string, bytes: Uint8Array): Promise<ModInfo> {
   const file = modFileName(name);
 
-  if (bytes.byteLength === 0) throw new Error(`${file} is empty.`);
+  if (bytes.byteLength === 0) throw new Error(t('error.modEmpty', { file }));
 
   // Parse it before writing: a broken file must never be stored and loaded on
   // the next boot.

@@ -16,6 +16,8 @@ import 'tiny-essentials/css/TinyNotify.min.css';
 import { setDefaultCatalogUrl } from '#api/Catalog.js';
 
 import { playMenuMusic } from '#web/audio/music.js';
+import { loadDumpStrings } from '#web/i18n/dump.js';
+import { initI18n, t } from '#web/i18n/index.js';
 import { installContextMenu } from '#web/input/context-menu.js';
 import { gameInput } from '#web/input/gamepad.js';
 import { installMenuNavigation } from '#web/input/menu-navigation.js';
@@ -79,7 +81,7 @@ setDefaultCatalogUrl(__CATALOG_URL__);
 // The page is the game: the right button belongs to the board, and the two
 // keys the browser keeps for itself are the two a game needs.
 installContextMenu(canvas);
-installShortcuts((error) => notify.show(`Shortcut failed: ${String(error)}`));
+installShortcuts((error) => notify.show(t('app.shortcutFailed', { error: String(error) })));
 installMenuNavigation();
 installGameScrollbars();
 mountMobileControls();
@@ -112,6 +114,10 @@ const testApi = __TEST_API__ ? import('#web/test/test-api.js') : undefined;
 async function boot(screen: HTMLCanvasElement): Promise<void> {
   const { width, height } = screen;
 
+  // English is always ready before anything else is drawn; the saved language
+  // is loaded again after settings.load() and before the mod boot screen.
+  await initI18n();
+
   logLoad('boot: starting');
 
   // The archive is the game: without it there is nothing to open, so the
@@ -135,7 +141,13 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
   });
 
   await settings.load(game);
+
+  // TinyI18 starts before the mod boot screen: English is always loaded and
+  // the saved language is fetched before any early screen is mounted.
+  await initI18n(settings.get('language'));
+
   await applyGameMods(game);
+  await loadDumpStrings(game);
   await gameInput.load(game);
   settings.subscribe((values) => {
     const controlScheme = String(values.controlScheme ?? '');
@@ -216,7 +228,7 @@ async function boot(screen: HTMLCanvasElement): Promise<void> {
       }
     },
   });
-  notify.show(`Ready — ${width}x${height}.`);
+  notify.show(t('app.ready', { width, height }));
 }
 
 async function start(screen: HTMLCanvasElement): Promise<void> {
@@ -230,7 +242,7 @@ async function start(screen: HTMLCanvasElement): Promise<void> {
 
   await boot(screen)
     .catch((error: unknown) => {
-      fail(error, 'The game could not be loaded');
+      fail(error, t('app.loadError'));
     })
     .finally(notifyReady);
 }

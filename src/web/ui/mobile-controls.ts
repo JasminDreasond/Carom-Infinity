@@ -12,6 +12,7 @@
  * @module web/ui/mobile-controls
  */
 
+import { t } from '#web/i18n/index.js';
 import { gameInput, type GameAction } from '#web/input/gamepad.js';
 
 let root: HTMLDivElement | undefined;
@@ -129,7 +130,7 @@ function createMobileControls(): HTMLDivElement {
   stickBase.className = 'mobile-controls__stick';
   stickKnob.className = 'mobile-controls__knob';
   stickLabel.className = 'mobile-controls__label';
-  stickLabel.textContent = 'Move';
+  stickLabel.textContent = t('mobile.move');
   stickBase.append(stickKnob, stickLabel);
   stickKnob.tabIndex = -1;
   stickBase.tabIndex = -1;
@@ -162,9 +163,9 @@ function createMobileControls(): HTMLDivElement {
 
   actions.className = 'mobile-controls__actions';
   for (const [action, label] of [
-    ['rotate', 'Rotate'],
-    ['pull', 'Pull'],
-    ['shoot', 'Shoot'],
+    ['rotate', t('mobile.rotate')],
+    ['pull', t('mobile.pull')],
+    ['shoot', t('mobile.shoot')],
   ] as const) {
     const button = document.createElement('button');
 

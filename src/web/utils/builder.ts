@@ -18,6 +18,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 
+import { t } from '#web/i18n/index.js';
 import { logLoad } from '#web/utils/log.js';
 
 /**
@@ -66,7 +67,7 @@ export async function buildDump(game: string, onLine: BuildListener): Promise<vo
       // No Node.js on the machine: the same pipeline runs in the webview with
       // the Node built-ins polyfilled by Vite.
       logLoad('build: Node.js not found, using the built-in builder');
-      onLine({ line: 'Node.js was not found; using the built-in builder…', error: false });
+      onLine({ line: t('build.missingNode'), error: false });
 
       const { runBrowserBuild } = await import('#web/utils/browser-builder.js');
 
@@ -100,7 +101,7 @@ export async function pickGameFolder(): Promise<string | undefined> {
   const folder = await open({
     directory: true,
     multiple: false,
-    title: 'Where is Ricochet Infinity installed?',
+    title: t('build.pickFolder'),
   });
 
   // `multiple: false` gives a single path, but accept a one-element list too so

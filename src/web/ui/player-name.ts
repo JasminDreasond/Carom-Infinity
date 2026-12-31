@@ -11,6 +11,7 @@
 import type { Game } from '#api/Game.js';
 import type { Profile } from '#api/Profile.js';
 
+import { t } from '#web/i18n/index.js';
 import { logLoad } from '#web/utils/log.js';
 import { closeModal } from '#web/utils/modal.js';
 
@@ -59,14 +60,14 @@ export async function promptForPlayerName(game: Game): Promise<Profile> {
 
   title.className = 'player-name__title';
   title.id = 'player-name-title';
-  title.textContent = 'Choose your pilot name';
+  title.textContent = t('playerName.title');
 
   text.className = 'player-name__text';
-  text.textContent = 'This name is saved with your progress. You can change it later.';
+  text.textContent = t('playerName.text');
 
   label.className = 'player-name__field';
   label.htmlFor = 'player-name-input';
-  label.textContent = 'Player name';
+  label.textContent = t('playerName.label');
 
   input.className = 'player-name__input';
   input.id = 'player-name-input';
@@ -76,7 +77,7 @@ export async function promptForPlayerName(game: Game): Promise<Profile> {
   input.autocomplete = 'off';
   input.spellcheck = false;
   input.required = true;
-  input.placeholder = 'Player';
+  input.placeholder = t('playerName.placeholder');
 
   error.className = 'player-name__error';
   error.setAttribute('role', 'alert');
@@ -86,7 +87,7 @@ export async function promptForPlayerName(game: Game): Promise<Profile> {
 
   submit.className = 'player-name__submit';
   submit.type = 'submit';
-  submit.textContent = 'Save and continue';
+  submit.textContent = t('playerName.submit');
 
   actions.append(submit);
   panel.append(title, text, label, input, error, actions);
@@ -110,7 +111,7 @@ export async function promptForPlayerName(game: Game): Promise<Profile> {
       const name = input.value.trim();
 
       if (name.length === 0) {
-        error.textContent = 'Enter a name for your save.';
+        error.textContent = t('playerName.empty');
         error.hidden = false;
         input.focus({ preventScroll: true });
         return;
@@ -132,8 +133,7 @@ export async function promptForPlayerName(game: Game): Promise<Profile> {
         .catch((cause: unknown) => {
           saving = false;
           submit.disabled = false;
-          error.textContent =
-            cause instanceof Error ? cause.message : 'The save could not be written.';
+          error.textContent = cause instanceof Error ? cause.message : t('playerName.saveFailed');
           error.hidden = false;
           logLoad('profile: could not save the new profile', cause);
         });

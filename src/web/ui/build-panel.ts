@@ -10,6 +10,7 @@
  * @module web/ui/build-panel
  */
 
+import { t } from '#web/i18n/index.js';
 import { playError } from '#web/ui/sound.js';
 import { buildDump, pickGameFolder } from '#web/utils/builder.js';
 
@@ -63,7 +64,7 @@ export function mountBuildPanel(dialog: HTMLDialogElement, onBuilt: () => void):
    */
   const setBusy = (busy: boolean): void => {
     build.disabled = busy;
-    build.textContent = busy ? 'Building…' : 'Build from the game folder…';
+    build.textContent = busy ? t('build.building') : t('build.build');
 
     if (retry !== null) retry.disabled = busy;
   };
@@ -112,7 +113,7 @@ export function mountBuildPanel(dialog: HTMLDialogElement, onBuilt: () => void):
 
       if (error !== null) {
         error.hidden = false;
-        error.textContent = 'The build failed. Try again, or choose another folder.';
+        error.textContent = t('build.failed');
       }
 
       void playError();

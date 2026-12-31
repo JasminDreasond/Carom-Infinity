@@ -10,6 +10,8 @@
 
 import type { Game } from '#api/Game.js';
 
+import { dumpKeys } from '#web/i18n/dump.js';
+import { t } from '#web/i18n/index.js';
 import { playSelectSound } from '#web/ui/effect.js';
 import { createShipSpecialtyTooltip } from '#web/ui/ship-specialty.js';
 import { logLoad } from '#web/utils/log.js';
@@ -121,8 +123,8 @@ async function preview(
 export async function showSelectableMenu(game: Game, kind: SelectableKind): Promise<HTMLElement> {
   const selectables = await game.selectables();
   const list = kind === 'ship' ? selectables.ships : selectables.balls;
-  const label = kind === 'ship' ? 'ship' : 'ball';
-  const titleText = kind === 'ship' ? 'Select Ship' : 'Select Ball';
+  const label = kind === 'ship' ? t('selectable.kindShip') : t('selectable.kindBall');
+  const titleText = kind === 'ship' ? t('selectable.shipTitle') : t('selectable.ballTitle');
 
   const overlay = document.createElement('div');
   const panel = document.createElement('section');
@@ -148,7 +150,7 @@ export async function showSelectableMenu(game: Game, kind: SelectableKind): Prom
 
   subtitle.className = 'selectable-menu__subtitle';
   subtitle.textContent =
-    kind === 'ship' ? 'Choose the ship you want to fly.' : 'Choose the ball you want to play with.';
+    kind === 'ship' ? t('selectable.shipSubtitle') : t('selectable.ballSubtitle');
 
   header.append(title, subtitle);
 
@@ -175,17 +177,19 @@ export async function showSelectableMenu(game: Game, kind: SelectableKind): Prom
     const image = await preview(game, kind, option, animations);
     if (image !== undefined) art.append(image);
 
+    const displayName = t(dumpKeys.selectableName(option.path), undefined, option.name);
+
     name.className = 'selectable-menu__name';
-    name.textContent = truncate(option.name, 32, { wholeWords: true });
-    name.title = option.name;
+    name.textContent = truncate(displayName, 32, { wholeWords: true });
+    name.title = displayName;
 
     meta.className = 'selectable-menu__meta';
     if (option.unlocked) {
-      meta.textContent = option.starter ? 'Starter' : 'Unlocked';
+      meta.textContent = option.starter ? t('selectable.starter') : t('selectable.unlocked');
     } else {
       meta.textContent = Number.isFinite(option.experience)
-        ? `Locked — ${option.experience} XP`
-        : 'Locked';
+        ? t('selectable.lockedXp', { xp: option.experience })
+        : t('selectable.locked');
       card.classList.add('selectable-menu__card--locked');
     }
 
@@ -216,7 +220,9 @@ export async function showSelectableMenu(game: Game, kind: SelectableKind): Prom
             item.setAttribute('aria-pressed', String(active));
           }
 
-          status.textContent = `${picked.name} selected.`;
+          status.textContent = t('selectable.selected', {
+            name: t(dumpKeys.selectableName(picked.path), undefined, picked.name),
+          });
           logLoad(`selectable: ${kind} = ${picked.path}`);
           void playSelectSound(game, kind);
           window.dispatchEvent(
@@ -226,7 +232,7 @@ export async function showSelectableMenu(game: Game, kind: SelectableKind): Prom
           );
         } catch (cause) {
           status.textContent =
-            cause instanceof Error ? cause.message : `The ${label} could not be saved.`;
+            cause instanceof Error ? cause.message : t('selectable.saveFailed', { kind: label });
         }
       })();
     });
@@ -237,11 +243,15 @@ export async function showSelectableMenu(game: Game, kind: SelectableKind): Prom
   footer.className = 'selectable-menu__footer';
   status.className = 'selectable-menu__status';
   status.setAttribute('role', 'status');
-  status.textContent = `${list.available.length} of ${list.size} ${label}(s) unlocked`;
+  status.textContent = t('selectable.unlockedCount', {
+    available: list.available.length,
+    total: list.size,
+    kind: label,
+  });
 
   back.type = 'button';
   back.className = 'selectable-menu__back';
-  back.textContent = 'Back';
+  back.textContent = t('selectable.back');
   back.addEventListener('click', close);
 
   footer.append(status, back);

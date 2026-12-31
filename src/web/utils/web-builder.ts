@@ -10,6 +10,7 @@
  */
 
 import { buildDumpInBrowser } from '#builders/browser/index.js';
+import { t } from '#web/i18n/index.js';
 import { logLoad } from '#web/utils/log.js';
 
 /** One line printed by the build. */
@@ -53,7 +54,7 @@ export async function buildDumpFromFiles(
     .filter(({ path }) => path.length > 0);
 
   if (entries.length === 0) {
-    throw new Error('The selected folder is empty.');
+    throw new Error(t('error.folderEmpty'));
   }
 
   const byPath = new Map(entries.map((entry) => [entry.path, entry.file]));
@@ -65,7 +66,7 @@ export async function buildDumpFromFiles(
     read: async (path) => {
       const file = byPath.get(path);
 
-      if (file === undefined) throw new Error(`Unknown game file: ${path}`);
+      if (file === undefined) throw new Error(t('error.unknownGameFile', { path }));
 
       return new Uint8Array(await file.arrayBuffer());
     },

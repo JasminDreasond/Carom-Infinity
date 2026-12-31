@@ -13,6 +13,7 @@ import { mkdir, readDir, readFile, stat, writeFile } from '@tauri-apps/plugin-fs
 
 import { buildDumpInBrowser } from '#builders/browser/index.js';
 import { parseData2CatalogUrl } from '#builders/catalog/store.js';
+import { t } from '#web/i18n/index.js';
 import { saveStoredCatalogUrl } from '#web/utils/catalog.js';
 import { dumpDirectory } from '#web/utils/dump.js';
 import { logLoad } from '#web/utils/log.js';
@@ -117,7 +118,7 @@ export async function runBrowserBuild(
   const folder = await dumpDirectory();
 
   if (folder === undefined) {
-    throw new Error('Could not resolve the folder the archive is saved to.');
+    throw new Error(t('error.archiveFolder'));
   }
 
   await mkdir(folder, { recursive: true });

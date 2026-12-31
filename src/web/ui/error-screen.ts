@@ -1,3 +1,4 @@
+import { t } from '#web/i18n/index.js';
 import { resetCursors } from '#web/utils/cursors.js';
 import { startSafeMode } from '#web/utils/safe-mode.js';
 
@@ -15,9 +16,6 @@ import { startSafeMode } from '#web/utils/safe-mode.js';
  * @module web/ui/error-screen
  */
 
-/** What a screen reader says, and what the panel is titled. */
-const TITLE = 'The client stopped working';
-
 /**
  * Everything the client knows about a failure, as text.
  *
@@ -25,12 +23,12 @@ const TITLE = 'The client stopped working';
  * @param title What the client was doing.
  * @returns The report, one detail per line.
  */
-export function formatError(error: unknown, title: string = TITLE): string {
+export function formatError(error: unknown, title: string = t('error.title')): string {
   const details = [
     `Carom Infinity — ${title}`,
     new Date().toISOString(),
-    globalThis.navigator?.userAgent ?? 'unknown browser',
-    globalThis.location?.href ?? 'unknown page',
+    globalThis.navigator?.userAgent ?? t('error.unknownBrowser'),
+    globalThis.location?.href ?? t('error.unknownPage'),
     '',
   ];
 
@@ -59,23 +57,17 @@ function buildPanel(report: string): HTMLElement {
   screen.setAttribute('aria-modal', 'true');
   screen.innerHTML = `
     <div class="crash__panel">
-      <h1 class="crash__title">${TITLE}</h1>
-      <p class="crash__text">
-        The client hit an error it could not recover from, so it stopped. Your
-        saved game is not affected.
-      </p>
-      <p class="crash__text crash__text--hint">
-        Copy the details below and send them to the developers: they say what
-        broke, and where.
-      </p>
+      <h1 class="crash__title">${t('error.title')}</h1>
+      <p class="crash__text">${t('error.text')}</p>
+      <p class="crash__text crash__text--hint">${t('error.hint')}</p>
       <pre class="crash__log" tabindex="0"></pre>
       <div class="crash__actions">
-        <button type="button" class="crash__button" data-copy>Copy details</button>
+        <button type="button" class="crash__button" data-copy>${t('error.copy')}</button>
         <button type="button" class="crash__button crash__button--ghost" data-safe-mode>
-          Start in safe mode
+          ${t('error.safeMode')}
         </button>
         <button type="button" class="crash__button crash__button--ghost" data-reload>
-          Reload
+          ${t('error.reload')}
         </button>
       </div>
     </div>
@@ -95,7 +87,7 @@ function buildPanel(report: string): HTMLElement {
  * @param title What the client was doing.
  * @returns The panel that was added to the page.
  */
-export function showError(error: unknown, title: string = TITLE): HTMLElement {
+export function showError(error: unknown, title: string = t('error.title')): HTMLElement {
   const report = formatError(error, title);
 
   // The error screen belongs to the operating system: drop the game's cursors
@@ -121,10 +113,10 @@ export function showError(error: unknown, title: string = TITLE): HTMLElement {
 
     void navigator.clipboard.writeText(report).then(
       () => {
-        button.textContent = 'Copied';
+        button.textContent = t('error.copied');
       },
       () => {
-        button.textContent = 'Select the text above';
+        button.textContent = t('error.selectText');
       },
     );
   });

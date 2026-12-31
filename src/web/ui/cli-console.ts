@@ -12,6 +12,7 @@
 import { WORKSPACE } from '#builders/browser/cli.js';
 import { runCli } from '#builders/browser/cli.js';
 import { existsSync, mkdir, readdirSync, rm, statSync } from '#builders/browser/vfs.js';
+import { t } from '#web/i18n/index.js';
 import { hostInfo } from '#web/utils/host.js';
 import { closeModal } from '#web/utils/modal.js';
 import {
@@ -25,12 +26,9 @@ import {
 } from '#web/utils/workspace.js';
 
 /** Help section for the commands handled by the Developer CLI itself. */
-const DEVELOPER_HELP = `Developer commands (sandboxed in ${WORKSPACE}):
-  cd [path]              Change the current directory.
-  ls [path]              List the contents of a directory.
-  mkdir [-p] <path...>   Create one or more directories.
-  rmdir [-r] <path...>   Remove one or more directories (-r for non-empty).
-  clear                  Clear the console.`;
+function developerHelp(): string {
+  return t('cli.help', { workspace: WORKSPACE });
+}
 
 /**
  * Splits a command line into arguments, honouring quotes and backslashes.
@@ -108,21 +106,21 @@ export async function showCliConsole(): Promise<void> {
   overlay.innerHTML = `
     <div class="cli__panel">
       <header class="cli__header">
-        <h2 class="cli__title" id="cli-title">Developer CLI</h2>
+        <h2 class="cli__title" id="cli-title">${t('cli.title')}</h2>
         <p class="cli__subtitle">
-          Every command of <code>carom-infinity-builder</code>, running in this window.
+          ${t('cli.subtitle')}
         </p>
       </header>
       <div class="cli__toolbar">
-        <button type="button" class="cli__button" data-pick-files>Add files…</button>
-        <button type="button" class="cli__button" data-pick-folder>Add folder…</button>
-        <button type="button" class="cli__button cli__button--ghost" data-clear>Clear workspace</button>
-        <span class="cli__hint">Working folder: <code>${WORKSPACE}</code></span>
+        <button type="button" class="cli__button" data-pick-files>${t('cli.addFiles')}</button>
+        <button type="button" class="cli__button" data-pick-folder>${t('cli.addFolder')}</button>
+        <button type="button" class="cli__button cli__button--ghost" data-clear>${t('cli.clear')}</button>
+        <span class="cli__hint">${t('cli.workingFolder')} <code>${WORKSPACE}</code></span>
         <input type="file" multiple hidden data-files />
         <input type="file" multiple webkitdirectory hidden data-folder />
       </div>
       <details class="cli__workspace">
-        <summary>Workspace <span data-count>0 files</span></summary>
+        <summary>${t('cli.workspace')} <span data-count>${t('cli.files', { count: 0 })}</span></summary>
         <ul class="cli__files" data-files-list></ul>
       </details>
       <pre class="cli__output selectable" data-output></pre>
@@ -136,9 +134,9 @@ export async function showCliConsole(): Promise<void> {
           autocomplete="off"
           autocapitalize="off"
           placeholder="--help"
-          aria-label="Command"
+          aria-label="${t('cli.command')}"
         />
-        <button class="cli__button" type="submit">Run</button>
+        <button class="cli__button" type="submit">${t('cli.run')}</button>
       </form>
     </div>
   `;
@@ -169,7 +167,8 @@ export async function showCliConsole(): Promise<void> {
   const updatePrompt = (): void => {
     const relative = cwd === WORKSPACE ? '' : cwd.slice(WORKSPACE.length + 1);
 
-    prompt.textContent = relative.length === 0 ? 'workspace >' : `workspace/${relative} >`;
+    prompt.textContent =
+      relative.length === 0 ? t('cli.promptRoot') : t('cli.promptPath', { path: relative });
     prompt.title = cwd;
   };
 
@@ -225,14 +224,14 @@ export async function showCliConsole(): Promise<void> {
     const entries = listWorkspace();
     const files = entries.filter((entry) => !entry.directory);
 
-    count.textContent = `${files.length} file(s)`;
+    count.textContent = t('cli.files', { count: files.length });
     filesList.replaceChildren();
 
     if (entries.length === 0) {
       const empty = document.createElement('li');
 
       empty.className = 'cli__file cli__file--empty';
-      empty.textContent = 'The workspace is empty. Add files or a folder to start.';
+      empty.textContent = t('cli.empty');
       filesList.append(empty);
       return;
     }
@@ -247,7 +246,7 @@ export async function showCliConsole(): Promise<void> {
       name.type = 'button';
       name.className = 'cli__file-name';
       name.textContent = entry.directory ? `${entry.path}/` : entry.path;
-      name.title = `Insert ${WORKSPACE}/${entry.path}`;
+      name.title = t('cli.insert', { path: `${WORKSPACE}/${entry.path}` });
       name.addEventListener('click', () => {
         input.value = `${input.value}${input.value.endsWith(' ') || input.value.length === 0 ? '' : ' '}${WORKSPACE}/${entry.path}`;
         input.focus();
@@ -263,7 +262,7 @@ export async function showCliConsole(): Promise<void> {
 
         save.type = 'button';
         save.className = 'cli__file-action';
-        save.textContent = 'Save';
+        save.textContent = t('cli.save');
         save.addEventListener('click', () => {
           void saveWorkspaceFile(entry.path).catch((error: unknown) => {
             write(error instanceof Error ? error.message : String(error), true);
@@ -274,7 +273,7 @@ export async function showCliConsole(): Promise<void> {
 
       remove.type = 'button';
       remove.className = 'cli__file-action';
-      remove.textContent = 'Remove';
+      remove.textContent = t('cli.remove');
       remove.addEventListener('click', () => {
         void removeWorkspaceEntry(entry.path).then(refresh);
       });
@@ -358,7 +357,7 @@ export async function showCliConsole(): Promise<void> {
       const paths = argv.slice(1).filter((arg) => arg !== '-p' && arg !== '--parents');
 
       if (paths.length === 0) {
-        write('mkdir: missing operand', true);
+        write(t('cli.mkdirMissing'), true);
         return;
       }
 
@@ -368,7 +367,7 @@ export async function showCliConsole(): Promise<void> {
 
           if (existsSync(target)) {
             if (!statSync(target).isDirectory()) {
-              throw new Error(`mkdir: cannot create directory '${raw}': File exists`);
+              throw new Error(t('cli.mkdirExists', { path: raw }));
             }
 
             continue;
@@ -389,7 +388,7 @@ export async function showCliConsole(): Promise<void> {
       const paths = args.filter((arg) => !arg.startsWith('-'));
 
       if (paths.length === 0) {
-        write(`${command}: missing operand`, true);
+        write(t('cli.rmdirMissing', { command }), true);
         return;
       }
 
@@ -398,17 +397,17 @@ export async function showCliConsole(): Promise<void> {
           const target = resolveWorkspacePath(cwd, raw);
 
           if (target === WORKSPACE) {
-            throw new Error(`${command}: refusing to remove ${WORKSPACE}`);
+            throw new Error(t('cli.refuseRemove', { command, workspace: WORKSPACE }));
           }
 
           const stats = statSync(target);
 
           if (!stats.isDirectory()) {
-            throw new Error(`${command}: failed to remove '${raw}': Not a directory`);
+            throw new Error(t('cli.rmdirNotDirectory', { command, path: raw }));
           }
 
           if (!recursive && (readdirSync(target) as unknown[]).length > 0) {
-            throw new Error(`${command}: failed to remove '${raw}': Directory not empty`);
+            throw new Error(t('cli.rmdirNotEmpty', { command, path: raw }));
           }
 
           await rm(target, { recursive: true, force: false });
@@ -436,7 +435,7 @@ export async function showCliConsole(): Promise<void> {
         platform: info?.platform,
         home: info?.home,
         registry: info?.registry,
-        helpFooter: DEVELOPER_HELP,
+        helpFooter: developerHelp(),
         onLine: (text, error) => {
           // The command already echoes its own lines; the output is printed
           // as it arrives so long builds do not look frozen.
@@ -445,7 +444,7 @@ export async function showCliConsole(): Promise<void> {
       });
 
       if (result.code !== 0 && result.output.length === 0)
-        write(`Exited with code ${result.code}`, true);
+        write(t('cli.exitCode', { code: result.code }), true);
     } catch (error) {
       write(error instanceof Error ? error.message : String(error), true);
     } finally {
@@ -516,7 +515,7 @@ export async function showCliConsole(): Promise<void> {
 
     const added = await addBrowserFiles(picked);
 
-    write(`Added ${added} file(s) to ${WORKSPACE}.`, false);
+    write(t('cli.added', { count: added, workspace: WORKSPACE }), false);
     refresh();
   };
 
@@ -536,7 +535,7 @@ export async function showCliConsole(): Promise<void> {
     void clearWorkspace().then(() => {
       cwd = WORKSPACE;
       updatePrompt();
-      write('Workspace cleared.', false);
+      write(t('cli.cleared'), false);
       refresh();
     });
   });
@@ -545,7 +544,7 @@ export async function showCliConsole(): Promise<void> {
   updatePrompt();
   refresh();
 
-  write('Carom Infinity developer CLI. Type --help for the available commands.', false);
-  write(`Files added here are available under ${WORKSPACE}.`, false);
+  write(t('cli.welcome'), false);
+  write(t('cli.filesHint', { workspace: WORKSPACE }), false);
   window.requestAnimationFrame(() => input.focus({ preventScroll: true }));
 }

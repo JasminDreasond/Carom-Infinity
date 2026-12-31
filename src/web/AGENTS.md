@@ -20,9 +20,11 @@ list and `main.ts` in sync.
    data folder (the `Catalog URL` extracted from `data2.dat` by the desktop
    window build), then `locateDump()` / `promptForDump()` and `openGame()`
    resolve the archive or folder into a `Game`. `settings.load(game)` restores
-   `save/settings.json` and `gameInput.load(game)` applies the selected
-   `shipControls` scheme.
-2. **Mods** — `utils/mods.ts` lists the enabled `.red` archives. When there is
+   `save/settings.json`. `i18n/index.ts` then initializes TinyI18 (English is
+   always loaded; the saved language is fetched before anything else) and
+   `gameInput.load(game)` applies the selected `shipControls` scheme.
+2. **Mods** — `utils/mods.ts` lists the enabled `.red` archives. The TinyI18
+   default locale is already initialized before this screen mounts. When there is
    at least one, `ui/mod-boot-screen.ts` covers the page with a black screen
    that lists every mod and its status while the overlay is read and parsed;
    the screen only fades out after the whole batch finishes (or fails), then
@@ -89,6 +91,9 @@ src/web/
   sass/_selectable-menu.scss The chooser, ship/ball pickers and ship tooltip.
   sass/_settings-menu.scss  The Options dialog.
   sass/_splash.scss         The publisher splash.
+  i18n/index.ts             TinyI18 setup: English default, lazy locales, unload on switch.
+  i18n/dump.ts              Loads dump-native texts into TinyI18 in English.
+  i18n/locales/             Locale dictionaries (en is always loaded; others are lazy).
   input/context-menu.ts     The right button, which belongs to the board.
   input/gamepad.ts          TinyGamepad owner: loads `shipControls` and applies Control Options.
   input/menu-navigation.ts  Keyboard/gamepad focus navigation for every screen.
@@ -193,9 +198,20 @@ loaded, total)` and finish with `await done()`. Never build a second loading
   Mods tab, Safe mode and the error screen's **Start in safe mode** button
   working. When adding a new moddable feature, update the Mods tab and this
   file in the same change.
+- **Texts go through TinyI18 (`i18n/index.ts`).** English is the default and
+  fallback locale and is the only locale always in memory. Every other locale
+  is a dynamic import in `i18n/locales/` loaded by `setLocale()`; switching
+  rebuilds the TinyI18 instance with only English + the selected locale so the
+  previous language is unloaded. Empty/missing values fall back to English.
+  Texts that come from the dump (achievements, help pages, credits, ship/ball
+  names, power-up names, main-menu labels, control schemes) are never put in a
+  locale file: `i18n/dump.ts` registers them in English from the dump after the
+  mods are applied. Other locales can translate any of those keys freely by
+  adding the same `dump.*` key to their locale file. The language picker lives
+  in **Options → Gameplay** and persists through the `language` setting.
 - **Options go through `utils/settings.ts`.** `ui/settings-menu.ts` is a
   tabbed dialog: Sound (music/sound toggles and volume), Controls (the control
-  scheme read from `shipControls`), Gameplay (difficulty and tutorials),
+  scheme read from `shipControls`), Gameplay (difficulty, language and tutorials),
   Display (fullscreen and ball trail), Main Menu (theme music, including tracks
   contributed by mods), Mods (upload, enable/disable and delete `.red` files;
   after a change the footer action becomes **Restart game to apply** so the

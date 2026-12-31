@@ -15,6 +15,8 @@ import { LEVELS } from '#data/Difficulty.js';
 
 import { menuMusicTracks, playMenuMusic, playMusic, shuffleMenuTracks } from '#web/audio/music.js';
 import { playSound } from '#web/audio/sfx.js';
+import { dumpKeys } from '#web/i18n/dump.js';
+import { LOCALES, onLocaleChange, setLocale, t } from '#web/i18n/index.js';
 import {
   GAMEPAD_ACTIONS,
   GAMEPAD_DEVICES,
@@ -63,17 +65,17 @@ type SettingsTab =
   | 'credits';
 
 /** The categories shown in the tab bar, in order. */
-const TABS: ReadonlyArray<{ id: SettingsTab; label: string }> = [
-  { id: 'sound', label: 'Sound Options' },
-  { id: 'controls', label: 'Control Options' },
-  { id: 'gameplay', label: 'Gameplay' },
-  { id: 'display', label: 'Display' },
-  { id: 'mainMenu', label: 'Main Menu' },
-  { id: 'mods', label: 'Mods' },
-  { id: 'editors', label: 'Level Editor' },
-  { id: 'trophies', label: 'Trophy Room' },
-  { id: 'help', label: 'Help and Information' },
-  { id: 'credits', label: 'Credits' },
+const TABS: ReadonlyArray<{ id: SettingsTab; labelKey: string }> = [
+  { id: 'sound', labelKey: 'settings.tab.sound' },
+  { id: 'controls', labelKey: 'settings.tab.controls' },
+  { id: 'gameplay', labelKey: 'settings.tab.gameplay' },
+  { id: 'display', labelKey: 'settings.tab.display' },
+  { id: 'mainMenu', labelKey: 'settings.tab.mainMenu' },
+  { id: 'mods', labelKey: 'settings.tab.mods' },
+  { id: 'editors', labelKey: 'settings.tab.editors' },
+  { id: 'trophies', labelKey: 'settings.tab.trophies' },
+  { id: 'help', labelKey: 'settings.tab.help' },
+  { id: 'credits', labelKey: 'settings.tab.credits' },
 ];
 
 /** Settings owned by each tab, so Reset only touches the active one. */
@@ -92,7 +94,7 @@ const TAB_SETTINGS: Readonly<Record<SettingsTab, readonly SettingKey[]>> = {
     'gamepadMousePull',
     'gamepadBindings',
   ],
-  gameplay: ['difficulty', 'showTutorials'],
+  gameplay: ['difficulty', 'language', 'showTutorials'],
   display: ['ballTrail'],
   mainMenu: ['menuMusic', 'menuMusicShuffle'],
   mods: [],
@@ -347,14 +349,14 @@ function difficulty(): { row: HTMLElement; select: HTMLSelectElement } {
 
   row.className = 'settings__row';
   title.className = 'settings__label';
-  title.textContent = 'Starting difficulty';
+  title.textContent = t('settings.gameplay.difficulty');
   select.className = 'settings__select';
 
   for (const level of LEVELS) {
     const option = document.createElement('option');
 
     option.value = String(level.id);
-    option.textContent = level.name;
+    option.textContent = t(`difficulty.${level.name.toLowerCase()}`, undefined, level.name);
     select.append(option);
   }
 
@@ -459,16 +461,26 @@ export async function showSettingsMenu(
 
   const soundTab = (): HTMLElement => {
     const fragment = document.createDocumentFragment();
-    const audio = section('Audio');
-    const musicToggle = toggle('Music', 'musicEnabled', 'Play the background music.');
-    const musicRange = range('Music volume', 'music');
-    const soundToggle = toggle('Sound effects', 'soundEnabled', 'Play interface and game effects.');
+    const audio = section(t('settings.sound.section'));
+    const musicToggle = toggle(
+      t('settings.sound.music'),
+      'musicEnabled',
+      t('settings.sound.musicHint'),
+    );
+    const musicRange = range(t('settings.sound.musicVolume'), 'music');
+    const soundToggle = toggle(
+      t('settings.sound.effects'),
+      'soundEnabled',
+      t('settings.sound.effectsHint'),
+    );
 
     soundToggle.input.addEventListener('change', () => {
       if (soundToggle.input.checked) playTestSound();
     });
 
-    const soundRange = range('Sound volume', 'sound', { onCommit: playTestSound });
+    const soundRange = range(t('settings.sound.effectsVolume'), 'sound', {
+      onCommit: playTestSound,
+    });
     audio.body.append(musicToggle.row, musicRange.row, soundToggle.row, soundRange.row);
     fragment.append(audio.section);
     return fragment as unknown as HTMLElement;
@@ -476,20 +488,20 @@ export async function showSettingsMenu(
 
   const mainMenuTab = async (): Promise<HTMLElement> => {
     const fragment = document.createDocumentFragment();
-    const menu = section('Main menu music');
+    const menu = section(t('settings.mainMenu.music'));
     const theme = selectSetting(
-      'Theme music',
+      t('settings.mainMenu.theme'),
       'menuMusic',
       menuMusicTracks(game),
-      'Music played while the main menu is open.',
+      t('settings.mainMenu.musicHint'),
       (value) => {
         void playMusic(game, value);
       },
     );
     const shuffle = toggle(
-      'Shuffle menu music',
+      t('settings.mainMenu.shuffle'),
       'menuMusicShuffle',
-      'Pick a random track from the list every time the game loads or the main menu reloads.',
+      t('settings.mainMenu.shuffleHint'),
     );
     const syncShuffle = (): void => {
       theme.select.disabled = shuffle.input.checked;
@@ -504,7 +516,7 @@ export async function showSettingsMenu(
 
     const tracks = menuMusicTracks(game);
     const selected = new Set(shuffleMenuTracks(game));
-    const filter = section('Shuffle playlist');
+    const filter = section(t('settings.mainMenu.playlist'));
     const filterHint = document.createElement('p');
     const filterSearch = document.createElement('input');
     const filterActions = document.createElement('div');
@@ -513,19 +525,19 @@ export async function showSettingsMenu(
     const filterList = document.createElement('div');
 
     filterHint.className = 'settings__hint';
-    filterHint.textContent = 'Choose which tracks "Shuffle menu music" is allowed to pick.';
+    filterHint.textContent = t('settings.mainMenu.playlistHint');
     filterSearch.type = 'search';
     filterSearch.className = 'settings__search';
-    filterSearch.placeholder = 'Search tracks…';
-    filterSearch.setAttribute('aria-label', 'Search shuffle tracks');
+    filterSearch.placeholder = t('settings.mainMenu.search');
+    filterSearch.setAttribute('aria-label', t('settings.mainMenu.searchAria'));
     filterList.className = 'settings__mods-list';
     filterActions.className = 'settings__mods-actions';
     selectAll.type = 'button';
     selectAll.className = 'settings__button settings__button--ghost';
-    selectAll.textContent = 'Select all';
+    selectAll.textContent = t('common.selectAll');
     deselectAll.type = 'button';
     deselectAll.className = 'settings__button settings__button--ghost';
-    deselectAll.textContent = 'Deselect all';
+    deselectAll.textContent = t('common.deselectAll');
     filterActions.append(selectAll, deselectAll);
     filter.body.append(filterHint, filterSearch, filterActions, filterList);
 
@@ -536,7 +548,7 @@ export async function showSettingsMenu(
           tracks.filter((track) => selected.has(track.value)).map((track) => track.value),
         ),
       );
-      setStatus('Shuffle playlist updated.');
+      setStatus(t('settings.mainMenu.updated'));
     };
 
     const visibleTracks = (): typeof tracks => {
@@ -559,7 +571,7 @@ export async function showSettingsMenu(
         const empty = document.createElement('p');
 
         empty.className = 'settings__hint';
-        empty.textContent = 'No tracks match your search.';
+        empty.textContent = t('settings.mainMenu.noTracks');
         filterList.append(empty);
         keepInView(body, filterSearch);
         return;
@@ -611,7 +623,7 @@ export async function showSettingsMenu(
 
   const modsTab = async (): Promise<HTMLElement> => {
     const fragment = document.createDocumentFragment();
-    const wrapper = section('Mods');
+    const wrapper = section(t('settings.mods.section'));
     const directory = await modsDirectory();
     const safe = isSafeMode();
     const info = document.createElement('p');
@@ -619,11 +631,10 @@ export async function showSettingsMenu(
     const list = document.createElement('div');
 
     info.className = 'settings__hint';
-    info.textContent = `Put .red files in ${directory}. The original file is kept where it is; mods are read into memory when the game boots.`;
+    info.textContent = t('settings.mods.info', { directory });
     notice.className = 'settings__mods-notice';
     notice.hidden = !modsChanged;
-    notice.textContent =
-      'Mods changed. The game will restart when you close Options to apply the changes.';
+    notice.textContent = t('settings.mods.changed');
     modsNotice = notice;
     syncModsChanged();
     wrapper.body.append(info);
@@ -634,10 +645,10 @@ export async function showSettingsMenu(
       const leave = document.createElement('button');
 
       safeNotice.className = 'settings__mods-notice';
-      text.textContent = 'Safe mode is on: no mod is loaded.';
+      text.textContent = t('settings.mods.safe');
       leave.type = 'button';
       leave.className = 'settings__button settings__button--ghost';
-      leave.textContent = 'Exit safe mode and restart';
+      leave.textContent = t('settings.mods.exitSafe');
       leave.addEventListener('click', () => exitSafeMode());
       safeNotice.append(text, leave);
       wrapper.body.append(safeNotice);
@@ -652,7 +663,7 @@ export async function showSettingsMenu(
       row.className = 'settings__row';
       openFolder.type = 'button';
       openFolder.className = 'settings__button settings__button--ghost';
-      openFolder.textContent = 'Open mods folder';
+      openFolder.textContent = t('settings.mods.openFolder');
       openFolder.addEventListener('click', () => {
         void openModsDirectory().catch((error: unknown) => {
           setStatus(error instanceof Error ? error.message : String(error));
@@ -668,7 +679,7 @@ export async function showSettingsMenu(
 
     upload.className = 'settings__row settings__row--toggle';
     uploadText.className = 'settings__label';
-    uploadText.textContent = 'Upload mods (.red)';
+    uploadText.textContent = t('settings.mods.upload');
     input.type = 'file';
     input.accept = '.red,application/zip';
     input.multiple = true;
@@ -688,11 +699,16 @@ export async function showSettingsMenu(
     const tbody = document.createElement('tbody');
 
     orderHint.className = 'settings__hint';
-    orderHint.textContent =
-      'Mods load from top to bottom. When two mods change the same file, the one lower in the list wins.';
+    orderHint.textContent = t('settings.mods.orderHint');
     list.className = 'settings__mods-list';
     table.className = 'settings__mods-table';
-    for (const label of ['', 'Mod', 'Order', 'Enabled', 'Actions']) {
+    for (const label of [
+      '',
+      t('settings.mods.table.mod'),
+      t('settings.mods.table.order'),
+      t('settings.mods.table.enabled'),
+      t('settings.mods.table.actions'),
+    ]) {
       const cell = document.createElement('th');
 
       cell.scope = 'col';
@@ -704,19 +720,18 @@ export async function showSettingsMenu(
     list.append(table);
     modsSearch.type = 'search';
     modsSearch.className = 'settings__search';
-    modsSearch.placeholder = 'Search mods…';
-    modsSearch.setAttribute('aria-label', 'Search mods');
+    modsSearch.placeholder = t('settings.mods.search');
+    modsSearch.setAttribute('aria-label', t('settings.mods.searchAria'));
     reorderHint.className = 'settings__mods-reorder-hint';
     reorderHint.hidden = true;
-    reorderHint.textContent =
-      'Reordering is temporarily disabled while searching. Clear the search to reorder mods.';
+    reorderHint.textContent = t('settings.mods.reorderHint');
     modsActions.className = 'settings__mods-actions';
     selectAllMods.type = 'button';
     selectAllMods.className = 'settings__button settings__button--ghost';
-    selectAllMods.textContent = 'Select all';
+    selectAllMods.textContent = t('common.selectAll');
     deselectAllMods.type = 'button';
     deselectAllMods.className = 'settings__button settings__button--ghost';
-    deselectAllMods.textContent = 'Deselect all';
+    deselectAllMods.textContent = t('common.deselectAll');
     modsActions.append(selectAllMods, deselectAllMods);
     wrapper.body.append(orderHint, modsSearch, reorderHint, modsActions, list);
 
@@ -764,7 +779,7 @@ export async function showSettingsMenu(
         empty.className = 'settings__hint';
         empty.colSpan = 5;
         empty.textContent =
-          allMods.length === 0 ? 'No mods installed yet.' : 'No mods match your search.';
+          allMods.length === 0 ? t('settings.mods.empty') : t('settings.mods.noMatch');
         emptyRow.append(empty);
         tbody.replaceChildren(emptyRow);
         body.scrollTop = scroll;
@@ -795,7 +810,7 @@ export async function showSettingsMenu(
         row.className = 'settings__mods-row';
         row.draggable = false;
         row.dataset.modFile = mod.file;
-        row.title = searching ? 'Clear the search to reorder mods' : 'Drag to reorder';
+        row.title = searching ? t('settings.mods.dragSearch') : t('settings.mods.drag');
         if (!searching) {
           row.addEventListener('pointerdown', (event) => {
             if (event.button !== 0) return;
@@ -858,7 +873,7 @@ export async function showSettingsMenu(
         }
         handle.className = 'settings__mods-handle';
         handle.textContent = '☰';
-        handle.title = 'Drag to reorder';
+        handle.title = t('settings.mods.drag');
         handle.setAttribute('aria-hidden', 'true');
         handleCell.append(handle);
         copy.className = 'settings__mods-name';
@@ -878,8 +893,8 @@ export async function showSettingsMenu(
         up.type = 'button';
         up.className = 'settings__button settings__button--ghost';
         up.textContent = '↑';
-        up.title = 'Move up';
-        up.setAttribute('aria-label', `Move ${mod.name} up`);
+        up.title = t('common.moveUp');
+        up.setAttribute('aria-label', t('settings.mods.moveUpAria', { name: mod.name }));
         up.disabled = searching || index === 0;
         up.addEventListener('click', () => {
           void (async () => {
@@ -891,8 +906,8 @@ export async function showSettingsMenu(
         down.type = 'button';
         down.className = 'settings__button settings__button--ghost';
         down.textContent = '↓';
-        down.title = 'Move down';
-        down.setAttribute('aria-label', `Move ${mod.name} down`);
+        down.title = t('common.moveDown');
+        down.setAttribute('aria-label', t('settings.mods.moveDownAria', { name: mod.name }));
         down.disabled = searching || index === mods.length - 1;
         down.addEventListener('click', () => {
           void (async () => {
@@ -904,13 +919,13 @@ export async function showSettingsMenu(
         controls.append(up, down);
         orderCell.append(controls);
         toggleLabel.className = 'settings__mods-toggle';
-        toggleText.textContent = mod.enabled ? 'Enabled' : 'Disabled';
+        toggleText.textContent = mod.enabled ? t('common.enabled') : t('common.disabled');
         enabled.type = 'checkbox';
         enabled.className = 'settings__checkbox';
         enabled.checked = mod.enabled;
         enabled.addEventListener('change', () => {
           setModEnabled(mod.file, enabled.checked);
-          toggleText.textContent = enabled.checked ? 'Enabled' : 'Disabled';
+          toggleText.textContent = enabled.checked ? t('common.enabled') : t('common.disabled');
           modsChanged = true;
           syncModsChanged();
         });
@@ -918,7 +933,7 @@ export async function showSettingsMenu(
         toggleCell.append(toggleLabel);
         remove.type = 'button';
         remove.className = 'settings__button settings__button--ghost';
-        remove.textContent = 'Delete';
+        remove.textContent = t('settings.mods.delete');
         remove.addEventListener('click', () => {
           void (async () => {
             await deleteMod(mod.file);
@@ -972,14 +987,14 @@ export async function showSettingsMenu(
   const controlsTab = async (): Promise<HTMLElement> => {
     const fragment = document.createDocumentFragment();
     const schemes = await readControlSchemes(game);
-    const schemeSection = section('Control scheme');
+    const schemeSection = section(t('settings.controls.scheme'));
     const active = gameInput.scheme?.key ?? settings.get('controlScheme');
 
     if (schemes.length === 0) {
       const empty = document.createElement('p');
 
       empty.className = 'settings__hint';
-      empty.textContent = 'No control schemes were found in this dump.';
+      empty.textContent = t('settings.controls.noSchemes');
       schemeSection.body.append(empty);
     }
 
@@ -989,12 +1004,13 @@ export async function showSettingsMenu(
       const name = document.createElement('span');
       const hint = document.createElement('span');
       const input = document.createElement('input');
+      const description = t(dumpKeys.controlScheme(scheme.key), undefined, scheme.description);
 
       row.className = 'settings__row settings__row--toggle settings__control-option';
       text.className = 'settings__text';
       name.className = 'settings__label';
-      name.textContent = truncate(scheme.description || scheme.key, 48, { wholeWords: true });
-      name.title = scheme.description || scheme.key;
+      name.textContent = truncate(description || scheme.key, 48, { wholeWords: true });
+      name.title = description || scheme.key;
       hint.className = 'settings__hint';
       hint.textContent =
         scheme.controls.length > 0
@@ -1011,7 +1027,7 @@ export async function showSettingsMenu(
         if (!input.checked) return;
         settings.set('controlScheme', scheme.key);
         void gameInput.setScheme(scheme.key);
-        setStatus(`${scheme.description || scheme.key} selected.`);
+        setStatus(t('settings.controls.schemeSelected', { name: description || scheme.key }));
         logLoad(`settings: controlScheme = ${scheme.key}`);
       });
 
@@ -1019,55 +1035,55 @@ export async function showSettingsMenu(
       schemeSection.body.append(row);
     }
 
-    const deviceSection = section('TinyGamepad');
+    const deviceSection = section(t('settings.controls.device'));
     const inputMode = selectSetting(
-      'Input mode',
+      t('settings.controls.inputMode'),
       'gamepadInputMode',
       GAMEPAD_INPUT_MODES.map((mode) => ({
         value: mode,
         label:
           mode === 'both'
-            ? 'Keyboard + gamepad'
+            ? t('settings.controls.modeBoth')
             : mode === 'keyboard-only'
-              ? 'Keyboard only'
-              : 'Gamepad only',
+              ? t('settings.controls.modeKeyboard')
+              : t('settings.controls.modeGamepad'),
       })),
-      'Choose which devices the input layer listens to.',
+      t('settings.controls.inputModeHint'),
     );
     const mouse = toggle(
-      'Mouse input',
+      t('settings.controls.mouse'),
       'gamepadAllowMouse',
-      'Listen to mouse buttons and movement during gameplay.',
+      t('settings.controls.mouseHint'),
     );
-    const deadZone = range('Dead zone', 'gamepadDeadZone', {
+    const deadZone = range(t('settings.controls.deadZone'), 'gamepadDeadZone', {
       min: 0,
       max: 0.5,
       step: 0.01,
       format: (value) => value.toFixed(2),
     });
-    const sensitivity = range('Axis sensitivity', 'gamepadAxisSensitivity', {
+    const sensitivity = range(t('settings.controls.sensitivity'), 'gamepadAxisSensitivity', {
       min: 0,
       max: 1,
       step: 0.05,
       format: (value) => value.toFixed(2),
     });
-    const comboTimeout = range('Combo timeout', 'gamepadTimeoutComboKeys', {
+    const comboTimeout = range(t('settings.controls.comboTimeout'), 'gamepadTimeoutComboKeys', {
       min: 0,
       max: 2000,
       step: 50,
       format: (value) => `${Math.round(value)} ms`,
     });
     const expectedId = textInput(
-      'Expected gamepad ID',
+      t('settings.controls.expectedId'),
       'gamepadExpectedId',
-      'Optional device ID filter; leave empty to accept any gamepad.',
-      'Xbox 360 Controller',
+      t('settings.controls.expectedIdHint'),
+      t('settings.controls.expectedIdPlaceholder'),
     );
     const ignoreIds = textInput(
-      'Ignored device IDs',
+      t('settings.controls.ignoreIds'),
       'gamepadIgnoreIds',
-      'Comma-separated list of gamepad IDs to ignore.',
-      'Controller (VIRTUAL)',
+      t('settings.controls.ignoreIdsHint'),
+      t('settings.controls.ignoreIdsPlaceholder'),
     );
     deviceSection.body.append(
       inputMode.row,
@@ -1079,27 +1095,26 @@ export async function showSettingsMenu(
       ignoreIds.row,
     );
 
-    const bindingsSection = section('Bindings');
+    const bindingsSection = section(t('settings.controls.bindings'));
     const bindingsHint = document.createElement('p');
     const bindingsList = document.createElement('div');
     const bindingsReset = document.createElement('button');
     const bindingCleanups: Array<() => void> = [];
     const deviceLabels: Record<GameInputDevice, string> = {
-      keyboard: 'Keyboard',
-      gamepad: 'Gamepad',
-      mouse: 'Mouse',
+      keyboard: t('settings.controls.keyboard'),
+      gamepad: t('settings.controls.gamepad'),
+      mouse: t('settings.controls.mouseDevice'),
     };
 
     bindingsHint.className = 'settings__hint';
-    bindingsHint.textContent =
-      'Every action can be triggered by keyboard, gamepad and mouse. Click a binding to remove it or use Bind to capture a new input.';
+    bindingsHint.textContent = t('settings.controls.bindingsHint');
     bindingsList.className = 'settings__bindings';
     bindingsReset.type = 'button';
     bindingsReset.className = 'settings__button settings__button--ghost settings__button--small';
-    bindingsReset.textContent = 'Reset bindings';
+    bindingsReset.textContent = t('settings.controls.resetBindings');
     bindingsReset.addEventListener('click', () => {
       gameInput.resetBindings();
-      setStatus('Bindings restored to the control scheme defaults.');
+      setStatus(t('settings.controls.bindingsReset'));
     });
 
     const renderBindings = (): void => {
@@ -1129,14 +1144,17 @@ export async function showSettingsMenu(
           values.className = 'settings__binding-values';
           add.type = 'button';
           add.className = 'settings__bind-button';
-          add.textContent = `+ ${deviceLabels[device]}`;
-          add.title = `Bind ${device} input to ${action}`;
+          add.textContent = t('settings.controls.bind', { device: deviceLabels[device] });
+          add.title = t('settings.controls.bindTitle', {
+            device: deviceLabels[device],
+            action,
+          });
           add.addEventListener('click', () => {
             const label = add.textContent;
 
             add.blur();
             add.disabled = true;
-            add.textContent = 'Press an input…';
+            add.textContent = t('settings.controls.pressInput');
             void gameInput.captureBinding(device).then((input) => {
               add.disabled = false;
               add.textContent = label;
@@ -1161,7 +1179,7 @@ export async function showSettingsMenu(
 
             chip.type = 'button';
             chip.className = 'settings__binding-chip';
-            chip.title = `Remove ${input}`;
+            chip.title = t('settings.controls.removeInput', { input });
             chip.append(input);
             remove.textContent = '×';
             remove.className = 'settings__binding-remove';
@@ -1181,7 +1199,7 @@ export async function showSettingsMenu(
       }
     };
 
-    const eventSection = section('Test controls');
+    const eventSection = section(t('settings.controls.test'));
     const eventHint = document.createElement('p');
     const gamepadStatus = document.createElement('p');
     const actionGrid = document.createElement('div');
@@ -1193,24 +1211,23 @@ export async function showSettingsMenu(
     eventSection.section.classList.add('settings__test-controls');
     eventSection.section.tabIndex = 0;
     eventSection.section.setAttribute('role', 'button');
-    eventSection.section.setAttribute('aria-label', 'Start test controls mode');
+    eventSection.section.setAttribute('aria-label', t('settings.controls.testAria'));
     eventHint.className = 'settings__hint';
-    eventHint.textContent =
-      'Press Enter/A or click here, then press a key, a gamepad button or move the mouse. Press Esc or the gamepad back button to return to the menu.';
+    eventHint.textContent = t('settings.controls.testHint');
     eventSection.section.addEventListener('click', () => {
       setMenuCapture(true);
     });
     const offCapture = onMenuCaptureChange((active) => {
       eventSection.section.classList.toggle('is-capturing', active);
       eventHint.textContent = active
-        ? 'Test mode active: keyboard and gamepad are captured. Press Esc or the gamepad back button to return to the menu.'
-        : 'Press Enter/A or click here, then press a key, a gamepad button or move the mouse. Press Esc or the gamepad back button to return to the menu.';
+        ? t('settings.controls.testActive')
+        : t('settings.controls.testHint');
     });
     const exitCapture = document.createElement('button');
 
     exitCapture.type = 'button';
     exitCapture.className = 'settings__button settings__button--ghost settings__button--small';
-    exitCapture.textContent = 'Exit test mode';
+    exitCapture.textContent = t('settings.controls.exitTest');
     exitCapture.addEventListener('click', (event) => {
       event.stopPropagation();
       setMenuCapture(false);
@@ -1255,8 +1272,10 @@ export async function showSettingsMenu(
 
       gamepadStatus.textContent =
         pads.length === 0
-          ? 'Gamepad: none detected (keyboard and mouse still work).'
-          : `Gamepad: ${pads.map((pad) => pad.id).join(' • ')}`;
+          ? t('settings.controls.gamepadNone')
+          : t('settings.controls.gamepadFound', {
+              devices: pads.map((pad) => pad.id).join(' • '),
+            });
     };
 
     updateGamepadStatus();
@@ -1284,7 +1303,10 @@ export async function showSettingsMenu(
         setActionActive(action, phase === 'start');
         if (action === 'pointer') return;
 
-        const message = `${action} — ${phase === 'start' ? 'pressed' : 'released'}`;
+        const message = t(
+          phase === 'start' ? 'settings.controls.pressed' : 'settings.controls.released',
+          { action },
+        );
 
         pointerReadout.textContent = message;
         appendEvent(message);
@@ -1299,7 +1321,10 @@ export async function showSettingsMenu(
         const now = performance.now();
 
         setActionActive('pointer', true);
-        pointerReadout.textContent = `Pointer: ${Math.round(x)}, ${Math.round(y)}`;
+        pointerReadout.textContent = t('settings.controls.pointer', {
+          x: Math.round(x),
+          y: Math.round(y),
+        });
 
         if (pointerTimer !== undefined) window.clearTimeout(pointerTimer);
         pointerTimer = window.setTimeout(() => {
@@ -1309,7 +1334,7 @@ export async function showSettingsMenu(
 
         if (now - lastPointerLog > 250) {
           lastPointerLog = now;
-          appendEvent(`pointer — ${Math.round(x)}, ${Math.round(y)}`);
+          appendEvent(t('settings.controls.pointer', { x: Math.round(x), y: Math.round(y) }));
         }
       }),
     );
@@ -1345,12 +1370,30 @@ export async function showSettingsMenu(
 
   const gameplayTab = (): HTMLElement => {
     const fragment = document.createDocumentFragment();
-    const gameplay = section('Gameplay');
+    const gameplay = section(t('settings.gameplay.section'));
     const difficultyRow = difficulty();
+    const languageRow = selectSetting(
+      t('settings.gameplay.language'),
+      'language',
+      LOCALES.map((locale) => ({ value: locale.code, label: locale.label })),
+      t('settings.gameplay.languageHint'),
+      (value) => {
+        void setLocale(value).then(() => {
+          refreshChrome();
+          setStatus(t('settings.gameplay.languageChanged'));
+          void renderTab(activeTab);
+        });
+      },
+    );
 
     gameplay.body.append(
       difficultyRow.row,
-      toggle('Show tutorials', 'showTutorials', 'Show the tutorial pages during play.').row,
+      languageRow.row,
+      toggle(
+        t('settings.gameplay.tutorials'),
+        'showTutorials',
+        t('settings.gameplay.tutorialsHint'),
+      ).row,
     );
     fragment.append(gameplay.section);
     return fragment as unknown as HTMLElement;
@@ -1358,7 +1401,7 @@ export async function showSettingsMenu(
 
   const displayTab = async (): Promise<HTMLElement> => {
     const fragment = document.createDocumentFragment();
-    const display = section('Display');
+    const display = section(t('settings.display.section'));
     const fullscreenRow = document.createElement('label');
     const fullscreenText = document.createElement('span');
     const fullscreenTitle = document.createElement('span');
@@ -1368,9 +1411,9 @@ export async function showSettingsMenu(
     fullscreenRow.className = 'settings__row settings__row--toggle';
     fullscreenText.className = 'settings__text';
     fullscreenTitle.className = 'settings__label';
-    fullscreenTitle.textContent = 'Fullscreen';
+    fullscreenTitle.textContent = t('settings.display.fullscreen');
     fullscreenHint.className = 'settings__hint';
-    fullscreenHint.textContent = 'Play in full screen. You can also press F11 to toggle it.';
+    fullscreenHint.textContent = t('settings.display.fullscreenHint');
     fullscreenText.append(fullscreenTitle, fullscreenHint);
     fullscreenInput.type = 'checkbox';
     fullscreenInput.className = 'settings__checkbox';
@@ -1401,7 +1444,7 @@ export async function showSettingsMenu(
     fullscreenRow.append(fullscreenText, fullscreenInput);
     display.body.append(
       fullscreenRow,
-      toggle('Ball trail', 'ballTrail', 'Draw the trail behind the ball.').row,
+      toggle(t('settings.display.ballTrail'), 'ballTrail', t('settings.display.ballTrailHint')).row,
     );
     fragment.append(display.section);
     return fragment as unknown as HTMLElement;
@@ -1410,14 +1453,18 @@ export async function showSettingsMenu(
   const trophiesTab = async (): Promise<HTMLElement> => {
     const fragment = document.createDocumentFragment();
     const room = await game.trophies();
-    const summary = section('Trophy Room');
+    const summary = section(t('settings.trophies.section'));
     const progress = document.createElement('p');
     const filters = document.createElement('div');
     const list = document.createElement('div');
     const percent = Math.round(room.percent * 100);
 
     progress.className = 'settings__hint';
-    progress.textContent = `${room.earned.length} of ${room.size} trophies earned (${percent}%).`;
+    progress.textContent = t('settings.trophies.progress', {
+      earned: room.earned.length,
+      total: room.size,
+      percent,
+    });
     filters.className = 'settings__filters';
     list.className = 'settings__trophies';
 
@@ -1434,7 +1481,7 @@ export async function showSettingsMenu(
         const empty = document.createElement('p');
 
         empty.className = 'settings__hint';
-        empty.textContent = 'No trophies in this view.';
+        empty.textContent = t('settings.trophies.empty');
         list.append(empty);
         return;
       }
@@ -1456,14 +1503,22 @@ export async function showSettingsMenu(
         icon.alt = '';
         icon.draggable = false;
         copy.className = 'settings__trophy-copy';
-        name.textContent = trophy.achievement.name;
-        description.textContent = trophy.achievement.description;
+        name.textContent = t(
+          dumpKeys.achievementName(trophy.achievement.name),
+          undefined,
+          trophy.achievement.name,
+        );
+        description.textContent = t(
+          dumpKeys.achievementDescription(trophy.achievement.name),
+          undefined,
+          trophy.achievement.description,
+        );
         meta.className = 'settings__hint';
         meta.textContent = trophy.earned
-          ? 'Earned'
+          ? t('settings.trophies.earned')
           : trophy.locked
-            ? 'Blocked on this difficulty'
-            : 'Locked';
+            ? t('settings.trophies.blocked')
+            : t('settings.trophies.locked');
         copy.append(name, description, meta);
         card.append(icon, copy);
         list.append(card);
@@ -1471,9 +1526,9 @@ export async function showSettingsMenu(
     };
 
     for (const [id, label] of [
-      ['all', 'All'],
-      ['earned', 'Earned'],
-      ['locked', 'Locked'],
+      ['all', t('settings.trophies.filterAll')],
+      ['earned', t('settings.trophies.filterEarned')],
+      ['locked', t('settings.trophies.filterLocked')],
     ] as const) {
       const button = document.createElement('button');
 
@@ -1497,7 +1552,7 @@ export async function showSettingsMenu(
 
   const helpTab = async (): Promise<HTMLElement> => {
     const fragment = document.createDocumentFragment();
-    const wrapper = section('Help and Information');
+    const wrapper = section(t('settings.help.section'));
     const product = await game
       .document<ReflexiveObject>('uiOptions', 'Product Info')
       .catch(() => undefined);
@@ -1527,7 +1582,10 @@ export async function showSettingsMenu(
       const info = document.createElement('p');
 
       info.className = 'settings__hint';
-      info.textContent = `${productData['Product Name']} — ${String(productData['Number of Levels'] ?? 0)} levels.`;
+      info.textContent = t('settings.help.product', {
+        name: t(dumpKeys.helpProductName, undefined, String(productData['Product Name'])),
+        levels: String(productData['Number of Levels'] ?? 0),
+      });
       wrapper.body.append(info);
     }
 
@@ -1587,8 +1645,8 @@ export async function showSettingsMenu(
 
       if (prevUrl !== undefined) prevIcon.src = prevUrl;
       if (nextUrl !== undefined) nextIcon.src = nextUrl;
-      prevIcon.alt = 'Previous page';
-      nextIcon.alt = 'Next page';
+      prevIcon.alt = t('settings.help.prev');
+      nextIcon.alt = t('settings.help.next');
       prevIcon.draggable = false;
       nextIcon.draggable = false;
 
@@ -1623,7 +1681,7 @@ export async function showSettingsMenu(
         const empty = document.createElement('p');
 
         empty.className = 'settings__hint';
-        empty.textContent = 'No help pages were found in this dump.';
+        empty.textContent = t('settings.help.noPages');
         pagesHost.append(empty);
         syncNav();
         return;
@@ -1641,9 +1699,13 @@ export async function showSettingsMenu(
 
       grid.className = 'settings__help-grid';
       title.className = 'settings__help-title';
-      title.textContent = `Page ${current + 1} of ${pages.length}`;
+      title.textContent = t('settings.help.page', {
+        current: current + 1,
+        total: pages.length,
+      });
 
       let entry: HTMLElement | undefined;
+      let textIndex = 0;
 
       for (const item of items) {
         if (
@@ -1678,9 +1740,13 @@ export async function showSettingsMenu(
         }
 
         const font = String(item['Text Font'] ?? '');
-        const text = item['Text String'].trim();
+        const rawText = item['Text String'].trim();
 
-        if (text.length === 0) continue;
+        if (rawText.length === 0) continue;
+
+        const text = t(dumpKeys.helpPage(key, textIndex), undefined, rawText);
+
+        textIndex += 1;
 
         if (font.includes('Header')) {
           const heading = document.createElement('h5');
@@ -1721,11 +1787,11 @@ export async function showSettingsMenu(
 
   const editorsTab = (): HTMLElement => {
     const fragment = document.createDocumentFragment();
-    const editor = section('Level editor');
+    const editor = section(t('settings.editors.section'));
 
     editor.body.append(
-      toggle('Show handles', 'showHandles', 'Show the rotate and scale handles.').row,
-      toggle('Snap to grid', 'snapToGrid', 'Snap bricks to the grid while dragging.').row,
+      toggle(t('settings.editors.handles'), 'showHandles', t('settings.editors.handlesHint')).row,
+      toggle(t('settings.editors.snap'), 'snapToGrid', t('settings.editors.snapHint')).row,
     );
     fragment.append(editor.section);
     return fragment as unknown as HTMLElement;
@@ -1733,7 +1799,7 @@ export async function showSettingsMenu(
 
   const creditsTab = async (): Promise<HTMLElement> => {
     const fragment = document.createDocumentFragment();
-    const wrapper = section('Credits');
+    const wrapper = section(t('settings.credits.section'));
     const requestId = renderId;
     const entries = await game.credits();
 
@@ -1743,7 +1809,7 @@ export async function showSettingsMenu(
     const list = document.createElement('div');
 
     list.className = 'settings__credits';
-    for (const entry of entries) {
+    for (const [index, entry] of entries.entries()) {
       if (entry.type === 'frame') {
         const key = `Interface/Credits Art/${entry.value}`;
         const [url, hotspot] = await Promise.all([spriteUrl(game, key), spriteHotspot(game, key)]);
@@ -1763,16 +1829,17 @@ export async function showSettingsMenu(
       }
 
       const line = document.createElement('p');
+      const text = t(dumpKeys.credits(index), undefined, entry.value);
 
-      if (entry.value.startsWith('_')) {
+      if (text.startsWith('_')) {
         line.className = 'settings__credit-heading';
-        line.textContent = entry.value.slice(1);
-      } else if (entry.value.startsWith('+')) {
+        line.textContent = text.slice(1);
+      } else if (text.startsWith('+')) {
         line.className = 'settings__credit-role';
-        line.textContent = entry.value.slice(1);
+        line.textContent = text.slice(1);
       } else {
         line.className = 'settings__credit-name';
-        line.textContent = entry.value;
+        line.textContent = text;
       }
       list.append(line);
     }
@@ -1853,6 +1920,21 @@ export async function showSettingsMenu(
     credits: creditsTab,
   };
 
+  function refreshChrome(): void {
+    title.textContent = t('settings.title');
+    subtitle.textContent = t('settings.subtitle');
+
+    for (const tab of TABS) {
+      const button = tabButtons.get(tab.id);
+
+      if (button !== undefined) button.textContent = t(tab.labelKey);
+    }
+
+    reset.textContent = t('settings.reset');
+    reset.title = TAB_SETTINGS[activeTab].length > 0 ? '' : t('settings.resetTitle');
+    syncModsChanged();
+  }
+
   const renderTab = async (tab: SettingsTab): Promise<void> => {
     activeTab = tab;
     const id = ++renderId;
@@ -1862,7 +1944,7 @@ export async function showSettingsMenu(
     cleanupTab = undefined;
 
     reset.disabled = !resettable;
-    reset.title = resettable ? '' : 'This tab has no saved defaults.';
+    reset.title = resettable ? '' : t('settings.resetTitle');
 
     for (const [key, button] of tabButtons) {
       const active = key === tab;
@@ -1876,7 +1958,7 @@ export async function showSettingsMenu(
     const loading = document.createElement('p');
 
     loading.className = 'settings__hint';
-    loading.textContent = 'Loading…';
+    loading.textContent = t('settings.loading');
     body.append(loading);
 
     try {
@@ -1903,9 +1985,9 @@ export async function showSettingsMenu(
   header.className = 'settings__header';
   title.className = 'settings__title';
   title.id = 'settings-title';
-  title.textContent = 'Options';
+  title.textContent = t('settings.title');
   subtitle.className = 'settings__subtitle';
-  subtitle.textContent = 'Adjust the game, controls and information screens.';
+  subtitle.textContent = t('settings.subtitle');
   header.append(title, subtitle);
 
   tabs.className = 'settings__tabs';
@@ -1915,7 +1997,7 @@ export async function showSettingsMenu(
 
     button.type = 'button';
     button.className = 'settings__tab';
-    button.textContent = tab.label;
+    button.textContent = t(tab.labelKey);
     button.setAttribute('role', 'tab');
     button.setAttribute('aria-selected', String(tab.id === activeTab));
     button.addEventListener('click', () => {
@@ -1931,40 +2013,51 @@ export async function showSettingsMenu(
   footer.className = 'settings__footer';
   status.className = 'settings__status';
   status.setAttribute('role', 'status');
-  status.textContent = 'Changes are saved automatically.';
+  status.textContent = t('settings.status');
 
   actions.className = 'settings__actions';
 
   reset.type = 'button';
   reset.className = 'settings__button settings__button--ghost';
-  reset.textContent = 'Reset defaults';
+  reset.textContent = t('settings.reset');
   reset.addEventListener('click', () => {
     const keys = TAB_SETTINGS[activeTab];
 
     if (keys.length === 0) return;
 
     settings.reset(keys);
-    setStatus('Defaults restored for this tab.');
     logLoad(`settings: reset ${activeTab} to defaults`);
+
+    if (keys.includes('language')) {
+      void setLocale(settings.get('language')).then(() => {
+        refreshChrome();
+        setStatus(t('settings.resetDone'));
+        void renderTab(activeTab);
+      });
+      return;
+    }
+
+    setStatus(t('settings.resetDone'));
     void renderTab(activeTab);
   });
 
   back.type = 'button';
   back.className = 'settings__button';
-  back.textContent = 'Back';
+  back.textContent = t('settings.back');
   back.addEventListener('click', close);
 
   function syncModsChanged(): void {
     if (modsNotice !== undefined) modsNotice.hidden = !modsChanged;
 
-    back.textContent = modsChanged ? 'Restart game to apply' : 'Back';
+    back.textContent = modsChanged ? t('settings.restart') : t('settings.back');
     back.classList.toggle('settings__button--restart', modsChanged);
-    back.title = modsChanged ? 'Restart the game to apply the mod changes.' : '';
-    back.setAttribute(
-      'aria-label',
-      modsChanged ? 'Restart the game to apply the mod changes' : 'Back',
-    );
+    back.title = modsChanged ? t('settings.restartTitle') : '';
+    back.setAttribute('aria-label', modsChanged ? t('settings.restartAria') : t('settings.back'));
   }
+
+  const stopLocale = onLocaleChange(() => {
+    refreshChrome();
+  });
 
   actions.append(reset, back);
   footer.append(status, actions);
@@ -1980,6 +2073,7 @@ export async function showSettingsMenu(
     if (testTimer !== undefined) window.clearTimeout(testTimer);
     cleanupTab?.();
     cleanupTab = undefined;
+    stopLocale();
     window.removeEventListener('keydown', onKeyDown);
     closeModal(overlay, () => overlay.remove());
 

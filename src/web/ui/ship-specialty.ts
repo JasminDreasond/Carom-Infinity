@@ -9,6 +9,8 @@
 
 import type { Game } from '#api/Game.js';
 
+import { t } from '#web/i18n/index.js';
+import { dumpKeys } from '#web/i18n/dump.js';
 import {
   createAnimatedSprite,
   findSpriteKey,
@@ -105,7 +107,7 @@ export function createShipSpecialtyTooltip(game: Game): ShipSpecialtyTooltip {
   element.setAttribute('role', 'tooltip');
   panel.className = 'ship-tooltip__panel';
   title.className = 'ship-tooltip__title';
-  title.textContent = 'Ship Specialty';
+  title.textContent = t('specialty.title');
   shipImage.className = 'ship-tooltip__ship';
   list.className = 'ship-tooltip__list';
   panel.append(title, shipImage, list);
@@ -144,8 +146,7 @@ export function createShipSpecialtyTooltip(game: Game): ShipSpecialtyTooltip {
         shipImage.hidden = data.iconUrl === undefined;
         if (data.iconUrl !== undefined) {
           const frame = data.iconSequence?.frames[0];
-          const scale =
-            frame === undefined ? 1 : Math.min(1, 72 / frame.width, 40 / frame.height);
+          const scale = frame === undefined ? 1 : Math.min(1, 72 / frame.width, 40 / frame.height);
           const sprite = createAnimatedSprite({
             width: Math.max(1, Math.round((frame?.width ?? 72) * scale)),
             height: Math.max(1, Math.round((frame?.height ?? 40) * scale)),
@@ -161,7 +162,7 @@ export function createShipSpecialtyTooltip(game: Game): ShipSpecialtyTooltip {
           const empty = document.createElement('li');
 
           empty.className = 'ship-tooltip__empty';
-          empty.textContent = 'No specialty power-ups.';
+          empty.textContent = t('specialty.empty');
           list.append(empty);
         }
 
@@ -184,7 +185,7 @@ export function createShipSpecialtyTooltip(game: Game): ShipSpecialtyTooltip {
           sprites.push(sprite);
           row.className = 'ship-tooltip__row';
           label.className = 'ship-tooltip__name';
-          label.textContent = powerUp.name;
+          label.textContent = t(dumpKeys.powerUpName(powerUp.name), undefined, powerUp.name);
           count.className = 'ship-tooltip__count';
           count.textContent = powerUp.count > 1 ? `${powerUp.count}x` : '';
           icon.className = 'ship-tooltip__icon-wrap';

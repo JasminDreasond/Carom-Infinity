@@ -53,6 +53,8 @@ export const DEFAULTS = Object.freeze({
   snapToGrid: true,
   /** Difficulty the game starts on. */
   difficulty: 2,
+  /** Interface language. English is the default and the fallback. */
+  language: 'en',
   /** Whether the game shows the tutorial pages. */
   showTutorials: true,
   /** Whether the HUD shows the ball trail. */

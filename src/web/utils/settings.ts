@@ -11,6 +11,7 @@
 
 import type { Game } from '#api/Game.js';
 import { DEFAULTS } from '#api/Settings.js';
+import { normalizeLocale } from '#web/i18n/index.js';
 
 /** Where the client keeps its settings. */
 export const SETTINGS_FILE = 'save/settings.json';
@@ -64,10 +65,12 @@ export function normalizeSetting<K extends SettingKey>(key: K, value: unknown): 
   const fallback = DEFAULTS[key];
 
   if (BOOLEAN_KEYS.has(key)) return Boolean(value) as SettingValues[K];
+  if (key === 'language') return normalizeLocale(value) as SettingValues[K];
 
   if (
     key === 'menuMusic' ||
     key === 'menuMusicShuffleTracks' ||
+    key === 'language' ||
     key === 'disabledMods' ||
     key === 'modOrder' ||
     key === 'controlScheme' ||

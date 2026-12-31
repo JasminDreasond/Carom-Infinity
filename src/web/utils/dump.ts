@@ -19,6 +19,7 @@
 import { invoke } from '@tauri-apps/api/core';
 
 import { fs, removeFile, writeFile } from '#api/source.platform';
+import { t } from '#web/i18n/index.js';
 import { isTauri } from '#web/utils/environment.js';
 import { logLoad } from '#web/utils/log.js';
 
@@ -97,11 +98,11 @@ async function browserDump(): Promise<string | undefined> {
  */
 export function assertDump(name: string, bytes: Uint8Array): void {
   if (bytes.length < ZIP_MIN_SIZE) {
-    throw new Error(`${name} is empty. Pick the ${DUMP_FILE} the builder wrote.`);
+    throw new Error(t('error.dumpEmpty', { name, file: DUMP_FILE }));
   }
 
   if (!ZIP_SIGNATURE.every((byte, index) => bytes[index] === byte)) {
-    throw new Error(`${name} is not a ${DUMP_FILE}. Pick the one the builder wrote.`);
+    throw new Error(t('error.dumpNotZip', { name, file: DUMP_FILE }));
   }
 }
 

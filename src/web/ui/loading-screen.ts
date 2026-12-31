@@ -10,6 +10,7 @@
 
 import type { Game } from '#api/Game.js';
 
+import { t } from '#web/i18n/index.js';
 import { logLoad } from '#web/utils/log.js';
 import { truncate } from '#web/utils/text.js';
 import {
@@ -160,8 +161,8 @@ export async function createLoadingScreen(game: Game): Promise<LoadingScreen> {
   }
 
   title.className = 'loading__title';
-  title.setAttribute('aria-label', 'Loading...');
-  title.append('Loading');
+  title.setAttribute('aria-label', t('loading.aria'));
+  title.append(t('loading.title'));
 
   const dots = document.createElement('span');
   dots.className = 'loading__dots';
@@ -181,7 +182,7 @@ export async function createLoadingScreen(game: Game): Promise<LoadingScreen> {
   bar.append(fill);
 
   label.className = 'loading__label';
-  label.textContent = 'Preparing…';
+  label.textContent = t('loading.preparing');
 
   board.append(spinner, title, bar, label);
   screen.append(background, board);

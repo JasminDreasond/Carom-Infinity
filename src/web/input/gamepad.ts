@@ -14,6 +14,7 @@ import TinyGamepad from 'tiny-essentials/libs/game/TinyGamepad.js';
 
 import type { Game } from '#api/Game.js';
 
+import { t } from '#web/i18n/index.js';
 import { logLoad } from '#web/utils/log.js';
 import { settings } from '#web/utils/settings.js';
 
@@ -233,17 +234,19 @@ function actionOf(control: Record<string, unknown>): GameAction {
 export function describeControl(control: Record<string, unknown>): string {
   const button = typeof control['Which Button'] === 'string' ? control['Which Button'] : '';
 
+  const suffix = button.length > 0 ? ` — ${button}` : '';
+
   switch (control.__class__) {
     case 'CShootButtonModule':
-      return `Shoot${button.length > 0 ? ` — ${button}` : ''}`;
+      return `${t('input.shoot')}${suffix}`;
     case 'CRotateAllBallsInDirectionModule':
-      return `Rotate ball${button.length > 0 ? ` — ${button}` : ''}`;
+      return `${t('input.rotate')}${suffix}`;
     case 'CPullAllBallsInDirectionModule':
-      return `Pull ball${button.length > 0 ? ` — ${button}` : ''}`;
+      return `${t('input.pull')}${suffix}`;
     case 'CSimpleLeftRightModule':
-      return 'Move left / right';
+      return t('input.move');
     default:
-      return `${String(control.__class__ ?? 'Control').replace(/^C/, '')}${button.length > 0 ? ` — ${button}` : ''}`;
+      return `${String(control.__class__ ?? t('input.control')).replace(/^C/, '')}${suffix}`;
   }
 }
 

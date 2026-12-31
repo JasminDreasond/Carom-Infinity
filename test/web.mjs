@@ -146,6 +146,7 @@ export async function run() {
   });
   const noBrowserBuild = await bundle('src/web/main.ts', { testApi: false, minify: true });
   const cursors = await bundle('src/web/utils/cursors.ts', { testApi: false });
+  const i18n = await bundle('src/web/i18n/index.ts', { testApi: false });
   const dump = await bundle('src/web/utils/dump.ts', { testApi: false });
   const contextMenu = await bundle('src/web/input/context-menu.ts', { testApi: false });
   const shortcuts = await bundle('src/web/input/shortcuts.ts', { testApi: false });
@@ -240,6 +241,34 @@ export async function run() {
     if (!(service instanceof catalog.CatalogService)) throw new Error('open()');
     if (service.size !== 1) throw new Error(`size = ${service.size}`);
     if (service.find('Space Pack')?.id !== '1') throw new Error('find');
+  });
+
+  test('TinyI18 keeps English and only the selected locale in memory', async () => {
+    const instance = await load(i18n.file);
+
+    if (instance.getLocale() !== 'en') throw new Error(`default = ${instance.getLocale()}`);
+    if (instance.t('common.back') !== 'Back') throw new Error('English is not loaded');
+    if (instance.t('missing.key', undefined, 'fallback') !== 'fallback') {
+      throw new Error('missing keys do not use the fallback');
+    }
+
+    instance.registerDumpStrings({ 'dump.test': 'Dump text' });
+    if (instance.t('dump.test') !== 'Dump text') throw new Error('dump texts are not cached');
+
+    await instance.setLocale('pt-BR');
+    if (instance.t('common.back') !== 'Voltar') throw new Error('pt-BR was not loaded');
+    if (instance.t('missing.key', undefined, 'fallback') !== 'fallback') {
+      throw new Error('fallback broke with a selected locale');
+    }
+    if (instance.loadedLocaleCount() !== 2) throw new Error('pt-BR kept another locale');
+
+    await instance.setLocale('es');
+    if (instance.t('common.back') !== 'Volver') throw new Error('es was not loaded');
+    if (instance.loadedLocaleCount() !== 2) throw new Error('es kept another locale');
+
+    await instance.setLocale('en');
+    if (instance.t('common.back') !== 'Back') throw new Error('English was unloaded');
+    if (instance.loadedLocaleCount() !== 1) throw new Error('English kept a locale');
   });
 
   test('the archive has one name on every platform', async () => {

@@ -15,6 +15,7 @@
  * @module web/ui/dump-prompt
  */
 
+import { t } from '#web/i18n/index.js';
 import { createBuildConsole, mountBuildPanel } from '#web/ui/build-panel.js';
 import { playError } from '#web/ui/sound.js';
 import {
@@ -28,34 +29,34 @@ import { isTauri, notifyReady } from '#web/utils/environment.js';
 import { logLoad } from '#web/utils/log.js';
 
 /** Text of the panel the desktop window shows. */
-const DESKTOP_PANEL = `
-  <h2 class="dump__title">Game data not found</h2>
+function desktopPanel(): string {
+  return `
+  <h2 class="dump__title">${t('dump.title')}</h2>
   <p class="dump__text">
-    Carom Infinity ships no game assets. It plays the <code>${DUMP_FILE}</code>
-    your own copy of the game produced.
+    ${t('dump.desktopText', { file: DUMP_FILE })}
   </p>
   <p class="dump__text">
-    Point the client at the folder the game is installed in and it will build
-    the archive for you, or put a <code>${DUMP_FILE}</code> in:
+    ${t('dump.desktopText2', { file: DUMP_FILE })}
   </p>
   <p class="dump__text">
     <code class="selectable" data-dump-directory>…</code>
   </p>
   <p class="dump__text dump__text--hint" data-hint></p>
   <div class="dump__actions">
-    <button type="button" class="dump__button dump__button--ghost" data-retry>Try again</button>
-    <button type="button" class="dump__button" data-build>Build from the game folder…</button>
+    <button type="button" class="dump__button dump__button--ghost" data-retry>${t('dump.retry')}</button>
+    <button type="button" class="dump__button" data-build>${t('dump.build')}</button>
   </div>
   <pre class="dump__console selectable" data-console hidden></pre>
   <p class="dump__text dump__text--error selectable" data-error hidden></p>
 `;
+}
 
 /** Text of the panel a tab shows, which can take the file itself. */
 function browserPanel(): string {
   const build = __BROWSER_BUILD__
     ? `
   <div class="dump__actions">
-    <button type="button" class="dump__button" data-build-folder>Build from the game folder…</button>
+    <button type="button" class="dump__button" data-build-folder>${t('dump.build')}</button>
     <input type="file" webkitdirectory multiple hidden data-folder />
   </div>
   <pre class="dump__console selectable" data-console hidden></pre>
@@ -64,20 +65,21 @@ function browserPanel(): string {
     : '';
 
   return `
-  <h2 class="dump__title">Game data not found</h2>
+  <h2 class="dump__title">${t('dump.title')}</h2>
   <p class="dump__text">
-    Carom Infinity ships no game assets. Choose the <code>${DUMP_FILE}</code>
-    your own copy of the game produced${__BROWSER_BUILD__ ? ' or build it from the game folder' : ''}.
+    ${t('dump.browserText', {
+      file: DUMP_FILE,
+      extra: __BROWSER_BUILD__ ? t('dump.browserTextExtra') : '',
+    })}
   </p>
   <label class="dump__drop" data-drop>
     <input type="file" accept=".dat,application/octet-stream" data-file />
-    <span class="dump__drop-label">Choose ${DUMP_FILE}</span>
-    <span class="dump__drop-hint">or drop it here</span>
+    <span class="dump__drop-label">${t('dump.choose', { file: DUMP_FILE })}</span>
+    <span class="dump__drop-hint">${t('dump.dropHint')}</span>
   </label>
   ${build}
   <p class="dump__text dump__text--hint">
-    The file is stored on your computer, in this browser. Nothing is uploaded:
-    the game never leaves your machine.
+    ${t('dump.privacy')}
   </p>
   <p class="dump__text dump__text--error selectable" data-error hidden></p>
 `;
@@ -107,7 +109,7 @@ export async function promptForDump(): Promise<string> {
   const dialog = document.createElement('dialog');
 
   dialog.className = 'dump';
-  dialog.innerHTML = isTauri() ? DESKTOP_PANEL : browserPanel();
+  dialog.innerHTML = isTauri() ? desktopPanel() : browserPanel();
 
   document.body.append(dialog);
   dialog.showModal();
@@ -179,7 +181,7 @@ function askOnDesktop(dialog: HTMLDialogElement): Promise<string> {
           // The folder is not there, or the build did not leave anything
           // behind: the panel stays where it was, says why, and the player
           // starts over.
-          showProblem(hint, `Still no ${DUMP_FILE} there.`);
+          showProblem(hint, t('dump.stillNoArchive', { file: DUMP_FILE }));
         },
         (reason: unknown) => {
           showProblem(hint, reason instanceof Error ? reason.message : String(reason));
@@ -301,7 +303,7 @@ function askInBrowser(dialog: HTMLDialogElement): Promise<string> {
       if (status !== null) {
         status.hidden = false;
         status.classList.remove('dump__text--error');
-        status.textContent = `Building ${DUMP_FILE}…`;
+        status.textContent = t('dump.building', { file: DUMP_FILE });
       }
 
       const folder = (files[0]?.webkitRelativePath ?? '').split('/')[0] || files[0]?.name;
@@ -318,7 +320,7 @@ function askInBrowser(dialog: HTMLDialogElement): Promise<string> {
 
           write('> done');
 
-          if (status !== null) status.textContent = `Saving ${DUMP_FILE}…`;
+          if (status !== null) status.textContent = t('dump.saving', { file: DUMP_FILE });
 
           const path = await installDumpBytes(DUMP_FILE, bytes);
 
