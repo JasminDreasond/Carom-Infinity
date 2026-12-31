@@ -124,6 +124,9 @@ export async function showCatalogMenu(
   let catalogState: 'loading' | 'ready' | 'error' = 'loading';
   let catalogError = '';
   let busy = false;
+  let filteredRows: CatalogRow[] = [];
+  let renderedCount = 0;
+  let pageSize = 100;
 
   const overlay = document.createElement('div');
   const panel = document.createElement('section');
@@ -337,7 +340,63 @@ export async function showCatalogMenu(
     sortSelect.value = sort;
   };
 
-  const renderList = (): void => {
+  const calculatePageSize = (): number => {
+    const listHeight = list.clientHeight;
+    const rowHeight =
+      list
+        .querySelector<HTMLElement>('.catalog__row:not(.catalog__row--header)')
+        ?.getBoundingClientRect().height || 30;
+    const visibleRows =
+      listHeight > 0 ? Math.max(1, Math.ceil(listHeight / Math.max(1, rowHeight))) : 10;
+
+    return Math.max(10, visibleRows * 10);
+  };
+
+  const createRow = (row: CatalogRow): HTMLButtonElement => {
+    const item = document.createElement('button');
+    const name = document.createElement('span');
+    const played = document.createElement('span');
+    const rating = document.createElement('span');
+
+    item.type = 'button';
+    item.className = 'catalog__row';
+    item.dataset.id = row.id;
+    item.classList.toggle('is-selected', row.id === selectedId);
+    name.className = 'catalog__row-name';
+    name.textContent = row.local ? `↻ ${row.name}` : row.name;
+    played.className = 'catalog__row-played';
+    played.textContent = `${row.played}%`;
+    rating.className = 'catalog__row-rating';
+    rating.textContent = row.rating > 0 ? row.rating.toFixed(1) : '—';
+    item.append(name, played, rating);
+    item.addEventListener('click', () => {
+      selectedId = row.id;
+      status = '';
+      for (const element of list.querySelectorAll<HTMLElement>('.catalog__row[data-id]')) {
+        element.classList.toggle('is-selected', element.dataset.id === row.id);
+      }
+      renderDetails();
+    });
+    item.addEventListener('dblclick', () => {
+      void playRow(row);
+    });
+
+    return item;
+  };
+
+  const appendRows = (): void => {
+    const next = filteredRows.slice(renderedCount, renderedCount + pageSize);
+
+    if (next.length === 0) return;
+
+    const fragment = document.createDocumentFragment();
+
+    for (const row of next) fragment.append(createRow(row));
+    renderedCount += next.length;
+    list.append(fragment);
+  };
+
+  const renderList = (reset = true): void => {
     const visible = filterCatalog(rows, {
       search,
       gameVersion: category,
@@ -348,11 +407,13 @@ export async function showCatalogMenu(
       sort,
     });
 
+    filteredRows = visible;
     subtitle.textContent = t('catalog.summary', {
       sets: rows.length,
       levels: rows.reduce((total, row) => total + row.rounds, 0),
     });
     list.replaceChildren();
+    list.scrollTop = 0;
 
     if (visible.length === 0) {
       const message = document.createElement('p');
@@ -372,33 +433,14 @@ export async function showCatalogMenu(
       Object.assign(document.createElement('span'), { textContent: t('catalog.column.rating') }),
     );
     list.append(header);
+    renderedCount = 0;
 
-    for (const row of visible) {
-      const item = document.createElement('button');
-      const name = document.createElement('span');
-      const played = document.createElement('span');
-      const rating = document.createElement('span');
-
-      item.type = 'button';
-      item.className = 'catalog__row';
-      item.classList.toggle('is-selected', row.id === selectedId);
-      name.className = 'catalog__row-name';
-      name.textContent = row.local ? `↻ ${row.name}` : row.name;
-      played.className = 'catalog__row-played';
-      played.textContent = `${row.played}%`;
-      rating.className = 'catalog__row-rating';
-      rating.textContent = row.rating > 0 ? row.rating.toFixed(1) : '—';
-      item.append(name, played, rating);
-      item.addEventListener('click', () => {
-        selectedId = row.id;
-        status = '';
-        render();
-      });
-      item.addEventListener('dblclick', () => {
-        void playRow(row);
-      });
-      list.append(item);
+    if (reset) {
+      pageSize = calculatePageSize();
     }
+
+    renderedCount = 0;
+    appendRows();
   };
 
   const openOptions = (): void => {
@@ -862,6 +904,13 @@ export async function showCatalogMenu(
     search = '';
     searchInput.value = '';
     render();
+  });
+  list.addEventListener('scroll', () => {
+    if (catalogState !== 'ready') return;
+    if (list.scrollTop + list.clientHeight >= list.scrollHeight - 80) appendRows();
+  });
+  window.addEventListener('resize', () => {
+    if (catalogState === 'ready') pageSize = calculatePageSize();
   });
 
   panel.append(heading, statePanel, toolbar, list, details, actions);
