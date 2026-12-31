@@ -22,34 +22,39 @@ list and `main.ts` in sync.
    resolve the archive or folder into a `Game`. `settings.load(game)` restores
    `save/settings.json` and `gameInput.load(game)` applies the selected
    `shipControls` scheme.
-2. **Opening movie** — `ui/intro-movie.ts` plays `Movies/*.mp4` before anything
+2. **Mods** — `utils/mods.ts` lists the enabled `.red` archives. When there is
+   at least one, `ui/mod-boot-screen.ts` covers the page with a black screen
+   that lists every mod and its status while the overlay is read and parsed;
+   the screen only fades out after the whole batch finishes (or fails), then
+   the boot continues with the opening movie.
+3. **Opening movie** — `ui/intro-movie.ts` plays `Movies/*.mp4` before anything
    else is decoded. Any key or click skips it.
-3. **Cursors** — `utils/cursors.ts` (`loadCursors()`) publishes the game's
+4. **Cursors** — `utils/cursors.ts` (`loadCursors()`) publishes the game's
    cursors as `--cursor-*` in a `<style id="carom-cursors">` in the head. This
    happens immediately after the movie, before any screen is shown.
-4. **Fonts** — `utils/fonts.ts` loads every official family from the dump into
+5. **Fonts** — `utils/fonts.ts` loads every official family from the dump into
    `@font-face` rules (`<style id="carom-fonts">`) and exposes them as
    `--font-*` / `--font-game` (`<style id="carom-font-variables">`).
-5. **Splash** — `ui/splash-screen.ts` fades in the Reflexive logo, starts
+6. **Splash** — `ui/splash-screen.ts` fades in the Reflexive logo, starts
    `Music/Theme` through `audio/music.ts` and fades the logo out.
-6. **Loading screen** — `ui/loading-screen.ts` shows `Splash Screens/Splash`
+7. **Loading screen** — `ui/loading-screen.ts` shows `Splash Screens/Splash`
    with `Ball/Selectable Player Balls/Ball` animated over the board, the
    `Loading` title with animated dots, a progress bar and the current status
    (`Preparing…` until preload reports progress). A `data-viewport` attribute
    (`base`, `hd`, `qhd`, `uhd`) tunes the vignette for the screen size.
-7. **Preload** — `utils/preload.ts` decodes every cursor and menu sprite into
+8. **Preload** — `utils/preload.ts` decodes every cursor and menu sprite into
    memory and loads the player save (`Game#profile()`) before the loading
    screen is allowed to fade out, reporting progress to it.
-8. **First run** — `loadPlayerLevel(game)` syncs `TinyLevelUp` with the
+9. **First run** — `loadPlayerLevel(game)` syncs `TinyLevelUp` with the
    profile experience. When there is no save profile yet (or it has no player
    name), `ui/player-name.ts` blocks on a mandatory name prompt and writes the
    first save with `Game#createProfile()` before the menu is mounted. In
    development, the live `Game` is published to `window.carom.game` just before
    this check.
-9. **Main menu** — `ui/main-menu.ts` mounts the menu (`boot: ready` is logged
-   and the `Ready — WxH.` toast is shown). `main.ts` wires its actions:
-   `select` opens `ui/select-menu.ts`, `options` opens
-   `ui/settings-menu.ts` and `exit` calls `closeWindow()`.
+10. **Main menu** — `ui/main-menu.ts` mounts the menu (`boot: ready` is logged
+    and the `Ready — WxH.` toast is shown). `main.ts` wires its actions:
+    `select` opens `ui/select-menu.ts`, `options` opens
+    `ui/settings-menu.ts` and `exit` calls `closeWindow()`.
 
 Rules that keep this predictable:
 
@@ -123,6 +128,7 @@ src/web/
   ui/error-screen.ts        The screen of last resort, and the global handlers.
   ui/intro-movie.ts         Plays the opening movie, skippable with any key.
   ui/loading-screen.ts      The animated loading screen of the boot.
+  ui/mod-boot-screen.ts     Black screen with per-mod status while .red mods load.
   ui/main-menu.ts           The main menu, with direct ship and ball selection.
   ui/mobile-controls.ts     Opt-in touch HUD; enabled from the console only.
   ui/player-name.ts         The mandatory first-run prompt that names the save.

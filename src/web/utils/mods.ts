@@ -19,7 +19,7 @@ import {
   writeFile as tauriWriteFile,
 } from '@tauri-apps/plugin-fs';
 
-import { loadModOverlay, parseModArchive, type ModOverlay } from '#api/Mods.js';
+import { ModOverlay, parseModArchive } from '#api/Mods.js';
 import { fs, removeFile, writeFile } from '#api/source.platform';
 import { isTauri } from '#web/utils/environment.js';
 import { logLoad } from '#web/utils/log.js';
@@ -399,6 +399,52 @@ export async function deleteMod(file: string): Promise<void> {
   logLoad(`mods: deleted ${file}`);
 }
 
+/** Current state of one mod in the boot loading screen. */
+export type ModLoadStatus = 'pending' | 'loading' | 'done' | 'error';
+
+/** One mod in the boot loading screen. */
+export interface ModLoadEntry {
+  readonly name: string;
+  readonly file: string;
+  readonly status: ModLoadStatus;
+  readonly error?: string;
+  readonly files?: number;
+  readonly documents?: number;
+  readonly menuMusic?: number;
+  readonly movies?: number;
+}
+
+/** Snapshot of the mod loading process. */
+export interface ModLoadProgress {
+  readonly mods: readonly ModLoadEntry[];
+  readonly loaded: number;
+  readonly failed: number;
+  readonly total: number;
+}
+
+/** Options accepted by {@link loadGameMods}. */
+export interface LoadGameModsOptions {
+  /** Already listed enabled mods, in load order. */
+  readonly mods?: readonly ModInfo[];
+  /** Called before and after each mod is read and parsed. */
+  readonly onProgress?: (progress: ModLoadProgress) => void;
+}
+
+/**
+ * Lists the mods that will be loaded during boot.
+ *
+ * @returns Enabled mods in load order, or an empty list in safe mode.
+ */
+export async function listEnabledMods(): Promise<ModInfo[]> {
+  if (isSafeMode()) {
+    logLoad('mods: safe mode, skipping every mod');
+
+    return [];
+  }
+
+  return (await listMods()).filter((mod) => mod.enabled);
+}
+
 /**
  * Reads every enabled mod archive.
  *
@@ -407,18 +453,9 @@ export async function deleteMod(file: string): Promise<void> {
 export async function readEnabledModArchives(): Promise<
   Array<{ name: string; bytes: Uint8Array }>
 > {
-  if (isSafeMode()) {
-    logLoad('mods: safe mode, skipping every mod');
-
-    return [];
-  }
-
-  const mods = await listMods();
   const archives: Array<{ name: string; bytes: Uint8Array }> = [];
 
-  for (const mod of mods) {
-    if (!mod.enabled) continue;
-
+  for (const mod of await listEnabledMods()) {
     try {
       archives.push({ name: mod.file, bytes: await readModFile(mod.file) });
     } catch (error) {
@@ -435,22 +472,58 @@ export async function readEnabledModArchives(): Promise<
  * A broken archive is logged and skipped instead of preventing the game from
  * starting; the Mods tab still lists it so the player can remove it.
  *
+ * @param [options] Progress callback and an optional pre-listed mod list.
  * @returns The overlay with every enabled mod applied.
  */
-export async function loadGameMods(): Promise<ModOverlay> {
-  const archives = await readEnabledModArchives();
-  const valid: Array<{ name: string; bytes: Uint8Array }> = [];
+export async function loadGameMods(options: LoadGameModsOptions = {}): Promise<ModOverlay> {
+  const mods = options.mods ?? (await listEnabledMods());
+  const entries: ModLoadEntry[] = mods.map((mod) => ({
+    name: mod.name,
+    file: mod.file,
+    status: 'pending',
+  }));
+  const overlay = new ModOverlay();
 
-  for (const archive of archives) {
+  const report = (): void => {
+    options.onProgress?.({
+      mods: entries.map((entry) => ({ ...entry })),
+      loaded: entries.filter((entry) => entry.status === 'done').length,
+      failed: entries.filter((entry) => entry.status === 'error').length,
+      total: entries.length,
+    });
+  };
+
+  report();
+
+  for (let index = 0; index < mods.length; index += 1) {
+    const mod = mods[index];
+
+    entries[index] = { ...entries[index], status: 'loading' };
+    report();
+
     try {
-      await parseModArchive(archive.bytes, archive.name.replace(/\.red$/i, ''));
-      valid.push(archive);
-    } catch (error) {
-      logLoad(`mods: skipping ${archive.name}`, error);
-    }
-  }
+      const bytes = await readModFile(mod.file);
+      const parsed = await parseModArchive(bytes, mod.name);
 
-  const overlay = await loadModOverlay(valid);
+      overlay.add(parsed);
+      entries[index] = {
+        name: mod.name,
+        file: mod.file,
+        status: 'done',
+        files: parsed.files.size,
+        documents: parsed.documents.size,
+        menuMusic: parsed.menuMusic.length,
+        movies: parsed.movies.length,
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+
+      entries[index] = { ...entries[index], status: 'error', error: message };
+      logLoad(`mods: skipping ${mod.file}`, error);
+    }
+
+    report();
+  }
 
   if (overlay.mods.length > 0) {
     logLoad(

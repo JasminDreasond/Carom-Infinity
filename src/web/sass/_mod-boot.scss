@@ -1,0 +1,179 @@
+// The black screen shown while the enabled .red mods are loaded.
+
+@use 'variables' as *;
+
+.mod-boot {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: #000000;
+  color: #f6f6f6;
+  font-family: var(--font-game, #{$font-family});
+  opacity: 0;
+  transition: opacity 320ms ease;
+
+  &--visible {
+    opacity: 1;
+  }
+
+  &--done {
+    pointer-events: none;
+  }
+
+  &__panel {
+    display: flex;
+    flex-direction: column;
+    width: min(44rem, 100%);
+    max-height: min(42rem, 100%);
+    padding: 1.5rem;
+    border: 1px solid rgba(98, 219, 255, 0.32);
+    border-radius: 0.75rem;
+    background: linear-gradient(180deg, #06131b 0%, #02070b 100%);
+    box-shadow:
+      inset 0 0 0 1px rgba(0, 0, 0, 0.6),
+      0 0 2.5rem rgba(0, 170, 255, 0.14);
+  }
+
+  &__eyebrow {
+    margin: 0 0 0.25rem;
+    color: #7fe9ff;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+
+  &__title {
+    margin: 0;
+    color: #ffffff;
+    font-size: clamp(1.25rem, 2.4vw, 1.65rem);
+    line-height: 1.15;
+  }
+
+  &__summary {
+    margin: 0.4rem 0 1rem;
+    color: rgba(233, 251, 255, 0.72);
+    font-size: 0.85rem;
+  }
+
+  &__track {
+    width: 100%;
+    height: 0.45rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  &__bar {
+    width: 0;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #7fe9ff, #c0392b);
+    transition: width 140ms ease-out;
+  }
+
+  &__current {
+    min-height: 1.2rem;
+    margin: 0.55rem 0 0.85rem;
+    overflow: hidden;
+    color: #e9fbff;
+    font-size: 0.78rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__list {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-height: 4rem;
+    margin: 0;
+    padding: 0.35rem;
+    overflow: auto;
+    border: 1px solid rgba(98, 219, 255, 0.14);
+    border-radius: 0.45rem;
+    background: rgba(0, 0, 0, 0.35);
+    list-style: none;
+    scrollbar-color: rgba(127, 233, 255, 0.45) transparent;
+    scrollbar-width: thin;
+  }
+
+  &__item {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.4rem 0.55rem;
+    border-left: 2px solid transparent;
+    border-radius: 0.25rem;
+    background: rgba(255, 255, 255, 0.025);
+    font-size: 0.78rem;
+
+    &--loading {
+      border-left-color: #7fe9ff;
+      background: rgba(127, 233, 255, 0.08);
+    }
+
+    &--done {
+      border-left-color: #5be49b;
+    }
+
+    &--error {
+      border-left-color: #ff6b5e;
+      background: rgba(255, 107, 94, 0.08);
+    }
+  }
+
+  &__name {
+    overflow: hidden;
+    color: #f6f6f6;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__status {
+    flex: none;
+    color: rgba(233, 251, 255, 0.58);
+    font-size: 0.72rem;
+    text-align: right;
+  }
+
+  &__item--done &__status {
+    color: #8ef0bb;
+  }
+
+  &__item--error &__status {
+    color: #ff9a91;
+  }
+
+  &__hint {
+    margin: 0.85rem 0 0;
+    color: rgba(233, 251, 255, 0.48);
+    font-size: 0.72rem;
+    text-align: center;
+  }
+}
+
+@media (max-width: 520px) {
+  .mod-boot {
+    padding: 0.75rem;
+
+    &__panel {
+      padding: 1rem;
+    }
+
+    &__item {
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+
+    &__status {
+      text-align: left;
+    }
+  }
+}

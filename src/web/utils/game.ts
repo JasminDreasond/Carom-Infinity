@@ -15,7 +15,8 @@ import type { Game } from '#api/Game.js';
 import { readDesktopDump } from '#web/utils/dump.js';
 import { isTauri } from '#web/utils/environment.js';
 import { logLoad } from '#web/utils/log.js';
-import { loadGameMods } from '#web/utils/mods.js';
+import { listEnabledMods, loadGameMods } from '#web/utils/mods.js';
+import { createModBootScreen } from '#web/ui/mod-boot-screen.js';
 
 /**
  * Opens the game.
@@ -64,5 +65,25 @@ export async function openGame(path: string): Promise<Game> {
  * @returns Resolves once the overlay is installed.
  */
 export async function applyGameMods(game: Game): Promise<void> {
-  game.dump.setOverlay(await loadGameMods());
+  const mods = await listEnabledMods();
+
+  if (mods.length === 0) {
+    game.dump.setOverlay(await loadGameMods({ mods }));
+    return;
+  }
+
+  const screen = await createModBootScreen(mods);
+
+  try {
+    const overlay = await loadGameMods({
+      mods,
+      onProgress: (progress) => screen.update(progress),
+    });
+
+    game.dump.setOverlay(overlay);
+    await screen.done();
+  } catch (error) {
+    await screen.fail(error);
+    throw error;
+  }
 }
