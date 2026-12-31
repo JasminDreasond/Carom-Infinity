@@ -789,6 +789,11 @@
     text-align: center;
   }
 
+  &__row-downloaded {
+    color: var(--color-success);
+    font-weight: 700;
+  }
+
   &__details {
     display: flex;
     gap: 0.75rem;
@@ -990,6 +995,26 @@
     flex-wrap: wrap;
     gap: 0.5rem;
     justify-content: center;
+  }
+
+  &__downloading {
+    position: absolute;
+    inset: 0;
+    z-index: 1100;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    align-items: center;
+    justify-content: center;
+    background: rgba(var(--color-black-rgb), 0.8);
+    color: var(--color-cyan-soft);
+  }
+
+  &__downloading &__state-title {
+    margin: 0;
+    color: var(--color-warning);
+    font-size: 1rem;
+    font-weight: 700;
   }
 }
 

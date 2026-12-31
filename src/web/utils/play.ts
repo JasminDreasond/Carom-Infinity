@@ -294,6 +294,12 @@ export function filterCatalog(
           : -1;
 
   return [...filtered].sort((left, right) => {
+    const localOrder =
+      Number(Boolean(right.local || right.downloaded)) -
+      Number(Boolean(left.local || left.downloaded));
+
+    if (localOrder !== 0) return localOrder;
+
     switch (sort) {
       case 'name':
         return left.name.localeCompare(right.name) * direction;

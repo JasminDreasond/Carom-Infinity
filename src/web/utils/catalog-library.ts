@@ -29,6 +29,9 @@ import { logLoad } from '#web/utils/log.js';
 /** Where the downloaded metadata lives in the save storage. */
 const STORAGE_KEY = 'save/catalog.json';
 
+/** Folder inside the app data / OPFS root that stores downloaded rounds. */
+export const ROUNDS_DIRECTORY = 'rounds';
+
 /** Metadata of one downloaded level set. */
 export interface DownloadedLevelSet {
   /** Stable identifier (catalog id or file name). */
@@ -117,12 +120,12 @@ function saveDownloadedLevelSets(entries: readonly DownloadedLevelSet[]): void {
 /**
  * Returns the folder that holds downloaded level sets.
  *
- * @returns Absolute path on desktop, `/catalog` in a tab.
+ * @returns `%APPDATA%/<app>/rounds` on desktop, `/rounds` in a tab.
  */
 export async function catalogDirectory(): Promise<string> {
-  if (isTauri()) return join(await appConfigDir(), 'catalog');
+  if (isTauri()) return join(await appConfigDir(), ROUNDS_DIRECTORY);
 
-  return '/catalog';
+  return `/${ROUNDS_DIRECTORY}`;
 }
 
 /**

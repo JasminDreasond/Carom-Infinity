@@ -76,6 +76,7 @@ function toRow(raw: RawCatalogEntry, profile: Profile, downloaded: Set<string>):
   const entry = profile.roundSet(key) ?? profile.roundSet(name);
   const completed = Number(entry?.['Number Of Rounds Completed'] ?? 0) || 0;
   const played = rounds > 0 ? Math.min(100, Math.round((completed / rounds) * 100)) : 0;
+  const isDownloaded = downloaded.has(id) || downloaded.has(file) || downloaded.has(name);
 
   return {
     id: id.length > 0 ? id : file,
@@ -90,8 +91,8 @@ function toRow(raw: RawCatalogEntry, profile: Profile, downloaded: Set<string>):
     date: String(raw.date ?? ''),
     tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
     gameVersion: String(raw.gameVersion ?? ''),
-    local: false,
-    downloaded: downloaded.has(id) || downloaded.has(file) || downloaded.has(name),
+    local: isDownloaded,
+    downloaded: isDownloaded,
     played,
   };
 }
@@ -204,13 +205,57 @@ export async function showCatalogMenu(
   actions.className = 'catalog__actions';
 
   const stateCleanups: Array<() => void> = [];
-  const loadingBall = await createAnimatedSpriteElement(game, 'Ball/Selectable Player Balls/Ball', {
-    className: 'catalog__state-ball',
-    cleanups: stateCleanups,
-  });
+  const [loadingBall, downloadBall] = await Promise.all([
+    createAnimatedSpriteElement(game, 'Ball/Selectable Player Balls/Ball', {
+      className: 'catalog__state-ball',
+      cleanups: stateCleanups,
+    }),
+    createAnimatedSpriteElement(game, 'Ball/Selectable Player Balls/Ball', {
+      className: 'catalog__state-ball',
+      cleanups: stateCleanups,
+    }),
+  ]);
   const disposeState = (): void => {
     for (const cleanup of stateCleanups.splice(0)) cleanup();
   };
+  const downloadOverlay = document.createElement('div');
+  const downloadMessage = document.createElement('p');
+
+  downloadOverlay.className = 'catalog__downloading';
+  downloadOverlay.hidden = true;
+  downloadMessage.className = 'catalog__state-title';
+  if (downloadBall !== undefined) downloadOverlay.append(downloadBall);
+  downloadOverlay.append(downloadMessage);
+
+  const setDownloading = (name: string): void => {
+    downloadOverlay.hidden = name.length === 0;
+    if (name.length > 0) downloadMessage.textContent = t('catalog.downloading', { name });
+  };
+
+  const localCatalogRows = (): CatalogRow[] =>
+    listDownloadedLevelSets().map((entry) => {
+      const key = roundSetName(entry);
+      const stats = profile.roundSet(key) ?? profile.roundSet(entry.name);
+      const completed = Number(stats?.['Number Of Rounds Completed'] ?? 0) || 0;
+
+      return {
+        id: entry.id,
+        name: entry.name,
+        author: entry.author,
+        description: entry.description,
+        image: '',
+        file: entry.file,
+        rounds: entry.rounds,
+        rating: entry.rating ?? 0,
+        downloads: entry.downloads ?? 0,
+        date: entry.date ?? entry.downloadedAt.slice(0, 10),
+        tags: [...(entry.tags ?? [])],
+        gameVersion: entry.gameVersion ?? '',
+        local: true,
+        downloaded: true,
+        played: entry.rounds > 0 ? Math.min(100, Math.round((completed / entry.rounds) * 100)) : 0,
+      };
+    });
 
   const selectedRow = (): CatalogRow | undefined =>
     rows.find((row) => row.id === selectedId) ?? rows[0];
@@ -260,6 +305,10 @@ export async function showCatalogMenu(
         backgrounds,
         onBack: () => {
           overlay.hidden = false;
+          const scrollTop = list.scrollTop;
+
+          render();
+          list.scrollTop = scrollTop;
         },
         onPlay: () => {
           window.removeEventListener('keydown', onKeyDown);
@@ -294,17 +343,34 @@ export async function showCatalogMenu(
   const playRow = async (row: CatalogRow): Promise<void> => {
     if (busy) return;
 
+    const openLocal = async (): Promise<boolean> => {
+      const entry = listDownloadedLevelSets().find(
+        (candidate) =>
+          candidate.id === row.id || candidate.file === row.file || candidate.name === row.name,
+      );
+
+      if (entry === undefined) return false;
+
+      try {
+        const { pack } = await loadDownloadedLevelSet(entry.id);
+
+        openLevels({ ...row, local: true, downloaded: true }, pack);
+        return true;
+      } catch (error) {
+        logLoad(`catalog: local level set ${row.name} is unavailable`, error);
+        return false;
+      }
+    };
+
     busy = true;
-    status = t('catalog.opening', { name: row.name });
-    render();
 
     try {
-      if (row.local) {
-        const { pack } = await loadDownloadedLevelSet(row.id);
+      if (await openLocal()) return;
 
-        openLevels(row, pack);
-        return;
-      }
+      setDownloading(row.name);
+      await new Promise<void>((resolve) => {
+        window.requestAnimationFrame(() => resolve());
+      });
 
       if (service === undefined) {
         throw new Error(t('catalog.offline'));
@@ -321,9 +387,10 @@ export async function showCatalogMenu(
       status = t('catalog.downloadFailed', { error: message });
       logLoad(`catalog: could not open ${row.name}`, error);
       notify(status);
+      render();
     } finally {
       busy = false;
-      render();
+      setDownloading('');
     }
   };
 
@@ -375,7 +442,16 @@ export async function showCatalogMenu(
     item.dataset.id = row.id;
     item.classList.toggle('is-selected', row.id === selectedId);
     name.className = 'catalog__row-name';
-    name.textContent = row.local ? `↻ ${row.name}` : row.name;
+    if (row.local) {
+      const downloaded = document.createElement('span');
+
+      downloaded.className = 'catalog__row-downloaded';
+      downloaded.textContent = '↻';
+      downloaded.title = t('catalog.downloaded');
+      downloaded.setAttribute('aria-label', t('catalog.downloaded'));
+      name.append(downloaded, ' ');
+    }
+    name.append(row.name);
     played.className = 'catalog__row-played';
     played.textContent = `${row.played}%`;
     rating.className = 'catalog__row-rating';
@@ -801,6 +877,23 @@ export async function showCatalogMenu(
       message.className = 'catalog__state-message';
       message.textContent = t('catalog.loadError', { error: catalogError });
       buttons.className = 'catalog__state-actions';
+      const offline = document.createElement('button');
+      const localCount = listDownloadedLevelSets().length;
+
+      if (localCount > 0) {
+        offline.type = 'button';
+        offline.className = 'play-flow__link';
+        offline.textContent = t('catalog.offlineMode');
+        offline.addEventListener('click', () => {
+          rows = localCatalogRows();
+          service = undefined;
+          selectedId = rows[0]?.id;
+          catalogState = 'ready';
+          render();
+        });
+        buttons.append(offline);
+      }
+
       retry.type = 'button';
       retry.className = 'play-flow__link';
       retry.textContent = t('catalog.retry');
@@ -857,40 +950,14 @@ export async function showCatalogMenu(
 
     try {
       const nextService = await CatalogService.open();
-      const nextRows = (nextService.entries as unknown as RawCatalogEntry[]).map((entry) =>
-        toRow(entry, profile, downloaded),
-      );
-      const known = new Set(nextRows.flatMap((row) => [row.id, row.file, row.name]));
-
-      for (const entry of listDownloadedLevelSets()) {
-        if (known.has(entry.id) || known.has(entry.file) || known.has(entry.name)) continue;
-
-        const key = roundSetName(entry);
-        const stats = profile.roundSet(key) ?? profile.roundSet(entry.name);
-        const completed = Number(stats?.['Number Of Rounds Completed'] ?? 0) || 0;
-
-        nextRows.unshift({
-          id: entry.id,
-          name: entry.name,
-          author: entry.author,
-          description: entry.description,
-          image: '',
-          file: entry.file,
-          rounds: entry.rounds,
-          rating: entry.rating ?? 0,
-          downloads: entry.downloads ?? 0,
-          date: entry.date ?? entry.downloadedAt.slice(0, 10),
-          tags: [...(entry.tags ?? [])],
-          gameVersion: entry.gameVersion ?? '',
-          local: true,
-          downloaded: true,
-          played:
-            entry.rounds > 0 ? Math.min(100, Math.round((completed / entry.rounds) * 100)) : 0,
-        });
-      }
+      const local = localCatalogRows();
+      const localIds = new Set(local.map((row) => row.id));
+      const remote = (nextService.entries as unknown as RawCatalogEntry[])
+        .map((entry) => toRow(entry, profile, downloaded))
+        .filter((row) => !localIds.has(row.id));
 
       service = nextService;
-      rows = nextRows;
+      rows = [...local, ...remote];
       if (selectedId === undefined || !rows.some((row) => row.id === selectedId)) {
         selectedId = rows[0]?.id;
       }
@@ -930,7 +997,7 @@ export async function showCatalogMenu(
   });
 
   panel.append(heading, statePanel, toolbar, list, details, actions);
-  overlay.append(panel);
+  overlay.append(panel, downloadOverlay);
   document.body.append(overlay);
   await load();
 
