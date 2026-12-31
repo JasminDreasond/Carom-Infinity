@@ -32,6 +32,7 @@ import {
   type CatalogRow,
   type CatalogSort,
 } from '#web/utils/play.js';
+import { createAnimatedSpriteElement } from '#web/utils/sprites.js';
 
 /** Navigation callbacks for the community catalog. */
 export interface CatalogMenuOptions {
@@ -202,6 +203,15 @@ export async function showCatalogMenu(
   details.className = 'catalog__details';
   actions.className = 'catalog__actions';
 
+  const stateCleanups: Array<() => void> = [];
+  const loadingBall = await createAnimatedSpriteElement(game, 'Ball/Selectable Player Balls/Ball', {
+    className: 'catalog__state-ball',
+    cleanups: stateCleanups,
+  });
+  const disposeState = (): void => {
+    for (const cleanup of stateCleanups.splice(0)) cleanup();
+  };
+
   const selectedRow = (): CatalogRow | undefined =>
     rows.find((row) => row.id === selectedId) ?? rows[0];
 
@@ -211,6 +221,7 @@ export async function showCatalogMenu(
     closed = true;
     window.removeEventListener('keydown', onKeyDown);
     closeModal(overlay, () => {
+      disposeState();
       overlay.remove();
       if (back) options.onBack?.();
       after?.();
@@ -252,6 +263,7 @@ export async function showCatalogMenu(
         },
         onPlay: () => {
           window.removeEventListener('keydown', onKeyDown);
+          disposeState();
           overlay.remove();
           options.onPlay?.();
         },
@@ -765,11 +777,15 @@ export async function showCatalogMenu(
     statePanel.replaceChildren();
 
     if (catalogState === 'loading') {
+      const loading = document.createElement('div');
       const message = document.createElement('p');
 
+      loading.className = 'catalog__state-loading';
       message.className = 'catalog__state-title';
       message.textContent = t('catalog.loading');
-      statePanel.append(message);
+      if (loadingBall !== undefined) loading.append(loadingBall);
+      loading.append(message);
+      statePanel.append(loading);
       return;
     }
 
