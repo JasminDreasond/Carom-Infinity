@@ -16,20 +16,6 @@
 
 import TinyScrollbar from 'tiny-essentials/libs/html/scroll/TinyScrollbar';
 
-import { isTauri } from '#web/utils/environment.js';
-
-/** Width of the custom scrollbar in CSS pixels. */
-const TRACK_WIDTH = 12;
-
-/** Smallest height of the thumb in CSS pixels. */
-const MIN_THUMB = 32;
-
-/** Visible thickness of the thumb/rail inside the 12px interaction area. */
-const THICKNESS = 8;
-
-/** Space between the scrollbar and the edge of the scrollable element. */
-const TRACK_INSET = 2;
-
 /** Installed scrollbar instance, if any. */
 let scrollbar: TinyScrollbar | undefined;
 
@@ -39,17 +25,17 @@ let scrollbar: TinyScrollbar | undefined;
  * @returns Nothing.
  */
 export function installGameScrollbars(): void {
-  if (!isTauri() || typeof document === 'undefined' || scrollbar !== undefined) return;
+  if (scrollbar !== undefined) return;
 
   document.documentElement.classList.add('tauri-scrollbars');
 
   scrollbar = new TinyScrollbar({
-    width: TRACK_WIDTH,
-    height: TRACK_WIDTH,
-    minThumb: MIN_THUMB,
-    thumbThickness: THICKNESS,
-    trackThickness: THICKNESS,
-    trackInset: TRACK_INSET,
+    width: 12,
+    height: 12,
+    minThumb: 32,
+    thumbThickness: 8,
+    trackThickness: 8,
+    trackInset: 2,
     buttons: false,
     zIndex: 10000,
     theme: {
