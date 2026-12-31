@@ -10,7 +10,11 @@
   align-items: center;
   justify-content: center;
   padding: 1.5rem;
-  background: radial-gradient(circle at center, rgba(4, 20, 30, 0.82), rgba(0, 0, 0, 0.94));
+  background: radial-gradient(
+    circle at center,
+    rgba(var(--color-muted-blue-rgb), 0.82),
+    rgba(var(--color-black-rgb), 0.94)
+  );
   font-family: var(--font-menu, var(--font-game, #{$font-family}));
   animation: modal-fade-in 180ms ease-out both;
 
@@ -28,28 +32,32 @@
     flex-direction: column;
     width: min(26rem, 100%);
     padding: 1.75rem;
-    border: 1px solid rgba(98, 219, 255, 0.55);
+    border: 1px solid rgba(var(--color-cyan-rgb), 0.55);
     border-radius: 0.75rem;
-    background: linear-gradient(180deg, rgba(8, 32, 46, 0.98), rgba(2, 10, 16, 0.98));
+    background: linear-gradient(
+      180deg,
+      rgba(var(--color-panel-rgb), 0.98),
+      rgba(var(--color-panel-deep-rgb), 0.98)
+    );
     box-shadow:
-      inset 0 0 0 1px rgba(0, 0, 0, 0.6),
-      0 0 2rem rgba(0, 190, 255, 0.22);
-    color: #e9fbff;
+      inset 0 0 0 1px rgba(var(--color-black-rgb), 0.6),
+      0 0 2rem rgba(var(--color-blue-rgb), 0.22);
+    color: var(--menu-text);
     animation: modal-panel-in 180ms ease-out both;
   }
 
   &__title {
     margin: 0 0 0.5rem;
-    color: #ffffff;
+    color: var(--color-white);
     font-size: 1.35rem;
     letter-spacing: 0.03em;
     text-align: center;
-    text-shadow: 0 0 0.6rem rgba(0, 200, 255, 0.5);
+    text-shadow: 0 0 0.6rem rgba(var(--color-sky-rgb), 0.5);
   }
 
   &__text {
     margin: 0 0 1.25rem;
-    color: rgba(233, 251, 255, 0.78);
+    color: rgba(var(--color-ice-rgb), 0.78);
     font-size: 0.9rem;
     line-height: 1.45;
     text-align: center;
@@ -57,7 +65,7 @@
 
   &__field {
     margin-bottom: 0.4rem;
-    color: #9fe9ff;
+    color: var(--color-cyan-soft);
     font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.08em;
@@ -68,23 +76,23 @@
     width: 100%;
     box-sizing: border-box;
     padding: 0.65rem 0.75rem;
-    border: 1px solid rgba(98, 219, 255, 0.42);
+    border: 1px solid var(--menu-panel-border);
     border-radius: 0.4rem;
-    background: rgba(0, 0, 0, 0.55);
-    color: #ffffff;
+    background: rgba(var(--color-black-rgb), 0.55);
+    color: var(--color-white);
     font: inherit;
     font-size: 1rem;
     outline: none;
   }
 
   &__input:focus {
-    border-color: #7fe9ff;
-    box-shadow: 0 0 0.75rem rgba(0, 200, 255, 0.35);
+    border-color: var(--menu-accent);
+    box-shadow: 0 0 0.75rem rgba(var(--color-sky-rgb), 0.35);
   }
 
   &__error {
     margin: 0.5rem 0 0;
-    color: #ff9e94;
+    color: var(--color-danger-soft-2);
     font-size: 0.82rem;
   }
 
@@ -97,16 +105,20 @@
   &__submit {
     width: 100%;
     padding: 0.65rem 1rem;
-    border: 1px solid rgba(98, 219, 255, 0.55);
+    border: 1px solid rgba(var(--color-cyan-rgb), 0.55);
     border-radius: 0.4rem;
-    background: linear-gradient(180deg, rgba(8, 52, 72, 0.95), rgba(2, 16, 26, 0.95));
-    color: #ffffff;
+    background: linear-gradient(
+      180deg,
+      rgba(var(--color-panel-mid-rgb), 0.95),
+      rgba(var(--color-surface-rgb), 0.95)
+    );
+    color: var(--color-white);
     cursor: var(--cursor-mouse-cursor), default;
     font: inherit;
     font-size: 0.9rem;
     font-weight: 700;
     letter-spacing: 0.04em;
-    text-shadow: 0 0 0.4rem rgba(0, 200, 255, 0.55);
+    text-shadow: 0 0 0.4rem rgba(var(--color-sky-rgb), 0.55);
     transition:
       border-color 120ms ease,
       box-shadow 120ms ease,
@@ -115,8 +127,8 @@
 
   &__submit:hover,
   &__submit:focus-visible {
-    border-color: #7fe9ff;
-    box-shadow: 0 0 0.9rem rgba(0, 200, 255, 0.5);
+    border-color: var(--menu-accent);
+    box-shadow: 0 0 0.9rem rgba(var(--color-sky-rgb), 0.5);
     outline: none;
     transform: scale(1.01);
   }

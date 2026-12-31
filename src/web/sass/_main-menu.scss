@@ -2,13 +2,69 @@
 
 @use 'variables' as *;
 
-.menu {
+:root {
+  /* Core palette */
+  --color-black: #000000;
+  --color-white: #ffffff;
+  --color-foreground: #f6f6f6;
+  --color-accent: #c0392b;
+  --color-accent-bright: #e05a4d;
+  --color-danger: #ff6b5e;
+  --color-danger-soft: #ff8a80;
+  --color-danger-soft-alt: #ff8a8a;
+  --color-danger-soft-2: #ff9e94;
+  --color-danger-light: #ff9a91;
+  --color-danger-lighter: #ff9d9d;
+  --color-danger-pale: #ffb4ab;
+  --color-danger-pale-strong: #ffd9d9;
+  --color-warning: #ffd84a;
+  --color-warning-light: #ffd36a;
+  --color-warning-text: #ffe6a8;
+  --color-warning-text-strong: #fff3d1;
+  --color-success: #5be49b;
+  --color-success-light: #8ef0bb;
+  --color-cyan-soft: #9fe9ff;
+  --color-surface-dark: #06131b;
+  --color-surface-darker: #02070b;
+  --color-surface-panel: #061821;
+  --color-surface-crash: #140b0b;
+
+  /* Main menu semantic tokens */
   --menu-accent: #7fe9ff;
   --menu-panel: rgba(8, 32, 46, 0.9);
   --menu-panel-border: rgba(98, 219, 255, 0.42);
   --menu-text: #e9fbff;
   --menu-muted: rgba(233, 251, 255, 0.72);
 
+  /* RGB channels used by translucent colors */
+  --color-cyan-rgb: 98, 219, 255;
+  --color-sky-rgb: 0, 200, 255;
+  --color-blue-rgb: 0, 190, 255;
+  --color-blue-bright-rgb: 0, 170, 255;
+  --color-aqua-rgb: 127, 233, 255;
+  --color-cyan-soft-rgb: 159, 233, 255;
+  --color-ice-rgb: 233, 251, 255;
+  --color-panel-rgb: 8, 32, 46;
+  --color-panel-deep-rgb: 2, 10, 16;
+  --color-panel-mid-rgb: 8, 52, 72;
+  --color-surface-rgb: 2, 16, 26;
+  --color-muted-blue-rgb: 4, 20, 30;
+  --color-teal-rgb: 16, 76, 104;
+  --color-navy-rgb: 4, 24, 36;
+  --color-black-rgb: 0, 0, 0;
+  --color-white-rgb: 255, 255, 255;
+  --color-foreground-rgb: 246, 246, 246;
+  --color-accent-rgb: 192, 57, 43;
+  --color-danger-rgb: 255, 107, 94;
+  --color-danger-soft-rgb: 255, 138, 138;
+  --color-warning-rgb: 255, 196, 64;
+  --color-amber-rgb: 255, 170, 32;
+  --color-gold-rgb: 255, 190, 64;
+  --color-orange-rgb: 120, 72, 0;
+  --color-brown-rgb: 60, 32, 0;
+}
+
+.menu {
   position: fixed;
   inset: 0;
   z-index: 900;
@@ -16,7 +72,7 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background-color: #000000;
+  background-color: var(--color-black);
   font-family: var(--font-menu, var(--font-game, #{$font-family}));
   user-select: none;
 
@@ -25,7 +81,7 @@
     width: min(100vw, calc(100vh * 4 / 3));
     aspect-ratio: 4 / 3;
     overflow: hidden;
-    background-color: #000000;
+    background-color: var(--color-black);
   }
 
   &__background,
@@ -183,7 +239,7 @@
     font-weight: 700;
     line-height: 1.1;
     text-align: center;
-    text-shadow: 0 0 0.4rem rgba(0, 0, 0, 0.8);
+    text-shadow: 0 0 0.4rem rgba(var(--color-black-rgb), 0.8);
   }
 
   &__specialty-row {
@@ -196,7 +252,7 @@
     color: var(--menu-text);
     font-size: clamp(0.55rem, 1.55vh, 0.9rem);
     line-height: 1.1;
-    text-shadow: 0 1px 2px #000000;
+    text-shadow: 0 1px 2px var(--color-black);
     white-space: nowrap;
 
     &[hidden] {
@@ -235,8 +291,8 @@
     z-index: 1;
     padding: 0 0.2em;
     border-radius: 999px;
-    background: rgba(0, 0, 0, 0.75);
-    color: #ffd84a;
+    background: rgba(var(--color-black-rgb), 0.75);
+    color: var(--color-warning);
     font-size: 0.75em;
     font-weight: 700;
     line-height: 1.2;
@@ -287,10 +343,10 @@
     padding: clamp(0.2rem, 1.75vh, 0.45rem) 0.5rem;
     border: 1px solid var(--menu-panel-border);
     border-radius: 0.3rem;
-    background: linear-gradient(180deg, var(--menu-panel), rgba(2, 10, 16, 0.92));
+    background: linear-gradient(180deg, var(--menu-panel), rgba(var(--color-panel-deep-rgb), 0.92));
     box-shadow:
-      inset 0 0 0 1px rgba(0, 0, 0, 0.55),
-      0 0 0.6rem rgba(0, 190, 255, 0.16);
+      inset 0 0 0 1px rgba(var(--color-black-rgb), 0.55),
+      0 0 0.6rem rgba(var(--color-blue-rgb), 0.16);
     color: var(--menu-text);
     cursor: var(--cursor-mouse-cursor), default;
     font-family: inherit;
@@ -299,7 +355,7 @@
     letter-spacing: 0.04em;
     line-height: 1.15;
     text-align: center;
-    text-shadow: 0 0 0.4rem rgba(0, 200, 255, 0.55);
+    text-shadow: 0 0 0.4rem rgba(var(--color-sky-rgb), 0.55);
     transform: scale(1);
     transform-origin: center;
     transition:
@@ -312,7 +368,7 @@
     &:focus-visible {
       border-color: var(--menu-accent);
       box-shadow:
-        inset 0 0 0 1px rgba(0, 0, 0, 0.55),
+        inset 0 0 0 1px rgba(var(--color-black-rgb), 0.55),
         0 0 0.9rem var(--menu-accent);
       color: var(--menu-text);
       outline: none;
@@ -343,7 +399,7 @@
     color: var(--menu-muted);
     font-size: clamp(0.4rem, 1.05vh, 0.65rem);
     line-height: 1;
-    text-shadow: 0 1px 2px #000000;
+    text-shadow: 0 1px 2px var(--color-black);
   }
 }
 

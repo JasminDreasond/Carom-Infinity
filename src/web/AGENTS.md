@@ -514,12 +514,45 @@ scrollbar implementation or style `::-webkit-scrollbar` to change the cursor.
 ## SASS
 
 `index.html` links one file, `sass/main.scss`, and the partials under it are an
-implementation detail: `_variables` holds what the others are allowed to name (a
-colour, a font, the size of the board), and `_base` (including the shared
-modal keyframes), `_cursors`, `_dialog`, `_effect`, `_loading`, `_main-menu`,
-`_mobile-controls`, `_mod-boot`, `_movie`, `_notify`, `_player-name`,
-`_scrollbar`, `_selectable-menu`, `_settings-menu` and `_splash` are the
-rules. A partial starts with an underscore and is never linked.
+implementation detail: `_variables` holds the fonts and board dimensions, and
+`_base` (including the shared modal keyframes), `_cursors`, `_dialog`,
+`_effect`, `_loading`, `_main-menu`, `_mobile-controls`, `_mod-boot`, `_movie`,
+`_notify`, `_player-name`, `_scrollbar`, `_selectable-menu`, `_settings-menu`
+and `_splash` are the rules. A partial starts with an underscore and is never
+linked.
+
+### Colour tokens
+
+**`src/web/sass/_main-menu.scss` owns every colour in the client.** Its
+`:root` block is the only place a raw colour may be written:
+
+- `--color-*` — the global palette (black/white/foreground, accent, danger,
+  warning, success, surfaces and the `*-rgb` channels used for transparency).
+- `--menu-*` — the semantic tokens of the menu (`accent`, `panel`,
+  `panel-border`, `text`, `muted`). `UI/menu.json` overrides these at runtime,
+  so prefer them for menu UI that a mod is allowed to theme.
+- `*-rgb` — channels for colours that need an alpha:
+  `rgba(var(--color-cyan-rgb), 0.55)`. Never write the channels inline in a
+  component.
+
+Rules for every new or edited `.scss` file:
+
+1. **Never hardcode a colour outside `_main-menu.scss`.** No `#hex`, `rgb()`
+   or `rgba()` literals in a partial. Consume `var(--color-*)` or
+   `var(--menu-*)` instead; this includes `box-shadow`, `border`, `outline`,
+   gradients, `text-shadow` and `fill`/`stroke`.
+2. **Need a new colour?** Add a named token to the `:root` block in
+   `_main-menu.scss` first, then use it. If it is only a new opacity of an
+   existing colour, use its `*-rgb` token with `rgba(var(--color-*-rgb), alpha)`
+   instead of adding another token.
+3. **`_variables.scss` is not a colour file.** It only holds typography and
+   board dimensions. Do not add `$background`, `$foreground`, `$accent` or
+   `$danger` back; use the CSS custom properties.
+4. **Verify before finishing:**
+   ```sh
+   grep -rnE '#[0-9a-fA-F]{3,8}\b|rgba?\([0-9]' src/web/sass --include='*.scss' | grep -v _main-menu.scss
+   ```
+   The command must print nothing. `npm run build:vite` must keep passing.
 
 ## Where the game comes from
 

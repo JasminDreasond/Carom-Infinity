@@ -16,8 +16,8 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background-color: #000000;
-  color: #ffffff;
+  background-color: var(--color-black);
+  color: var(--color-white);
   font-family: var(--font-game, #{$font-family});
   opacity: 0;
   transition: opacity 320ms ease;
@@ -76,13 +76,13 @@
     mask-image: radial-gradient(
       ellipse at center,
       transparent var(--loading-vignette-start),
-      #000000 72%
+      var(--color-black) 72%
     );
     pointer-events: none;
     -webkit-mask-image: radial-gradient(
       ellipse at center,
       transparent var(--loading-vignette-start),
-      #000000 72%
+      var(--color-black) 72%
     );
   }
 
@@ -94,8 +94,8 @@
     background: radial-gradient(
       ellipse at center,
       transparent var(--loading-vignette-start),
-      rgba(0, 0, 0, var(--loading-vignette-strength)) var(--loading-vignette-mid),
-      #000000 86%
+      rgba(var(--color-black-rgb), var(--loading-vignette-strength)) var(--loading-vignette-mid),
+      var(--color-black) 86%
     );
     content: '';
     pointer-events: none;
@@ -115,7 +115,7 @@
     width: min(26rem, 70vw);
     padding: 0.75rem 1.25rem;
     border-radius: 0.75rem;
-    background-color: rgba(0, 0, 0, 0.55);
+    background-color: rgba(var(--color-black-rgb), 0.55);
     text-align: center;
     transform: translate(-50%, -50%);
     backdrop-filter: blur(2px);
@@ -125,7 +125,7 @@
     width: var(--ball-width, 32px);
     height: var(--ball-height, 33px);
     overflow: hidden;
-    filter: drop-shadow(0 0 0.5rem rgba(255, 255, 255, 0.35));
+    filter: drop-shadow(0 0 0.5rem rgba(var(--color-white-rgb), 0.35));
 
     &[hidden] {
       display: none;
@@ -171,14 +171,14 @@
     height: 0.35rem;
     overflow: hidden;
     border-radius: 999px;
-    background-color: rgba(255, 255, 255, 0.16);
+    background-color: rgba(var(--color-white-rgb), 0.16);
   }
 
   &__bar {
     width: 0;
     height: 100%;
     border-radius: inherit;
-    background: linear-gradient(90deg, $accent, #e05a4d);
+    background: linear-gradient(90deg, var(--color-accent), var(--color-accent-bright));
     transition: width 120ms ease-out;
   }
 
@@ -186,7 +186,7 @@
     max-width: 100%;
     margin: 0;
     overflow: hidden;
-    color: rgba(255, 255, 255, 0.7);
+    color: rgba(var(--color-white-rgb), 0.7);
     font-size: 0.78rem;
     text-overflow: ellipsis;
     white-space: nowrap;

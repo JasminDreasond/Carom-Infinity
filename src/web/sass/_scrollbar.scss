@@ -9,6 +9,6 @@
 ::-webkit-scrollbar-thumb {
   border: 0.18rem solid transparent;
   border-radius: 999px;
-  background-color: rgba(127, 233, 255, 0.5);
+  background-color: rgba(var(--color-aqua-rgb), 0.5);
   background-clip: padding-box;
 }

@@ -169,6 +169,14 @@ support:
   cursors; keep the browser's native scrollbar styled by
   `src/web/sass/_scrollbar.scss`. The overlay must keep working for every
   scrollable panel, including the Credits tab.
+- **Every colour token lives in `src/web/sass/_main-menu.scss`.** That file's
+  `:root` block is the single source of truth for the palette (`--color-*`,
+  `--menu-*` and the `*-rgb` channels). Never hardcode `#hex`, `rgb()` or
+  `rgba()` values in another `.scss` file: use the existing custom property, and
+  when a new colour is genuinely needed add it to that `:root` block first and
+  consume it through `var(--color-*)` / `rgba(var(--color-*-rgb), alpha)`.
+  `_variables.scss` is for fonts and board dimensions only. See
+  [`src/web/AGENTS.md`](src/web/AGENTS.md#sass).
 - **Cursors come from the game's SASS list.** Every `cursor:` rule must use the
   `--cursor-*` variables (or `.cursor-*` classes) defined in
   `src/web/sass/_cursors.scss` — never raw keywords such as `grab`,

@@ -59,8 +59,8 @@
   line-height: $line-height;
   font-weight: 400;
 
-  color: $foreground;
-  background-color: $background;
+  color: var(--color-foreground);
+  background-color: var(--color-black);
   color-scheme: dark;
 
   font-synthesis: none;
@@ -96,24 +96,24 @@ canvas {
 }
 
 ::selection {
-  background-color: $accent;
+  background-color: var(--color-accent);
 }
 
 :where(button, a, input, select, textarea, [tabindex]):focus-visible,
 .menu-navigation-focus {
-  outline: 2px solid #7fe9ff;
+  outline: 2px solid var(--menu-accent);
   outline-offset: 2px;
 }
 
 .menu-navigation-focus {
-  box-shadow: 0 0 0.9rem rgba(0, 200, 255, 0.45);
+  box-shadow: 0 0 0.9rem rgba(var(--color-sky-rgb), 0.45);
 }
 
 html,
 body {
   margin: 0;
   min-height: 100%;
-  background-color: $background;
+  background-color: var(--color-black);
 }
 
 .container {
@@ -131,5 +131,5 @@ body {
 canvas {
   max-width: 100%;
   max-height: 100vh;
-  background-color: $background;
+  background-color: var(--color-black);
 }

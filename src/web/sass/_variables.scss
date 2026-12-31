@@ -5,19 +5,9 @@
 // or a duration of its own.
 
 // -- Palette ---------------------------------------------------------------
-
-/// The page, and the letterbox around the board.
-$background: #000000;
-
-/// The text, when there is any.
-$foreground: #f6f6f6;
-
-/// The red of the logo, used for the accent.
-$accent: #c0392b;
-
-/// The red of a window that has nothing to show, and of the screen of last
-/// resort. Lighter than the accent, so it reads on black.
-$danger: #ff6b5e;
+//
+// Every colour lives in `_main-menu.scss` as a CSS custom property. This file
+// only keeps the non-color tokens shared by the SCSS files.
 
 // -- Type -----------------------------------------------------------------
 
