@@ -300,16 +300,8 @@ export async function showMainMenu(
   menu.className = 'menu';
   stage.className = 'menu__stage';
 
-  const uiColors: Array<[string, string | undefined]> = [
-    ['accent', modUi.colors.accent],
-    ['panel', modUi.colors.panel],
-    ['panel-border', modUi.colors.panelBorder],
-    ['text', modUi.colors.text],
-    ['muted', modUi.colors.muted],
-  ];
-
-  for (const [name, value] of uiColors) {
-    if (value !== undefined) menu.style.setProperty(`--menu-${name}`, value);
+  for (const [property, value] of Object.entries(modUi.variables)) {
+    document.documentElement.style.setProperty(property, value);
   }
 
   const uiFont = fontVariable(modUi.font);

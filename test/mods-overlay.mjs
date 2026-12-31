@@ -5,10 +5,11 @@
  *
  * @module test/mods-overlay
  */
+import { readFile } from 'node:fs/promises';
 import { deflateSync } from 'node:zlib';
 
 import { ModOverlay, mergeModValues, parseModArchive } from '../src/api/Mods.js';
-import { ModUi } from '../src/api/ModUi.js';
+import { MOD_UI_VARIABLES, ModUi } from '../src/api/ModUi.js';
 import { Source } from '../src/api/source.js';
 import { createZip } from '../src/builders/zip/zip-writer.js';
 import { c, glyph, printResult, printSection } from './lib/report.mjs';
@@ -144,6 +145,11 @@ function buildArchive() {
               text: '#ffffff',
               muted: '#cccccc',
               ignored: 'red',
+            },
+            variables: {
+              '--color-accent': '#123456',
+              '--menu-panel': 'rgba(1, 2, 3, 0.5)',
+              '--not-a-token': '#000000',
             },
           }),
           'utf8',
@@ -344,7 +350,33 @@ export async function run() {
     if (ui.font !== 'Fonts/InfinityMainMenu') throw new Error(String(ui.font));
     if (ui.colors.accent !== '#ff0000') throw new Error(JSON.stringify(ui.colors));
     if (ui.colors.panelBorder !== '#00ff00') throw new Error(JSON.stringify(ui.colors));
+    if (ui.colors.panel !== 'rgba(1, 2, 3, 0.5)') throw new Error(JSON.stringify(ui.colors));
     if ('ignored' in ui.colors) throw new Error('unknown color key leaked');
+    if (ui.variables['--color-accent'] !== '#123456') throw new Error(JSON.stringify(ui.variables));
+    if (ui.variables['--menu-accent'] !== '#ff0000') throw new Error(JSON.stringify(ui.variables));
+    if (ui.variables['--menu-panel'] !== 'rgba(1, 2, 3, 0.5)') {
+      throw new Error(JSON.stringify(ui.variables));
+    }
+    if ('--not-a-token' in ui.variables) throw new Error('unknown CSS variable leaked');
+
+    const variablesScss = await readFile(
+      new URL('../src/web/sass/_variables.scss', import.meta.url),
+      'utf8',
+    );
+    const declared = new Set(
+      [...variablesScss.matchAll(/(--[a-z][\w-]*)\s*:/gi)].map((match) => match[1]),
+    );
+
+    for (const name of MOD_UI_VARIABLES) {
+      if (!declared.has(name))
+        throw new Error(`ModUi variable missing from _variables.scss: ${name}`);
+    }
+
+    for (const name of declared) {
+      if (!MOD_UI_VARIABLES.includes(name)) {
+        throw new Error(`_variables.scss variable not allowed in ModUi: ${name}`);
+      }
+    }
 
     const empty = await ModUi.from({
       read: async () => {

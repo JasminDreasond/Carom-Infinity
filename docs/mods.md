@@ -213,12 +213,12 @@ MyTheme.red
   "background": "background.png",
   "frame": "frame.png",
   "font": "Fonts/InfinityMainMenu",
-  "colors": {
-    "accent": "#7fe9ff",
-    "panel": "rgba(8, 32, 46, 0.9)",
-    "panelBorder": "rgba(98, 219, 255, 0.42)",
-    "text": "#e9fbff",
-    "muted": "rgba(233, 251, 255, 0.72)"
+  "variables": {
+    "--menu-accent": "#7fe9ff",
+    "--menu-panel": "rgba(8, 32, 46, 0.9)",
+    "--menu-panel-border": "rgba(98, 219, 255, 0.42)",
+    "--menu-text": "#e9fbff",
+    "--menu-muted": "rgba(233, 251, 255, 0.72)"
   }
 }
 ```
@@ -228,8 +228,12 @@ MyTheme.red
   AVIF or SVG).
 - `font` is a `CFont` key from the dump, for example
   `Fonts/InfinityMainMenu`.
-- `colors` accepts `accent`, `panel`, `panelBorder`, `text` and `muted`; any
-  CSS colour is accepted.
+- `variables` maps CSS custom properties declared in
+  [`src/web/sass/_variables.scss`](../src/web/sass/_variables.scss) to CSS
+  colours. It is the supported way to theme the client: any colour control
+  must point at those variables instead of hardcoding a separate palette.
+- `colors` is a legacy shorthand for the five `--menu-*` tokens (`accent`,
+  `panel`, `panelBorder`, `text` and `muted`).
 - Every field is optional. Unknown fields and unsupported versions are ignored
   so the manifest can grow without breaking older clients.
 - `UI/` is merged in load order: if two mods provide `UI/menu.json`, the last

@@ -162,13 +162,14 @@ support:
   `tiny-essentials/basics/simpleMath` and render `${value} ${unit}` — never
   hand-roll `/ 1024` or hardcode `KB`/`MB`/`KiB`/`MiB` strings. This applies
   to the UI, CLI output, build logs and tests.
-- **Scrollbars in Tauri go through `src/web/utils/scrollbar.ts`.** The desktop
-  shell mounts `TinyScrollbar` (`tiny-essentials/libs/html/scroll/TinyScrollbar`)
-  with the game's 12 px rail, 8 px cyan thumb and 32 px minimum thumb. Do not
-  add another scrollbar implementation or style `::-webkit-scrollbar` for
-  cursors; keep the browser's native scrollbar styled by
-  `src/web/sass/_scrollbar.scss`. The overlay must keep working for every
-  scrollable panel, including the Credits tab.
+- **Every scrollbar goes through `src/web/utils/scrollbar.ts`.** The whole
+  client, browser and desktop alike, mounts one `TinyScrollbar`
+  (`tiny-essentials/libs/html/scroll/TinyScrollbar`) through
+  `installGameScrollbars()` with the game's 12 px rail, 8 px cyan thumb and
+  32 px minimum thumb. Do not add another scrollbar implementation, import
+  `TinyScrollbar` directly from a screen, or style native scrollbars
+  (`::-webkit-scrollbar`, `scrollbar-color`, `scrollbar-width`). The overlay
+  must keep working for every scrollable panel, including the Credits tab.
 - **Every colour token lives in `src/web/sass/_variables.scss`.** That file's
   `:root` block is the single source of truth for the palette (`--color-*`,
   `--menu-*` and the `*-rgb` channels). Never hardcode `#hex`, `rgb()` or
@@ -179,6 +180,12 @@ support:
   block in `_variables.scss` first and consume it through `var(--color-*)` /
   `rgba(var(--color-*-rgb), alpha)`. `_main-menu.scss` only consumes those
   tokens. See [`src/web/AGENTS.md`](src/web/AGENTS.md#sass).
+- **ModUi only themes through `_variables.scss`.** Any colour manipulation in
+  `ModUi` (`src/api/ModUi.js` / `UI/menu.json`) must control the CSS custom
+  properties declared in `src/web/sass/_variables.scss` (`--color-*`, `--menu-*`
+  and the `*-rgb` channels). `ModUi` validates every key against that list and
+  `src/web/ui/main-menu.ts` applies the overrides to `:root`; never add a
+  separate colour channel or a palette outside `_variables.scss`.
 - **Cursors come from the game's SASS list.** Every `cursor:` rule must use the
   `--cursor-*` variables (or `.cursor-*` classes) defined in
   `src/web/sass/_cursors.scss` — never raw keywords such as `grab`,

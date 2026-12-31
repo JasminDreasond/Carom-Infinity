@@ -153,8 +153,12 @@ same path upgrades an old save or imports a backup.
 The original `Resources/Interface/**` UI is owned by the client and blocked for
 mods. The supported customization hook is `UI/menu.json`, read through
 `game.modUi()` into a `ModUi` instance (`background`, `frame`, `font` and
-validated `colors`). A mod can ship the manifest plus images relative to `UI/`;
-unsupported versions or invalid fields are ignored. See
+validated `variables`). Colour manipulation is only allowed through the CSS
+custom properties declared in
+[`src/web/sass/_variables.scss`](../web/sass/_variables.scss): `ModUi` rejects
+any `variables` key that is not in that file. `colors` remains a shorthand for
+the five `--menu-*` tokens. A mod can ship the manifest plus images relative to
+`UI/`; unsupported versions or invalid fields are ignored. See
 [`src/api/ModUi.js`](ModUi.js) and `docs/mods.md`.
 
 ```js
@@ -162,7 +166,8 @@ const ui = await game.modUi();
 
 ui.isEmpty; // true when no mod provides UI/menu.json
 ui.background; // { path, mime, data } | undefined
-ui.colors; // { accent?, panel?, panelBorder?, text?, muted? }
+ui.variables; // { '--menu-accent': '#7fe9ff', ... }
+ui.colors; // legacy shorthand: { accent?, panel?, panelBorder?, text?, muted? }
 ```
 
 ## `Selectable` — what the player can pick

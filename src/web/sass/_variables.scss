@@ -6,8 +6,10 @@
 
 // -- Palette ---------------------------------------------------------------
 //
-// Every colour lives in `_main-menu.scss` as a CSS custom property. This file
-// only keeps the non-color tokens shared by the SCSS files.
+// Every colour lives here as a CSS custom property. `src/api/ModUi.js`
+// mirrors the `:root` custom properties below so `UI/menu.json` can override
+// them; keep both lists in sync. This file only keeps the non-color tokens
+// shared by the SCSS files.
 
 // -- Type -----------------------------------------------------------------
 

@@ -114,7 +114,7 @@ src/web/
   utils/safe-mode.ts        Safe mode flag that boots the game without loading mods.
   utils/modal.ts            Plays the shared close animation of every modal.
   utils/preload.ts          Decodes cursors and menu assets into memory.
-  utils/scrollbar.ts        Mounts TinyScrollbar inside Tauri so the game cursor stays visible.
+  utils/scrollbar.ts        Mounts the mandatory TinyScrollbar overlay on every platform.
   utils/settings.ts         Live settings store shared by Options and audio.
   utils/sprites.ts          Finds sprites, reads CSequence/sheetW/sheetH and paints frames.
   utils/text.ts             Single wrapper around tiny-essentials truncateText.
@@ -275,11 +275,11 @@ left` → `Mouse0`, `Mouse right` → `Mouse2`, …) and exposes the logical
     that needs shortening calls `truncate()` from this module; components
     never import `tiny-essentials/basics/text` directly. Keep the full string
     in `title` when the shortened text would otherwise hide it.
-  - **Scrollbars — `utils/scrollbar.ts` (`TinyScrollbar`).** The desktop shell
-    mounts one `TinyScrollbar` instance with the game's rail and thumb theme;
-    never import `TinyScrollbar` directly from a screen or add a second
-    scrollbar implementation. The browser keeps the native scrollbar styled by
-    `sass/_scrollbar.scss`.
+  - **Scrollbars — `utils/scrollbar.ts` (`TinyScrollbar`).** The whole client,
+    browser and desktop, mounts one `TinyScrollbar` instance with the game's
+    rail and thumb theme; every scrollbar must be controlled by
+    `installGameScrollbars()`. Never import `TinyScrollbar` directly from a
+    screen, add a second scrollbar implementation or style native scrollbars.
   - **Mobile HUD — `ui/mobile-controls.ts`.** The touch controls are mounted
     hidden and must stay disabled by default while gameplay is under
     development. They emit `move`, `shoot`, `rotate` and `pull` through
@@ -494,13 +494,14 @@ When creating UI components, use the following classes to apply the appropriate 
 
 ### Scrollbars
 
-The desktop shell paints native scrollbars with the operating system cursor,
-ignoring `cursor` on `::-webkit-scrollbar`. `utils/scrollbar.ts` mounts
-`TinyScrollbar` (`tiny-essentials/libs/html/scroll/TinyScrollbar`) inside Tauri
-with the game's 12 px rail, 8 px cyan thumb and 32 px minimum thumb. The
-browser build keeps the native scrollbar styled by `sass/_scrollbar.scss`.
-`installGameScrollbars()` is called once from `main.ts`; do not add another
-scrollbar implementation or style `::-webkit-scrollbar` to change the cursor.
+Native scrollbars are never used: `utils/scrollbar.ts` mounts `TinyScrollbar`
+(`tiny-essentials/libs/html/scroll/TinyScrollbar`) for both the browser and the
+desktop window with the game's 12 px rail, 8 px cyan thumb and 32 px minimum
+thumb. `installGameScrollbars()` is called once from `main.ts`; every scrollbar
+in the project must be controlled by that instance. Do not add another
+scrollbar implementation, import `TinyScrollbar` directly from a screen or
+style native scrollbars (`::-webkit-scrollbar`, `scrollbar-color`,
+`scrollbar-width`).
 
 - **Never use raw CSS cursor keywords** (`grab`, `grabbing`, `pointer`,
   `default`, `move`, `text`, `wait`, …) in a component: always use the matching
@@ -517,9 +518,9 @@ scrollbar implementation or style `::-webkit-scrollbar` to change the cursor.
 implementation detail: `_variables` holds the fonts, board dimensions and the
 colour palette, while `_base` (including the shared modal keyframes),
 `_cursors`, `_dialog`, `_effect`, `_loading`, `_main-menu`, `_mobile-controls`,
-`_mod-boot`, `_movie`, `_notify`, `_player-name`, `_scrollbar`,
-`_selectable-menu`, `_settings-menu` and `_splash` are the rules. A partial
-starts with an underscore and is never linked.
+`_mod-boot`, `_movie`, `_notify`, `_player-name`, `_selectable-menu`,
+`_settings-menu` and `_splash` are the rules. A partial starts with an
+underscore and is never linked.
 
 ### Colour tokens
 
@@ -534,6 +535,12 @@ block is the only place a raw colour may be written:
 - `*-rgb` — channels for colours that need an alpha:
   `rgba(var(--color-cyan-rgb), 0.55)`. Never write the channels inline in a
   component.
+- **ModUi only themes through `_variables.scss`.** `src/api/ModUi.js`
+  validates `UI/menu.json` (`variables` and the legacy `colors` shorthand)
+  against the CSS custom properties declared in `_variables.scss`, and
+  `ui/main-menu.ts` applies them to `:root`. Any colour manipulation exposed
+  through `ModUi` must control those variables; never add a separate colour
+  pipeline or palette.
 
 Rules for every new or edited `.scss` file:
 

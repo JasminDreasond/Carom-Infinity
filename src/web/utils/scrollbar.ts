@@ -1,15 +1,12 @@
 /**
- * Custom scrollbar for the desktop window.
+ * Custom scrollbar for the whole client.
  *
- * WebKitGTK (and WebView2 in some configurations) paints the native scrollbar
- * with the operating system cursor no matter what the page declares, so the
- * game's pointer is lost as soon as it reaches the edge of a scrollable area.
- * In Tauri the native scrollbar is hidden and TinyScrollbar draws the overlay
- * instead, keeping the game cursor while preserving wheel, keyboard, touch and
- * drag scrolling.
- *
- * The browser build keeps the native scrollbar and never imports this module's
- * runtime work: `installGameScrollbars()` is a no-op outside Tauri.
+ * WebKitGTK and WebView2 paint the native scrollbar with the operating system
+ * cursor no matter what the page declares, so the game's pointer is lost as
+ * soon as it reaches the edge of a scrollable area. Both the browser and the
+ * desktop window mount TinyScrollbar here, which hides the native scrollbar and
+ * draws the overlay instead, keeping the game cursor while preserving wheel,
+ * keyboard, touch and drag scrolling.
  *
  * @module web/utils/scrollbar
  */
@@ -20,7 +17,7 @@ import TinyScrollbar from 'tiny-essentials/libs/html/scroll/TinyScrollbar';
 let scrollbar: TinyScrollbar | undefined;
 
 /**
- * Installs the Tauri scrollbar overlay.
+ * Installs the game's TinyScrollbar overlay.
  *
  * @returns Nothing.
  */

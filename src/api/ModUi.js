@@ -4,7 +4,7 @@
  * The original game's `Resources/Interface/**` files are intentionally
  * blocked: the client owns the main menu and exposes a versioned manifest
  * instead. A mod can ship `UI/menu.json` with a background, a frame, a font
- * and a small colour palette:
+ * and CSS custom property overrides from `src/web/sass/_variables.scss`:
  *
  * ```json
  * {
@@ -12,16 +12,17 @@
  *   "background": "background.png",
  *   "frame": "frame.png",
  *   "font": "Fonts/InfinityMainMenu",
- *   "colors": {
- *     "accent": "#7fe9ff",
- *     "panel": "rgba(8, 32, 46, 0.9)",
- *     "panelBorder": "rgba(98, 219, 255, 0.42)",
- *     "text": "#e9fbff",
- *     "muted": "rgba(233, 251, 255, 0.72)"
+ *   "variables": {
+ *     "--menu-accent": "#7fe9ff",
+ *     "--menu-panel": "rgba(8, 32, 46, 0.9)",
+ *     "--color-accent": "#c0392b"
  *   }
  * }
  * ```
  *
+ * `colors` remains available as a shorthand for the five `--menu-*` tokens
+ * (`accent`, `panel`, `panelBorder`, `text` and `muted`). Every colour key is
+ * validated against the variables declared in `src/web/sass/_variables.scss`.
  * Image paths are relative to `UI/`. Unknown fields and unsupported versions
  * are ignored so the manifest can grow without breaking older clients.
  *
@@ -45,9 +46,86 @@ const IMAGE_MIME = Object.freeze({
   '.svg': 'image/svg+xml',
 });
 
-/** Colour keys accepted from `UI/menu.json`. */
+/** Legacy colour shorthand accepted from `UI/menu.json`. */
+export const MOD_UI_MENU_COLORS = Object.freeze({
+  accent: '--menu-accent',
+  panel: '--menu-panel',
+  panelBorder: '--menu-panel-border',
+  text: '--menu-text',
+  muted: '--menu-muted',
+});
+
 /** @type {readonly (keyof ModUiColors)[]} */
-const COLOR_KEYS = Object.freeze(['accent', 'panel', 'panelBorder', 'text', 'muted']);
+const COLOR_KEYS = ['accent', 'panel', 'panelBorder', 'text', 'muted'];
+
+/**
+ * CSS custom properties declared in `src/web/sass/_variables.scss` that a mod
+ * may override through `UI/menu.json`.
+ *
+ * Keep this list in sync with `_variables.scss`; `test/mods-overlay.mjs` fails
+ * when the two drift apart.
+ *
+ * @type {readonly string[]}
+ */
+export const MOD_UI_VARIABLES = Object.freeze([
+  '--color-black',
+  '--color-white',
+  '--color-foreground',
+  '--color-accent',
+  '--color-accent-bright',
+  '--color-danger',
+  '--color-danger-soft',
+  '--color-danger-soft-alt',
+  '--color-danger-soft-2',
+  '--color-danger-light',
+  '--color-danger-lighter',
+  '--color-danger-pale',
+  '--color-danger-pale-strong',
+  '--color-warning',
+  '--color-warning-light',
+  '--color-warning-text',
+  '--color-warning-text-strong',
+  '--color-success',
+  '--color-success-light',
+  '--color-cyan-soft',
+  '--color-surface-dark',
+  '--color-surface-darker',
+  '--color-surface-panel',
+  '--color-surface-crash',
+  '--menu-accent',
+  '--menu-panel',
+  '--menu-panel-border',
+  '--menu-text',
+  '--menu-muted',
+  '--color-cyan-rgb',
+  '--color-sky-rgb',
+  '--color-blue-rgb',
+  '--color-blue-bright-rgb',
+  '--color-aqua-rgb',
+  '--color-cyan-soft-rgb',
+  '--color-ice-rgb',
+  '--color-panel-rgb',
+  '--color-panel-deep-rgb',
+  '--color-panel-mid-rgb',
+  '--color-surface-rgb',
+  '--color-muted-blue-rgb',
+  '--color-teal-rgb',
+  '--color-navy-rgb',
+  '--color-black-rgb',
+  '--color-white-rgb',
+  '--color-foreground-rgb',
+  '--color-accent-rgb',
+  '--color-danger-rgb',
+  '--color-danger-soft-rgb',
+  '--color-warning-rgb',
+  '--color-amber-rgb',
+  '--color-gold-rgb',
+  '--color-orange-rgb',
+  '--color-brown-rgb',
+]);
+
+/** @type {ReadonlySet<string>} */
+const ALLOWED_VARIABLES = new Set(MOD_UI_VARIABLES);
 
 /**
  * One image contributed by a mod menu theme.
@@ -155,16 +233,19 @@ export class ModUi {
    * @param {ModUiImage} [options.background] Main menu background.
    * @param {ModUiImage} [options.frame] Main menu frame.
    * @param {string} [options.font] `CFont` key used by the menu.
-   * @param {ModUiColors} [options.colors] CSS colour overrides.
+   * @param {ModUiColors} [options.colors] Legacy colour shorthand.
+   * @param {Record<string, string>} [options.variables] CSS custom property overrides from `_variables.scss`.
    */
-  constructor({ background, frame, font, colors = {} } = {}) {
+  constructor({ background, frame, font, colors = {}, variables = {} } = {}) {
     /** Main menu background image, when the mod provides one. */
     this.background = background;
     /** Main menu frame image, when the mod provides one. */
     this.frame = frame;
     /** `CFont` key used by the menu, when present. */
     this.font = font;
-    /** Validated CSS colour overrides. */
+    /** Validated CSS custom property overrides keyed by `_variables.scss` name. */
+    this.variables = variables;
+    /** Legacy colour shorthand derived from the `--menu-*` overrides. */
     this.colors = colors;
   }
 
@@ -178,6 +259,7 @@ export class ModUi {
       this.background === undefined &&
       this.frame === undefined &&
       this.font === undefined &&
+      Object.keys(this.variables).length === 0 &&
       Object.keys(this.colors).length === 0
     );
   }
@@ -203,8 +285,8 @@ export class ModUi {
 
     if (manifest.version !== MOD_UI_VERSION) return new ModUi();
 
-    /** @type {ModUiColors} */
-    const colors = {};
+    /** @type {Record<string, string>} */
+    const variables = {};
 
     if (manifest.colors !== null && typeof manifest.colors === 'object') {
       const rawColors = /** @type {Record<string, unknown>} */ (manifest.colors);
@@ -212,8 +294,31 @@ export class ModUi {
       for (const key of COLOR_KEYS) {
         const color = readColor(rawColors[key]);
 
-        if (color !== undefined) colors[key] = color;
+        if (color !== undefined) variables[MOD_UI_MENU_COLORS[key]] = color;
       }
+    }
+
+    if (
+      manifest.variables !== null &&
+      typeof manifest.variables === 'object' &&
+      !Array.isArray(manifest.variables)
+    ) {
+      for (const [name, value] of Object.entries(manifest.variables)) {
+        if (!ALLOWED_VARIABLES.has(name)) continue;
+
+        const color = readColor(value);
+
+        if (color !== undefined) variables[name] = color;
+      }
+    }
+
+    /** @type {ModUiColors} */
+    const colors = {};
+
+    for (const key of COLOR_KEYS) {
+      const value = variables[MOD_UI_MENU_COLORS[key]];
+
+      if (value !== undefined) colors[key] = value;
     }
 
     const [background, frame] = await Promise.all([
@@ -225,13 +330,13 @@ export class ModUi {
         ? manifest.font.trim()
         : undefined;
 
-    return new ModUi({ background, frame, font, colors });
+    return new ModUi({ background, frame, font, colors, variables });
   }
 
   /**
    * @returns {string} A short description, for logs.
    */
   toString() {
-    return `ModUi(${this.background?.path ?? 'default'}, ${Object.keys(this.colors).length} color(s))`;
+    return `ModUi(${this.background?.path ?? 'default'}, ${Object.keys(this.variables).length} variable(s))`;
   }
 }
