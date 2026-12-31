@@ -121,7 +121,8 @@ export async function showCatalogMenu(
   let dateFrom = '';
   let dateTo = '';
   let status = '';
-  let loading = true;
+  let catalogState: 'loading' | 'ready' | 'error' = 'loading';
+  let catalogError = '';
   let busy = false;
 
   const overlay = document.createElement('div');
@@ -129,6 +130,7 @@ export async function showCatalogMenu(
   const heading = document.createElement('header');
   const title = document.createElement('h2');
   const subtitle = document.createElement('p');
+  const statePanel = document.createElement('div');
   const toolbar = document.createElement('div');
   const categoryLabel = document.createElement('label');
   const categorySelect = document.createElement('select');
@@ -191,6 +193,8 @@ export async function showCatalogMenu(
   }
 
   toolbar.append(categoryLabel, categorySelect, sortLabel, sortSelect, searchLabel);
+  statePanel.className = 'catalog__state';
+  statePanel.setAttribute('role', 'status');
   list.className = 'catalog__list';
   details.className = 'catalog__details';
   actions.className = 'catalog__actions';
@@ -334,15 +338,7 @@ export async function showCatalogMenu(
   };
 
   const renderList = (): void => {
-    let source = rows;
-
-    if (service !== undefined && search.trim().length > 0) {
-      const allowed = new Set(service.filter({ query: search }).map((entry) => String(entry.name)));
-
-      source = rows.filter((row) => row.local || allowed.has(row.name));
-    }
-
-    const visible = filterCatalog(source, {
+    const visible = filterCatalog(rows, {
       search,
       gameVersion: category,
       played: playedFilter,
@@ -357,15 +353,6 @@ export async function showCatalogMenu(
       levels: rows.reduce((total, row) => total + row.rounds, 0),
     });
     list.replaceChildren();
-
-    if (loading) {
-      const message = document.createElement('p');
-
-      message.className = 'catalog__empty';
-      message.textContent = t('common.loading');
-      list.append(message);
-      return;
-    }
 
     if (visible.length === 0) {
       const message = document.createElement('p');
@@ -732,7 +719,61 @@ export async function showCatalogMenu(
     actions.append(play, stats, options, close, update);
   };
 
+  const renderState = (): void => {
+    statePanel.replaceChildren();
+
+    if (catalogState === 'loading') {
+      const message = document.createElement('p');
+
+      message.className = 'catalog__state-title';
+      message.textContent = t('catalog.loading');
+      statePanel.append(message);
+      return;
+    }
+
+    if (catalogState === 'error') {
+      const heading = document.createElement('p');
+      const message = document.createElement('p');
+      const buttons = document.createElement('div');
+      const retry = document.createElement('button');
+      const back = document.createElement('button');
+
+      heading.className = 'catalog__state-title';
+      heading.textContent = t('catalog.loadErrorTitle');
+      message.className = 'catalog__state-message';
+      message.textContent = t('catalog.loadError', { error: catalogError });
+      buttons.className = 'catalog__state-actions';
+      retry.type = 'button';
+      retry.className = 'play-flow__link';
+      retry.textContent = t('catalog.retry');
+      retry.addEventListener('click', () => {
+        void load();
+      });
+      back.type = 'button';
+      back.className = 'play-flow__link';
+      back.textContent = t('catalog.back');
+      back.addEventListener('click', () => closeOverlay());
+      buttons.append(retry, back);
+      statePanel.append(heading, message, buttons);
+    }
+  };
+
   const render = (): void => {
+    const ready = catalogState === 'ready';
+
+    if (!ready) subtitle.textContent = '';
+    statePanel.hidden = ready;
+    toolbar.hidden = !ready;
+    list.hidden = !ready;
+    details.hidden = !ready;
+    actions.hidden = !ready;
+
+    if (!ready) {
+      renderState();
+      return;
+    }
+
+    statePanel.replaceChildren();
     renderToolbar();
     renderList();
     renderDetails();
@@ -747,7 +788,8 @@ export async function showCatalogMenu(
   };
 
   const load = async (): Promise<void> => {
-    loading = true;
+    catalogState = 'loading';
+    catalogError = '';
     status = '';
     render();
 
@@ -756,50 +798,51 @@ export async function showCatalogMenu(
     );
 
     try {
-      service = await CatalogService.open();
-      rows = (service.entries as unknown as RawCatalogEntry[]).map((entry) =>
+      const nextService = await CatalogService.open();
+      const nextRows = (nextService.entries as unknown as RawCatalogEntry[]).map((entry) =>
         toRow(entry, profile, downloaded),
       );
+      const known = new Set(nextRows.flatMap((row) => [row.id, row.file, row.name]));
+
+      for (const entry of listDownloadedLevelSets()) {
+        if (known.has(entry.id) || known.has(entry.file) || known.has(entry.name)) continue;
+
+        const key = roundSetName(entry);
+        const stats = profile.roundSet(key) ?? profile.roundSet(entry.name);
+        const completed = Number(stats?.['Number Of Rounds Completed'] ?? 0) || 0;
+
+        nextRows.unshift({
+          id: entry.id,
+          name: entry.name,
+          author: entry.author,
+          description: entry.description,
+          image: '',
+          file: entry.file,
+          rounds: entry.rounds,
+          rating: entry.rating ?? 0,
+          downloads: entry.downloads ?? 0,
+          date: entry.date ?? entry.downloadedAt.slice(0, 10),
+          tags: [...(entry.tags ?? [])],
+          gameVersion: entry.gameVersion ?? '',
+          local: true,
+          downloaded: true,
+          played:
+            entry.rounds > 0 ? Math.min(100, Math.round((completed / entry.rounds) * 100)) : 0,
+        });
+      }
+
+      service = nextService;
+      rows = nextRows;
+      if (selectedId === undefined || !rows.some((row) => row.id === selectedId)) {
+        selectedId = rows[0]?.id;
+      }
+      catalogState = 'ready';
     } catch (error) {
-      service = undefined;
-      rows = [];
-      status = t('catalog.offlineDetail', {
-        error: error instanceof Error ? error.message : String(error),
-      });
+      catalogError = error instanceof Error ? error.message : String(error);
+      catalogState = 'error';
+      logLoad('catalog: could not load the level catalog', error);
     }
 
-    const known = new Set(rows.flatMap((row) => [row.id, row.file, row.name]));
-
-    for (const entry of listDownloadedLevelSets()) {
-      if (known.has(entry.id) || known.has(entry.file) || known.has(entry.name)) continue;
-
-      const key = roundSetName(entry);
-      const stats = profile.roundSet(key) ?? profile.roundSet(entry.name);
-      const completed = Number(stats?.['Number Of Rounds Completed'] ?? 0) || 0;
-
-      rows.unshift({
-        id: entry.id,
-        name: entry.name,
-        author: entry.author,
-        description: entry.description,
-        image: '',
-        file: entry.file,
-        rounds: entry.rounds,
-        rating: entry.rating ?? 0,
-        downloads: entry.downloads ?? 0,
-        date: entry.date ?? entry.downloadedAt.slice(0, 10),
-        tags: [...(entry.tags ?? [])],
-        gameVersion: entry.gameVersion ?? '',
-        local: true,
-        downloaded: true,
-        played: entry.rounds > 0 ? Math.min(100, Math.round((completed / entry.rounds) * 100)) : 0,
-      });
-    }
-
-    if (selectedId === undefined || !rows.some((row) => row.id === selectedId)) {
-      selectedId = rows[0]?.id;
-    }
-    loading = false;
     render();
   };
 
@@ -821,7 +864,7 @@ export async function showCatalogMenu(
     render();
   });
 
-  panel.append(heading, toolbar, list, details, actions);
+  panel.append(heading, statePanel, toolbar, list, details, actions);
   overlay.append(panel);
   document.body.append(overlay);
   await load();
