@@ -152,14 +152,22 @@ same path upgrades an old save or imports a backup.
 
 The original `Resources/Interface/**` UI is owned by the client and blocked for
 mods. The supported customization hook is `UI/menu.json`, read through
-`game.modUi()` into a `ModUi` instance (`background`, `frame`, `font` and
-validated `variables`). Colour manipulation is only allowed through the CSS
-custom properties declared in
-[`src/web/sass/_variables.scss`](../web/sass/_variables.scss): `ModUi` rejects
-any `variables` key that is not in that file. `colors` remains a shorthand for
-the five `--menu-*` tokens. A mod can ship the manifest plus images relative to
-`UI/`; unsupported versions or invalid fields are ignored. See
-[`src/api/ModUi.js`](ModUi.js) and `docs/mods.md`.
+`game.modUi()` into a `ModUi` instance (`background`, `frame`, `font`,
+validated `variables` and the optional `layout` for slots, previews and
+buttons). Colour manipulation is only allowed through the CSS custom properties
+declared in [`src/web/sass/_variables.scss`](../web/sass/_variables.scss):
+`ModUi` rejects any `variables` key that is not in that file. `colors` remains
+a shorthand for the five `--menu-*` tokens. A mod can ship the manifest plus
+images relative to `UI/`; unsupported versions or invalid fields are ignored.
+See [`src/api/ModUi.js`](ModUi.js) and `docs/mods.md`.
+
+**Mandatory sync rule:** whenever the official game UI changes (add, change or
+remove a screen, button, slot, preview, layout, label, colour, font, image,
+animation or setting), update the `ModUi` / `UI/menu.json` API in the same
+change so mods keep the same level of customisation as the official UI.
+Update `src/api/ModUi.js`, `src/web/ui/*`, `docs/mods.md` and
+`test/mods-overlay.mjs` together; never leave a new UI feature unreachable
+through `ModUi`.
 
 ```js
 const ui = await game.modUi();

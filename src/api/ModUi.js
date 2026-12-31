@@ -143,6 +143,178 @@ const ALLOWED_VARIABLES = new Set(MOD_UI_VARIABLES);
  */
 
 /**
+ * One positioned element of the main menu, in the original 800x600 frame.
+ *
+ * @typedef {object} ModUiBox
+ * @property {number} [x]
+ * @property {number} [y]
+ * @property {number} [width]
+ * @property {number} [height]
+ * @property {boolean} [hidden]
+ * @property {number} [opacity]
+ * @property {number} [rotate]
+ * @property {number} [scale]
+ * @property {string} [id]
+ * @property {string} [option]
+ * @property {string} [label]
+ * @property {string} [title]
+ * @property {string} [toolTip]
+ * @property {boolean} [sizeAutomatically]
+ */
+
+/**
+ * Full layout override for the main menu.
+ *
+ * `ships` and `balls` replace the slots read from the dump when present, so a
+ * mod can reorder, move, hide or add slots. `buttons` overrides existing
+ * buttons by id (`Continue`, `Stop`, `select`, `multiplayer`, `options`, …).
+ *
+ * @typedef {object} ModUiLayout
+ * @property {ModUiBox[]} [ships]
+ * @property {ModUiBox[]} [balls]
+ * @property {ModUiBox} [shipPreview]
+ * @property {ModUiBox} [ballPreview]
+ * @property {Record<string, ModUiBox>} [buttons]
+ */
+
+/**
+ * Reads a finite number.
+ *
+ * @param {unknown} value Raw value.
+ * @returns {number | undefined} The number, when finite.
+ */
+function readNumber(value) {
+  if (value === null || value === undefined || value === '') return undefined;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : undefined;
+}
+
+/**
+ * Reads a non-empty string.
+ *
+ * @param {unknown} value Raw value.
+ * @returns {string | undefined} The trimmed string, when present.
+ */
+function readText(value) {
+  if (typeof value !== 'string') return undefined;
+  const text = value.trim();
+  return text.length > 0 ? text : undefined;
+}
+
+/**
+ * Reads one positioned element of `UI/menu.json`.
+ *
+ * @param {unknown} value Raw value.
+ * @returns {ModUiBox | undefined} The validated box, when it has at least one field.
+ */
+function readBox(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
+
+  const source = /** @type {Record<string, unknown>} */ (value);
+  /** @type {ModUiBox} */
+  const box = {};
+
+  for (const key of /** @type {const} */ (['x', 'y', 'width', 'height', 'rotate', 'scale'])) {
+    const number = readNumber(source[key]);
+
+    if (number !== undefined) box[key] = number;
+  }
+
+  if (box.width !== undefined && box.width < 0) delete box.width;
+  if (box.height !== undefined && box.height < 0) delete box.height;
+  if (box.scale !== undefined && box.scale <= 0) delete box.scale;
+
+  const opacity = readNumber(source.opacity);
+
+  if (opacity !== undefined) box.opacity = Math.min(1, Math.max(0, opacity));
+  if (typeof source.hidden === 'boolean') box.hidden = source.hidden;
+  if (typeof source.sizeAutomatically === 'boolean') {
+    box.sizeAutomatically = source.sizeAutomatically;
+  }
+
+  for (const key of /** @type {const} */ (['id', 'option', 'label', 'title', 'toolTip'])) {
+    const text = readText(source[key]);
+
+    if (text !== undefined) box[key] = text;
+  }
+
+  return Object.keys(box).length > 0 ? box : undefined;
+}
+
+/**
+ * Reads one slot list (`ships` or `balls`). A string is accepted as shorthand
+ * for `{ "option": "..." }`.
+ *
+ * @param {unknown} value Raw value.
+ * @returns {ModUiBox[] | undefined} The validated slots.
+ */
+function readSlots(value) {
+  if (!Array.isArray(value)) return undefined;
+
+  const slots = [];
+
+  for (const entry of value) {
+    if (typeof entry === 'string') {
+      const option = readText(entry);
+
+      if (option !== undefined) slots.push({ option });
+      continue;
+    }
+
+    const box = readBox(entry);
+
+    if (box !== undefined) slots.push(box);
+  }
+
+  return slots;
+}
+
+/**
+ * Reads the optional `layout` section of `UI/menu.json`.
+ *
+ * @param {unknown} value Raw value.
+ * @returns {ModUiLayout} The validated layout.
+ */
+function readLayout(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return {};
+
+  const source = /** @type {Record<string, unknown>} */ (value);
+  /** @type {ModUiLayout} */
+  const layout = {};
+
+  for (const key of /** @type {const} */ (['ships', 'balls'])) {
+    const slots = readSlots(source[key]);
+
+    if (slots !== undefined) layout[key] = slots;
+  }
+
+  for (const key of /** @type {const} */ (['shipPreview', 'ballPreview'])) {
+    const box = readBox(source[key]);
+
+    if (box !== undefined) layout[key] = box;
+  }
+
+  if (
+    source.buttons !== null &&
+    typeof source.buttons === 'object' &&
+    !Array.isArray(source.buttons)
+  ) {
+    /** @type {Record<string, ModUiBox>} */
+    const buttons = {};
+
+    for (const [id, raw] of Object.entries(source.buttons)) {
+      const box = readBox(raw);
+
+      if (box !== undefined) buttons[id] = box;
+    }
+
+    if (Object.keys(buttons).length > 0) layout.buttons = buttons;
+  }
+
+  return layout;
+}
+
+/**
  * A small CSS colour allow-list: hex, rgb(a), hsl(a) and simple keywords.
  *
  * @param {unknown} value Raw colour.
@@ -235,8 +407,9 @@ export class ModUi {
    * @param {string} [options.font] `CFont` key used by the menu.
    * @param {ModUiColors} [options.colors] Legacy colour shorthand.
    * @param {Record<string, string>} [options.variables] CSS custom property overrides from `_variables.scss`.
+   * @param {ModUiLayout} [options.layout] Layout overrides.
    */
-  constructor({ background, frame, font, colors = {}, variables = {} } = {}) {
+  constructor({ background, frame, font, colors = {}, variables = {}, layout = {} } = {}) {
     /** Main menu background image, when the mod provides one. */
     this.background = background;
     /** Main menu frame image, when the mod provides one. */
@@ -247,6 +420,8 @@ export class ModUi {
     this.variables = variables;
     /** Legacy colour shorthand derived from the `--menu-*` overrides. */
     this.colors = colors;
+    /** Validated layout overrides (slots, previews and buttons). */
+    this.layout = layout;
   }
 
   /**
@@ -260,7 +435,8 @@ export class ModUi {
       this.frame === undefined &&
       this.font === undefined &&
       Object.keys(this.variables).length === 0 &&
-      Object.keys(this.colors).length === 0
+      Object.keys(this.colors).length === 0 &&
+      Object.keys(this.layout).length === 0
     );
   }
 
@@ -329,8 +505,9 @@ export class ModUi {
       typeof manifest.font === 'string' && manifest.font.trim().length > 0
         ? manifest.font.trim()
         : undefined;
+    const layout = readLayout(manifest.layout);
 
-    return new ModUi({ background, frame, font, colors, variables });
+    return new ModUi({ background, frame, font, colors, variables, layout });
   }
 
   /**

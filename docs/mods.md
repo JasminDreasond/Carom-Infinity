@@ -260,6 +260,24 @@ MyTheme.red
     "--menu-panel-border": "rgba(98, 219, 255, 0.42)",
     "--menu-text": "#e9fbff",
     "--menu-muted": "rgba(233, 251, 255, 0.72)"
+  },
+  "layout": {
+    "ships": [
+      {
+        "id": "S_00",
+        "option": "Player Ship/Selectable Player Ships/Lightning",
+        "x": 120,
+        "y": 90,
+        "width": 34,
+        "height": 34
+      }
+    ],
+    "balls": [{ "option": "Ball/Selectable Player Balls/Ball", "x": 360, "y": 430 }],
+    "shipPreview": { "x": 400, "y": 280, "width": 180, "height": 120 },
+    "ballPreview": { "x": 400, "y": 360 },
+    "buttons": {
+      "Continue": { "x": 320, "y": 440, "width": 160, "height": 32, "label": "Jogar" }
+    }
   }
 }
 ```
@@ -275,6 +293,20 @@ MyTheme.red
   must point at those variables instead of hardcoding a separate palette.
 - `colors` is a legacy shorthand for the five `--menu-*` tokens (`accent`,
   `panel`, `panelBorder`, `text` and `muted`).
+- `layout` is optional and gives mods the same freedom as the original menu
+  layout. All coordinates are in the original `800x600` frame:
+  - `ships` and `balls` replace the slots read from the dump when present.
+    Each entry accepts `option` (the ship/ball path or name), `id`, `x`, `y`,
+    `width`, `height`, `hidden`, `opacity`, `title`, `toolTip` and
+    `sizeAutomatically`. Use an empty array to hide every slot or omit entries
+    to remove them.
+  - `shipPreview` and `ballPreview` accept `x`, `y`, `width`, `height`,
+    `hidden`, `opacity`, `rotate` and `scale`.
+  - `buttons` overrides existing buttons by id (`Continue`, `Stop`, `select`,
+    `multiplayer`, `options`, …) with `x`, `y`, `width`, `height`, `hidden`,
+    `opacity`, `label` and `toolTip`.
+  - Every layout field is optional; omitted fields keep the dump/default
+    value. Invalid values are ignored individually.
 - Every field is optional. Unknown fields and unsupported versions are ignored
   so the manifest can grow without breaking older clients.
 - `UI/` is merged in load order: if two mods provide `UI/menu.json`, the last

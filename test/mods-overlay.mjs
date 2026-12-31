@@ -151,6 +151,39 @@ function buildArchive() {
               '--menu-panel': 'rgba(1, 2, 3, 0.5)',
               '--not-a-token': '#000000',
             },
+            layout: {
+              ships: [
+                {
+                  id: 'S_00',
+                  option: 'Player Ship/Selectable Player Ships/Lightning',
+                  x: 10,
+                  y: 20,
+                  width: 30,
+                  height: 40,
+                  hidden: false,
+                  opacity: 0.5,
+                },
+              ],
+              balls: ['Ball/Selectable Player Balls/Ball'],
+              shipPreview: {
+                x: 100,
+                y: 200,
+                width: 120,
+                height: 80,
+                rotate: 15,
+                scale: 1.2,
+              },
+              buttons: {
+                Continue: {
+                  x: 10,
+                  y: 20,
+                  width: 100,
+                  height: 30,
+                  label: 'Jogar',
+                  hidden: true,
+                },
+              },
+            },
           }),
           'utf8',
         ),
@@ -414,6 +447,22 @@ export async function run() {
       throw new Error(JSON.stringify(ui.variables));
     }
     if ('--not-a-token' in ui.variables) throw new Error('unknown CSS variable leaked');
+    if (ui.layout.ships?.[0]?.option !== 'Player Ship/Selectable Player Ships/Lightning') {
+      throw new Error(JSON.stringify(ui.layout));
+    }
+    if (ui.layout.ships?.[0]?.opacity !== 0.5) throw new Error(JSON.stringify(ui.layout));
+    if (ui.layout.balls?.[0]?.option !== 'Ball/Selectable Player Balls/Ball') {
+      throw new Error(JSON.stringify(ui.layout));
+    }
+    if (ui.layout.shipPreview?.rotate !== 15 || ui.layout.shipPreview?.scale !== 1.2) {
+      throw new Error(JSON.stringify(ui.layout));
+    }
+    if (
+      ui.layout.buttons?.Continue?.label !== 'Jogar' ||
+      ui.layout.buttons.Continue.hidden !== true
+    ) {
+      throw new Error(JSON.stringify(ui.layout));
+    }
 
     const variablesScss = await readFile(
       new URL('../src/web/sass/_variables.scss', import.meta.url),

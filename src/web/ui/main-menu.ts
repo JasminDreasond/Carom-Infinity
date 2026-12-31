@@ -80,6 +80,33 @@ interface MenuOption {
   readonly starter?: boolean;
 }
 
+/** One positioned element of the moddable main menu. */
+interface ModUiBox {
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  hidden?: boolean;
+  opacity?: number;
+  rotate?: number;
+  scale?: number;
+  id?: string;
+  option?: string;
+  label?: string;
+  title?: string;
+  toolTip?: string;
+  sizeAutomatically?: boolean;
+}
+
+/** Layout overrides accepted from `UI/menu.json`. */
+interface ModUiLayout {
+  ships?: ModUiBox[];
+  balls?: ModUiBox[];
+  shipPreview?: ModUiBox;
+  ballPreview?: ModUiBox;
+  buttons?: Record<string, ModUiBox>;
+}
+
 /** One row of the "Ship Specialty" tooltip. */
 interface TooltipRow {
   readonly row: HTMLDivElement;
@@ -261,6 +288,7 @@ export async function showMainMenu(
     game.shipSpecialty(),
     game.modUi(),
   ]);
+  const modLayout = (modUi.layout ?? {}) as ModUiLayout;
   const frameToPreview =
     layout.frameToPreview ??
     overlay.frameToPreview ??
@@ -298,6 +326,7 @@ export async function showMainMenu(
   const nav = document.createElement('nav');
   const actions = document.createElement('div');
   const version = document.createElement('p');
+  actions.className = 'menu__actions';
 
   menu.className = 'menu';
   stage.className = 'menu__stage';
@@ -345,8 +374,12 @@ export async function showMainMenu(
 
   shipPreview.className = 'menu__preview menu__preview--ship';
   if (layout.ship !== undefined) center(shipPreview, layout.ship.x, layout.ship.y);
-  const shipOverlayTransform = (): string =>
-    `rotate(${layout.shipOverlay?.rotate ?? 0}deg) scale(${layout.shipOverlay?.scale ?? 1})`;
+  const shipOverlayTransform = (): string => {
+    const rotate = modLayout.shipPreview?.rotate ?? layout.shipOverlay?.rotate ?? 0;
+    const scale = modLayout.shipPreview?.scale ?? layout.shipOverlay?.scale ?? 1;
+
+    return `rotate(${rotate}deg) scale(${scale})`;
+  };
   if (layout.shipOverlay !== undefined) {
     shipPreview.style.opacity = String(layout.shipOverlay.opacity);
     shipPreview.style.transform = `translate(-50%, -50%) ${shipOverlayTransform()}`;
@@ -358,7 +391,7 @@ export async function showMainMenu(
   if (layout.ball !== undefined) center(ballPreview, layout.ball.x, layout.ball.y);
   if (layout.ballOverlay !== undefined) {
     ballPreview.style.opacity = String(layout.ballOverlay.opacity);
-    ballPreview.style.transform = `translate(-50%, -50%) rotate(${layout.ballOverlay.rotate}deg) scale(${layout.ballOverlay.scale})`;
+    ballPreview.style.transform = `translate(-50%, -50%) rotate(${modLayout.ballPreview?.rotate ?? layout.ballOverlay.rotate}deg) scale(${modLayout.ballPreview?.scale ?? layout.ballOverlay.scale})`;
     if (layout.ballOverlay.toolTip.length > 0) {
       ballPreview.title = t(dumpKeys.myStuffTooltip('BALL'), undefined, layout.ballOverlay.toolTip);
     }
@@ -433,6 +466,28 @@ export async function showMainMenu(
   });
   disconnectObserver.observe(document.body, { childList: true });
 
+  /** Applies the optional `layout.shipPreview` / `layout.ballPreview` overrides. */
+  const applyPreviewOverride = (kind: SelectableKind): void => {
+    const box = kind === 'ship' ? modLayout.shipPreview : modLayout.ballPreview;
+    const element = kind === 'ship' ? shipPreview : ballPreview;
+
+    if (box === undefined) return;
+
+    if (box.hidden !== undefined) element.hidden = box.hidden;
+    if (box.opacity !== undefined) element.style.opacity = String(box.opacity);
+    if (box.x !== undefined) element.style.left = `${(box.x / FRAME_WIDTH) * 100}%`;
+    if (box.y !== undefined) element.style.top = `${(box.y / FRAME_HEIGHT) * 100}%`;
+    if (box.width !== undefined) element.style.width = `${(box.width / FRAME_WIDTH) * 100}%`;
+    if (box.height !== undefined) element.style.height = `${(box.height / FRAME_HEIGHT) * 100}%`;
+
+    const baseRotate =
+      kind === 'ship' ? (layout.shipOverlay?.rotate ?? 0) : (layout.ballOverlay?.rotate ?? 0);
+    const baseScale =
+      kind === 'ship' ? (layout.shipOverlay?.scale ?? 1) : (layout.ballOverlay?.scale ?? 1);
+
+    element.style.transform = `translate(-50%, -50%) rotate(${box.rotate ?? baseRotate}deg) scale(${box.scale ?? baseScale})`;
+  };
+
   /** Updates the preview and the highlighted slot of one list. */
   async function applySelection(kind: SelectableKind, path: string): Promise<void> {
     selected[kind] = path;
@@ -494,6 +549,7 @@ export async function showMainMenu(
         shipPreview.style.top = `${((layout.ship.y + frame.offsetY) / FRAME_HEIGHT) * 100}%`;
         shipPreview.style.transform = shipOverlayTransform();
         renderShipAnimation();
+        applyPreviewOverride('ship');
       }
       return;
     }
@@ -526,6 +582,7 @@ export async function showMainMenu(
         `${Math.max(1, entry.frames) / Math.max(1, entry.fps)}s`,
       );
       ballPreviewSheet.src = entry.url;
+      applyPreviewOverride('ball');
     }
   }
 
@@ -904,12 +961,120 @@ export async function showMainMenu(
     }
   };
 
-  options.ship.slice(0, SHIP_GRID_SLOTS).forEach((option, index) => {
-    const slot = layout.ships[index];
+  const resolveSlots = (
+    kind: SelectableKind,
+    list: readonly MenuOption[],
+    defaultSlots: typeof layout.ships,
+    overrides: ModUiBox[] | undefined,
+    icons: ReadonlyArray<HTMLElement | undefined>,
+  ): Array<{
+    option: MenuOption;
+    slot: {
+      id: string;
+      position: { x: number; y: number };
+      size: { x: number; y: number };
+      title: string;
+      toolTip: string;
+      sizeAutomatically: boolean;
+      opacity: number;
+    };
+    icon: HTMLElement | undefined;
+  }> => {
+    const fallbackId = (index: number): string =>
+      `${kind === 'ship' ? 'S' : 'B'}_${String(index).padStart(2, '0')}`;
 
-    if (slot === undefined) return;
+    if (overrides === undefined) {
+      return list
+        .slice(0, kind === 'ship' ? SHIP_GRID_SLOTS : list.length)
+        .flatMap((option, index) => {
+          const slot = defaultSlots[index];
 
-    const button = createSlot('ship', option, slot, shipIcons[index]);
+          return slot === undefined
+            ? []
+            : [
+                {
+                  option,
+                  slot: {
+                    id: slot.id,
+                    position: { x: slot.position.x, y: slot.position.y },
+                    size: { x: slot.size.x, y: slot.size.y },
+                    title: slot.title,
+                    toolTip: slot.toolTip,
+                    sizeAutomatically: slot.sizeAutomatically,
+                    opacity: slot.opacity,
+                  },
+                  icon: icons[index],
+                },
+              ];
+        });
+    }
+
+    const resolved: Array<{
+      option: MenuOption;
+      slot: {
+        id: string;
+        position: { x: number; y: number };
+        size: { x: number; y: number };
+        title: string;
+        toolTip: string;
+        sizeAutomatically: boolean;
+        opacity: number;
+      };
+      icon: HTMLElement | undefined;
+    }> = [];
+
+    overrides.forEach((override, index) => {
+      if (override.hidden === true) return;
+
+      const option =
+        override.option === undefined
+          ? list[index]
+          : list.find(
+              (candidate) =>
+                candidate.path === override.option || candidate.name === override.option,
+            );
+
+      if (option === undefined) return;
+
+      const optionIndex = list.indexOf(option);
+      const base =
+        (override.id === undefined
+          ? undefined
+          : defaultSlots.find((candidate) => candidate.id === override.id)) ?? defaultSlots[index];
+      const id = override.id ?? base?.id ?? fallbackId(index);
+
+      resolved.push({
+        option,
+        slot: {
+          id,
+          position: {
+            x: override.x ?? base?.position.x ?? 0,
+            y: override.y ?? base?.position.y ?? 0,
+          },
+          size: {
+            x: override.width ?? base?.size.x ?? 0,
+            y: override.height ?? base?.size.y ?? 0,
+          },
+          title: override.title ?? base?.title ?? '',
+          toolTip: override.toolTip ?? base?.toolTip ?? '',
+          sizeAutomatically: override.sizeAutomatically ?? base?.sizeAutomatically ?? false,
+          opacity: override.opacity ?? base?.opacity ?? 1,
+        },
+        icon: icons[optionIndex],
+      });
+    });
+
+    return resolved;
+  };
+
+  for (const { option, slot, icon } of resolveSlots(
+    'ship',
+    options.ship,
+    layout.ships,
+    modLayout.ships,
+    shipIcons,
+  )) {
+    const button = createSlot('ship', option, slot, icon);
 
     button.addEventListener('mouseenter', () => showSpecialty(option));
     button.addEventListener('mouseleave', () => {
@@ -920,15 +1085,17 @@ export async function showMainMenu(
       tooltip.hidden = true;
     });
     ships.append(button);
-  });
+  }
 
-  options.ball.forEach((option, index) => {
-    const slot = layout.balls[index];
-
-    if (slot === undefined) return;
-
-    balls.append(createSlot('ball', option, slot, ballIcons[index]));
-  });
+  for (const { option, slot, icon } of resolveSlots(
+    'ball',
+    options.ball,
+    layout.balls,
+    modLayout.balls,
+    ballIcons,
+  )) {
+    balls.append(createSlot('ball', option, slot, icon));
+  }
 
   const onSelectable = (event: Event): void => {
     const detail = (event as CustomEvent<SelectableEventDetail>).detail;
@@ -1016,6 +1183,7 @@ export async function showMainMenu(
 
   const navButtons: Array<{
     button: HTMLButtonElement;
+    action: MenuAction;
     labelKey: string;
     dumpButton?: DumpButton;
   }> = [];
@@ -1038,13 +1206,17 @@ export async function showMainMenu(
     tooltipTitle.textContent = t(dumpKeys.myStuffTitle('ShipSpecialty'), undefined, specialtyTitle);
 
     for (const entry of navButtons) {
-      const label = navLabel(entry.labelKey, entry.dumpButton);
+      const override = modLayout.buttons?.[entry.dumpButton?.id ?? entry.action];
+      const label = override?.label ?? navLabel(entry.labelKey, entry.dumpButton);
 
       entry.button.textContent = label;
       if (entry.dumpButton !== undefined) {
-        entry.button.title = entry.dumpButton.toolTip
-          ? t(dumpKeys.myStuffTooltip(entry.dumpButton.id), undefined, entry.dumpButton.toolTip)
-          : entry.dumpButton.title || label;
+        entry.button.title =
+          override?.toolTip ??
+          override?.title ??
+          (entry.dumpButton.toolTip
+            ? t(dumpKeys.myStuffTooltip(entry.dumpButton.id), undefined, entry.dumpButton.toolTip)
+            : entry.dumpButton.title || label);
       }
     }
   };
@@ -1052,12 +1224,13 @@ export async function showMainMenu(
   for (const { action, labelKey, button: dumpButton } of navItems) {
     const button = document.createElement('button');
     const label = navLabel(labelKey, dumpButton);
+    const override = modLayout.buttons?.[dumpButton?.id ?? action];
 
     button.type = 'button';
     button.className = 'menu__item';
     button.dataset.action = action;
-    button.textContent = label;
-    navButtons.push({ button, labelKey, dumpButton });
+    button.textContent = override?.label ?? label;
+    navButtons.push({ button, action, labelKey, dumpButton });
     if (dumpButton !== undefined) {
       const art = buttonArt.get(dumpButton.id);
       const align = (value: string): string => {
@@ -1128,6 +1301,35 @@ export async function showMainMenu(
       handlers.onAction?.(action);
       menu.dispatchEvent(new CustomEvent('carom:menu', { detail: { action }, bubbles: true }));
     });
+
+    if (override !== undefined) {
+      if (override.hidden !== undefined) button.hidden = override.hidden;
+      if (override.opacity !== undefined) button.style.opacity = String(override.opacity);
+      if (override.toolTip !== undefined || override.title !== undefined) {
+        button.title = override.toolTip ?? override.title ?? '';
+      }
+
+      const positioned =
+        override.x !== undefined ||
+        override.y !== undefined ||
+        override.width !== undefined ||
+        override.height !== undefined;
+
+      if (positioned) {
+        button.classList.add('menu__item--positioned');
+        if (override.x !== undefined) button.style.left = `${(override.x / FRAME_WIDTH) * 100}%`;
+        if (override.y !== undefined) button.style.top = `${(override.y / FRAME_HEIGHT) * 100}%`;
+        if (override.width !== undefined) {
+          button.style.width = `${(override.width / FRAME_WIDTH) * 100}%`;
+        }
+        if (override.height !== undefined) {
+          button.style.height = `${(override.height / FRAME_HEIGHT) * 100}%`;
+        }
+        nav.append(button);
+        continue;
+      }
+    }
+
     actions.append(button);
   }
 

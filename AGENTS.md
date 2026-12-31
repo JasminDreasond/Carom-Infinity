@@ -205,6 +205,14 @@ support:
   and the `*-rgb` channels). `ModUi` validates every key against that list and
   `src/web/ui/main-menu.ts` applies the overrides to `:root`; never add a
   separate colour channel or a palette outside `_variables.scss`.
+- **Keep the official UI and `ModUi` in sync — mandatory.** Whenever a task
+  adds, changes or removes anything in the official game UI (menu elements,
+  screens, buttons, labels, slots, previews, layout, colours, fonts, images,
+  animations, settings, etc.), update the `ModUi` / `UI/menu.json` API in the
+  same change. At minimum verify `src/api/ModUi.js`, `src/web/ui/*`,
+  `docs/mods.md`, `test/mods-overlay.mjs` and any affected mod tests. Never
+  leave a new official UI feature unreachable through `ModUi`, and never let
+  `ModUi` drift from the real UI.
 - **Cursors come from the game's SASS list.** Every `cursor:` rule must use the
   `--cursor-*` variables (or `.cursor-*` classes) defined in
   `src/web/sass/_cursors.scss` — never raw keywords such as `grab`,

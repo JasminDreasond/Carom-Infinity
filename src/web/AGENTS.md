@@ -577,6 +577,13 @@ block is the only place a raw colour may be written:
   `ui/main-menu.ts` applies them to `:root`. Any colour manipulation exposed
   through `ModUi` must control those variables; never add a separate colour
   pipeline or palette.
+- **Official UI and `ModUi` move together — mandatory.** Any task that adds,
+  changes or removes an official UI element or behaviour (screens, buttons,
+  slots, previews, layout, text, colours, fonts, images, animations,
+  settings, etc.) must update the `ModUi` / `UI/menu.json` contract and
+  `ui/main-menu.ts` in the same change so mods keep the same level of
+  customisation as the official UI. Update `docs/mods.md` and
+  `test/mods-overlay.mjs` when the manifest changes.
 
 Rules for every new or edited `.scss` file:
 

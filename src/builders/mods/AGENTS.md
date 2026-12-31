@@ -82,7 +82,9 @@ is read; ships, balls and the remaining manifests keep working. The supported
 menu customisation API is `UI/menu.json` (see
 [`src/api/ModUi.js`](../../api/ModUi.js) and `docs/mods.md`). Any change to the
 archive format, entry names or manifest shape must keep that path, the Mods tab
-and Safe mode working. The sandbox rules (path traversal, entry/size limits, no
+and Safe mode working. If a task changes the official UI, update the
+`ModUi` / `UI/menu.json` contract in the same change so the two sides never
+drift apart. The sandbox rules (path traversal, entry/size limits, no
 disk writes) apply to both the CLI and the client.
 
 ## Notes
