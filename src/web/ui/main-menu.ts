@@ -187,7 +187,11 @@ async function shipIconUrl(
 }
 
 /** Builds the ship icon shown in the grid, when the dump has one. */
-async function shipIcon(game: Game, option: MenuOption): Promise<HTMLElement | undefined> {
+async function shipIcon(
+  game: Game,
+  option: MenuOption,
+  cleanups: Array<() => void>,
+): Promise<HTMLElement | undefined> {
   const key =
     (await findSpriteKey(game, `Player Ship/Main Menu Ships/Icon ${option.name}`)) ?? option.path;
   const [url, sequence] = await Promise.all([spriteUrlByKey(game, key), spriteSequence(game, key)]);
@@ -204,15 +208,37 @@ async function shipIcon(game: Game, option: MenuOption): Promise<HTMLElement | u
     return image;
   }
 
-  const sprite = createAnimatedSprite({
-    width: 32,
-    height: 32,
-    className: 'menu__slot-sprite',
+  const wrapper = document.createElement('span');
+  let sprite: AnimatedSprite | undefined;
+  let size = '';
+
+  wrapper.className = 'menu__slot-sprite';
+
+  const render = (): void => {
+    const rect = wrapper.getBoundingClientRect();
+    const width = Math.round(rect.width);
+    const height = Math.round(rect.height);
+
+    if (width < 1 || height < 1) return;
+
+    const next = `${width}x${height}`;
+
+    if (next === size) return;
+    size = next;
+    sprite?.destroy();
+    sprite = createAnimatedSprite({ width, height, className: 'menu__slot-sprite-inner' });
+    sprite.set(url, sequence);
+    wrapper.replaceChildren(sprite.element);
+  };
+
+  const observer = new ResizeObserver(render);
+  observer.observe(wrapper);
+  cleanups.push(() => {
+    observer.disconnect();
+    sprite?.destroy();
   });
 
-  sprite.set(url, sequence);
-
-  return sprite.element;
+  return wrapper;
 }
 
 /**
@@ -352,6 +378,7 @@ export async function showMainMenu(
   let shipAnimationUrl: string | undefined;
   let shipAnimationSequence: SpriteSequence | undefined;
   let shipAnimationSize = '';
+  const shipIconCleanups: Array<() => void> = [];
   let tooltip: HTMLDivElement;
   let suppressedHover: string | undefined;
 
@@ -400,6 +427,8 @@ export async function showMainMenu(
 
     shipAnimation?.destroy();
     shipAnimation = undefined;
+    for (const cleanup of shipIconCleanups) cleanup();
+    shipIconCleanups.length = 0;
   });
   disconnectObserver.observe(document.body, { childList: true });
 
@@ -580,7 +609,7 @@ export async function showMainMenu(
   }
 
   const [shipIcons, ballIcons, decorations, shipSheets] = await Promise.all([
-    Promise.all(options.ship.map((option) => shipIcon(game, option))),
+    Promise.all(options.ship.map((option) => shipIcon(game, option, shipIconCleanups))),
     Promise.all(options.ball.map((option) => ballIcon(game, option))),
     Promise.all(overlay.images.map((image) => decoration(game, image))),
     game.ships(),

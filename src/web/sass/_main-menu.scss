@@ -116,7 +116,10 @@
     }
 
     > .menu__slot-sprite {
+      display: block;
       flex: none;
+      width: 60%;
+      height: 60%;
       pointer-events: none;
       image-rendering: pixelated;
     }
