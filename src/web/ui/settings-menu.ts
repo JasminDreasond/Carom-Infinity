@@ -438,6 +438,7 @@ export async function showSettingsMenu(
   let testTimer: number | undefined;
   let cleanupTab: (() => void) | undefined;
   let modsChanged = false;
+  let modsNotice: HTMLElement | undefined;
 
   const tabButtons = new Map<SettingsTab, HTMLButtonElement>();
 
@@ -623,6 +624,8 @@ export async function showSettingsMenu(
     notice.hidden = !modsChanged;
     notice.textContent =
       'Mods changed. The game will restart when you close Options to apply the changes.';
+    modsNotice = notice;
+    syncModsChanged();
     wrapper.body.append(info);
 
     if (safe) {
@@ -750,7 +753,7 @@ export async function showSettingsMenu(
               mod.name.toLowerCase().includes(query) || mod.file.toLowerCase().includes(query),
           )
         : allMods;
-      notice.hidden = !modsChanged;
+      syncModsChanged();
       list.classList.toggle('is-searching', searching);
       reorderHint.hidden = !searching;
 
@@ -909,7 +912,7 @@ export async function showSettingsMenu(
           setModEnabled(mod.file, enabled.checked);
           toggleText.textContent = enabled.checked ? 'Enabled' : 'Disabled';
           modsChanged = true;
-          notice.hidden = false;
+          syncModsChanged();
         });
         toggleLabel.append(toggleText, enabled);
         toggleCell.append(toggleLabel);
@@ -959,6 +962,9 @@ export async function showSettingsMenu(
     });
 
     await refresh();
+    cleanupTab = () => {
+      modsNotice = undefined;
+    };
     fragment.append(wrapper.section);
     return fragment as unknown as HTMLElement;
   };
@@ -1947,6 +1953,18 @@ export async function showSettingsMenu(
   back.className = 'settings__button';
   back.textContent = 'Back';
   back.addEventListener('click', close);
+
+  function syncModsChanged(): void {
+    if (modsNotice !== undefined) modsNotice.hidden = !modsChanged;
+
+    back.textContent = modsChanged ? 'Restart game to apply' : 'Back';
+    back.classList.toggle('settings__button--restart', modsChanged);
+    back.title = modsChanged ? 'Restart the game to apply the mod changes.' : '';
+    back.setAttribute(
+      'aria-label',
+      modsChanged ? 'Restart the game to apply the mod changes' : 'Back',
+    );
+  }
 
   actions.append(reset, back);
   footer.append(status, actions);
