@@ -76,6 +76,7 @@ export async function showQuestSelect(game: Game): Promise<HTMLElement> {
   };
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape') return;
+    if (overlay.hidden) return;
 
     event.preventDefault();
     closeOverlay();
@@ -84,15 +85,22 @@ export async function showQuestSelect(game: Game): Promise<HTMLElement> {
   close.addEventListener('click', () => closeOverlay());
   window.addEventListener('keydown', onKeyDown);
 
+  const backToQuests = (): void => {
+    overlay.hidden = false;
+  };
+  const childStarted = (): void => {
+    window.removeEventListener('keydown', onKeyDown);
+    overlay.remove();
+  };
   const openQuest = (quest: Quest): void => {
     logLoad(`play: quest selected ${quest.name}`);
-    closeOverlay(() => {
-      if (quest.planets.length === 0) {
-        void showCatalogMenu(game);
-      } else {
-        void showPlanetSelect(game, quest);
-      }
-    });
+    overlay.hidden = true;
+
+    if (quest.planets.length === 0) {
+      void showCatalogMenu(game, { onBack: backToQuests, onPlay: childStarted });
+    } else {
+      void showPlanetSelect(game, quest, { onBack: backToQuests, onPlay: childStarted });
+    }
   };
 
   const select = (quest: Quest): void => {

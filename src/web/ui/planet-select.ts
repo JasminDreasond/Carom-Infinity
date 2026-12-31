@@ -28,6 +28,14 @@ interface EnvironmentVisual {
   readonly fallback?: string;
 }
 
+/** Navigation callbacks for the planet picker. */
+export interface PlanetSelectOptions {
+  /** Called when the player closes the picker. */
+  readonly onBack?: () => void;
+  /** Called when a level is started from the picker. */
+  readonly onPlay?: () => void;
+}
+
 /**
  * Resolves the icon of one environment from the first brick of its levels.
  *
@@ -80,7 +88,11 @@ async function environmentVisual(
  * @param quest Quest to browse.
  * @returns The overlay element.
  */
-export async function showPlanetSelect(game: Game, quest: Quest): Promise<HTMLElement> {
+export async function showPlanetSelect(
+  game: Game,
+  quest: Quest,
+  options: PlanetSelectOptions = {},
+): Promise<HTMLElement> {
   const existing = document.querySelector<HTMLElement>('.planet-select:not(.is-closing)');
 
   if (existing !== null) return existing;
@@ -174,13 +186,14 @@ export async function showPlanetSelect(game: Game, quest: Quest): Promise<HTMLEl
   const dispose = (): void => {
     for (const cleanup of cleanups.splice(0)) cleanup();
   };
-  const closeOverlay = (after?: () => void): void => {
+  const closeOverlay = (after?: () => void, back = true): void => {
     if (closed) return;
     closed = true;
     window.removeEventListener('keydown', onKeyDown);
     closeModal(overlay, () => {
       dispose();
       overlay.remove();
+      if (back) options.onBack?.();
       after?.();
     });
   };
@@ -396,6 +409,7 @@ export async function showPlanetSelect(game: Game, quest: Quest): Promise<HTMLEl
           window.removeEventListener('keydown', onKeyDown);
           dispose();
           overlay.remove();
+          options.onPlay?.();
         },
       });
     };
@@ -404,13 +418,14 @@ export async function showPlanetSelect(game: Game, quest: Quest): Promise<HTMLEl
       showResumeGameDialog({
         onResume: () => {
           closeOverlay(() => {
+            options.onPlay?.();
             startLevel(game, {
               roundSet: planet.roundSet,
               level: checkpoint.round,
               name: levels[checkpoint.round] ?? '',
               difficulty: profile.difficulty.id,
             });
-          });
+          }, false);
         },
         onNewGame: openLevels,
       });

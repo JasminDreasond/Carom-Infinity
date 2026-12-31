@@ -33,6 +33,14 @@ import {
   type CatalogSort,
 } from '#web/utils/play.js';
 
+/** Navigation callbacks for the community catalog. */
+export interface CatalogMenuOptions {
+  /** Called when the player closes the catalog. */
+  readonly onBack?: () => void;
+  /** Called when a level is started from the catalog. */
+  readonly onPlay?: () => void;
+}
+
 /** Shape of the fields the catalog screen reads from the server row. */
 interface RawCatalogEntry {
   readonly id?: unknown;
@@ -93,7 +101,10 @@ function toRow(raw: RawCatalogEntry, profile: Profile, downloaded: Set<string>):
  * @param game Game whose profile and dump are read.
  * @returns The overlay element.
  */
-export async function showCatalogMenu(game: Game): Promise<HTMLElement> {
+export async function showCatalogMenu(
+  game: Game,
+  options: CatalogMenuOptions = {},
+): Promise<HTMLElement> {
   const existing = document.querySelector<HTMLElement>('.catalog:not(.is-closing)');
 
   if (existing !== null) return existing;
@@ -188,12 +199,13 @@ export async function showCatalogMenu(game: Game): Promise<HTMLElement> {
     rows.find((row) => row.id === selectedId) ?? rows[0];
 
   let closed = false;
-  const closeOverlay = (after?: () => void): void => {
+  const closeOverlay = (after?: () => void, back = true): void => {
     if (closed) return;
     closed = true;
     window.removeEventListener('keydown', onKeyDown);
     closeModal(overlay, () => {
       overlay.remove();
+      if (back) options.onBack?.();
       after?.();
     });
   };
@@ -234,6 +246,7 @@ export async function showCatalogMenu(game: Game): Promise<HTMLElement> {
         onPlay: () => {
           window.removeEventListener('keydown', onKeyDown);
           overlay.remove();
+          options.onPlay?.();
         },
       });
     };
@@ -242,13 +255,14 @@ export async function showCatalogMenu(game: Game): Promise<HTMLElement> {
       showResumeGameDialog({
         onResume: () => {
           closeOverlay(() => {
+            options.onPlay?.();
             startLevel(game, {
               roundSet,
               level: checkpoint.round,
               name: levels[checkpoint.round] ?? '',
               difficulty: profile.difficulty.id,
             });
-          });
+          }, false);
         },
         onNewGame: open,
       });
