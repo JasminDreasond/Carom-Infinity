@@ -19,6 +19,7 @@ import { Cursor, CursorCatalogue } from '#data/Cursor.js';
 import { Difficulty } from '#data/Difficulty.js';
 import { LevelBuilder } from '#data/Editor.js';
 import { Party } from '#api/Party.js';
+import { ModUi } from '#api/ModUi.js';
 import { DEFAULT_BALL, DEFAULT_SHIP, Profile } from '#api/Profile.js';
 import { SaveGame } from '#api/SaveGame.js';
 import { Statistics } from '#api/Statistics.js';
@@ -128,6 +129,11 @@ export class Game {
      * @type {PowerUpCatalogue | undefined}
      */
     this.powerUps = undefined;
+    /** Mod-provided main menu theme, or `undefined` until it is read.
+     *
+     * @type {ModUi | undefined}
+     */
+    this.modUiCache = undefined;
   }
 
   /**
@@ -160,6 +166,17 @@ export class Game {
    */
   modIntroMovie() {
     return this.dump.modIntroMovie();
+  }
+
+  /**
+   * The main menu theme contributed by the enabled mods (`UI/menu.json`).
+   *
+   * @returns {Promise<ModUi>} The theme, empty when no mod provides one.
+   */
+  async modUi() {
+    if (this.modUiCache === undefined) this.modUiCache = await ModUi.from(this.dump);
+
+    return this.modUiCache;
   }
 
   /**
@@ -1172,6 +1189,7 @@ export class Game {
     this.levelsetsCache = undefined;
     this.saveCache = undefined;
     this.powerUps = undefined;
+    this.modUiCache = undefined;
     this.questCache.clear();
     this.questsLoaded = false;
     await this.dump.close();

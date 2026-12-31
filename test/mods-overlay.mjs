@@ -8,6 +8,7 @@
 import { deflateSync } from 'node:zlib';
 
 import { ModOverlay, mergeModValues, parseModArchive } from '../src/api/Mods.js';
+import { ModUi } from '../src/api/ModUi.js';
 import { Source } from '../src/api/source.js';
 import { createZip } from '../src/builders/zip/zip-writer.js';
 import { c, glyph, printResult, printSection } from './lib/report.mjs';
@@ -128,6 +129,28 @@ function buildArchive() {
         data: Buffer.from('CStandAloneFrame\r\n{\r\n\tRun Length Encode=1\r\n}\r\n', 'latin1'),
       },
       { name: 'Music/Test/Track.ogg', data: Buffer.from('OggS-test', 'latin1') },
+      {
+        name: 'UI/menu.json',
+        data: Buffer.from(
+          JSON.stringify({
+            version: 1,
+            background: 'background.png',
+            frame: 'frame.png',
+            font: 'Fonts/InfinityMainMenu',
+            colors: {
+              accent: '#ff0000',
+              panel: 'rgba(0, 0, 0, 0.5)',
+              panelBorder: '#00ff00',
+              text: '#ffffff',
+              muted: '#cccccc',
+              ignored: 'red',
+            },
+          }),
+          'utf8',
+        ),
+      },
+      { name: 'UI/background.png', data: Buffer.from([0x89, 0x50, 0x4e, 0x47]) },
+      { name: 'UI/frame.png', data: Buffer.from([0x89, 0x50, 0x4e, 0x47, 1]) },
       { name: 'Cache/Resources/Test/Frame.Frame', data: frame },
       { name: 'Cache/Resources/Test/Sequence.Sequence', data: Buffer.concat([sequence, mode1()]) },
       { name: 'Cache/Resources/Interface/Main Menu.Frame', data: frame },
@@ -301,6 +324,35 @@ export async function run() {
     if (!mod.files.has('assets/sprites/Resources/Addon/Interface/Allowed.png')) {
       throw new Error('addon sprite was blocked');
     }
+  });
+
+  test('reads the new UI/menu.json mod API', async () => {
+    const ui = await ModUi.from({
+      read: async (path) => {
+        const value = mod.files.get(path);
+
+        if (value === undefined) throw new Error(`missing ${path}`);
+
+        return value;
+      },
+    });
+
+    if (ui.isEmpty) throw new Error('UI theme is empty');
+    if (ui.background?.path !== 'ui/background.png') throw new Error(JSON.stringify(ui.background));
+    if (ui.background.mime !== 'image/png') throw new Error(ui.background.mime);
+    if (ui.frame?.path !== 'ui/frame.png') throw new Error(JSON.stringify(ui.frame));
+    if (ui.font !== 'Fonts/InfinityMainMenu') throw new Error(String(ui.font));
+    if (ui.colors.accent !== '#ff0000') throw new Error(JSON.stringify(ui.colors));
+    if (ui.colors.panelBorder !== '#00ff00') throw new Error(JSON.stringify(ui.colors));
+    if ('ignored' in ui.colors) throw new Error('unknown color key leaked');
+
+    const empty = await ModUi.from({
+      read: async () => {
+        throw new Error('missing');
+      },
+    });
+
+    if (!empty.isEmpty) throw new Error('missing UI/menu.json should be empty');
   });
 
   test('ModOverlay also filters protected paths built by hand', () => {

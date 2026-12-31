@@ -54,6 +54,9 @@ balls (for example `Resources/Player Ship/**`, `Resources/Power Ups/**`,
 `Resources/Ball/**` and `Cache/Resources/Addon/**`) are unaffected and keep
 showing up in **Select Ship / Ball**.
 
+To customise the new responsive menu, use the dedicated
+[`UI/` API](#theming-the-main-menu) instead.
+
 If two mods touch the same file, the last one in load order wins. Load order
 is alphabetical by file name; the Mods tab shows the same order.
 
@@ -189,6 +192,52 @@ MySoundtrack.red
   automatically using its file name as the title.
 - The track is labelled `Title (Mod Name)` in the theme picker, and the
   player's selection is stored like any built-in theme.
+
+## Theming the main menu
+
+Our client exposes a small, versioned API for the responsive main menu. It is
+separate from the original game's `Resources/Interface/**` files, which are
+ignored for mods. Add `UI/menu.json` to a `.red`:
+
+```text
+MyTheme.red
+└── UI/
+    ├── menu.json
+    ├── background.png
+    └── frame.png
+```
+
+```json
+{
+  "version": 1,
+  "background": "background.png",
+  "frame": "frame.png",
+  "font": "Fonts/InfinityMainMenu",
+  "colors": {
+    "accent": "#7fe9ff",
+    "panel": "rgba(8, 32, 46, 0.9)",
+    "panelBorder": "rgba(98, 219, 255, 0.42)",
+    "text": "#e9fbff",
+    "muted": "rgba(233, 251, 255, 0.72)"
+  }
+}
+```
+
+- `version` must be `1`.
+- `background` and `frame` are images relative to `UI/` (PNG, JPEG, WebP, GIF,
+  AVIF or SVG).
+- `font` is a `CFont` key from the dump, for example
+  `Fonts/InfinityMainMenu`.
+- `colors` accepts `accent`, `panel`, `panelBorder`, `text` and `muted`; any
+  CSS colour is accepted.
+- Every field is optional. Unknown fields and unsupported versions are ignored
+  so the manifest can grow without breaking older clients.
+- `UI/` is merged in load order: if two mods provide `UI/menu.json`, the last
+  one in the load order wins. Missing images or invalid values are ignored
+  individually.
+
+The client exposes the parsed theme through `Game#modUi()` (see
+[`src/api/ModUi.js`](../src/api/ModUi.js)).
 
 ## Replacing the intro movie
 

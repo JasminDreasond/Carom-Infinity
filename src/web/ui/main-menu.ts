@@ -24,6 +24,7 @@ import { playSelectEffect } from '#web/ui/effect.js';
 import { isTauri } from '#web/utils/environment.js';
 import { fontVariable } from '#web/utils/fonts.js';
 import { logLoad } from '#web/utils/log.js';
+import { loadMediaBytes } from '#web/utils/media-cache.js';
 import {
   createAnimatedSprite,
   findSpriteKey,
@@ -225,11 +226,12 @@ export async function showMainMenu(
   game: Game,
   handlers: MainMenuHandlers = {},
 ): Promise<HTMLElement> {
-  const [selectables, layout, overlay, specialty] = await Promise.all([
+  const [selectables, layout, overlay, specialty, modUi] = await Promise.all([
     game.selectables(),
     game.myStuff(),
     game.mainMenu(),
     game.shipSpecialty(),
+    game.modUi(),
   ]);
   const frameToPreview =
     layout.frameToPreview ??
@@ -271,15 +273,51 @@ export async function showMainMenu(
 
   menu.className = 'menu';
   stage.className = 'menu__stage';
+
+  const uiColors: Array<[string, string | undefined]> = [
+    ['accent', modUi.colors.accent],
+    ['panel', modUi.colors.panel],
+    ['panel-border', modUi.colors.panelBorder],
+    ['text', modUi.colors.text],
+    ['muted', modUi.colors.muted],
+  ];
+
+  for (const [name, value] of uiColors) {
+    if (value !== undefined) menu.style.setProperty(`--menu-${name}`, value);
+  }
+
+  const uiFont = fontVariable(modUi.font);
+
+  if (uiFont !== undefined) menu.style.fontFamily = uiFont;
+
   background.className = 'menu__background';
   background.alt = '';
   background.draggable = false;
-  if (backgroundUrl !== undefined) background.src = backgroundUrl;
+  if (modUi.background !== undefined) {
+    const asset = modUi.background;
+
+    background.src = await loadMediaBytes(
+      'ui:menu-background',
+      asset.mime,
+      async () => asset.data,
+      { path: asset.path },
+    );
+  } else if (backgroundUrl !== undefined) {
+    background.src = backgroundUrl;
+  }
 
   frame.className = 'menu__frame';
   frame.alt = 'Ricochet Infinity';
   frame.draggable = false;
-  if (frameUrl !== undefined) frame.src = frameUrl;
+  if (modUi.frame !== undefined) {
+    const asset = modUi.frame;
+
+    frame.src = await loadMediaBytes('ui:menu-frame', asset.mime, async () => asset.data, {
+      path: asset.path,
+    });
+  } else if (frameUrl !== undefined) {
+    frame.src = frameUrl;
+  }
 
   selection.className = 'menu__selection';
   ships.className = 'menu__ships';

@@ -233,7 +233,8 @@ export async function parseModArchive(input, fallbackName = 'mod') {
   let total = 0;
 
   for (const entry of entries) {
-    const path = sanitizeModEntry(entry.name);
+    const rawPath = sanitizeModEntry(entry.name);
+    const path = /^ui\//i.test(rawPath) ? `ui/${rawPath.slice(3)}` : rawPath;
 
     if (entry.uncompressedSize > MOD_LIMITS.maxEntryBytes) {
       throw new Error(`Mod entry is too large: "${path}".`);

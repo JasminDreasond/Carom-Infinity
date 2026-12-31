@@ -76,9 +76,11 @@ The client reads `.red` archives at runtime through
 [`src/api/Mods.js`](../../api/Mods.js) and
 [`src/web/utils/mods.ts`](../../web/utils/mods.ts): entries are validated and
 loaded into memory, never extracted over the game, and can override JSON
-documents or add menu music. The main menu UI (`Interface/**`) is owned by the
-client for widescreen/ultrawide support and is ignored when a mod is read;
-ships, balls and the remaining manifests keep working. Any change to the
+documents or add menu music. The original main menu UI (`Interface/**`) is
+owned by the client for widescreen/ultrawide support and is ignored when a mod
+is read; ships, balls and the remaining manifests keep working. The supported
+menu customisation API is `UI/menu.json` (see
+[`src/api/ModUi.js`](../../api/ModUi.js) and `docs/mods.md`). Any change to the
 archive format, entry names or manifest shape must keep that path, the Mods tab
 and Safe mode working. The sandbox rules (path traversal, entry/size limits, no
 disk writes) apply to both the CLI and the client.

@@ -3,6 +3,12 @@
 @use 'variables' as *;
 
 .menu {
+  --menu-accent: #7fe9ff;
+  --menu-panel: rgba(8, 32, 46, 0.9);
+  --menu-panel-border: rgba(98, 219, 255, 0.42);
+  --menu-text: #e9fbff;
+  --menu-muted: rgba(233, 251, 255, 0.72);
+
   position: fixed;
   inset: 0;
   z-index: 900;
@@ -78,7 +84,7 @@
       height: 100%;
       object-fit: contain;
       image-rendering: pixelated;
-      filter: drop-shadow(0 0 0.5rem rgba(0, 200, 255, 0.45));
+      filter: drop-shadow(0 0 0.5rem var(--menu-accent));
     }
 
     .menu__preview-image {
@@ -124,13 +130,13 @@
     &:hover:not([aria-disabled='true']),
     &:focus-visible {
       z-index: 1;
-      filter: drop-shadow(0 0 0.35rem #7fe9ff);
+      filter: drop-shadow(0 0 0.35rem var(--menu-accent));
       outline: none;
       transform: scale(1.15);
     }
 
     &--selected {
-      filter: drop-shadow(0 0 0.4rem #7fe9ff);
+      filter: drop-shadow(0 0 0.4rem var(--menu-accent));
     }
 
     &--locked {
@@ -169,7 +175,7 @@
   &__specialty-title {
     position: absolute;
     margin: 0;
-    color: #ffd84a;
+    color: var(--menu-accent);
     font-size: clamp(0.6rem, 1.8vh, 1rem);
     font-weight: 700;
     line-height: 1.1;
@@ -184,7 +190,7 @@
     gap: 0.45rem;
     padding: 0.2rem 0;
     overflow: visible;
-    color: #f4f7fb;
+    color: var(--menu-text);
     font-size: clamp(0.55rem, 1.55vh, 0.9rem);
     line-height: 1.1;
     text-shadow: 0 1px 2px #000000;
@@ -276,13 +282,13 @@
     z-index: 0;
     width: 100%;
     padding: clamp(0.2rem, 1.75vh, 0.45rem) 0.5rem;
-    border: 1px solid rgba(98, 219, 255, 0.42);
+    border: 1px solid var(--menu-panel-border);
     border-radius: 0.3rem;
-    background: linear-gradient(180deg, rgba(8, 32, 46, 0.9), rgba(2, 10, 16, 0.92));
+    background: linear-gradient(180deg, var(--menu-panel), rgba(2, 10, 16, 0.92));
     box-shadow:
       inset 0 0 0 1px rgba(0, 0, 0, 0.55),
       0 0 0.6rem rgba(0, 190, 255, 0.16);
-    color: #e9fbff;
+    color: var(--menu-text);
     cursor: var(--cursor-mouse-cursor), default;
     font-family: inherit;
     font-size: clamp(0.55rem, 1.55vh, 0.95rem);
@@ -301,11 +307,11 @@
 
     &:hover,
     &:focus-visible {
-      border-color: #7fe9ff;
+      border-color: var(--menu-accent);
       box-shadow:
         inset 0 0 0 1px rgba(0, 0, 0, 0.55),
-        0 0 0.9rem rgba(0, 200, 255, 0.55);
-      color: #ffffff;
+        0 0 0.9rem var(--menu-accent);
+      color: var(--menu-text);
       outline: none;
     }
 
@@ -331,7 +337,7 @@
     bottom: 0.4%;
     z-index: 3;
     margin: 0;
-    color: #d8f6ff;
+    color: var(--menu-muted);
     font-size: clamp(0.4rem, 1.05vh, 0.65rem);
     line-height: 1;
     text-shadow: 0 1px 2px #000000;

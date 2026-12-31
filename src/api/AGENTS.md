@@ -52,6 +52,7 @@ source is.
 | `Dump.js`                     | `Dump`: the manifests, the assets and the digest.                                          |
 | `source.js`                   | `Source`, `FolderSource`, `ArchiveSource`, `openSource()`.                                 |
 | `Mods.js`                     | Reads `.red` archives into memory and overlays them on a `Source`.                         |
+| `ModUi.js`                    | Reads the `UI/menu.json` theme API exposed to `.red` mods.                                 |
 | `source.platform.js`          | Node `fs` implementation of the dump source (`browser` condition).                         |
 | `source.platform.browser.js`  | OPFS implementation of the dump source (`browser` condition).                              |
 | `storage.platform.js`         | Where the settings and the save live on a server (files).                                  |
