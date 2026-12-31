@@ -538,9 +538,11 @@ block is the only place a raw colour may be written:
 Rules for every new or edited `.scss` file:
 
 1. **Never hardcode a colour outside `_variables.scss`.** No `#hex`, `rgb()`
-   or `rgba()` literals in any other partial. Consume `var(--color-*)` or
-   `var(--menu-*)` instead; this includes `box-shadow`, `border`, `outline`,
-   gradients, `text-shadow` and `fill`/`stroke`.
+   or `rgba()` literals in any other partial, TypeScript file or HTML template.
+   Consume `var(--color-*)` or `var(--menu-*)` instead; this includes
+   `box-shadow`, `border`, `outline`, gradients, `text-shadow`, `fill`/`stroke`
+   and third-party theme objects such as the `TinyScrollbar` theme in
+   `utils/scrollbar.ts`.
 2. **Need a new colour?** Add a named token to the `:root` block in
    `_variables.scss` first, then use it. If it is only a new opacity of an
    existing colour, use its `*-rgb` token with
@@ -553,8 +555,9 @@ Rules for every new or edited `.scss` file:
 4. **Verify before finishing:**
    ```sh
    grep -rnE '#[0-9a-fA-F]{3,8}\b|rgba?\([0-9]' src/web/sass --include='*.scss' | grep -v _variables.scss
+   grep -rnE '#[0-9a-fA-F]{3,8}\b|rgba?\([0-9]' src/web --include='*.ts' --include='*.html'
    ```
-   The command must print nothing. `npm run build:vite` must keep passing.
+   Both commands must print nothing. `npm run build:vite` must keep passing.
 
 ## Where the game comes from
 

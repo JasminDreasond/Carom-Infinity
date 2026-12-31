@@ -172,9 +172,11 @@ support:
 - **Every colour token lives in `src/web/sass/_variables.scss`.** That file's
   `:root` block is the single source of truth for the palette (`--color-*`,
   `--menu-*` and the `*-rgb` channels). Never hardcode `#hex`, `rgb()` or
-  `rgba()` values in another `.scss` file: use the existing custom property, and
-  when a new colour is genuinely needed add it to the `:root` block in
-  `_variables.scss` first and consume it through `var(--color-*)` /
+  `rgba()` values in another `.scss` file or in `src/web/` TypeScript/HTML
+  (including inline styles and third-party theme objects such as
+  `TinyScrollbar` in `src/web/utils/scrollbar.ts`): use the existing custom
+  property, and when a new colour is genuinely needed add it to the `:root`
+  block in `_variables.scss` first and consume it through `var(--color-*)` /
   `rgba(var(--color-*-rgb), alpha)`. `_main-menu.scss` only consumes those
   tokens. See [`src/web/AGENTS.md`](src/web/AGENTS.md#sass).
 - **Cursors come from the game's SASS list.** Every `cursor:` rule must use the
