@@ -93,6 +93,7 @@ src/web/
   sass/_splash.scss         The publisher splash.
   i18n/index.ts             TinyI18 setup: English default, lazy locales, unload on switch.
   i18n/dump.ts              Loads dump-native texts into TinyI18 in English.
+  i18n/dump-keys.ts         Stable keys used to translate dump-native texts.
   i18n/locales/             Locale dictionaries (en is always loaded; others are lazy).
   input/context-menu.ts     The right button, which belongs to the board.
   input/gamepad.ts          TinyGamepad owner: loads `shipControls` and applies Control Options.
