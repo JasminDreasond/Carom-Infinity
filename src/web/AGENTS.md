@@ -487,13 +487,12 @@ When creating UI components, use the following classes to apply the appropriate 
 ### Scrollbars
 
 The desktop shell paints native scrollbars with the operating system cursor,
-ignoring `cursor` on `::-webkit-scrollbar`. `utils/scrollbar.ts` hides the
-native scrollbar inside Tauri and draws the shared `.game-scrollbar` overlay
-from `sass/_scrollbar.scss` instead. `installGameScrollbars()` is called once
-from `main.ts`; the overlay supports wheel scrolling and dragging the thumb for
-any scrollable element, including the Credits viewport. Do not add another
-scrollbar implementation or style `::-webkit-scrollbar` to change the cursor;
-the browser build keeps the native scrollbar.
+ignoring `cursor` on `::-webkit-scrollbar`. `utils/scrollbar.ts` mounts
+`TinyScrollbar` (`tiny-essentials/libs/html/scroll/TinyScrollbar`) inside Tauri
+with the game's 12 px rail, 8 px cyan thumb and 32 px minimum thumb. The
+browser build keeps the native scrollbar styled by `sass/_scrollbar.scss`.
+`installGameScrollbars()` is called once from `main.ts`; do not add another
+scrollbar implementation or style `::-webkit-scrollbar` to change the cursor.
 
 - **Never use raw CSS cursor keywords** (`grab`, `grabbing`, `pointer`,
   `default`, `move`, `text`, `wait`, …) in a component: always use the matching
