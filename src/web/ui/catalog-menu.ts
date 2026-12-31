@@ -199,6 +199,7 @@ export async function showCatalogMenu(game: Game): Promise<HTMLElement> {
   };
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape') return;
+    if (overlay.hidden) return;
     if (document.querySelector('.resume-game') !== null) return;
 
     const top = overlay.querySelector<HTMLElement>('.catalog__options, .catalog__stats');
@@ -221,13 +222,19 @@ export async function showCatalogMenu(game: Game): Promise<HTMLElement> {
     const roundSet = roundSetName(row);
     const checkpoint = suspendedCheckpoint(profile, roundSet);
     const open = (): void => {
-      closeOverlay(() => {
-        void showLevelSelect(game, {
-          title: row.name,
-          roundSet,
-          levels,
-          backgrounds,
-        });
+      overlay.hidden = true;
+      void showLevelSelect(game, {
+        title: row.name,
+        roundSet,
+        levels,
+        backgrounds,
+        onBack: () => {
+          overlay.hidden = false;
+        },
+        onPlay: () => {
+          window.removeEventListener('keydown', onKeyDown);
+          overlay.remove();
+        },
       });
     };
 

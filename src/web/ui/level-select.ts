@@ -31,6 +31,8 @@ export interface LevelSelectOptions {
   readonly backgrounds?: readonly string[];
   /** Level highlighted when the modal opens, zero based. */
   readonly initialLevel?: number;
+  /** Called when the player closes the picker without choosing a level. */
+  readonly onBack?: () => void;
   /** Called after the player picks a level. */
   readonly onPlay?: (index: number) => void;
 }
@@ -144,20 +146,23 @@ export async function showLevelSelect(
   close.textContent = t('common.close');
 
   let closed = false;
-  const closeOverlay = (): void => {
+  const closeOverlay = (back = false): void => {
     if (closed) return;
     closed = true;
     window.removeEventListener('keydown', onKeyDown);
-    closeModal(overlay, () => overlay.remove());
+    closeModal(overlay, () => {
+      overlay.remove();
+      if (back) options.onBack?.();
+    });
   };
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape') return;
 
     event.preventDefault();
-    closeOverlay();
+    closeOverlay(true);
   };
 
-  close.addEventListener('click', () => closeOverlay());
+  close.addEventListener('click', () => closeOverlay(true));
   window.addEventListener('keydown', onKeyDown);
 
   header.append(title, close);
@@ -285,7 +290,7 @@ export async function showLevelSelect(
           name,
           difficulty,
         });
-        closeOverlay();
+        closeOverlay(false);
       });
       grid.append(button);
     });

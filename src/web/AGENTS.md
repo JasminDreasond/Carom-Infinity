@@ -368,14 +368,27 @@ left` → `Mouse0`, `Mouse right` → `Mouse2`, …) and exposes the logical
   never activates them. The Test Controls panel enters capture mode with
   Enter/A or a click (`setMenuCapture(true)`) so inputs can be verified without
   moving focus; Escape or the gamepad back button releases capture.
-- **Animated sprites go through `utils/sprites.ts`.** Never animate a sheet
-  with raw CSS `steps()`/`background-position` hacks or stretch a sheet with
-  `background-size: 100% 100%`. Read the sequence with `spriteSequence()` /
-  `spriteFrameInfo()`, get the blob URL with `spriteUrl()`, and let
-  `createAnimatedSprite()`, `fitSprite()` and `paintSprite()` do the framing.
-  That is the same path the main menu tooltip uses, so offsets, DPI scaling and
-  frame boundaries stay identical everywhere. A new animated element must reuse
-  these helpers (or extend them) instead of writing a second sprite player.
+- **Animated sprites go through `utils/sprites.ts`.** `src/web/utils/sprites.ts`
+  is the single owner of everything related to sprites in `src/web`. Never
+  animate a sheet with raw CSS `steps()`/`background-position` hacks, stretch a
+  sheet with `background-size: 100% 100%`, import a sprite decoder in a screen,
+  or call `game.sprite()` / `URL.createObjectURL()` from a screen. Use the
+  existing layers instead of adding a second path:
+  - **Lookup and URLs:** `findSpriteKey()`, `spriteUrl()` and
+    `spriteUrlByKey()` (remember `releaseSpriteUrl()` for one-shot assets).
+  - **Metadata:** `spriteSequence()`, `spriteFrameInfo()` and
+    `spriteHotspot()`.
+  - **Painting and animation:** `fitSprite()`, `paintSprite()` and
+    `createAnimatedSprite()` — the only animation loop. Pass
+    `responsive: true` when the sprite must fill and follow its parent box.
+  - **DOM helpers:** `createAnimatedSpriteElement()` for responsive animated
+    sprites (pass `cleanups` so the caller destroys it on close) and
+    `createSpriteImage()` for static images.
+  - **New capabilities belong here:** if a screen needs a new sprite loading
+    behavior, extend `utils/sprites.ts` and document the new rule in this
+    section instead of creating a local helper. That keeps offsets, DPI scaling
+    and frame boundaries identical everywhere, including the main menu
+    tooltip.
 - **Use every official document field; never recompute or hardcode it.**
   Sprite documents already carry `sheetW`/`sheetH`; `.Frame` entries carry
   `hotspot`; and every `.Sequence` carries `CSequence` (`Frames Per Second`,

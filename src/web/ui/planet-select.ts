@@ -15,7 +15,63 @@ import { logLoad } from '#web/utils/log.js';
 import { closeModal } from '#web/utils/modal.js';
 import { notify } from '#web/utils/notify.js';
 import { levelProgress, suspendedCheckpoint } from '#web/utils/play.js';
-import { spriteUrl } from '#web/utils/sprites.js';
+import {
+  createAnimatedSpriteElement,
+  createSpriteImage,
+  findSpriteKey,
+  spriteUrl,
+} from '#web/utils/sprites.js';
+
+interface EnvironmentVisual {
+  readonly label: string;
+  readonly brick?: string;
+  readonly fallback?: string;
+}
+
+/**
+ * Resolves the icon of one environment from the first brick of its levels.
+ *
+ * @param game Game whose dump holds the sprites.
+ * @param pack Level pack of the planet.
+ * @param environment Environment path.
+ * @param styles Brick styles, keyed like the dump.
+ * @returns The icon and its fallback background.
+ */
+async function environmentVisual(
+  game: Game,
+  pack: Awaited<ReturnType<Game['pack']>>,
+  environment: string,
+  styles: Awaited<ReturnType<Game['brickStyles']>>,
+): Promise<EnvironmentVisual> {
+  const label = environment.split('/').filter(Boolean).pop() ?? environment;
+  const fallback =
+    (await findSpriteKey(game, `${environment} Background`)) ??
+    (await findSpriteKey(game, environment));
+
+  for (const preferNormal of [true, false]) {
+    for (const round of pack.rounds) {
+      if (round.background !== environment) continue;
+
+      for (const brick of round.bricks) {
+        const key = brick.style;
+
+        if (key.length === 0 || key === '!None' || key.startsWith('Common/')) continue;
+        if (preferNormal && brick.type !== 'CBrickNormal') continue;
+
+        const style = styles.get(key);
+        const primary = style?.raw['Primary Sequence'];
+        const sequence =
+          typeof primary === 'string' && primary.length > 0 && primary !== '!None' ? primary : key;
+
+        if ((await findSpriteKey(game, sequence)) !== undefined) {
+          return { label, brick: sequence, fallback };
+        }
+      }
+    }
+  }
+
+  return { label, fallback };
+}
 
 /**
  * Opens the planet picker of a quest.
@@ -40,12 +96,32 @@ export async function showPlanetSelect(game: Game, quest: Quest): Promise<HTMLEl
     game.levelsets(),
   ]);
   const totals = new Map<string, number>();
+  const environmentCache = new Map<string, Promise<EnvironmentVisual>>();
+  let brickStyles: Promise<Awaited<ReturnType<Game['brickStyles']>>> | undefined;
 
   for (const entry of story.planets) {
     const cached = levelsets.get(entry.planet.roundSet);
 
     if (cached !== undefined) totals.set(entry.planet.roundSet, cached.totalRounds);
   }
+
+  const getEnvironmentVisual = (
+    roundSet: string,
+    environment: string,
+  ): Promise<EnvironmentVisual> => {
+    const key = `${roundSet}\0${environment}`;
+    let pending = environmentCache.get(key);
+
+    if (pending === undefined) {
+      brickStyles ??= game.brickStyles();
+      pending = Promise.all([game.pack(roundSet), brickStyles]).then(([pack, styles]) =>
+        environmentVisual(game, pack, environment, styles),
+      );
+      environmentCache.set(key, pending);
+    }
+
+    return pending;
+  };
 
   let selected = Math.max(
     0,
@@ -62,6 +138,7 @@ export async function showPlanetSelect(game: Game, quest: Quest): Promise<HTMLEl
   const visual = document.createElement('div');
   const footer = document.createElement('footer');
   const spheres = document.createElement('p');
+  const spheresLabel = document.createElement('span');
   const score = document.createElement('p');
 
   overlay.className = 'play-flow planet-select';
@@ -80,22 +157,36 @@ export async function showPlanetSelect(game: Game, quest: Quest): Promise<HTMLEl
   visual.className = 'planet-select__visual';
   footer.className = 'planet-select__footer';
   spheres.className = 'planet-select__spheres';
+  spheresLabel.className = 'planet-select__spheres-label';
   score.className = 'planet-select__score';
+
+  const cleanups: Array<() => void> = [];
+  const ballIcon = await createAnimatedSpriteElement(game, 'Ball/Selectable Player Balls/Ball', {
+    className: 'planet-select__ball',
+    cleanups,
+  });
+
+  spheres.append(...(ballIcon === undefined ? [] : [ballIcon]), spheresLabel);
 
   const planetButtons = new Map<number, HTMLButtonElement>();
   let renderToken = 0;
   let closed = false;
+  const dispose = (): void => {
+    for (const cleanup of cleanups.splice(0)) cleanup();
+  };
   const closeOverlay = (after?: () => void): void => {
     if (closed) return;
     closed = true;
     window.removeEventListener('keydown', onKeyDown);
     closeModal(overlay, () => {
+      dispose();
       overlay.remove();
       after?.();
     });
   };
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape') return;
+    if (overlay.hidden) return;
     if (document.querySelector('.resume-game') !== null) return;
 
     event.preventDefault();
@@ -155,29 +246,44 @@ export async function showPlanetSelect(game: Game, quest: Quest): Promise<HTMLEl
     starsLabel.textContent = stars;
     starsLabel.setAttribute('aria-label', t('play.difficultyValue', { value: difficulty }));
     collected.className = 'planet-select__collected';
-    collected.textContent = t('play.collected', { percent: rings });
+    const ring = await createAnimatedSpriteElement(game, 'Bricks/Common/Coin', {
+      className: 'planet-select__ring',
+      cleanups,
+    });
+    const collectedLabel = document.createElement('span');
+
+    collectedLabel.textContent = t('play.collected', { percent: rings });
+    collected.append(...(ring === undefined ? [] : [ring]), collectedLabel);
     environmentsLabel.className = 'planet-select__label';
     environmentsLabel.textContent = t('play.environments');
     environments.className = 'planet-select__environments';
 
     for (const environment of planet.environments) {
-      const url =
-        (await spriteUrl(game, `${environment} Background`)) ??
-        (await spriteUrl(game, environment));
+      const visual = await getEnvironmentVisual(planet.roundSet, environment);
 
       if (token !== renderToken) return;
 
-      const item = document.createElement(url === undefined ? 'span' : 'img');
+      const item = document.createElement('span');
 
       item.className = 'planet-select__environment';
-      item.title = environment.split('/').filter(Boolean).pop() ?? environment;
+      item.title = visual.label;
+      item.setAttribute('role', 'img');
+      item.setAttribute('aria-label', visual.label);
 
-      if (url !== undefined && item instanceof HTMLImageElement) {
-        item.src = url;
-        item.alt = item.title;
-        item.draggable = false;
-      } else {
-        item.textContent = environment.split('/').filter(Boolean).pop() ?? environment;
+      if (visual.brick !== undefined) {
+        const icon = await createAnimatedSpriteElement(game, visual.brick, {
+          className: 'planet-select__environment-icon',
+          cleanups,
+        });
+
+        if (icon !== undefined) item.append(icon);
+      } else if (visual.fallback !== undefined) {
+        const icon = await createSpriteImage(game, visual.fallback, {
+          className: 'planet-select__environment-icon',
+          alt: visual.label,
+        });
+
+        if (icon !== undefined) item.append(icon);
       }
 
       environments.append(item);
@@ -222,24 +328,28 @@ export async function showPlanetSelect(game: Game, quest: Quest): Promise<HTMLEl
 
     content.append(played, actions);
 
-    const large = document.createElement('img');
-    const largeUrl = await spriteUrl(
-      game,
-      planet.image('large').length > 0
-        ? planet.image('large')
-        : 'Interface/Quest Select/Planets/Unknown Planet',
-    );
+    const [large, starfield] = await Promise.all([
+      createSpriteImage(
+        game,
+        planet.image('large').length > 0
+          ? planet.image('large')
+          : 'Interface/Quest Select/Planets/Unknown Planet',
+        { className: 'planet-select__image', alt: planet.name },
+      ),
+      createSpriteImage(game, 'Interface/Quest Select/Planets/starBackground', {
+        className: 'planet-select__starfield',
+      }),
+    ]);
 
     if (token !== renderToken) return;
 
-    large.className = 'planet-select__image';
-    large.alt = planet.name;
-    large.draggable = false;
-    if (largeUrl !== undefined) large.src = largeUrl;
-    visual.replaceChildren(large);
+    visual.replaceChildren(
+      ...(starfield === undefined ? [] : [starfield]),
+      ...(large === undefined ? [] : [large]),
+    );
     details.replaceChildren(content);
 
-    spheres.textContent = t('play.ionSpheres', { count: 0 });
+    spheresLabel.textContent = t('play.ionSpheres', { count: 0 });
     score.textContent = t('play.tournamentScore', { score: best.score });
   };
 
@@ -273,13 +383,20 @@ export async function showPlanetSelect(game: Game, quest: Quest): Promise<HTMLEl
     const backgrounds = pack.rounds.map((round) => round.background);
     const checkpoint = suspendedCheckpoint(profile, planet.roundSet);
     const openLevels = (): void => {
-      closeOverlay(() => {
-        void showLevelSelect(game, {
-          title: planet.name,
-          roundSet: planet.roundSet,
-          levels,
-          backgrounds,
-        });
+      overlay.hidden = true;
+      void showLevelSelect(game, {
+        title: planet.name,
+        roundSet: planet.roundSet,
+        levels,
+        backgrounds,
+        onBack: () => {
+          overlay.hidden = false;
+        },
+        onPlay: () => {
+          window.removeEventListener('keydown', onKeyDown);
+          dispose();
+          overlay.remove();
+        },
       });
     };
 

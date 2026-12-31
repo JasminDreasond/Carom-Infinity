@@ -131,6 +131,12 @@ export interface UnlockTestApi {
    */
   unlockAll(): Promise<number>;
   /**
+   * Marks every story planet and level as completed.
+   *
+   * @returns How many story planets were unlocked.
+   */
+  unlockStory(): Promise<number>;
+  /**
    * Selects a ship or a ball, saving the profile.
    *
    * @param kind Whether to pick a ship or a ball.
@@ -317,6 +323,59 @@ async function listUnlockables(
     ships: selectables.ships.options.map((option) => toUnlockOption('ship', option)),
     balls: selectables.balls.options.map((option) => toUnlockOption('ball', option)),
   };
+}
+
+/**
+ * Marks every story planet and level as completed in the live profile.
+ *
+ * @param game Game whose profile is updated.
+ * @returns How many story planets were unlocked.
+ */
+async function markStoryComplete(game: Game): Promise<number> {
+  const profile = await game.profile();
+  const player = profile.player;
+  const container = player['Stats For Round Sets'] ?? {
+    __class__: 'Array' as const,
+    'Round Set': [] as PlayerRoundSetStats[],
+  };
+  const rawList = container['Round Set'];
+  const list: PlayerRoundSetStats[] = Array.isArray(rawList)
+    ? rawList
+    : rawList === undefined
+      ? []
+      : [rawList];
+  const quests = await game.quests();
+  let count = 0;
+
+  for (const quest of quests.values()) {
+    for (const planet of quest.planets) {
+      const pack = await game.pack(planet.roundSet);
+      const leaf = planet.roundSet.split('/').pop() ?? planet.roundSet;
+      let entry = list.find(
+        (candidate) =>
+          candidate['Round Set Name'] === leaf || candidate['Round Set Name'] === planet.roundSet,
+      );
+
+      if (entry === undefined) {
+        entry = {
+          __class__: 'CPlayerStatsForRoundSet',
+          'Round Set Name': leaf,
+        };
+        list.push(entry);
+      }
+
+      entry['Number Of Rounds Completed'] = pack.length;
+      entry['Last Selected Starting Round'] = Math.max(0, pack.length - 1);
+      entry['Has Been Revealed'] = 1;
+      entry['Has Been Check Marked'] = 1;
+      count += 1;
+    }
+  }
+
+  container['Round Set'] = list;
+  player['Stats For Round Sets'] = container;
+
+  return count;
 }
 
 declare global {
@@ -604,6 +663,7 @@ export function createTestApi(): TestApi {
         );
         const profile = await game.profile();
 
+        await markStoryComplete(game);
         profile.experience = Math.max(profile.experience, max);
 
         if (!(await game.save())) {
@@ -613,6 +673,16 @@ export function createTestApi(): TestApi {
         playerLevel.setExperience(profile.experience);
 
         return profile.experience;
+      },
+      async unlockStory(): Promise<number> {
+        const game = liveGame();
+        const count = await markStoryComplete(game);
+
+        if (!(await game.save())) {
+          throw new Error('carom.unlock.unlockStory: could not save the profile.');
+        }
+
+        return count;
       },
       async select(kind: EffectKind, name: string): Promise<UnlockOption | undefined> {
         const picked = await liveGame().select(kind, name);

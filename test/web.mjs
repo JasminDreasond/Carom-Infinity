@@ -202,6 +202,9 @@ export async function run() {
     if (typeof window.carom?.loading?.hide !== 'function') throw new Error('no loading.hide');
     if (typeof window.carom?.unlock?.list !== 'function') throw new Error('no unlock.list');
     if (typeof window.carom?.unlock?.unlock !== 'function') throw new Error('no unlock.unlock');
+    if (typeof window.carom?.unlock?.unlockStory !== 'function') {
+      throw new Error('no unlock.unlockStory');
+    }
     if (typeof window.carom?.unlock?.effect !== 'function') throw new Error('no unlock.effect');
     if (typeof window.carom?.unlock?.demo !== 'function') throw new Error('no unlock.demo');
     if (typeof window.carom?.mobile?.show !== 'function') throw new Error('no mobile.show');

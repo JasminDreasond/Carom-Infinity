@@ -194,6 +194,17 @@ support:
   `#web/utils/notify.js` and call `notify(message)`; never import
   `TinyToastNotify` directly from a screen, create a second instance or call
   `new TinyToastNotify(...)` outside `src/web/utils/notify.ts`.
+- **Every sprite and sprite animation goes through `src/web/utils/sprites.ts`.**
+  That file is the single owner of sprite lookup, metadata, painting and
+  animation for `src/web`. Never create a parallel loader, RAF loop, sprite
+  cache or CSS frame player in a screen, and never call `game.sprite()` or
+  `URL.createObjectURL()` for sprites outside `sprites.ts`. Reuse its layers:
+  `findSpriteKey` / `spriteUrl` / `spriteUrlByKey` for URLs,
+  `spriteSequence` / `spriteFrameInfo` / `spriteHotspot` for metadata,
+  `createAnimatedSprite` (including `responsive: true`) for the shared loop,
+  `createAnimatedSpriteElement` for responsive animated sprites and
+  `createSpriteImage` for static images. New sprite capabilities belong inside
+  `sprites.ts`, documented in `src/web/AGENTS.md`.
 - **Every colour token lives in `src/web/sass/_variables.scss`.** That file's
   `:root` block is the single source of truth for the palette (`--color-*`,
   `--menu-*` and the `*-rgb` channels). Never hardcode `#hex`, `rgb()` or

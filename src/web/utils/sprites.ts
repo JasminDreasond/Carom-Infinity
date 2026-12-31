@@ -469,10 +469,14 @@ export function createAnimatedSprite(options: {
   width: number;
   height: number;
   className?: string;
+  /** Fill the parent box and repaint when it resizes. */
+  responsive?: boolean;
 }): AnimatedSprite {
   const element = document.createElement('span');
   const sheet = document.createElement('span');
   const state: AnimatedSpriteState = { sheet, current: undefined };
+  let observer: ResizeObserver | undefined;
+  let source: { url: string; sequence: SpriteSequence | undefined } | undefined;
 
   element.className = options.className ?? 'sprite';
   element.style.position = 'relative';
@@ -480,8 +484,8 @@ export function createAnimatedSprite(options: {
   element.style.alignItems = 'center';
   element.style.justifyContent = 'center';
   element.style.overflow = 'hidden';
-  element.style.width = `${options.width}px`;
-  element.style.height = `${options.height}px`;
+  element.style.width = options.responsive ? '100%' : `${options.width}px`;
+  element.style.height = options.responsive ? '100%' : `${options.height}px`;
   sheet.style.position = 'absolute';
   sheet.style.left = '0';
   sheet.style.top = '0';
@@ -490,28 +494,121 @@ export function createAnimatedSprite(options: {
   sheet.style.transformOrigin = '0 0';
   element.append(sheet);
 
+  const paint = (): void => {
+    if (source?.sequence === undefined || source.sequence.frames.length === 0) return;
+
+    const rect = options.responsive ? element.getBoundingClientRect() : undefined;
+    const width = options.responsive ? Math.round(rect?.width ?? 0) : options.width;
+    const height = options.responsive ? Math.round(rect?.height ?? 0) : options.height;
+
+    if (width < 1 || height < 1) return;
+
+    const { scale, left, top } = fitSprite(source.sequence, width, height);
+
+    sheet.style.left = `${left}px`;
+    sheet.style.top = `${top}px`;
+    state.current = { sequence: source.sequence, scale };
+    paintSprite(sheet, source.sequence, 0, scale);
+    startAnimatedSprite(state);
+  };
+
+  if (options.responsive) {
+    observer = new ResizeObserver(paint);
+    observer.observe(element);
+  }
+
   return {
     element,
     set(url, sequence) {
       stopAnimatedSprite(state);
       state.current = undefined;
       sheet.style.backgroundImage = url === undefined ? '' : `url("${url}")`;
-
-      if (url === undefined || sequence === undefined || sequence.frames.length === 0) return;
-
-      const { scale, left, top } = fitSprite(sequence, options.width, options.height);
-
-      sheet.style.left = `${left}px`;
-      sheet.style.top = `${top}px`;
-      state.current = { sequence, scale };
-      paintSprite(sheet, sequence, 0, scale);
-      startAnimatedSprite(state);
+      source =
+        url === undefined || sequence === undefined || sequence.frames.length === 0
+          ? undefined
+          : { url, sequence };
+      paint();
     },
     destroy() {
+      observer?.disconnect();
       stopAnimatedSprite(state);
       state.current = undefined;
     },
   };
+}
+
+/** Options for {@link createAnimatedSpriteElement}. */
+export interface AnimatedSpriteElementOptions {
+  /** Class applied to the host element. */
+  readonly className?: string;
+  /** Accessible label; omitted for decorative sprites. */
+  readonly alt?: string;
+  /** Receives the cleanup callback that stops the animation. */
+  readonly cleanups?: Array<() => void>;
+}
+
+/**
+ * Builds a responsive animated sprite element backed by the shared sprite loop.
+ *
+ * @param game Game whose dump holds the sprite.
+ * @param key Exact sprite manifest key.
+ * @param options Element options.
+ * @returns The host element, or `undefined` when the sprite is missing.
+ */
+export async function createAnimatedSpriteElement(
+  game: Game,
+  key: string,
+  options: AnimatedSpriteElementOptions = {},
+): Promise<HTMLSpanElement | undefined> {
+  const [url, sequence] = await Promise.all([spriteUrl(game, key), spriteSequence(game, key)]);
+
+  if (url === undefined) return undefined;
+
+  const host = document.createElement('span');
+
+  if (options.className !== undefined) host.className = options.className;
+  if (options.alt !== undefined) {
+    host.setAttribute('role', 'img');
+    host.setAttribute('aria-label', options.alt);
+  }
+
+  const sprite = createAnimatedSprite({
+    width: 0,
+    height: 0,
+    className: 'sprite__canvas',
+    responsive: true,
+  });
+
+  sprite.set(url, sequence);
+  host.append(sprite.element);
+  options.cleanups?.push(() => sprite.destroy());
+
+  return host;
+}
+
+/**
+ * Builds an image element from a static sprite sequence.
+ *
+ * @param game Game whose dump holds the sprite.
+ * @param key Exact sprite manifest key.
+ * @param options Image options.
+ * @returns The image element, or `undefined` when the sprite is missing.
+ */
+export async function createSpriteImage(
+  game: Game,
+  key: string,
+  options: { className?: string; alt?: string } = {},
+): Promise<HTMLImageElement | undefined> {
+  const url = await spriteUrl(game, key);
+
+  if (url === undefined) return undefined;
+
+  return Object.assign(document.createElement('img'), {
+    className: options.className ?? '',
+    src: url,
+    alt: options.alt ?? '',
+    draggable: false,
+  });
 }
 
 /** The 8-byte hot spot stored by a `.Frame` document. */
