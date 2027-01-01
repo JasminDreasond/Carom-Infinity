@@ -14,6 +14,7 @@ import type { Quest } from '#data/Quest.js';
 import { t } from '#web/i18n/index.js';
 import { showCatalogMenu } from '#web/ui/catalog-menu.js';
 import { showPlanetSelect } from '#web/ui/planet-select.js';
+import { MAX_PLAYER_NAME } from '#web/ui/player-name.js';
 import { playerLevel } from '#web/utils/level.js';
 import { logLoad } from '#web/utils/log.js';
 import { closeModal } from '#web/utils/modal.js';
@@ -36,12 +37,15 @@ export async function showQuestSelect(game: Game): Promise<HTMLElement> {
 
   const overlay = document.createElement('div');
   const panel = document.createElement('section');
+  const header = document.createElement('header');
   const player = document.createElement('h2');
+  const changePlayer = document.createElement('button');
   const rank = document.createElement('p');
   const prompt = document.createElement('p');
   const listElement = document.createElement('div');
   const description = document.createElement('p');
   const close = document.createElement('button');
+  const questChecks = new Map<string, HTMLElement>();
 
   overlay.className = 'play-flow quest-select';
   overlay.setAttribute('role', 'dialog');
@@ -49,13 +53,13 @@ export async function showQuestSelect(game: Game): Promise<HTMLElement> {
   overlay.setAttribute('aria-labelledby', 'quest-select-player');
 
   panel.className = 'play-flow__panel quest-select__panel';
+  header.className = 'quest-select__header';
   player.className = 'play-flow__title quest-select__player';
   player.id = 'quest-select-player';
-  player.textContent = profile.name.trim().length > 0 ? profile.name : t('play.player');
+  changePlayer.type = 'button';
+  changePlayer.className = 'play-flow__link quest-select__change';
+  changePlayer.textContent = t('play.changePlayer');
   rank.className = 'quest-select__rank';
-  rank.textContent = t('play.rank', {
-    rank: playerLevel.state.rank?.name ?? t('play.unknownRank'),
-  });
   prompt.className = 'quest-select__prompt';
   prompt.textContent = t('play.selectQuest');
   listElement.className = 'quest-select__list';
@@ -63,6 +67,241 @@ export async function showQuestSelect(game: Game): Promise<HTMLElement> {
   close.type = 'button';
   close.className = 'play-flow__link quest-select__close';
   close.textContent = t('common.close');
+
+  const refreshPlayerHeader = (): void => {
+    player.textContent = profile.name.trim().length > 0 ? profile.name : t('play.player');
+    rank.textContent = t('play.rank', {
+      rank: playerLevel.state.rank?.name ?? t('play.unknownRank'),
+    });
+  };
+
+  const refreshQuestChecks = async (): Promise<void> => {
+    for (const [questKey, check] of questChecks) {
+      const story = await game.story(questKey);
+      const completed = story.size > 0 && story.completed.length >= story.size;
+
+      check.textContent = completed ? '✓' : '';
+      check.setAttribute('aria-label', completed ? t('play.questCompleted') : '');
+    }
+  };
+
+  const openNameDialog = (
+    title: string,
+    initial: string,
+    onSave: (name: string) => Promise<void>,
+  ): void => {
+    const backdrop = document.createElement('div');
+    const form = document.createElement('form');
+    const heading = document.createElement('h4');
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    const error = document.createElement('p');
+    const actions = document.createElement('div');
+    const save = document.createElement('button');
+    const cancel = document.createElement('button');
+
+    backdrop.className = 'quest-select__player-name-dialog';
+    form.className = 'quest-select__player-name-card';
+    heading.textContent = title;
+    label.className = 'quest-select__player-name-label';
+    label.textContent = t('play.playerNameLabel');
+    input.className = 'quest-select__player-name-input';
+    input.type = 'text';
+    input.maxLength = MAX_PLAYER_NAME;
+    input.value = initial;
+    input.autocomplete = 'off';
+    error.className = 'quest-select__player-name-error';
+    error.setAttribute('role', 'alert');
+    actions.className = 'quest-select__player-actions';
+    save.type = 'submit';
+    save.className = 'play-flow__link';
+    save.textContent = t('play.save');
+    cancel.type = 'button';
+    cancel.className = 'play-flow__link';
+    cancel.textContent = t('play.cancel');
+    cancel.addEventListener('click', () => backdrop.remove());
+    actions.append(save, cancel);
+    form.append(heading, label, input, error, actions);
+    backdrop.append(form);
+    backdrop.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        backdrop.remove();
+      }
+    });
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+
+      const value = input.value.trim();
+
+      if (value.length === 0) {
+        error.textContent = t('play.playerNameRequired');
+        input.focus();
+        return;
+      }
+
+      void onSave(value)
+        .then(() => backdrop.remove())
+        .catch((cause: unknown) => {
+          error.textContent = cause instanceof Error ? cause.message : t('play.playerSaveFailed');
+        });
+    });
+    overlay.append(backdrop);
+    input.focus();
+  };
+
+  const openPlayerDialog = (): void => {
+    const dialog = document.createElement('div');
+    const card = document.createElement('section');
+    const title = document.createElement('h3');
+    const players = document.createElement('div');
+    const status = document.createElement('p');
+    const actions = document.createElement('div');
+    const select = document.createElement('button');
+    const edit = document.createElement('button');
+    const remove = document.createElement('button');
+    const closeDialog = document.createElement('button');
+    let selectedPlayer: number | 'new' =
+      profile.playerCount === 0
+        ? 'new'
+        : Math.min(Math.max(0, profile.currentPlayer), profile.playerCount - 1);
+
+    dialog.className = 'quest-select__players';
+    dialog.tabIndex = -1;
+    card.className = 'quest-select__players-card';
+    title.textContent = t('play.changePlayerTitle');
+    players.className = 'quest-select__players-list';
+    status.className = 'quest-select__players-status';
+    status.setAttribute('role', 'alert');
+    actions.className = 'quest-select__player-actions';
+    select.type = 'button';
+    select.className = 'play-flow__link';
+    select.textContent = t('play.select');
+    edit.type = 'button';
+    edit.className = 'play-flow__link';
+    edit.textContent = t('play.edit');
+    remove.type = 'button';
+    remove.className = 'play-flow__link';
+    remove.textContent = t('play.delete');
+    closeDialog.type = 'button';
+    closeDialog.className = 'play-flow__link';
+    closeDialog.textContent = t('common.close');
+
+    const persist = async (): Promise<void> => {
+      if (!(await game.save())) throw new Error(t('play.playerSaveFailed'));
+
+      playerLevel.setExperience(profile.experience);
+      refreshPlayerHeader();
+      await refreshQuestChecks();
+    };
+
+    const renderPlayers = (): void => {
+      players.replaceChildren();
+
+      const addRow = (value: number | 'new', label: string): void => {
+        const row = document.createElement('button');
+
+        row.type = 'button';
+        row.className = 'quest-select__player-row';
+        row.classList.toggle('is-selected', selectedPlayer === value);
+        row.textContent = label;
+        row.addEventListener('click', () => {
+          selectedPlayer = value;
+          status.textContent = '';
+          renderPlayers();
+        });
+        row.addEventListener('dblclick', () => {
+          selectedPlayer = value;
+          select.focus();
+          void activate();
+        });
+        players.append(row);
+      };
+
+      addRow('new', t('play.newPlayer'));
+
+      for (const [index, entry] of profile.players.entries()) {
+        addRow(index, String(entry.Name ?? '').trim() || t('play.player'));
+      }
+
+      edit.disabled = selectedPlayer === 'new';
+      remove.disabled = selectedPlayer === 'new';
+    };
+
+    const activate = async (): Promise<void> => {
+      try {
+        if (selectedPlayer === 'new') {
+          openNameDialog(t('play.changePlayerTitle'), '', async (name) => {
+            profile.createPlayer(name);
+            await persist();
+            renderPlayers();
+            dialog.remove();
+          });
+          return;
+        }
+
+        if (!profile.selectPlayer(selectedPlayer)) return;
+
+        await persist();
+        dialog.remove();
+      } catch (cause) {
+        status.textContent = cause instanceof Error ? cause.message : t('play.playerSaveFailed');
+      }
+    };
+
+    select.addEventListener('click', () => {
+      void activate();
+    });
+    edit.addEventListener('click', () => {
+      if (selectedPlayer === 'new') return;
+
+      const index = selectedPlayer;
+      const current = String(profile.players[index]?.Name ?? '');
+
+      openNameDialog(t('play.changePlayerTitle'), current, async (name) => {
+        if (!profile.renamePlayer(index, name)) return;
+        await persist();
+        renderPlayers();
+      });
+    });
+    remove.addEventListener('click', () => {
+      if (selectedPlayer === 'new') return;
+
+      const index = selectedPlayer;
+      const name = String(profile.players[index]?.Name ?? '').trim() || t('play.player');
+
+      if (!window.confirm(t('play.deletePlayerConfirm', { name }))) return;
+
+      if (!profile.deletePlayer(index)) return;
+
+      void persist()
+        .then(() => {
+          const count = profile.playerCount;
+
+          selectedPlayer = count === 0 ? 'new' : Math.min(index, count - 1);
+          renderPlayers();
+        })
+        .catch((cause: unknown) => {
+          status.textContent = cause instanceof Error ? cause.message : t('play.playerSaveFailed');
+        });
+    });
+    closeDialog.addEventListener('click', () => dialog.remove());
+    dialog.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        dialog.remove();
+      }
+    });
+
+    actions.append(select, edit, remove, closeDialog);
+    card.append(title, players, status, actions);
+    dialog.append(card);
+    overlay.append(dialog);
+    renderPlayers();
+    dialog.focus({ preventScroll: true });
+  };
+
+  changePlayer.addEventListener('click', openPlayerDialog);
 
   let closed = false;
   const closeOverlay = (after?: () => void): void => {
@@ -112,6 +351,8 @@ export async function showQuestSelect(game: Game): Promise<HTMLElement> {
     }
   };
 
+  refreshPlayerHeader();
+
   for (const [questKey, quest] of quests) {
     const story = await game.story(questKey);
     const completed = story.size > 0 && story.completed.length >= story.size;
@@ -144,11 +385,13 @@ export async function showQuestSelect(game: Game): Promise<HTMLElement> {
     check.className = 'quest-select__check';
     check.textContent = completed ? '✓' : '';
     check.setAttribute('aria-label', completed ? t('play.questCompleted') : '');
+    questChecks.set(questKey, check);
     button.append(icon, name, check);
     listElement.append(button);
   }
 
-  panel.append(player, rank, prompt, listElement, description, close);
+  header.append(player, changePlayer);
+  panel.append(header, rank, prompt, listElement, description, close);
   overlay.append(panel);
   document.body.append(overlay);
 

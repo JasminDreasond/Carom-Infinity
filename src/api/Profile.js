@@ -74,19 +74,79 @@ export class Profile {
    * @returns {boolean} `true` when there is a player.
    */
   get exists() {
-    return this.raw.Players?.Player !== undefined;
+    return this.#playerList().length > 0;
   }
 
   /**
-   * The raw `CPlayerStats` node.
+   * Every player in the save, in file order.
+   *
+   * @returns {PlayerStats[]} The players.
+   */
+  get players() {
+    return [...this.#playerList()];
+  }
+
+  /**
+   * How many players the save has.
+   *
+   * @returns {number} The player count.
+   */
+  get playerCount() {
+    return this.#playerList().length;
+  }
+
+  /**
+   * The raw `CPlayerStats` node for the current player.
    *
    * @returns {PlayerStats} The player.
    */
   get player() {
-    const players = this.raw.Players?.Player;
-    if (players === undefined) return {};
+    const players = this.#playerList();
+    if (players.length === 0) return {};
 
-    return Array.isArray(players) ? (players[0] ?? {}) : players;
+    const index = Math.min(Math.max(0, this.currentPlayer), players.length - 1);
+
+    return players[index] ?? {};
+  }
+
+  /**
+   * The raw player list.
+   *
+   * @returns {PlayerStats[]} The live player nodes.
+   */
+  #playerList() {
+    const players = this.raw.Players?.Player;
+    if (players === undefined) return [];
+
+    return Array.isArray(players) ? players : [players];
+  }
+
+  /**
+   * Replaces the player list, keeping the save's array shape valid.
+   *
+   * @param {PlayerStats[]} players New player list.
+   * @returns {void}
+   */
+  #setPlayerList(players) {
+    if (
+      this.raw.Players === null ||
+      typeof this.raw.Players !== 'object' ||
+      Array.isArray(this.raw.Players)
+    ) {
+      this.raw.Players = { __class__: 'Array' };
+    }
+
+    const container = this.raw.Players;
+
+    if (players.length === 0) {
+      container.Player = [];
+    } else if (players.length === 1) {
+      container.Player = players[0];
+    } else {
+      container.Player = players;
+    }
+
+    if (container['Item Count'] !== undefined) container['Item Count'] = players.length;
   }
 
   /**
@@ -108,7 +168,9 @@ export class Profile {
     if (Array.isArray(players.Player)) {
       if (players.Player.length === 0) players.Player.push({ __class__: 'CPlayerStats' });
 
-      return players.Player[0];
+      const index = Math.min(Math.max(0, this.currentPlayer), players.Player.length - 1);
+
+      return players.Player[index];
     }
 
     if (players.Player === null || typeof players.Player !== 'object') {
@@ -116,6 +178,99 @@ export class Profile {
     }
 
     return players.Player;
+  }
+
+  /**
+   * Switches to another player in the save.
+   *
+   * @param {number} index Zero-based player index.
+   * @returns {boolean} `true` when the player exists.
+   */
+  selectPlayer(index) {
+    if (!Number.isInteger(index) || index < 0 || index >= this.#playerList().length) return false;
+
+    this.raw['Current Player'] = index;
+
+    return true;
+  }
+
+  /**
+   * Adds a player and makes it the current one.
+   *
+   * @param {string} name Player name.
+   * @returns {PlayerStats} The new player.
+   */
+  createPlayer(name) {
+    const value = String(name ?? '').trim();
+
+    if (value.length === 0) {
+      throw new Error('Profile.createPlayer: player name cannot be empty.');
+    }
+
+    const players = [...this.#playerList()];
+    /** @type {PlayerStats} */
+    const player = {
+      __class__: 'CPlayerStats',
+      Name: value,
+      'Experience Points': 0,
+      'Ship Art': DEFAULT_SHIP,
+      'Ball Art': DEFAULT_BALL,
+    };
+
+    players.push(player);
+    this.#setPlayerList(players);
+    this.raw['Current Player'] = players.length - 1;
+
+    return player;
+  }
+
+  /**
+   * Renames one player.
+   *
+   * @param {number} index Zero-based player index.
+   * @param {string} name New name.
+   * @returns {boolean} `true` when the player exists.
+   */
+  renamePlayer(index, name) {
+    const value = String(name ?? '').trim();
+    const player = this.#playerList()[index];
+
+    if (player === undefined) return false;
+    if (value.length === 0) {
+      throw new Error('Profile.renamePlayer: player name cannot be empty.');
+    }
+
+    player.Name = value;
+
+    return true;
+  }
+
+  /**
+   * Removes one player from the save.
+   *
+   * @param {number} index Zero-based player index.
+   * @returns {boolean} `true` when the player was removed.
+   */
+  deletePlayer(index) {
+    const players = [...this.#playerList()];
+    if (!Number.isInteger(index) || index < 0 || index >= players.length) return false;
+
+    const current = Math.min(Math.max(0, this.currentPlayer), Math.max(0, players.length - 1));
+
+    players.splice(index, 1);
+    this.#setPlayerList(players);
+
+    if (players.length === 0) {
+      this.raw['Current Player'] = 0;
+    } else if (index < current) {
+      this.raw['Current Player'] = current - 1;
+    } else if (index === current) {
+      this.raw['Current Player'] = Math.min(current, players.length - 1);
+    } else {
+      this.raw['Current Player'] = current;
+    }
+
+    return true;
   }
 
   /**
@@ -642,7 +797,9 @@ export class Profile {
    * @returns {number} The zero-based index.
    */
   get currentPlayer() {
-    return Number(this.raw['Current Player'] ?? 0);
+    const value = Number(this.raw['Current Player'] ?? 0);
+
+    return Number.isInteger(value) && value >= 0 ? value : 0;
   }
 
   /**

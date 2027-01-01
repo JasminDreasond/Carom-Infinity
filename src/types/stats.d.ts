@@ -158,6 +158,7 @@ interface Stats extends ReflexiveObject {
   /** One entry per player. */
   Players?: {
     __class__?: 'Array';
+    'Item Count'?: number;
     Player?: PlayerStats | PlayerStats[];
   };
   /** Index of the current player. */

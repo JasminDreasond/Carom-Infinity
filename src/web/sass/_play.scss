@@ -90,8 +90,112 @@
     text-align: center;
   }
 
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+  }
+
   &__player {
     font-size: 1.5rem;
+  }
+
+  &__change {
+    flex: none;
+    font-size: 0.75rem;
+  }
+
+  &__players,
+  &__player-name-dialog {
+    position: fixed;
+    inset: 0;
+    z-index: 1010;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background: rgba(var(--color-black-rgb), 0.78);
+  }
+
+  &__players-card,
+  &__player-name-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    width: min(34rem, 100%);
+    padding: 1rem;
+    border: 1px solid var(--color-cyan-soft);
+    border-radius: 0.5rem;
+    background: var(--color-surface-dark);
+    color: var(--color-foreground);
+    font-size: 0.8rem;
+  }
+
+  &__players-card h3,
+  &__player-name-card h4 {
+    margin: 0;
+    color: var(--color-warning);
+    text-align: center;
+  }
+
+  &__players-list {
+    display: flex;
+    flex-direction: column;
+    min-height: 12rem;
+    max-height: 45vh;
+    overflow: auto;
+    border: 1px solid rgba(var(--color-cyan-rgb), 0.35);
+    background: var(--color-surface-darker);
+  }
+
+  &__player-row {
+    padding: 0.25rem 0.5rem;
+    border: 0;
+    background: transparent;
+    color: var(--color-cyan-soft);
+    cursor: var(--cursor-mouse-cursor), pointer;
+    font: inherit;
+    text-align: left;
+
+    &:hover,
+    &:focus-visible,
+    &.is-selected {
+      background: rgba(var(--color-cyan-rgb), 0.2);
+      color: var(--color-white);
+      outline: none;
+    }
+  }
+
+  &__player-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: center;
+  }
+
+  &__players-status,
+  &__player-name-error {
+    min-height: 1rem;
+    margin: 0;
+    color: var(--color-danger);
+    font-size: 0.72rem;
+    text-align: center;
+  }
+
+  &__player-name-label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  &__player-name-input {
+    padding: 0.4rem 0.5rem;
+    border: 1px solid rgba(var(--color-cyan-rgb), 0.45);
+    border-radius: 0.25rem;
+    background: var(--color-surface-darker);
+    color: var(--color-foreground);
+    font: inherit;
   }
 
   &__rank,

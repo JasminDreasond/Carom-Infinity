@@ -541,6 +541,35 @@ function profileAssertions() {
       },
     ],
     [
+      'a save can switch, create, rename and delete players',
+      () => {
+        const profile = Profile.from(JSON.parse(JSON.stringify(raw)));
+
+        if (profile.playerCount !== 1) throw new Error('initial player count');
+        if (profile.name !== 'Tester') throw new Error('initial name');
+
+        profile.createPlayer('Second');
+        if (profile.playerCount !== 2) throw new Error('createPlayer');
+        if (profile.name !== 'Second') throw new Error('new player is not selected');
+
+        if (!profile.selectPlayer(0) || profile.name !== 'Tester') {
+          throw new Error('selectPlayer');
+        }
+
+        if (!profile.renamePlayer(1, 'Renamed')) throw new Error('renamePlayer');
+        if (profile.players[1].Name !== 'Renamed') throw new Error('renamed player');
+
+        if (!profile.deletePlayer(0)) throw new Error('deletePlayer');
+        if (profile.playerCount !== 1 || profile.name !== 'Renamed') {
+          throw new Error('deletePlayer did not keep a valid current player');
+        }
+
+        if (!profile.deletePlayer(0) || profile.exists || profile.playerCount !== 0) {
+          throw new Error('last player was not removed');
+        }
+      },
+    ],
+    [
       'an empty collection does not divide by zero',
       () => {
         if (new Rings().percent !== 0) throw new Error('percent');
