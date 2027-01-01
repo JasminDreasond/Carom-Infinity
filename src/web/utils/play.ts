@@ -121,7 +121,7 @@ export type CatalogSort =
 export interface CatalogQuery {
   /** Free text matched against name, author, description and tags. */
   readonly search?: string;
-  /** Category filter: `all`, `featured` or a tag name. */
+  /** Category filter: `all` or a tag name. */
   readonly category?: string;
   /** Game version (`all`, `2` or `3`). */
   readonly gameVersion?: string;
@@ -307,13 +307,7 @@ export function filterCatalog(
       if (!haystack.toLowerCase().includes(needle)) return false;
     }
 
-    if (category === 'featured' && !entry.featured) return false;
-    if (
-      category.length > 0 &&
-      category !== 'all' &&
-      category !== 'featured' &&
-      !entry.tags.includes(category)
-    ) {
+    if (category.length > 0 && category !== 'all' && !entry.tags.includes(category)) {
       return false;
     }
 

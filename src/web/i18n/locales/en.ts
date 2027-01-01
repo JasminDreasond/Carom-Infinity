@@ -122,7 +122,6 @@ const en = {
   'catalog.sort.date': 'Date',
   'catalog.sort.played': 'Played',
   'catalog.allCategories': 'All',
-  'catalog.featuredCategory': '* Featured *',
   'catalog.installed': 'Installed',
   'catalog.column.downloads': 'Downloads',
   'catalog.column.author': 'Author',

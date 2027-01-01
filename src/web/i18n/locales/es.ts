@@ -121,7 +121,6 @@ const es: LocaleDictionary = {
   'catalog.sort.date': 'Fecha',
   'catalog.sort.played': 'Jugados',
   'catalog.allCategories': 'Todas',
-  'catalog.featuredCategory': '* Destacados *',
   'catalog.installed': 'Instalado',
   'catalog.column.downloads': 'Descargas',
   'catalog.column.author': 'Autor',

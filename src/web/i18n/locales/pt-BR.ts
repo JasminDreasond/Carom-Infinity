@@ -121,7 +121,6 @@ const ptBR: LocaleDictionary = {
   'catalog.sort.date': 'Data',
   'catalog.sort.played': 'Jogadas',
   'catalog.allCategories': 'Todas',
-  'catalog.featuredCategory': '* Destaques *',
   'catalog.installed': 'Instalado',
   'catalog.column.downloads': 'Downloads',
   'catalog.column.author': 'Autor',

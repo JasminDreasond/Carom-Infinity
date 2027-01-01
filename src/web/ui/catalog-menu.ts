@@ -458,7 +458,7 @@ export async function showCatalogMenu(
     const tags = [...new Set(rows.flatMap((row) => row.tags))].sort((left, right) =>
       left.localeCompare(right),
     );
-    const options = ['all', 'featured', ...tags];
+    const options = ['all', ...tags];
 
     categorySelect.replaceChildren();
 
@@ -466,12 +466,7 @@ export async function showCatalogMenu(
       const option = document.createElement('option');
 
       option.value = value;
-      option.textContent =
-        value === 'all'
-          ? t('catalog.allCategories')
-          : value === 'featured'
-            ? t('catalog.featuredCategory')
-            : value;
+      option.textContent = value === 'all' ? t('catalog.allCategories') : value;
       option.selected = value === category;
       categorySelect.append(option);
     }
