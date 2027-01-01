@@ -32,6 +32,7 @@ import type { Game } from '#api/Game.js';
 import { CatalogService } from '#api/Catalog.js';
 import { Catalog, Rating } from '#data/Catalog.js';
 
+import { t } from '#web/i18n/index.js';
 import { playSelectEffect, playUnlockEffect, type EffectKind } from '#web/ui/effect.js';
 import { createLoadingScreen, type LoadingScreen } from '#web/ui/loading-screen.js';
 import {
@@ -43,6 +44,7 @@ import {
 import { isTestEnvironment } from '#web/utils/environment.js';
 import { playerLevel } from '#web/utils/level.js';
 import { logLoad } from '#web/utils/log.js';
+import { notifyProfileChanged } from '#web/utils/profile-events.js';
 
 /** Property of `window` the API is installed under. */
 export const TEST_API = 'carom';
@@ -133,9 +135,19 @@ export interface UnlockTestApi {
   /**
    * Marks every story planet and level as completed.
    *
+   * @param questKey Optional quest file name to unlock only one campaign.
    * @returns How many story planets were unlocked.
    */
-  unlockStory(): Promise<number>;
+  unlockStory(questKey?: string): Promise<number>;
+  /**
+   * Marks one story level as completed or not, unlocking the next one.
+   *
+   * @param roundSet Round set path or file name.
+   * @param level Zero-based level index.
+   * @param completed Whether the level should be marked as completed.
+   * @returns The new number of completed rounds in the set.
+   */
+  unlockLevel(roundSet: string, level: number, completed?: boolean): Promise<number>;
   /**
    * Selects a ship or a ball, saving the profile.
    *
@@ -342,9 +354,10 @@ async function listUnlockables(
  * Marks every story planet and level as completed in the live profile.
  *
  * @param game Game whose profile is updated.
+ * @param {string} [questKey] Restrict the unlock to one quest.
  * @returns How many story planets were unlocked.
  */
-async function markStoryComplete(game: Game): Promise<number> {
+async function markStoryComplete(game: Game, questKey?: string): Promise<number> {
   const profile = await game.profile();
   const player = profile.player;
   const container = player['Stats For Round Sets'] ?? {
@@ -358,9 +371,18 @@ async function markStoryComplete(game: Game): Promise<number> {
       ? []
       : [rawList];
   const quests = await game.quests();
+  const selected =
+    questKey === undefined
+      ? [...quests.values()]
+      : [quests.get(questKey)].filter((quest) => quest !== undefined);
+
+  if (questKey !== undefined && selected.length === 0) {
+    throw new Error(`carom.unlock: quest ${JSON.stringify(questKey)} was not found.`);
+  }
+
   let count = 0;
 
-  for (const quest of quests.values()) {
+  for (const quest of selected) {
     for (const planet of quest.planets) {
       const pack = await game.pack(planet.roundSet);
       const leaf = planet.roundSet.split('/').pop() ?? planet.roundSet;
@@ -389,6 +411,23 @@ async function markStoryComplete(game: Game): Promise<number> {
   player['Stats For Round Sets'] = container;
 
   return count;
+}
+
+/**
+ * Saves the live profile and refreshes the UI that mirrors it.
+ *
+ * @param game Game to save.
+ * @returns Resolves once the profile is persisted.
+ */
+async function saveProfile(game: Game): Promise<void> {
+  if (!(await game.save())) {
+    throw new Error('carom: could not save the profile.');
+  }
+
+  const profile = await game.profile();
+
+  playerLevel.setExperience(profile.experience);
+  notifyProfileChanged();
 }
 
 declare global {
@@ -617,13 +656,16 @@ export function createTestApi(): TestApi {
     save: {
       async reset(options: { reload?: boolean } = {}): Promise<void> {
         const game = liveGame();
-
-        await game.forget();
-
         const profile = await game.profile();
 
-        playerLevel.setExperience(profile.experience);
-        logLoad('test-api: save reset');
+        if (profile.playerCount === 0) {
+          profile.createPlayer(t('play.player'));
+        } else if (!profile.resetPlayer()) {
+          throw new Error('carom.save.reset: could not reset the selected profile.');
+        }
+
+        await saveProfile(game);
+        logLoad('test-api: selected profile reset to a new save');
 
         if (options.reload === true) window.location.reload();
       },
@@ -637,18 +679,21 @@ export function createTestApi(): TestApi {
         const profile = await game.profile();
 
         if (value !== undefined) {
-          profile.experience = value;
-
-          if (!(await game.save())) {
-            throw new Error('carom.unlock.experience: could not save the profile.');
+          if (!Number.isFinite(value) || value < 0) {
+            throw new Error('carom.unlock.experience: experience must be a non-negative number.');
           }
 
-          playerLevel.setExperience(profile.experience);
+          profile.experience = value;
+          await saveProfile(game);
         }
 
         return profile.experience;
       },
       async unlock(kind: EffectKind, name: string): Promise<UnlockOption | undefined> {
+        if (kind !== 'ship' && kind !== 'ball') {
+          throw new Error(`carom.unlock.unlock: unknown kind ${JSON.stringify(kind)}.`);
+        }
+
         const game = liveGame();
         const selectables = await game.selectables();
         const list = kind === 'ship' ? selectables.ships : selectables.balls;
@@ -657,27 +702,22 @@ export function createTestApi(): TestApi {
         );
 
         if (option === undefined) return undefined;
-
-        if (!option.unlocked) {
-          const profile = await game.profile();
-
-          profile.experience = Math.max(profile.experience, option.experience);
-
-          if (!(await game.save())) {
-            throw new Error('carom.unlock.unlock: could not save the profile.');
-          }
-
-          playerLevel.setExperience(profile.experience);
-          await playUnlockEffect(game, kind);
-
-          const updated = await game.selectables();
-          const list = kind === 'ship' ? updated.ships : updated.balls;
-          const unlocked = list.options.find((candidate) => candidate.path === option.path);
-
-          return unlocked === undefined ? undefined : toUnlockOption(kind, unlocked);
+        if (option.unlocked) return toUnlockOption(kind, option);
+        if (!Number.isFinite(option.experience)) {
+          throw new Error(`carom.unlock.unlock: ${option.name} has no unlock rank.`);
         }
 
-        return toUnlockOption(kind, option);
+        const profile = await game.profile();
+
+        profile.experience = Math.max(profile.experience, option.experience);
+        await saveProfile(game);
+        await playUnlockEffect(game, kind);
+
+        const updated = await game.selectables();
+        const updatedList = kind === 'ship' ? updated.ships : updated.balls;
+        const unlocked = updatedList.options.find((candidate) => candidate.path === option.path);
+
+        return unlocked === undefined ? undefined : toUnlockOption(kind, unlocked);
       },
       async unlockAll(): Promise<number> {
         const game = liveGame();
@@ -692,27 +732,72 @@ export function createTestApi(): TestApi {
 
         await markStoryComplete(game);
         profile.experience = Math.max(profile.experience, max);
-
-        if (!(await game.save())) {
-          throw new Error('carom.unlock.unlockAll: could not save the profile.');
-        }
-
-        playerLevel.setExperience(profile.experience);
+        await saveProfile(game);
 
         return profile.experience;
       },
-      async unlockStory(): Promise<number> {
+      async unlockStory(questKey?: string): Promise<number> {
         const game = liveGame();
-        const count = await markStoryComplete(game);
+        const count = await markStoryComplete(game, questKey);
 
-        if (!(await game.save())) {
-          throw new Error('carom.unlock.unlockStory: could not save the profile.');
-        }
+        await saveProfile(game);
 
         return count;
       },
+      async unlockLevel(roundSet: string, level: number, completed = true): Promise<number> {
+        const game = liveGame();
+        const pack = await game.pack(roundSet);
+        const leaf = roundSet.split('/').pop() ?? roundSet;
+        const profile = await game.profile();
+        const player = profile.player;
+        const container = player['Stats For Round Sets'] ?? {
+          __class__: 'Array' as const,
+          'Round Set': [] as PlayerRoundSetStats[],
+        };
+        const rawList = container['Round Set'];
+        const list: PlayerRoundSetStats[] = Array.isArray(rawList)
+          ? rawList
+          : rawList === undefined
+            ? []
+            : [rawList];
+        let entry = list.find(
+          (candidate) =>
+            candidate['Round Set Name'] === leaf || candidate['Round Set Name'] === roundSet,
+        );
+
+        if (entry === undefined) {
+          entry = { __class__: 'CPlayerStatsForRoundSet', 'Round Set Name': leaf };
+          list.push(entry);
+        }
+
+        const index = Math.max(0, Math.trunc(level));
+        const current = Number(entry['Number Of Rounds Completed'] ?? 0) || 0;
+        const next = Math.min(
+          pack.length,
+          Math.max(0, completed ? Math.max(current, index + 1) : Math.min(current, index)),
+        );
+
+        entry['Number Of Rounds Completed'] = next;
+        entry['Last Selected Starting Round'] = Math.min(
+          Math.max(0, pack.length - 1),
+          Math.max(0, next),
+        );
+        entry['Has Been Revealed'] = 1;
+        entry['Has Been Check Marked'] = 1;
+        container['Round Set'] = list;
+        player['Stats For Round Sets'] = container;
+        await saveProfile(game);
+
+        return next;
+      },
       async select(kind: EffectKind, name: string): Promise<UnlockOption | undefined> {
+        if (kind !== 'ship' && kind !== 'ball') {
+          throw new Error(`carom.unlock.select: unknown kind ${JSON.stringify(kind)}.`);
+        }
+
         const picked = await liveGame().select(kind, name);
+
+        if (picked !== undefined) notifyProfileChanged();
 
         return picked === undefined ? undefined : toUnlockOption(kind, picked);
       },

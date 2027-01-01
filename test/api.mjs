@@ -570,6 +570,25 @@ function profileAssertions() {
       },
     ],
     [
+      'resetting a player returns it to a new save and keeps the name',
+      () => {
+        const profile = Profile.from(JSON.parse(JSON.stringify(raw)));
+
+        profile.experience = 999;
+        profile.ship = 'Player Ship/Selectable Player Ships/BKR2 Ship';
+        profile.ball = 'Ball/Selectable Player Balls/Smiley';
+        profile.createPlayer('Second');
+        profile.selectPlayer(0);
+
+        if (!profile.resetPlayer()) throw new Error('resetPlayer returned false');
+        if (profile.name !== 'Tester') throw new Error('name changed');
+        if (profile.experience !== 0) throw new Error('experience was not reset');
+        if (!profile.ship.endsWith('Purple and Yellow Player Ship')) throw new Error('ship');
+        if (!profile.ball.endsWith('/Ball')) throw new Error('ball');
+        if (profile.playerCount !== 2) throw new Error('reset removed another profile');
+      },
+    ],
+    [
       'an empty collection does not divide by zero',
       () => {
         if (new Rings().percent !== 0) throw new Error('percent');

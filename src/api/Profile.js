@@ -225,6 +225,32 @@ export class Profile {
   }
 
   /**
+   * Resets one player to a brand-new save while keeping the profile name.
+   *
+   * @param {number} [index] Zero-based player index; defaults to the current one.
+   * @returns {boolean} `true` when the player exists.
+   */
+  resetPlayer(index = this.currentPlayer) {
+    const players = [...this.#playerList()];
+    const current = players[index];
+
+    if (current === undefined) return false;
+
+    const name = String(current.Name ?? '').trim();
+
+    players[index] = {
+      __class__: 'CPlayerStats',
+      ...(name.length > 0 ? { Name: name } : {}),
+      'Experience Points': 0,
+      'Ship Art': DEFAULT_SHIP,
+      'Ball Art': DEFAULT_BALL,
+    };
+    this.#setPlayerList(players);
+
+    return true;
+  }
+
+  /**
    * Renames one player.
    *
    * @param {number} index Zero-based player index.
