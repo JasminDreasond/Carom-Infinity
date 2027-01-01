@@ -18,6 +18,7 @@ import { MAX_PLAYER_NAME } from '#web/ui/player-name.js';
 import { playerLevel } from '#web/utils/level.js';
 import { logLoad } from '#web/utils/log.js';
 import { closeModal } from '#web/utils/modal.js';
+import { notifyProfileChanged } from '#web/utils/profile-events.js';
 import { spriteUrl } from '#web/utils/sprites.js';
 
 /**
@@ -193,6 +194,7 @@ export async function showQuestSelect(game: Game): Promise<HTMLElement> {
       playerLevel.setExperience(profile.experience);
       refreshPlayerHeader();
       await refreshQuestChecks();
+      notifyProfileChanged();
     };
 
     const renderPlayers = (): void => {

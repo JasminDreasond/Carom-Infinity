@@ -27,6 +27,7 @@ import { isTauri } from '#web/utils/environment.js';
 import { fontVariable } from '#web/utils/fonts.js';
 import { logLoad } from '#web/utils/log.js';
 import { loadMediaBytes } from '#web/utils/media-cache.js';
+import { PROFILE_EVENT } from '#web/utils/profile-events.js';
 import {
   createAnimatedSprite,
   findSpriteKey,
@@ -402,7 +403,14 @@ export async function showMainMenu(
   ballPreviewSheet.draggable = false;
   ballPreview.append(ballPreviewSheet);
 
-  const slots: Array<{ kind: SelectableKind; option: MenuOption; button: HTMLButtonElement }> = [];
+  const slots: Array<{
+    kind: SelectableKind;
+    option: MenuOption;
+    button: HTMLButtonElement;
+    title: string;
+    toolTip: string;
+    baseOpacity: number;
+  }> = [];
   const shipCache = new Map<string, string | undefined>();
   const ballCache = new Map<string, { url: string; frames: number; fps: number } | undefined>();
   let shipAnimation: AnimatedSprite | undefined;
@@ -459,6 +467,7 @@ export async function showMainMenu(
 
     shipAnimation?.destroy();
     shipAnimation = undefined;
+    window.removeEventListener(PROFILE_EVENT, onProfile);
     stopLocale?.();
     stopLocale = undefined;
     for (const cleanup of shipIconCleanups) cleanup();
@@ -668,10 +677,77 @@ export async function showMainMenu(
     button.addEventListener('click', () => {
       void pick(kind, option);
     });
-    slots.push({ kind, option, button });
+    slots.push({
+      kind,
+      option,
+      button,
+      title,
+      toolTip,
+      baseOpacity: slot.opacity ?? 1,
+    });
 
     return button;
   }
+
+  const syncSlot = (slot: (typeof slots)[number]): void => {
+    const { button, option } = slot;
+    const displayName = t(dumpKeys.selectableName(option.path), undefined, option.name);
+
+    button.dataset.path = option.path;
+    button.setAttribute('aria-disabled', String(!option.unlocked));
+    button.style.opacity = String(option.unlocked ? slot.baseOpacity : 0);
+    button.classList.toggle('menu__slot--locked', !option.unlocked);
+    button.title =
+      slot.toolTip.length > 0
+        ? slot.toolTip
+        : option.unlocked
+          ? displayName
+          : Number.isFinite(option.experience)
+            ? t('menu.lockedXp', { name: displayName, xp: option.experience })
+            : t('menu.locked', { name: displayName });
+    button.setAttribute(
+      'aria-label',
+      slot.title.length > 0
+        ? slot.title
+        : option.unlocked
+          ? displayName
+          : t('menu.lockedAria', { name: displayName }),
+    );
+  };
+
+  const refreshProfile = async (): Promise<void> => {
+    const selectables = await game.selectables();
+
+    for (const kind of ['ship', 'ball'] as const) {
+      const list = kind === 'ship' ? selectables.ships : selectables.balls;
+      const byPath = new Map(list.options.map((option) => [option.path, option]));
+
+      options[kind] = list.options as MenuOption[];
+
+      for (const slot of slots) {
+        if (slot.kind !== kind) continue;
+
+        const next = byPath.get(slot.option.path);
+        if (next === undefined) continue;
+
+        Object.assign(slot.option, next);
+        syncSlot(slot);
+      }
+    }
+
+    await Promise.all([
+      applySelection('ship', selectables.ships.current),
+      applySelection('ball', selectables.balls.current),
+    ]);
+  };
+
+  const onProfile = (): void => {
+    void refreshProfile().catch((cause: unknown) => {
+      logLoad('menu: could not refresh the profile', cause);
+    });
+  };
+
+  window.addEventListener(PROFILE_EVENT, onProfile);
 
   const [shipIcons, ballIcons, decorations, shipSheets] = await Promise.all([
     Promise.all(options.ship.map((option) => shipIcon(game, option, shipIconCleanups))),
