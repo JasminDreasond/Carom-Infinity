@@ -126,7 +126,7 @@ export interface CatalogQuery {
   /** Game version (`all`, `2` or `3`). */
   readonly gameVersion?: string;
   /** Played state filter. */
-  readonly played?: 'all' | 'played' | 'unplayed';
+  readonly played?: 'all' | 'played' | 'unplayed' | 'never' | 'partial' | 'finished';
   /** Minimum rating in stars, `0` to `5`. */
   readonly minRating?: number;
   /** First publication day, inclusive. */
@@ -319,10 +319,16 @@ export function filterCatalog(
 
     if (version.length > 0 && version !== 'all' && entry.gameVersion !== version) return false;
     if (played === 'played' && entry.played <= 0) return false;
-    if (played === 'unplayed' && entry.played > 0) return false;
-    if (minRating > 0 && entry.rating < minRating) return false;
-    if (dateFrom.length > 0 && entry.date.length > 0 && entry.date < dateFrom) return false;
-    if (dateTo.length > 0 && entry.date.length > 0 && entry.date > dateTo) return false;
+    if ((played === 'unplayed' || played === 'never') && entry.played > 0) return false;
+    if (played === 'partial' && (entry.played <= 0 || entry.played >= 100)) return false;
+    if (played === 'finished' && entry.played < 100) return false;
+    if (minRating > 0) {
+      const rating = entry.overallRating > 0 ? entry.overallRating / 3 : entry.rating;
+
+      if (rating < minRating) return false;
+    }
+    if (dateFrom.length > 0 && (entry.date.length === 0 || entry.date < dateFrom)) return false;
+    if (dateTo.length > 0 && (entry.date.length === 0 || entry.date > dateTo)) return false;
 
     return true;
   });

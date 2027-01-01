@@ -162,10 +162,11 @@ export async function showCatalogMenu(
   let category = 'all';
   let gameVersion = 'all';
   let sort: CatalogSort = 'rating';
-  let playedFilter: 'all' | 'played' | 'unplayed' = 'all';
+  let playedFilter: 'all' | 'never' | 'partial' | 'finished' = 'all';
   let minRating = 0;
-  let dateFrom = '';
-  let dateTo = '';
+  let dateFilter = 'all';
+  let extraColumn1 = 'blank';
+  let extraColumn2 = 'blank';
   let status = '';
   let catalogState: 'loading' | 'ready' | 'error' = 'loading';
   let catalogError = '';
@@ -491,60 +492,107 @@ export async function showCatalogMenu(
   };
 
   type ExtraColumn = {
+    readonly key: string;
     readonly label: string;
     readonly value: (row: CatalogRow) => string;
   };
 
-  const extraColumn = (): ExtraColumn | undefined => {
-    switch (sort) {
-      case 'downloads':
-        return { label: t('catalog.column.downloads'), value: (row) => String(row.downloads) };
+  const columnDefinition = (key: string): ExtraColumn | undefined => {
+    switch (key) {
       case 'author':
-        return { label: t('catalog.column.author'), value: (row) => row.author };
+        return { key, label: t('catalog.column.author'), value: (row) => row.author };
       case 'gameplay':
         return {
+          key,
           label: t('catalog.column.gameplay'),
           value: (row) => row.gameplayRating.toFixed(1),
         };
       case 'visuals':
         return {
+          key,
           label: t('catalog.column.visuals'),
           value: (row) => row.visualsRating.toFixed(1),
         };
       case 'date':
-      case 'dateDesc':
-      case 'dateAsc':
-        return { label: t('catalog.column.date'), value: (row) => row.date };
+        return { key, label: t('catalog.column.date'), value: (row) => row.date };
+      case 'downloads':
+        return { key, label: t('catalog.column.downloads'), value: (row) => String(row.downloads) };
       case 'installed':
         return {
+          key,
           label: t('catalog.column.installed'),
           value: (row) => (row.local || row.downloaded ? t('catalog.installed') : '—'),
         };
-      case 'ringsDesc':
-      case 'ringsAsc':
-        return { label: t('catalog.column.rings'), value: (row) => String(row.rings) };
+      case 'rings':
+        return { key, label: t('catalog.column.rings'), value: (row) => String(row.rings) };
       case 'ratings':
-        return { label: t('catalog.column.ratings'), value: (row) => String(row.ratings) };
-      case 'rounds':
-      case 'roundsAsc':
-      case 'roundsDesc':
-        return { label: t('catalog.column.levels'), value: (row) => String(row.rounds) };
+        return { key, label: t('catalog.column.ratings'), value: (row) => String(row.ratings) };
+      case 'levels':
+        return { key, label: t('catalog.column.levels'), value: (row) => String(row.rounds) };
       default:
         return undefined;
     }
   };
 
-  const createRow = (row: CatalogRow): HTMLButtonElement => {
+  const sortColumnKey = (): string | undefined => {
+    switch (sort) {
+      case 'author':
+        return 'author';
+      case 'gameplay':
+        return 'gameplay';
+      case 'visuals':
+        return 'visuals';
+      case 'date':
+      case 'dateDesc':
+      case 'dateAsc':
+        return 'date';
+      case 'downloads':
+        return 'downloads';
+      case 'installed':
+        return 'installed';
+      case 'ringsDesc':
+      case 'ringsAsc':
+        return 'rings';
+      case 'ratings':
+        return 'ratings';
+      case 'rounds':
+      case 'roundsAsc':
+      case 'roundsDesc':
+        return 'levels';
+      default:
+        return undefined;
+    }
+  };
+
+  const activeExtraColumns = (): ExtraColumn[] => {
+    const keys = [extraColumn1, extraColumn2];
+    const sorted = sortColumnKey();
+
+    if (sorted !== undefined && !keys.includes(sorted)) keys.push(sorted);
+
+    return [...new Set(keys)].flatMap((key) => {
+      const column = columnDefinition(key);
+
+      return column === undefined ? [] : [column];
+    });
+  };
+
+  const createRow = (row: CatalogRow, extras: readonly ExtraColumn[]): HTMLButtonElement => {
     const item = document.createElement('button');
     const name = document.createElement('span');
     const versionIcon = document.createElement('img');
     const label = document.createElement('span');
     const played = document.createElement('span');
     const rating = document.createElement('span');
-    const extra = extraColumn();
 
     item.type = 'button';
-    item.className = `catalog__row${extra === undefined ? '' : ' catalog__row--extra'}`;
+    item.className = 'catalog__row';
+    item.style.gridTemplateColumns = [
+      'minmax(0, 1fr)',
+      '5rem',
+      '4.5rem',
+      ...extras.map(() => 'minmax(5.5rem, 7rem)'),
+    ].join(' ');
     item.dataset.id = row.id;
     item.classList.toggle('is-selected', row.id === selectedId);
     name.className = 'catalog__row-name';
@@ -578,13 +626,15 @@ export async function showCatalogMenu(
     rating.className = 'catalog__row-rating';
     rating.textContent = row.rating > 0 ? row.rating.toFixed(1) : '—';
     item.append(name, played, rating);
-    if (extra !== undefined) {
+
+    for (const extra of extras) {
       const value = document.createElement('span');
 
       value.className = 'catalog__row-extra';
       value.textContent = extra.value(row);
       item.append(value);
     }
+
     item.addEventListener('click', () => {
       selectedId = row.id;
       status = '';
@@ -602,17 +652,30 @@ export async function showCatalogMenu(
 
   const appendRows = (): void => {
     const next = filteredRows.slice(renderedCount, renderedCount + pageSize);
+    const extras = activeExtraColumns();
 
     if (next.length === 0) return;
 
     const fragment = document.createDocumentFragment();
 
-    for (const row of next) fragment.append(createRow(row));
+    for (const row of next) fragment.append(createRow(row, extras));
     renderedCount += next.length;
     list.append(fragment);
   };
 
   const renderList = (reset = true): void => {
+    const dateDays: Record<string, number> = {
+      '3d': 3,
+      '7d': 7,
+      '2w': 14,
+      '1m': 30,
+      '3m': 90,
+      '6m': 180,
+      '1y': 365,
+    };
+    const days = dateDays[dateFilter];
+    const dateFrom =
+      days === undefined ? '' : new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
     const visible = filterCatalog(rows, {
       search,
       category,
@@ -620,7 +683,6 @@ export async function showCatalogMenu(
       played: playedFilter,
       minRating,
       dateFrom,
-      dateTo,
       sort,
     });
 
@@ -642,15 +704,21 @@ export async function showCatalogMenu(
     }
 
     const header = document.createElement('div');
-    const extra = extraColumn();
+    const extras = activeExtraColumns();
 
-    header.className = `catalog__row catalog__row--header${extra === undefined ? '' : ' catalog__row--extra'}`;
+    header.className = 'catalog__row catalog__row--header';
+    header.style.gridTemplateColumns = [
+      'minmax(0, 1fr)',
+      '5rem',
+      '4.5rem',
+      ...extras.map(() => 'minmax(5.5rem, 7rem)'),
+    ].join(' ');
     header.append(
       Object.assign(document.createElement('span'), { textContent: t('catalog.column.name') }),
       Object.assign(document.createElement('span'), { textContent: t('catalog.column.played') }),
       Object.assign(document.createElement('span'), { textContent: t('catalog.column.rating') }),
     );
-    if (extra !== undefined) {
+    for (const extra of extras) {
       header.append(Object.assign(document.createElement('span'), { textContent: extra.label }));
     }
     list.append(header);
@@ -704,29 +772,49 @@ export async function showCatalogMenu(
       rows.push(row);
     };
 
+    const extraColumnOptions = [
+      { value: 'blank', label: t('catalog.blank') },
+      { value: 'author', label: t('catalog.column.author') },
+      { value: 'gameplay', label: t('catalog.column.gameplay') },
+      { value: 'visuals', label: t('catalog.column.visuals') },
+      { value: 'date', label: t('catalog.column.date') },
+      { value: 'downloads', label: t('catalog.column.downloads') },
+      { value: 'installed', label: t('catalog.column.installed') },
+      { value: 'rings', label: t('catalog.column.rings') },
+      { value: 'ratings', label: t('catalog.column.ratings') },
+      { value: 'levels', label: t('catalog.column.levels') },
+    ];
+
     addSelect(
       t('catalog.filter.gameVersion'),
       [
         { value: 'all', label: t('catalog.allGames') },
-        { value: '2', label: t('catalog.gameVersion2') },
-        { value: '3', label: t('catalog.gameVersion3') },
+        { value: '2', label: t('catalog.gameVersion2Only') },
+        { value: '3', label: t('catalog.gameVersion3Only') },
       ],
       gameVersion,
     );
     addSelect(
       t('catalog.filter.date'),
       [
-        { value: 'all', label: t('catalog.anyDate') },
-        { value: '2020-01-01', label: t('catalog.dateRecent') },
+        { value: 'all', label: t('catalog.dateAll') },
+        { value: '3d', label: t('catalog.date3Days') },
+        { value: '7d', label: t('catalog.date7Days') },
+        { value: '2w', label: t('catalog.date2Weeks') },
+        { value: '1m', label: t('catalog.date1Month') },
+        { value: '3m', label: t('catalog.date3Months') },
+        { value: '6m', label: t('catalog.date6Months') },
+        { value: '1y', label: t('catalog.date1Year') },
       ],
-      'all',
+      dateFilter,
     );
     addSelect(
       t('catalog.filter.played'),
       [
         { value: 'all', label: t('catalog.anyStatus') },
-        { value: 'played', label: t('catalog.playedOnly') },
-        { value: 'unplayed', label: t('catalog.unplayedOnly') },
+        { value: 'never', label: t('catalog.playedNever') },
+        { value: 'partial', label: t('catalog.playedPartial') },
+        { value: 'finished', label: t('catalog.playedFinished') },
       ],
       playedFilter,
     );
@@ -734,21 +822,24 @@ export async function showCatalogMenu(
       t('catalog.filter.rating'),
       [
         { value: '0', label: t('catalog.anyRating') },
-        { value: '3', label: '3+' },
-        { value: '4', label: '4+' },
+        { value: '2.5', label: t('catalog.ratingCOrHigher') },
+        { value: '3.5', label: t('catalog.ratingBOrHigher') },
+        { value: '4.5', label: t('catalog.ratingAOrHigher') },
       ],
       String(minRating),
     );
-    addSelect(t('catalog.filter.extra1'), [{ value: 'all', label: t('catalog.blank') }], 'all');
-    addSelect(t('catalog.filter.extra2'), [{ value: 'all', label: t('catalog.blank') }], 'all');
+    addSelect(t('catalog.filter.extra1'), extraColumnOptions, extraColumn1);
+    addSelect(t('catalog.filter.extra2'), extraColumnOptions, extraColumn2);
 
     const apply = (): void => {
       const values = fields.map(([, select]) => select.value);
 
       gameVersion = values[0] ?? 'all';
-      dateFrom = values[1] === 'all' ? '' : (values[1] ?? '');
-      playedFilter = (values[2] as 'all' | 'played' | 'unplayed') ?? 'all';
+      dateFilter = values[1] ?? 'all';
+      playedFilter = (values[2] as 'all' | 'never' | 'partial' | 'finished') ?? 'all';
       minRating = Number(values[3] ?? 0) || 0;
+      extraColumn1 = values[4] ?? 'blank';
+      extraColumn2 = values[5] ?? 'blank';
       options.remove();
       render();
     };
