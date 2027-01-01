@@ -537,6 +537,8 @@ export async function showCatalogMenu(
   const createRow = (row: CatalogRow): HTMLButtonElement => {
     const item = document.createElement('button');
     const name = document.createElement('span');
+    const versionIcon = document.createElement('img');
+    const label = document.createElement('span');
     const played = document.createElement('span');
     const rating = document.createElement('span');
     const extra = extraColumn();
@@ -546,6 +548,21 @@ export async function showCatalogMenu(
     item.dataset.id = row.id;
     item.classList.toggle('is-selected', row.id === selectedId);
     name.className = 'catalog__row-name';
+    versionIcon.className = 'catalog__row-version';
+    versionIcon.alt = '';
+    versionIcon.draggable = false;
+    versionIcon.setAttribute('aria-hidden', 'true');
+    void spriteUrl(
+      game,
+      row.gameVersion === '2'
+        ? 'Interface/Roundset Stats and Rating/IconLostWorlds'
+        : 'Interface/Roundset Stats and Rating/IconInfinity',
+    ).then((url) => {
+      if (url !== undefined) versionIcon.src = url;
+    });
+    label.className = 'catalog__row-label';
+    label.textContent = row.name;
+    name.append(label);
     if (row.local) {
       const downloaded = document.createElement('span');
 
@@ -553,9 +570,9 @@ export async function showCatalogMenu(
       downloaded.textContent = '↻';
       downloaded.title = t('catalog.downloaded');
       downloaded.setAttribute('aria-label', t('catalog.downloaded'));
-      name.append(downloaded, ' ');
+      name.append(downloaded);
     }
-    name.append(row.name);
+    name.prepend(versionIcon);
     played.className = 'catalog__row-played';
     played.textContent = `${row.played}%`;
     rating.className = 'catalog__row-rating';
@@ -927,9 +944,10 @@ export async function showCatalogMenu(
       info.className = 'catalog__info';
       name.textContent = row.name;
       versionIcon.className = 'catalog__version-icon';
-      versionIcon.alt = versionLabel;
+      versionIcon.alt = '';
       versionIcon.title = versionLabel;
       versionIcon.draggable = false;
+      versionIcon.setAttribute('aria-hidden', 'true');
       void spriteUrl(
         game,
         row.gameVersion === '2'
@@ -938,30 +956,37 @@ export async function showCatalogMenu(
       ).then((url) => {
         if (url !== undefined) versionIcon.src = url;
       });
-      titleRow.append(name, versionIcon);
+      titleRow.append(versionIcon, name);
       author.textContent = t('catalog.by', { author: row.author || t('catalog.unknownAuthor') });
       tags.className = 'catalog__tags';
       tags.textContent = row.tags.length > 0 ? row.tags.join(' · ') : t('catalog.noTags');
+      description.className = 'catalog__description';
       description.textContent = row.description;
       count.textContent = t('catalog.levels', { count: row.rounds });
       info.append(titleRow, author, tags, description, count);
-      rank.className = 'catalog__rank';
-      rankBackground.className = 'catalog__rank-image';
-      rankBackground.alt = '';
-      rankBackground.draggable = false;
-      rankGrade.className = 'catalog__rank-grade';
-      rankGrade.alt = ratingGrade(row.overallRating || row.rating * 3);
-      rankGrade.title = rankGrade.alt;
-      rankGrade.draggable = false;
-      void Promise.all([
-        spriteUrl(game, 'Interface/Roundset Stats and Rating/Rating'),
-        spriteUrl(game, `Interface/Roundset Stats and Rating/Rating ${rankGrade.alt}`),
-      ]).then(([background, grade]) => {
-        if (background !== undefined) rankBackground.src = background;
-        if (grade !== undefined) rankGrade.src = grade;
-      });
-      rank.append(rankBackground, rankGrade);
-      details.append(preview, info, rank);
+      details.append(preview, info);
+
+      const hasRating = row.ratings > 0 || row.rating > 0 || row.overallRating > 0;
+
+      if (hasRating) {
+        rank.className = 'catalog__rank';
+        rankBackground.className = 'catalog__rank-image';
+        rankBackground.alt = '';
+        rankBackground.draggable = false;
+        rankGrade.className = 'catalog__rank-grade';
+        rankGrade.alt = ratingGrade(row.overallRating || row.rating * 3);
+        rankGrade.title = rankGrade.alt;
+        rankGrade.draggable = false;
+        void Promise.all([
+          spriteUrl(game, 'Interface/Roundset Stats and Rating/Rating'),
+          spriteUrl(game, `Interface/Roundset Stats and Rating/Rating ${rankGrade.alt}`),
+        ]).then(([background, grade]) => {
+          if (background !== undefined) rankBackground.src = background;
+          if (grade !== undefined) rankGrade.src = grade;
+        });
+        rank.append(rankBackground, rankGrade);
+        details.append(rank);
+      }
     }
 
     const play = document.createElement('button');

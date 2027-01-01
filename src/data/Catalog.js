@@ -110,8 +110,10 @@ export class Catalog {
    */
   static entry(raw, header = {}) {
     const name = String(raw.name ?? raw.Name ?? '');
-    const gameVersion = String(raw.gameversion ?? raw.GameVersion ?? '');
+    const gameVersion = String(raw.gameversion ?? raw.gameVersion ?? raw.GameVersion ?? '');
     const extension = gameVersion === '2' ? LOST_WORLDS_EXTENSION : EXTENSION;
+    /** @param {unknown} value @returns {boolean} */
+    const flag = (value) => value === true || String(value ?? '') === '1';
 
     return {
       id: String(raw.id ?? raw.ID ?? ''),
@@ -131,8 +133,8 @@ export class Catalog {
       date: String(raw.date ?? raw.Date ?? ''),
       tags: tags(raw.tags ?? raw.Tags),
       gameVersion,
-      featured: String(raw.featured ?? '') === '1',
-      prerelease: String(raw.prerelease ?? '') === '1',
+      featured: flag(raw.featured),
+      prerelease: flag(raw.prerelease),
       requiredBuild: String(raw.required_build ?? raw.requiredBuild ?? ''),
     };
   }
