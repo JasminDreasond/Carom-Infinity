@@ -13,6 +13,7 @@
 import { appConfigDir, join } from '@tauri-apps/api/path';
 import {
   mkdir as tauriMkdir,
+  readDir as tauriReadDir,
   readFile as tauriReadFile,
   remove as tauriRemove,
   writeFile as tauriWriteFile,
@@ -23,10 +24,11 @@ import { fs, writeFile } from '#api/source.platform';
 import { storage } from '#api/storage.platform';
 import { fetchCatalogImage } from '#builders/catalog/client.js';
 import { ricochetToJson } from '#builders/utils/ricochet.js';
+import { thumbnailFromLevelPack } from '#builders/utils/thumbnail.js';
 import { LevelPack } from '#data/LevelPack.js';
 import { isTauri } from '#web/utils/environment.js';
-import { loadMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
 import { logLoad } from '#web/utils/log.js';
+import { cacheMediaBytes, loadMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
 
 /** Where the downloaded metadata lives in the save storage. */
 const STORAGE_KEY = 'save/catalog.json';
@@ -74,6 +76,12 @@ export interface DownloadedLevelSet {
   readonly date?: string;
   /** ISO timestamp of the download. */
   readonly downloadedAt: string;
+}
+
+/** A level set found in the local `rounds/` folder. */
+export interface LocalLevelSet extends DownloadedLevelSet {
+  /** Thumbnail embedded in the local level file, when present. */
+  readonly thumbnail?: Uint8Array;
 }
 
 /** The subset of a catalog entry the downloader needs. */
@@ -244,6 +252,94 @@ function imageMimeType(path: string): string {
   return 'image/jpeg';
 }
 
+/**
+ * Lists the level set files in the local rounds folder.
+ *
+ * @returns The file names, sorted alphabetically.
+ */
+async function listLocalRoundFiles(): Promise<string[]> {
+  const directory = await catalogDirectory();
+
+  if (isTauri()) {
+    try {
+      const entries = await tauriReadDir(directory);
+
+      return entries
+        .filter((entry) => entry.isFile && /\.ricochet(i|lw)$/i.test(entry.name))
+        .map((entry) => entry.name)
+        .sort((left, right) => left.localeCompare(right));
+    } catch {
+      return [];
+    }
+  }
+
+  try {
+    const entries = await fs.readdir(directory, { withFileTypes: true });
+
+    return entries
+      .filter((entry) => !entry.isDirectory() && /\.ricochet(i|lw)$/i.test(entry.name))
+      .map((entry) => entry.name)
+      .sort((left, right) => left.localeCompare(right));
+  } catch {
+    return [];
+  }
+}
+
+/** Thumbnails decoded from the last local scan, keyed by file name. */
+const thumbnailCache = new Map<string, Uint8Array>();
+
+/**
+ * Scans the local rounds folder and parses every level set it finds.
+ *
+ * A file does not have to be in `save/catalog.json` (or in the server
+ * catalog) to show up here: anything in the rounds folder is a playable local
+ * level set.
+ *
+ * @returns The local level sets, with their embedded thumbnails.
+ */
+export async function scanLocalLevelSets(): Promise<LocalLevelSet[]> {
+  const metadata = listDownloadedLevelSets();
+  const byFile = new Map(
+    metadata.map((entry) => [safeLevelSetFile(entry.file).toLowerCase(), entry]),
+  );
+  const directory = await catalogDirectory();
+  const files = await listLocalRoundFiles();
+  const entries: LocalLevelSet[] = [];
+
+  thumbnailCache.clear();
+
+  for (const file of files) {
+    const meta = byFile.get(file.toLowerCase());
+
+    try {
+      const bytes = await readCatalogFile(`${directory}/${file}`);
+      const pack = parseLevelPack(bytes, file);
+      const thumbnail = thumbnailFromLevelPack(pack.toJSON());
+
+      if (thumbnail !== undefined) thumbnailCache.set(file.toLowerCase(), thumbnail);
+
+      const extension = file.toLowerCase().endsWith('.ricochetlw') ? '2' : '3';
+
+      entries.push({
+        ...(meta ?? {}),
+        id: meta?.id ?? file,
+        name: pack.name || meta?.name || file.replace(/\.[^.]+$/, ''),
+        file,
+        author: pack.author || meta?.author || '',
+        description: pack.description || meta?.description || '',
+        rounds: pack.length || meta?.rounds || 0,
+        gameVersion: meta?.gameVersion || extension,
+        downloadedAt: meta?.downloadedAt ?? new Date(0).toISOString(),
+        thumbnail,
+      });
+    } catch (error) {
+      logLoad(`catalog: could not read local level set ${file}`, error);
+    }
+  }
+
+  return entries;
+}
+
 /** A thumbnail ready to be painted by a screen. */
 export interface CatalogThumbnail {
   /** Cache key that has to be released with {@link releaseCatalogThumbnail}. */
@@ -263,35 +359,52 @@ export function releaseCatalogThumbnail(thumbnail: CatalogThumbnail): void {
 }
 
 /**
- * Loads a level set thumbnail, preferring the copy saved with the download.
+ * Loads a level set thumbnail.
+ *
+ * A local level file is always the source of truth: its embedded thumbnail is
+ * used before touching the network. Only a set that is not on disk falls back
+ * to the server image.
  *
  * @param id Identifier of the level set.
- * @param fallbackImage Remote URL to use when there is no cached image.
+ * @param fallbackImage Remote URL to use when there is no local image.
+ * @param localFile File name in the rounds folder, when the set is local.
  * @returns The thumbnail, or `undefined` when the catalog has no image.
  */
 export async function loadLevelSetThumbnail(
   id: string,
   fallbackImage = '',
+  localFile?: string,
 ): Promise<CatalogThumbnail | undefined> {
   const entry = listDownloadedLevelSets().find((candidate) => candidate.id === id);
+  const file = entry?.file ?? localFile;
+
+  if (file !== undefined && file.length > 0) {
+    const key = `catalog-image:local:${file}`;
+    const cached = thumbnailCache.get(file.toLowerCase());
+
+    if (cached !== undefined) {
+      return { key, url: cacheMediaBytes(key, cached, 'image/jpeg') };
+    }
+
+    try {
+      const path = `${await catalogDirectory()}/${safeLevelSetFile(file)}`;
+      const bytes = await readCatalogFile(path);
+      const pack = parseLevelPack(bytes, file);
+      const thumbnail = thumbnailFromLevelPack(pack.toJSON());
+
+      if (thumbnail !== undefined) {
+        thumbnailCache.set(file.toLowerCase(), thumbnail);
+
+        return { key, url: cacheMediaBytes(key, thumbnail, 'image/jpeg') };
+      }
+    } catch (error) {
+      logLoad(`catalog: could not read the thumbnail of ${file}`, error);
+    }
+  }
+
   const remote = (
     entry?.image !== undefined && entry.image.length > 0 ? entry.image : fallbackImage
   ).trim();
-
-  if (entry?.imageFile !== undefined && entry.imageFile.length > 0) {
-    const key = `catalog-image:local:${entry.id}`;
-
-    try {
-      const path = `${await catalogDirectory()}/${entry.imageFile}`;
-      const url = await loadMediaBytes(key, imageMimeType(entry.image ?? entry.imageFile), () =>
-        readCatalogFile(path),
-      );
-
-      return { key, url };
-    } catch (error) {
-      logLoad(`catalog: could not read the cached thumbnail of ${entry.name}`, error);
-    }
-  }
 
   if (remote.length === 0) return undefined;
 
@@ -305,27 +418,46 @@ export async function loadLevelSetThumbnail(
  * Reads a downloaded level set from disk.
  *
  * @param id Identifier of the downloaded level set.
+ * @param file File name to use when the set is not in `save/catalog.json`.
  * @returns The parsed pack and its metadata.
  * @throws {Error} When the level set is not downloaded or the file is missing.
  */
 export async function loadDownloadedLevelSet(
   id: string,
+  file?: string,
 ): Promise<{ entry: DownloadedLevelSet; pack: LevelPack }> {
   const entries = listDownloadedLevelSets();
   const entry = entries.find((candidate) => candidate.id === id);
+  const resolvedFile = entry?.file ?? file;
 
-  if (entry === undefined) {
+  if (resolvedFile === undefined || resolvedFile.length === 0) {
     throw new Error(`catalog-library: level set ${JSON.stringify(id)} is not downloaded.`);
   }
 
-  const path = `${await catalogDirectory()}/${entry.file}`;
+  const path = `${await catalogDirectory()}/${safeLevelSetFile(resolvedFile)}`;
 
   try {
     const bytes = await readCatalogFile(path);
+    const pack = parseLevelPack(bytes, resolvedFile);
 
-    return { entry, pack: parseLevelPack(bytes, entry.file) };
+    return {
+      entry: entry ?? {
+        id,
+        name: pack.name || resolvedFile.replace(/\.[^.]+$/, ''),
+        file: resolvedFile,
+        author: pack.author,
+        description: pack.description,
+        rounds: pack.length,
+        gameVersion: resolvedFile.toLowerCase().endsWith('.ricochetlw') ? '2' : '3',
+        downloadedAt: new Date(0).toISOString(),
+      },
+      pack,
+    };
   } catch (error) {
-    saveDownloadedLevelSets(entries.filter((candidate) => candidate.id !== id));
+    if (entry !== undefined) {
+      saveDownloadedLevelSets(entries.filter((candidate) => candidate.id !== id));
+    }
+
     throw error;
   }
 }
@@ -349,27 +481,11 @@ export async function downloadLevelSet(
 
   await writeCatalogFile(path, result.data);
 
-  let imageFile: string | undefined;
-
-  if (entry.image !== undefined && entry.image.trim().length > 0) {
-    const candidate = `${file}.image`;
-
-    try {
-      const bytes = await fetchCatalogImage(entry.image, { timeout: 15_000 });
-
-      await writeCatalogFile(`${directory}/${candidate}`, bytes);
-      imageFile = candidate;
-    } catch (error) {
-      logLoad(`catalog: could not cache the thumbnail of ${entry.name}`, error);
-    }
-  }
-
   const downloaded: DownloadedLevelSet = {
     id: entry.id,
     name: entry.name,
     file,
     image: entry.image ?? '',
-    imageFile,
     author: entry.author ?? '',
     description: entry.description ?? '',
     rounds: entry.rounds ?? pack.length,

@@ -280,10 +280,12 @@ loaded, total)` and finish with `await done()`. Never build a second loading
     version, date, played status, rating and the two extra columns.
   - **Downloads and cache.** `utils/catalog-library.ts` stores downloaded
     `.RicochetI`/`.RicochetLW` files in `%APPDATA%/<app>/rounds` on desktop
-    and `/rounds` in OPFS in a tab, with metadata in `save/catalog.json`.
-    Thumbnails are cached next to the level set and loaded through the media
-    cache; the server URL is only fetched when no local copy exists (catalog
-    images go through the transport because the image host sends
+    and `/rounds` in OPFS in a tab, with metadata in `save/catalog.json`. The
+    catalog scans that folder on load, so level sets that exist only locally
+    are listed alongside the server catalog. Thumbnails are read straight from
+    the local level file's `Compressed Thumbnail` block; the server image is
+    only fetched for sets that are not on disk (catalog images go through the
+    transport because the image host sends
     `Cross-Origin-Resource-Policy: same-origin`). Already-downloaded sets are
     loaded from disk instead of fetched again; `CatalogService.download()` and
     `CatalogService.rate()` are the only network writes. Every new screen uses

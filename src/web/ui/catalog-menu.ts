@@ -23,6 +23,7 @@ import {
   loadDownloadedLevelSet,
   loadLevelSetThumbnail,
   releaseCatalogThumbnail,
+  scanLocalLevelSets,
   type CatalogThumbnail,
 } from '#web/utils/catalog-library.js';
 import { logLoad } from '#web/utils/log.js';
@@ -177,8 +178,10 @@ export async function showCatalogMenu(
   let filteredRows: CatalogRow[] = [];
   let renderedCount = 0;
   let pageSize = 100;
+  let localLevelCount = 0;
   let previewToken = 0;
   let previewThumbnail: { readonly id: string; readonly thumbnail: CatalogThumbnail } | undefined;
+  const localFiles = new Map<string, string>();
 
   const releasePreviewThumbnail = (): void => {
     if (previewThumbnail === undefined) return;
@@ -303,11 +306,19 @@ export async function showCatalogMenu(
     }
   };
 
-  const localCatalogRows = (): CatalogRow[] =>
-    listDownloadedLevelSets().map((entry) => {
+  const localCatalogRows = async (): Promise<CatalogRow[]> => {
+    const entries = await scanLocalLevelSets();
+
+    localFiles.clear();
+
+    return entries.map((entry) => {
       const key = roundSetName(entry);
       const stats = profile.roundSet(key) ?? profile.roundSet(entry.name);
       const completed = Number(stats?.['Number Of Rounds Completed'] ?? 0) || 0;
+
+      localFiles.set(entry.id, entry.file);
+      localFiles.set(entry.name, entry.file);
+      localFiles.set(entry.file, entry.file);
 
       return {
         id: entry.id,
@@ -333,6 +344,10 @@ export async function showCatalogMenu(
         played: entry.rounds > 0 ? Math.min(100, Math.round((completed / entry.rounds) * 100)) : 0,
       };
     });
+  };
+
+  const localFileFor = (row: Pick<CatalogRow, 'id' | 'name' | 'file'>): string | undefined =>
+    localFiles.get(row.id) ?? localFiles.get(row.name) ?? localFiles.get(row.file);
 
   const selectedRow = (): CatalogRow | undefined =>
     rows.find((row) => row.id === selectedId) ?? rows[0];
@@ -430,9 +445,10 @@ export async function showCatalogMenu(
       (candidate) =>
         candidate.id === row.id || candidate.file === row.file || candidate.name === row.name,
     );
+    const localFile = localFileFor(row) ?? (row.local ? row.file : undefined);
 
     busy = true;
-    setLoading(row.name, entry === undefined ? 'download' : 'local');
+    setLoading(row.name, entry === undefined && localFile === undefined ? 'download' : 'local');
 
     try {
       await new Promise<void>((resolve) => {
@@ -441,9 +457,9 @@ export async function showCatalogMenu(
 
       let pack: LevelPack;
 
-      if (entry !== undefined) {
+      if (entry !== undefined || localFile !== undefined) {
         try {
-          ({ pack } = await loadDownloadedLevelSet(entry.id));
+          ({ pack } = await loadDownloadedLevelSet(entry?.id ?? row.id, entry?.file ?? localFile));
         } catch (error) {
           logLoad(`catalog: local level set ${row.name} is unavailable`, error);
 
@@ -1061,7 +1077,7 @@ export async function showCatalogMenu(
       if (previewThumbnail?.id === row.id) {
         appendThumbnail(previewThumbnail.thumbnail);
       } else {
-        void loadLevelSetThumbnail(row.id, row.image)
+        void loadLevelSetThumbnail(row.id, row.image, localFileFor(row))
           .then((thumbnail) => {
             if (thumbnail === undefined) return;
 
@@ -1195,18 +1211,19 @@ export async function showCatalogMenu(
       message.textContent = t('catalog.loadError', { error: catalogError });
       buttons.className = 'catalog__state-actions';
       const offline = document.createElement('button');
-      const localCount = listDownloadedLevelSets().length;
 
-      if (localCount > 0) {
+      if (localLevelCount > 0) {
         offline.type = 'button';
         offline.className = 'play-flow__link';
         offline.textContent = t('catalog.offlineMode');
         offline.addEventListener('click', () => {
-          rows = localCatalogRows();
-          service = undefined;
-          selectedId = rows[0]?.id;
-          catalogState = 'ready';
-          render();
+          void (async () => {
+            rows = await localCatalogRows();
+            service = undefined;
+            selectedId = rows[0]?.id;
+            catalogState = 'ready';
+            render();
+          })();
         });
         buttons.append(offline);
       }
@@ -1264,6 +1281,9 @@ export async function showCatalogMenu(
     const downloaded = new Set(
       listDownloadedLevelSets().flatMap((entry) => [entry.id, entry.file, entry.name]),
     );
+    const local = await localCatalogRows();
+
+    localLevelCount = local.length;
 
     try {
       const nextService = await CatalogService.open();
@@ -1271,19 +1291,47 @@ export async function showCatalogMenu(
         toRow(entry, profile, downloaded),
       );
       const remoteById = new Map(remote.map((row) => [row.id, row]));
-      const local = localCatalogRows().map((row) => {
-        if (row.image.length > 0) return row;
+      const remoteByFile = new Map(remote.map((row) => [row.file.toLowerCase(), row]));
+      const remoteByName = new Map(remote.map((row) => [row.name.toLowerCase(), row]));
+      const localRows = local.map((row) => {
+        const match =
+          remoteById.get(row.id) ??
+          remoteByFile.get(row.file.toLowerCase()) ??
+          remoteByName.get(row.name.toLowerCase());
 
-        const match = remoteById.get(row.id);
+        if (match === undefined) return row;
 
-        return match === undefined || match.image.length === 0
-          ? row
-          : { ...row, image: match.image };
+        return {
+          ...row,
+          image: row.image.length > 0 ? row.image : match.image,
+          author: row.author.length > 0 ? row.author : match.author,
+          description: row.description.length > 0 ? row.description : match.description,
+          tags: row.tags.length > 0 ? row.tags : match.tags,
+          gameVersion: row.gameVersion.length > 0 ? row.gameVersion : match.gameVersion,
+          rating: row.rating || match.rating,
+          overallRating: row.overallRating || match.overallRating,
+          gameplayRating: row.gameplayRating || match.gameplayRating,
+          visualsRating: row.visualsRating || match.visualsRating,
+          ratings: row.ratings || match.ratings,
+          downloads: row.downloads || match.downloads,
+          date: row.date.length > 0 ? row.date : match.date,
+          featured: row.featured || match.featured,
+        };
       });
-      const localIds = new Set(local.map((row) => row.id));
+      const localKeys = new Set(
+        localRows.flatMap((row) => [row.id, row.file.toLowerCase(), row.name.toLowerCase()]),
+      );
 
       service = nextService;
-      rows = [...local, ...remote.filter((row) => !localIds.has(row.id))];
+      rows = [
+        ...localRows,
+        ...remote.filter(
+          (row) =>
+            !localKeys.has(row.id) &&
+            !localKeys.has(row.file.toLowerCase()) &&
+            !localKeys.has(row.name.toLowerCase()),
+        ),
+      ];
       if (selectedId === undefined || !rows.some((row) => row.id === selectedId)) {
         selectedId = rows[0]?.id;
       }
