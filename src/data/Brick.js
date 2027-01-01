@@ -79,6 +79,8 @@ export class Brick {
   rename(value) {
     this.raw.Name = value;
 
+    if (this.layout !== undefined) this.layout.index = null;
+
     return this;
   }
 

@@ -150,6 +150,19 @@ function text(node, context) {
 }
 
 /**
+ * Reads the name of a variable, which may itself be an expression.
+ *
+ * @param {ReflexiveObject} node Node with a `Variable Name` field.
+ * @param {ExpressionContext} context World the value is read from.
+ * @returns {string} The variable name.
+ */
+function variableName(node, context) {
+  const name = node['Variable Name'];
+
+  return name !== null && typeof name === 'object' ? text(name, context) : String(name ?? '');
+}
+
+/**
  * Converts a positive integer to Roman numerals.
  *
  * @param {number} value Number to convert.
@@ -595,16 +608,14 @@ const HANDLERS = {
    *
    * @type {ExpressionHandler}
    */
-  CExpressionBrickStartingXPosition: (_node, context) =>
-    context.brick?.startPosition.x ?? 0,
+  CExpressionBrickStartingXPosition: (_node, context) => context.brick?.startPosition.x ?? 0,
 
   /**
    * Y the owning brick spawned at.
    *
    * @type {ExpressionHandler}
    */
-  CExpressionBrickStartingYPosition: (_node, context) =>
-    context.brick?.startPosition.y ?? 0,
+  CExpressionBrickStartingYPosition: (_node, context) => context.brick?.startPosition.y ?? 0,
 
   // --- Variables ----------------------------------------------------------
   /**
@@ -613,7 +624,7 @@ const HANDLERS = {
    * @type {ExpressionHandler}
    */
   CExpressionLocalVariable: (node, context) =>
-    context.variables?.get(String(node['Variable Name'])) ?? 0,
+    context.variables?.get(variableName(node, context)) ?? 0,
 
   /**
    * Value of `Variable Name` on the brick named `Brick.Name`, or `0` when the
@@ -624,7 +635,7 @@ const HANDLERS = {
   CExpressionForeignVariable: (node, context) =>
     context
       .resolve?.(String(/** @type {ReflexiveObject | undefined} */ (node.Brick)?.Name ?? ''))
-      ?.variable(String(node['Variable Name'])) ?? 0,
+      ?.variable(variableName(node, context)) ?? 0,
 
   // --- Ball ---------------------------------------------------------------
   /**

@@ -94,6 +94,18 @@ export class Simulation {
     this.balls = [];
     /** Horizontal centre of the paddle. */
     this.paddle = BOARD.width / 2;
+    /** Paddle width, changed by expand/shrink power-ups. @type {number} */
+    this.paddleWidth = PLAYFIELD.paddleWidth;
+    /** Paddle height. @type {number} */
+    this.paddleHeight = PLAYFIELD.paddleHeight;
+    /** Radius of a new ball, changed by small ball. @type {number} */
+    this.ballRadius = PLAYFIELD.ballRadius;
+    /** Speed of a new ball. @type {number} */
+    this.ballSpeed = PLAYFIELD.ballSpeed;
+    /** Whether the ball is caught by the paddle. */
+    this.ballCatcher = false;
+    /** Active timed power-ups, keyed by name. */
+    this.activePowerUps = new Map();
     /** Points scored. */
     this.score = 0;
     /** Lives left. */
@@ -117,8 +129,20 @@ export class Simulation {
       powerUps: options.powerUps,
     });
 
+    this.events.on('drop-powerup', (payload) => {
+      if (payload === null || typeof payload !== 'object') return;
+
+      const { brick, plugin } =
+        /** @type {{ brick?: import('#data/Brick.js').Brick; plugin?: Record<string, unknown> }} */ (
+          payload
+        );
+
+      if (brick !== undefined && plugin !== undefined) this.#dropPowerUpFromPlugin(brick, plugin);
+    });
+
     this.script.start();
     this.#serve();
+    this.#syncLayout();
   }
 
   /**
@@ -140,9 +164,9 @@ export class Simulation {
   #serve() {
     this.balls = [
       {
-        position: new Vector(this.paddle, PLAYFIELD.paddleY - PLAYFIELD.ballRadius - 1),
+        position: new Vector(this.paddle, PLAYFIELD.paddleY - this.ballRadius - 1),
         velocity: new Vector(0, 0),
-        radius: PLAYFIELD.ballRadius,
+        radius: this.ballRadius,
         stuck: true,
       },
     ];
@@ -155,7 +179,7 @@ export class Simulation {
    * @returns {void}
    */
   movePaddle(x) {
-    const half = PLAYFIELD.paddleWidth / 2;
+    const half = this.paddleWidth / 2;
     this.paddle = Math.min(BOARD.width - half, Math.max(half, x));
   }
 
@@ -173,10 +197,7 @@ export class Simulation {
     const angle = this.random.float(-Math.PI / 3, -Math.PI / 6);
 
     ball.stuck = false;
-    ball.velocity = new Vector(
-      Math.cos(angle) * PLAYFIELD.ballSpeed,
-      Math.sin(angle) * PLAYFIELD.ballSpeed,
-    );
+    ball.velocity = new Vector(Math.cos(angle) * this.ballSpeed, Math.sin(angle) * this.ballSpeed);
 
     return true;
   }
@@ -233,6 +254,7 @@ export class Simulation {
   #advance(dt) {
     this.elapsed += dt;
     this.script.update(dt);
+    this.#syncLayout();
 
     for (const ball of this.balls) {
       if (ball.stuck) {
@@ -253,6 +275,37 @@ export class Simulation {
     if (this.balls.some((ball) => ball.position.y - ball.radius > BOARD.height)) {
       this.#loseBall();
     }
+
+    this.#syncLayout();
+  }
+
+  /**
+   * Mirrors the simulation state onto the round so expressions read the same
+   * numbers the renderer draws.
+   *
+   * @returns {void}
+   */
+  #syncLayout() {
+    const ball = this.balls[0];
+
+    this.layout.score = this.score;
+    this.layout.lives = this.lives;
+    this.layout.elapsed = this.elapsed;
+    this.layout.balls = this.balls.length;
+    this.layout.movingBalls = this.balls.filter((candidate) => !candidate.stuck).length;
+    this.layout.ballPosition = ball?.position.clone() ?? new Vector();
+    this.layout.shipPosition = new Vector(this.paddle, PLAYFIELD.paddleY);
+    this.layout.paddleWidth = this.paddleWidth;
+    this.layout.paddleHeight = this.paddleHeight;
+    this.layout.ballRadius = this.ballRadius;
+    this.layout.ballCatcher = this.ballCatcher;
+    this.layout.activePowerUps = this.activePowerUps;
+    this.layout.ball = ball
+      ? {
+          angle: (Math.atan2(ball.velocity.y, ball.velocity.x) * 180) / Math.PI,
+          speed: Math.hypot(ball.velocity.x, ball.velocity.y),
+        }
+      : { angle: 0, speed: 0 };
   }
 
   /**
@@ -283,25 +336,31 @@ export class Simulation {
    * the game controllable: the centre sends the ball straight up, the edge
    * sends it out at 60 degrees.
    *
-   * @param {{ position: Vector; velocity: Vector; radius: number }} ball Ball to move.
+   * @param {{ position: Vector; velocity: Vector; radius: number; stuck: boolean }} ball Ball to move.
    * @returns {void}
    */
   #bounceOffPaddle(ball) {
-    const half = PLAYFIELD.paddleWidth / 2;
-    const top = PLAYFIELD.paddleY - PLAYFIELD.paddleHeight / 2;
+    const half = this.paddleWidth / 2;
+    const top = PLAYFIELD.paddleY - this.paddleHeight / 2;
 
     if (ball.velocity.y <= 0) return;
     if (ball.position.y + ball.radius < top) return;
-    if (ball.position.y - ball.radius > top + PLAYFIELD.paddleHeight) return;
+    if (ball.position.y - ball.radius > top + this.paddleHeight) return;
     if (Math.abs(ball.position.x - this.paddle) > half + ball.radius) return;
 
     const offset = (ball.position.x - this.paddle) / half;
     const angle = (Math.min(1, Math.max(-1, offset)) * Math.PI) / 3;
-    const speed = Math.hypot(ball.velocity.x, ball.velocity.y) || PLAYFIELD.ballSpeed;
+    const speed = Math.hypot(ball.velocity.x, ball.velocity.y) || this.ballSpeed;
 
     ball.position = new Vector(ball.position.x, top - ball.radius);
     ball.velocity = new Vector(Math.sin(angle) * speed, -Math.abs(Math.cos(angle) * speed));
 
+    if (this.ballCatcher) {
+      ball.stuck = true;
+      ball.velocity = new Vector(0, 0);
+    }
+
+    this.layout.shipBounces += 1;
     this.events.emit('paddle', ball.position);
   }
 
@@ -319,12 +378,10 @@ export class Simulation {
 
       ball.velocity = new Vector(ball.velocity.x, -ball.velocity.y);
       brick.hits -= 1;
+      this.events.emit(GAME_EVENTS.BrickHit, brick.brick);
       this.script.hit(brick.brick);
 
-      if (brick.hits > 0) {
-        this.events.emit(GAME_EVENTS.BrickHit, brick.brick);
-        return;
-      }
+      if (brick.hits > 0) return;
 
       this.bricks.splice(index, 1);
       this.destroyed += 1;
@@ -352,8 +409,102 @@ export class Simulation {
 
     if (drop === undefined) return undefined;
 
+    this.#applyPowerUp(drop);
     this.events.emit(GAME_EVENTS.PowerUpCollected, drop);
     return drop;
+  }
+
+  /**
+   * Applies the effect of one power-up.
+   *
+   * @param {string} name Power-up name.
+   * @returns {void}
+   */
+  #applyPowerUp(name) {
+    const powerUp = this.powerUps?.get(name);
+    const type = powerUp?.type ?? name;
+
+    this.activePowerUps.set(name, { name, type });
+
+    switch (type) {
+      case 'CPowerUpExpandPaddle':
+        this.paddleWidth = Math.min(220, this.paddleWidth * 1.5);
+        break;
+
+      case 'CPowerUpShrinkPaddle':
+        this.paddleWidth = Math.max(36, this.paddleWidth / 1.5);
+        break;
+
+      case 'CPowerUpExtraBall':
+        this.lives += 1;
+        break;
+
+      case 'CPowerUpSplitBall':
+        this.#splitBalls();
+        break;
+
+      case 'CPowerUpFast':
+        this.#scaleBallSpeed(1.25);
+        break;
+
+      case 'CPowerUpSlow':
+        this.#scaleBallSpeed(0.8);
+        break;
+
+      case 'CPowerUpSmallBall':
+        this.ballRadius = Math.max(3, this.ballRadius * 0.75);
+
+        for (const ball of this.balls) ball.radius = this.ballRadius;
+        break;
+
+      case 'CPowerUpBallCatcher':
+        this.ballCatcher = true;
+        break;
+
+      case 'CPowerUpNormalBall':
+      case 'CPowerUpNormalShip':
+        this.paddleWidth = PLAYFIELD.paddleWidth;
+        this.ballRadius = PLAYFIELD.ballRadius;
+        this.ballCatcher = false;
+        this.activePowerUps.clear();
+        break;
+
+      default:
+        break;
+    }
+  }
+
+  /**
+   * @param {number} factor Speed multiplier.
+   * @returns {void}
+   */
+  #scaleBallSpeed(factor) {
+    for (const ball of this.balls) {
+      ball.velocity = new Vector(ball.velocity.x * factor, ball.velocity.y * factor);
+    }
+  }
+
+  /**
+   * Adds two balls next to the first one, like `3 Way Ball Split`.
+   *
+   * @returns {void}
+   */
+  #splitBalls() {
+    const source = this.balls[0];
+
+    if (source === undefined) return;
+
+    for (const offset of [-Math.PI / 6, Math.PI / 6]) {
+      const speed = Math.hypot(source.velocity.x, source.velocity.y) || this.ballSpeed;
+      const angle = Math.atan2(source.velocity.y, source.velocity.x) + offset;
+
+      this.balls.push({
+        position: source.position.clone(),
+        velocity: new Vector(Math.cos(angle) * speed, Math.sin(angle) * speed),
+        radius: this.ballRadius,
+        stuck: false,
+      });
+    }
   }
 
   /**
@@ -368,30 +519,8 @@ export class Simulation {
 
     if (brick.type === 'CBrickInstantPowerUp') {
       name = typeof raw['Power-Up'] === 'string' ? raw['Power-Up'] : undefined;
-    } else if (brick.type === 'CBrickPowerup' && this.powerUps !== undefined) {
-      const forced = /** @type {Record<string, unknown> | undefined} */ (raw['Forced Power-Ups'])
-        ?.String;
-
-      if (typeof forced === 'string' && forced.length > 0) {
-        name = forced;
-      } else {
-        const forcedList = /** @type {Record<string, unknown> | undefined} */ (
-          raw['Forced Power-Ups']
-        );
-        const list = forcedList?.['Forced Power-Up'];
-        const picked = Array.isArray(list) ? list[0] : list;
-
-        name =
-          typeof picked === 'string' && picked.length > 0
-            ? picked
-            : this.powerUps.draw(this.random, {
-                disallowed: toNames(
-                  /** @type {Record<string, unknown> | undefined} */ (raw['Disallowed Power-Ups'])
-                    ?.Disallowed,
-                ),
-                allowLevelBreakers: Number(raw['Disallowed Level Breakers'] ?? 0) === 0,
-              })?.name;
-      }
+    } else if (brick.type === 'CBrickPowerup') {
+      name = this.#pickPowerUp(raw, true);
     } else if (brick.type === 'CBrickLottery') {
       const index = Number(raw['Power-Up List Start Index'] ?? 0);
       const group =
@@ -408,6 +537,51 @@ export class Simulation {
 
     this.drops.push(name);
     this.events.emit('powerup-drop', { name, brick });
+  }
+
+  /**
+   * @param {import('#data/Brick.js').Brick} brick Brick that owns the plug-in.
+   * @param {Record<string, unknown>} plugin `CBrickPlugInDropPowerup` node.
+   * @returns {void}
+   */
+  #dropPowerUpFromPlugin(brick, plugin) {
+    const count = Math.max(1, Number(plugin['Number Of Power-ups To Drop'] ?? 1) || 1);
+
+    for (let index = 0; index < count; index += 1) {
+      const name = this.#pickPowerUp(plugin, true);
+
+      if (name === undefined || name.length === 0) continue;
+
+      this.drops.push(name);
+      this.events.emit('powerup-drop', { name, brick });
+    }
+  }
+
+  /**
+   * Picks one power-up from a forced list or from the catalogue.
+   *
+   * @param {Record<string, unknown>} raw Node with the `Forced Power-Ups` / `Disallowed` fields.
+   * @param {boolean} allowRandom Whether the catalogue may be drawn.
+   * @returns {string | undefined} The power-up name.
+   */
+  #pickPowerUp(raw, allowRandom) {
+    const forced = raw['Forced Power-Ups'];
+    const list =
+      forced !== null && typeof forced === 'object'
+        ? /** @type {Record<string, unknown>} */ (forced)['Forced Power-Up']
+        : undefined;
+    const names = toNames(list).filter((name) => name.length > 0 && name !== '!None');
+
+    if (names.length > 0) return this.random.pick(names);
+    if (!allowRandom || this.powerUps === undefined) return undefined;
+
+    return this.powerUps.draw(this.random, {
+      disallowed: toNames(
+        /** @type {Record<string, unknown> | undefined} */ (raw['Disallowed Power-Ups'])
+          ?.Disallowed,
+      ),
+      allowLevelBreakers: Number(raw['Disallowed Level Breakers'] ?? 0) === 0,
+    })?.name;
   }
 
   /**
@@ -455,10 +629,14 @@ function toDifficulty(value) {
 function buildBricks(layout) {
   return layout.bricks
     .filter((brick) => brick.isSpawnedByBrickLayer)
+    .filter((brick) => !['CBrickPositionMarker', 'CBrickPathPolygon'].includes(brick.type))
     .map((brick) => {
       const position = brick.position;
       const width = BRICK.width * (brick.scaleX || 1);
       const height = BRICK.height * (brick.scaleY || 1);
+      const raw = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (brick.raw));
+      const hits =
+        brick.type === 'CBrickNHitSide' ? Math.max(1, Number(raw['Hit Count'] ?? 1) || 1) : 1;
 
       return {
         brick,
@@ -466,7 +644,7 @@ function buildBricks(layout) {
         y: position.y - height / 2,
         width,
         height,
-        hits: 1,
+        hits,
       };
     });
 }

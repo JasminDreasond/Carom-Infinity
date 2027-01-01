@@ -334,19 +334,18 @@ export class LevelBuilder {
     const bricks = [...this.selection.bricks];
     if (bricks.length === 0) return 0;
 
-    const before = this.round.bricks;
+    const before = this.round.bricks.map((brick) => brick.raw);
 
     this.run({
       name: 'Delete',
       undo: () => {
-        for (const brick of bricks) this.round.addBrick(brick);
+        this.round.restoreBricks(before);
       },
       redo: () => {
         for (const brick of bricks) this.round.removeBrick(brick);
       },
     });
 
-    void before;
     this.selection.clear();
 
     return bricks.length;
@@ -432,9 +431,7 @@ export class LevelBuilder {
    */
   setProperty(key, value) {
     return this.#mutate('Property', (brick) => {
-      /** @type {Record<string, unknown>} */ (
-        /** @type {unknown} */ (brick.raw)
-      )[key] = value;
+      /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (brick.raw))[key] = value;
     });
   }
 
@@ -511,15 +508,19 @@ export class LevelBuilder {
     if (plugins === undefined || targets.length === 0) return 0;
 
     const before = targets.map((brick) => brick.raw.PlugIns);
+    const snapshot = structuredClone(plugins);
 
-    /**
-     * @param {BrickPlugIn | undefined} value Plug-ins to write.
-     */
-    const apply = (value) => () => {
-      for (const brick of targets) brick.raw.PlugIns = value;
-    };
-
-    this.run({ name: 'Paste Plug-ins', undo: apply(before[0]), redo: apply(plugins) });
+    this.run({
+      name: 'Paste Plug-ins',
+      undo: () => {
+        targets.forEach((brick, index) => {
+          brick.raw.PlugIns = before[index];
+        });
+      },
+      redo: () => {
+        for (const brick of targets) brick.raw.PlugIns = structuredClone(snapshot);
+      },
+    });
 
     return targets.length;
   }

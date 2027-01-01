@@ -232,6 +232,21 @@ export class BrickLayout {
   /** Position of the player ship, read by `CScriptPositionPlayerShip`. */
   shipPosition = new Vector();
 
+  /** Current width of the paddle. */
+  paddleWidth = 80;
+
+  /** Current height of the paddle. */
+  paddleHeight = 14;
+
+  /** Current ball radius. */
+  ballRadius = 6;
+
+  /** Whether the paddle catches the ball. */
+  ballCatcher = false;
+
+  /** Active power-ups, keyed by name. */
+  activePowerUps = new Map();
+
   // -- Lookup --------------------------------------------------------------
 
   /**
@@ -334,6 +349,7 @@ export class BrickLayout {
     list.push(raw);
     this.write(list);
     this.index = null;
+    this.destroyed.delete(raw);
 
     return this.brickFor(raw);
   }
@@ -480,6 +496,28 @@ export class BrickLayout {
     if (value === undefined) return [];
 
     return Array.isArray(value) ? value : [value];
+  }
+
+  /**
+   * Replaces every brick, preserving the cached views of nodes that remain.
+   *
+   * The editor uses this to undo a delete without changing the z-order of the
+   * bricks that survived.
+   *
+   * @param {LevelBrick[]} bricks Bricks in their original order.
+   * @returns {void}
+   */
+  restoreBricks(bricks) {
+    const cache = new Map();
+
+    for (const raw of bricks) {
+      cache.set(raw, this.brickCache.get(raw) ?? new Brick(raw, this));
+    }
+
+    this.brickCache = cache;
+    this.destroyed = new Set([...this.destroyed].filter((raw) => cache.has(raw)));
+    this.index = null;
+    this.write([...bricks]);
   }
 
   /**

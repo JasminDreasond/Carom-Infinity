@@ -396,6 +396,55 @@ function scriptAssertions() {
       },
     ],
     [
+      'a simultaneous block waits for every child',
+      () => {
+        const layout = new BrickLayout({
+          __class__: 'CBrickLayout',
+          Bricks: {
+            __class__: 'Array',
+            Brick: {
+              __class__: 'CBrickNormal',
+              Name: 'Parallel',
+              'Brick Position': [0, 0],
+              'Style Sheet': 'a',
+              PlugIns: {
+                __class__: 'CBrickPlugInSequence',
+                Steps: {
+                  __class__: 'Array',
+                  'Item Count': 2,
+                  Step: [
+                    {
+                      __class__: 'CBrickPlugInSimultaneous',
+                      'Simultaneous PlugIns': {
+                        __class__: 'Array',
+                        'Item Count': 2,
+                        'Simultaneous PlugIn': [
+                          { __class__: 'CBrickPlugInWaitXSeconds', 'Time To Wait': 0.1 },
+                          { __class__: 'CBrickPlugInWaitXSeconds', 'Time To Wait': 0.2 },
+                        ],
+                      },
+                    },
+                    { __class__: 'CBrickPlugInWaitForMessage', 'Message To Wait For': 'after' },
+                  ],
+                },
+              },
+            },
+          },
+        });
+        const runtime = new ScriptRuntime(layout, { seed: 'parallel' });
+
+        runtime.start();
+        runtime.update(0.15);
+
+        if (runtime.sendMessage('after') !== 0) throw new Error('finished too early');
+
+        runtime.update(0.1);
+
+        if (runtime.sendMessage('after') !== 1) throw new Error('did not finish');
+        runtime.clear();
+      },
+    ],
+    [
       'the simulation drops and collects a power-up',
       () => {
         const layout = new BrickLayout({
@@ -409,6 +458,11 @@ function scriptAssertions() {
               'Style Sheet': 'a',
               'Scale X': 1,
               'Scale Y': 1,
+              'Forced Power-Ups': {
+                __class__: 'Array',
+                'Item Count': 1,
+                'Forced Power-Up': 'Spark Ball',
+              },
             },
           },
         });
@@ -418,11 +472,18 @@ function scriptAssertions() {
         });
 
         simulation.launch();
+
+        const [ball] = simulation.balls;
+
+        if (ball === undefined) throw new Error('no ball');
+        ball.position = new Vector(400, 310);
+        ball.velocity = new Vector(0, -380);
         simulation.step(1 / 60);
 
-        if (simulation.bricks.length !== 1) throw new Error('brick disappeared');
-        if (simulation.drops.length !== 0) throw new Error('dropped before hit');
-        if (simulation.collectPowerUp() !== undefined) throw new Error('collected nothing');
+        if (simulation.bricks.length !== 0) throw new Error('brick was not destroyed');
+        if (simulation.drops.join() !== 'Spark Ball') throw new Error(simulation.drops.join());
+        if (simulation.collectPowerUp() !== 'Spark Ball') throw new Error('not collected');
+        if (simulation.collectPowerUp() !== undefined) throw new Error('collected twice');
       },
     ],
   ];

@@ -44,6 +44,12 @@ export class BrickPlugIn {
    * @returns {BrickPlugIn[]} The children, in file order.
    */
   get children() {
+    if (this.type === 'CBrickPlugInIf') {
+      return [this.raw.Then, this.raw.Else]
+        .filter((branch) => branch !== null && typeof branch === 'object')
+        .map((branch) => new BrickPlugIn(/** @type {ReflexiveObject} */ (branch), this.brick));
+    }
+
     for (const key of ['Steps', 'Simultaneous PlugIns', 'States', 'Expressions']) {
       const list = this.raw[key];
       if (list === null || typeof list !== 'object') continue;
