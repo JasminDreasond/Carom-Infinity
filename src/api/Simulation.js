@@ -1,6 +1,7 @@
 import { Difficulty } from '#data/Difficulty.js';
 import { Events, GAME_EVENTS } from '#data/Events.js';
 import { Random } from '#data/Random.js';
+import { ScriptRuntime } from '#data/ScriptRuntime.js';
 import { BOARD, Vector } from '#data/Vector.js';
 
 /**
@@ -72,7 +73,7 @@ export const PLAYFIELD = Object.freeze({
 export class Simulation {
   /**
    * @param {import('#data/BrickLayout.js').BrickLayout} layout Round to play.
-   * @param {{ seed?: string | number, lives?: number; difficulty?: Difficulty | string | number }} [options]
+   * @param {{ seed?: string | number, lives?: number; difficulty?: Difficulty | string | number; powerUps?: import('#data/PowerUp.js').PowerUpCatalogue }} [options]
    *   Simulation options. `difficulty` defaults to the one the game starts on.
    */
   constructor(layout, options = {}) {
@@ -105,7 +106,18 @@ export class Simulation {
     this.isCleared = false;
     /** Whether the player ran out of lives. */
     this.isOver = false;
+    /** Power-ups the round may drop. */
+    this.powerUps = options.powerUps;
+    /** Power-ups currently falling on the board. @type {string[]} */
+    this.drops = [];
+    /** Script runtime driving the round. */
+    this.script = new ScriptRuntime(layout, {
+      random: this.random,
+      events: this.events,
+      powerUps: options.powerUps,
+    });
 
+    this.script.start();
     this.#serve();
   }
 
@@ -220,6 +232,7 @@ export class Simulation {
    */
   #advance(dt) {
     this.elapsed += dt;
+    this.script.update(dt);
 
     for (const ball of this.balls) {
       if (ball.stuck) {
@@ -306,6 +319,7 @@ export class Simulation {
 
       ball.velocity = new Vector(ball.velocity.x, -ball.velocity.y);
       brick.hits -= 1;
+      this.script.hit(brick.brick);
 
       if (brick.hits > 0) {
         this.events.emit(GAME_EVENTS.BrickHit, brick.brick);
@@ -315,16 +329,85 @@ export class Simulation {
       this.bricks.splice(index, 1);
       this.destroyed += 1;
       this.score += 100;
+      this.script.destroy(brick.brick);
+      this.#dropPowerUp(brick.brick);
 
-      this.events.emit(GAME_EVENTS.BrickDestroyed, brick.brick);
-
-      if (this.bricks.length === 0) {
+      if (this.bricks.every((candidate) => !candidate.brick.isRequired)) {
         this.isCleared = true;
         this.events.emit(GAME_EVENTS.RoundCleared);
       }
 
       return;
     }
+  }
+
+  /**
+   * Collects a falling power-up.
+   *
+   * @param {number} [index] Position in {@link drops}; the first one when omitted.
+   * @returns {string | undefined} The power-up name, when one was collected.
+   */
+  collectPowerUp(index = 0) {
+    const [drop] = this.drops.splice(index, 1);
+
+    if (drop === undefined) return undefined;
+
+    this.events.emit(GAME_EVENTS.PowerUpCollected, drop);
+    return drop;
+  }
+
+  /**
+   * Rolls a power-up for a destroyed brick, when its class drops one.
+   *
+   * @param {import('#data/Brick.js').Brick} brick Brick that was destroyed.
+   * @returns {void}
+   */
+  #dropPowerUp(brick) {
+    const raw = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (brick.raw));
+    let name;
+
+    if (brick.type === 'CBrickInstantPowerUp') {
+      name = typeof raw['Power-Up'] === 'string' ? raw['Power-Up'] : undefined;
+    } else if (brick.type === 'CBrickPowerup' && this.powerUps !== undefined) {
+      const forced = /** @type {Record<string, unknown> | undefined} */ (raw['Forced Power-Ups'])
+        ?.String;
+
+      if (typeof forced === 'string' && forced.length > 0) {
+        name = forced;
+      } else {
+        const forcedList = /** @type {Record<string, unknown> | undefined} */ (
+          raw['Forced Power-Ups']
+        );
+        const list = forcedList?.['Forced Power-Up'];
+        const picked = Array.isArray(list) ? list[0] : list;
+
+        name =
+          typeof picked === 'string' && picked.length > 0
+            ? picked
+            : this.powerUps.draw(this.random, {
+                disallowed: toNames(
+                  /** @type {Record<string, unknown> | undefined} */ (raw['Disallowed Power-Ups'])
+                    ?.Disallowed,
+                ),
+                allowLevelBreakers: Number(raw['Disallowed Level Breakers'] ?? 0) === 0,
+              })?.name;
+      }
+    } else if (brick.type === 'CBrickLottery') {
+      const index = Number(raw['Power-Up List Start Index'] ?? 0);
+      const group =
+        typeof raw['Power-Up List Start Index'] === 'string'
+          ? raw['Power-Up List Start Index']
+          : this.layout.lottery.groupAt(Number.isFinite(index) ? index : 0);
+
+      if (group !== undefined) {
+        name = this.layout.lottery.draw(group, this.random);
+      }
+    }
+
+    if (name === undefined || name.length === 0) return;
+
+    this.drops.push(name);
+    this.events.emit('powerup-drop', { name, brick });
   }
 
   /**
@@ -386,6 +469,16 @@ function buildBricks(layout) {
         hits: 1,
       };
     });
+}
+
+/**
+ * @param {unknown} value Single value or list.
+ * @returns {string[]} The values as strings.
+ */
+function toNames(value) {
+  if (value === undefined) return [];
+
+  return (Array.isArray(value) ? value : [value]).map(String);
 }
 
 /**

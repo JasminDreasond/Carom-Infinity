@@ -46,6 +46,8 @@ export class Brick {
     this.layout = layout;
     /** Local variables, filled in by the script that runs on this brick. */
     this.variables = new Map();
+    /** Position the brick was placed at, before any script moved it. */
+    this.startPosition = this.position.clone();
   }
 
   /**
@@ -172,6 +174,21 @@ export class Brick {
     const flag = this.raw['Spawned by Brick Layer'];
 
     return flag === undefined || Number(flag) !== 0;
+  }
+
+  /**
+   * Whether the player has to destroy this brick to clear the round.
+   *
+   * Position markers, path polygons and optional bricks are helpers the editor
+   * draws on top of the level; everything else the brick layer places is a
+   * target.
+   *
+   * @returns {boolean} `true` when the brick counts towards the goal.
+   */
+  get isRequired() {
+    if (!this.isSpawnedByBrickLayer) return false;
+
+    return !['CBrickPositionMarker', 'CBrickPathPolygon', 'CBrickOptional'].includes(this.type);
   }
 
   /**

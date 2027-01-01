@@ -19,6 +19,7 @@
  * @module game/Editor
  */
 
+import { Brick } from '#data/Brick.js';
 import { Vector } from '#data/Vector.js';
 
 /**
@@ -102,6 +103,14 @@ export class Selection {
     if (!this.bricks.includes(brick)) this.bricks.push(brick);
 
     return this;
+  }
+
+  /**
+   * @param {import('#data/Brick.js').Brick} brick Brick to look for.
+   * @returns {boolean} `true` when the brick is selected.
+   */
+  has(brick) {
+    return this.bricks.includes(brick);
   }
 
   /**
@@ -294,6 +303,29 @@ export class LevelBuilder {
   }
 
   /**
+   * Adds a brick to the round.
+   *
+   * @param {import('#data/Brick.js').Brick | LevelBrick} brick Brick to add.
+   * @returns {import('#data/Brick.js').Brick} The added brick.
+   */
+  addBrick(brick) {
+    const raw = brick instanceof Brick ? brick.raw : brick;
+    let added = this.round.brickFor(raw);
+
+    this.run({
+      name: 'Add',
+      undo: () => {
+        this.round.removeBrick(added);
+      },
+      redo: () => {
+        added = this.round.addBrick(raw);
+      },
+    });
+
+    return added;
+  }
+
+  /**
    * Deletes the selection.
    *
    * @returns {number} How many bricks were removed.
@@ -302,7 +334,7 @@ export class LevelBuilder {
     const bricks = [...this.selection.bricks];
     if (bricks.length === 0) return 0;
 
-    for (const brick of bricks) this.round.removeBrick(brick);
+    const before = this.round.bricks;
 
     this.run({
       name: 'Delete',
@@ -314,7 +346,151 @@ export class LevelBuilder {
       },
     });
 
+    void before;
     this.selection.clear();
+
+    return bricks.length;
+  }
+
+  /**
+   * Duplicates the selection, optionally offset from the original.
+   *
+   * @param {Vector} [offset] Offset of the copy.
+   * @returns {import('#data/Brick.js').Brick[]} The new bricks.
+   */
+  cloneSelection(offset = new Vector(20, 20)) {
+    const copies = this.selection.bricks.map((brick) => {
+      const copy = /** @type {LevelBrick} */ (structuredClone(brick.raw));
+      const position = brick.position.add(offset);
+
+      copy['Brick Position'] = [position.x, position.y];
+
+      return copy;
+    });
+
+    if (copies.length === 0) return [];
+
+    /** @type {import('#data/Brick.js').Brick[]} */
+    const created = [];
+
+    this.run({
+      name: 'Clone',
+      undo: () => {
+        for (const brick of created.splice(0)) this.round.removeBrick(brick);
+      },
+      redo: () => {
+        for (const copy of copies) created.push(this.round.addBrick(structuredClone(copy)));
+      },
+    });
+
+    return created;
+  }
+
+  /**
+   * Rotates the selection around its centre.
+   *
+   * @param {number} degrees Degrees to add.
+   * @returns {number} How many bricks changed.
+   */
+  rotateBy(degrees) {
+    return this.#mutate('Rotate', (brick) => {
+      brick.raw.Rotate = (Number(brick.raw.Rotate ?? 0) + degrees) % 360;
+    });
+  }
+
+  /**
+   * Scales the selection around its top-left corner.
+   *
+   * @param {number} factor Multiplier.
+   * @returns {number} How many bricks changed.
+   */
+  scaleBy(factor) {
+    return this.#mutate('Scale', (brick) => {
+      brick.raw['Scale X'] = Number(brick.raw['Scale X'] ?? 1) * factor;
+      brick.raw['Scale Y'] = Number(brick.raw['Scale Y'] ?? 1) * factor;
+    });
+  }
+
+  /**
+   * Changes the style sheet of the selection.
+   *
+   * @param {string} style New style sheet.
+   * @returns {number} How many bricks changed.
+   */
+  setStyle(style) {
+    return this.#mutate('Style', (brick) => {
+      brick.raw['Style Sheet'] = style;
+    });
+  }
+
+  /**
+   * Applies a raw property to every selected brick.
+   *
+   * @param {string} key Property name.
+   * @param {unknown} value New value.
+   * @returns {number} How many bricks changed.
+   */
+  setProperty(key, value) {
+    return this.#mutate('Property', (brick) => {
+      /** @type {Record<string, unknown>} */ (
+        /** @type {unknown} */ (brick.raw)
+      )[key] = value;
+    });
+  }
+
+  /**
+   * Lists the problems the editor can detect without a renderer.
+   *
+   * @returns {string[]} Human-readable issues.
+   */
+  validate() {
+    const issues = [];
+
+    if (this.round.bricks.length === 0) issues.push('The round has no bricks.');
+
+    for (const brick of this.round.bricks) {
+      if (brick.style.trim().length === 0) {
+        issues.push(`${brick.name || brick.type} has no style sheet.`);
+      }
+    }
+
+    if (this.round.requiredBricks === 0 && this.round.bricks.length > 0) {
+      issues.push('The round has no required bricks.');
+    }
+
+    return issues;
+  }
+
+  /**
+   * Applies a mutation to the selection as an undoable command.
+   *
+   * @param {string} name Command name.
+   * @param {(brick: import('#data/Brick.js').Brick) => void} apply Mutation.
+   * @returns {number} How many bricks changed.
+   */
+  #mutate(name, apply) {
+    const bricks = [...this.selection.bricks];
+    if (bricks.length === 0) return 0;
+
+    const before = bricks.map((brick) => ({ target: brick.raw, data: structuredClone(brick.raw) }));
+
+    this.run({
+      name,
+      undo: () => {
+        for (const entry of before) {
+          const target = /** @type {Record<string, unknown>} */ (
+            /** @type {unknown} */ (entry.target)
+          );
+
+          for (const key of Object.keys(target)) delete target[key];
+
+          Object.assign(entry.target, structuredClone(entry.data));
+        }
+      },
+      redo: () => {
+        for (const brick of bricks) apply(brick);
+      },
+    });
 
     return bricks.length;
   }

@@ -61,6 +61,7 @@ import { Projectile, projectileAngle } from '../src/data/Projectile.js';
 import { Quest, Planet } from '../src/data/Quest.js';
 import { Random } from '../src/data/Random.js';
 import { Scenery } from '../src/data/Scenery.js';
+import { ScriptRuntime } from '../src/data/ScriptRuntime.js';
 import { Ship, ShipAccessory } from '../src/data/Ship.js';
 import { faceAngle, legDuration, orbitAngle, scaleOf } from '../src/data/Strategy.js';
 import { BOARD, Vector, BOARD_SIZE } from '../src/data/Vector.js';
@@ -124,6 +125,7 @@ export const VALIDATED = {
   'src/data/Quest.js': false,
   'src/data/Random.js': false,
   'src/data/Scenery.js': false,
+  'src/data/ScriptRuntime.js': false,
   'src/data/Ship.js': false,
   'src/data/ShipSpecialty.js': false,
   'src/data/Strategy.js': false,
@@ -580,7 +582,19 @@ function validateBrickPlugIn() {
 }
 
 /**
- * @param {ReturnType<typeof loadGame>} game The game files.
+ * @returns {void}
+ */
+function validateScriptRuntime() {
+  const round = firstRound();
+  const runtime = new ScriptRuntime(round);
+
+  runtime.start();
+  runtime.update(1 / 60);
+  runtime.sendMessage('__missing__');
+  runtime.clear();
+}
+
+/**
  * @returns {void}
  */
 function validateBrickStyle(game) {
@@ -1291,6 +1305,7 @@ const VALIDATORS = {
   'src/data/Quest.js': validateQuest,
   'src/data/Random.js': validateRandom,
   'src/data/Scenery.js': validateScenery,
+  'src/data/ScriptRuntime.js': validateScriptRuntime,
   'src/data/Ship.js': validateShip,
   'src/data/ShipSpecialty.js': validateShipSpecialty,
   'src/data/Strategy.js': validateStrategy,

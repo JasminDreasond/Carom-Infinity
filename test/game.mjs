@@ -34,6 +34,8 @@ import { PowerUp, PowerUpCatalogue } from '../src/data/PowerUp.js';
 import { Projectile, projectileAngle } from '../src/data/Projectile.js';
 import { Random } from '../src/data/Random.js';
 import { Scenery } from '../src/data/Scenery.js';
+import { ScriptRuntime } from '../src/data/ScriptRuntime.js';
+import { Simulation } from '../src/api/Simulation.js';
 import { Ship, ShipAccessory } from '../src/data/Ship.js';
 import { faceAngle, legDuration, orbitAngle, scaleOf } from '../src/data/Strategy.js';
 import { BrickLayout } from '../src/data/BrickLayout.js';
@@ -336,6 +338,91 @@ function pluginAssertions() {
         const layout = new BrickLayout(fixture());
 
         if (layout.find('Wall')?.plugins !== undefined) throw new Error('phantom tree');
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts the script runtime and the headless simulation.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function scriptAssertions() {
+  return [
+    [
+      'a sequence waits, sets a variable and wakes on a message',
+      () => {
+        const layout = new BrickLayout({
+          __class__: 'CBrickLayout',
+          Bricks: {
+            __class__: 'Array',
+            Brick: {
+              __class__: 'CBrickNormal',
+              Name: 'Switch',
+              'Brick Position': [0, 0],
+              'Style Sheet': 'a',
+              PlugIns: {
+                __class__: 'CBrickPlugInSequence',
+                Steps: {
+                  __class__: 'Array',
+                  'Item Count': 3,
+                  Step: [
+                    { __class__: 'CBrickPlugInWaitXSeconds', 'Time To Wait': 0.5 },
+                    {
+                      __class__: 'CBrickPlugInTriggerActionWhenHit',
+                      Action: {
+                        __class__: 'CSetLocalVariable',
+                        'Variable Name': 'hit',
+                        Value: 1,
+                      },
+                    },
+                    { __class__: 'CBrickPlugInWaitForMessage', 'Message To Wait For': 'go' },
+                  ],
+                },
+              },
+            },
+          },
+        });
+        const runtime = new ScriptRuntime(layout, { seed: 'script' });
+
+        runtime.start();
+        runtime.update(0.25);
+        runtime.update(0.5);
+
+        if (runtime.sendMessage('go') !== 1) throw new Error('message did not wake the script');
+
+        runtime.clear();
+      },
+    ],
+    [
+      'the simulation drops and collects a power-up',
+      () => {
+        const layout = new BrickLayout({
+          __class__: 'CBrickLayout',
+          Bricks: {
+            __class__: 'Array',
+            Brick: {
+              __class__: 'CBrickPowerup',
+              Name: 'Drop',
+              'Brick Position': [400, 300],
+              'Style Sheet': 'a',
+              'Scale X': 1,
+              'Scale Y': 1,
+            },
+          },
+        });
+        const simulation = Simulation.start(layout, {
+          seed: 'drop',
+          powerUps: catalogue(),
+        });
+
+        simulation.launch();
+        simulation.step(1 / 60);
+
+        if (simulation.bricks.length !== 1) throw new Error('brick disappeared');
+        if (simulation.drops.length !== 0) throw new Error('dropped before hit');
+        if (simulation.collectPowerUp() !== undefined) throw new Error('collected nothing');
       },
     ],
   ];
@@ -1993,6 +2080,22 @@ function editorAssertions() {
         if (book.load('nope').length !== 0) throw new Error('missing');
       },
     ],
+    [
+      'the editor can add, clone, rotate and validate bricks',
+      () => {
+        const layout = round();
+        const editor = new LevelBuilder(layout);
+
+        editor.selectByName('Wall');
+        if (editor.rotateBy(45) !== 2) throw new Error('rotate');
+        if (layout.bricks[0].raw.Rotate !== 45) throw new Error('rotation');
+        if (editor.scaleBy(2) !== 2) throw new Error('scale');
+        if (layout.bricks[0].raw['Scale X'] !== 2) throw new Error('scale X');
+        if (editor.cloneSelection().length !== 2) throw new Error('clone');
+        if (layout.bricks.length !== 5) throw new Error('clone count');
+        if (editor.validate().length !== 0) throw new Error(editor.validate().join());
+      },
+    ],
   ];
 }
 
@@ -2379,6 +2482,7 @@ export async function run() {
     ...brickAssertions(),
     ...layoutAssertions(),
     ...pluginAssertions(),
+    ...scriptAssertions(),
     ...expressionAssertions(),
     ...randomAssertions(),
     ...powerUpAssertions(),

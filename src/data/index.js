@@ -95,6 +95,7 @@ export { GameType, Progression, RoundStats, SuspendedGame } from '#data/Progress
 export { Planet, Quest } from '#data/Quest.js';
 export { Random } from '#data/Random.js';
 export { Scenery } from '#data/Scenery.js';
+export { ScriptRuntime } from '#data/ScriptRuntime.js';
 export { Ship, ShipAccessory, ShipControl } from '#data/Ship.js';
 export { ShipSpecialty } from '#data/ShipSpecialty.js';
 export { faceAngle, legDuration, orbitAngle, scaleOf } from '#data/Strategy.js';

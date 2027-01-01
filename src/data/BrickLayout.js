@@ -45,6 +45,54 @@ export class BrickLayout {
     this.events = new Events();
     /** Lottery tables the round declares. */
     this.lottery = Lottery.fromLayout(this);
+    /** Bricks that were destroyed during the round. */
+    this.destroyed = new Set();
+    /** Cached views, so variables and runtime state survive lookups. */
+    this.brickCache = new Map();
+  }
+
+  /**
+   * Returns the stable {@link Brick} view for a raw node.
+   *
+   * @param {LevelBrick} raw Parsed node.
+   * @returns {Brick} The cached brick.
+   */
+  brickFor(raw) {
+    let brick = this.brickCache.get(raw);
+
+    if (brick === undefined) {
+      brick = new Brick(raw, this);
+      this.brickCache.set(raw, brick);
+    }
+
+    return brick;
+  }
+
+  /**
+   * Marks a brick as destroyed, hiding it from the goal and expressions.
+   *
+   * @param {Brick} brick Brick that was destroyed.
+   * @returns {void}
+   */
+  markDestroyed(brick) {
+    this.destroyed.add(brick.raw);
+  }
+
+  /**
+   * @param {Brick} brick Brick to test.
+   * @returns {boolean} `true` when the brick was destroyed.
+   */
+  isDestroyed(brick) {
+    return this.destroyed.has(brick.raw);
+  }
+
+  /**
+   * Every brick that is still standing, in file order.
+   *
+   * @returns {Brick[]} The live bricks.
+   */
+  get liveBricks() {
+    return this.bricks.filter((brick) => !this.isDestroyed(brick));
   }
 
   /**
@@ -74,7 +122,7 @@ export class BrickLayout {
    * @returns {Brick[]} The bricks.
    */
   get bricks() {
-    return this.list().map((raw) => new Brick(raw, this));
+    return this.list().map((raw) => this.brickFor(raw));
   }
 
   /**
@@ -263,7 +311,7 @@ export class BrickLayout {
    * @returns {number} The number of required bricks.
    */
   get requiredBricks() {
-    return this.bricks.filter((brick) => brick.isSpawnedByBrickLayer).length;
+    return this.bricks.filter((brick) => brick.isRequired && !this.isDestroyed(brick)).length;
   }
 
   // -- Mutation -----------------------------------------------------------
@@ -287,7 +335,7 @@ export class BrickLayout {
     this.write(list);
     this.index = null;
 
-    return new Brick(raw, this);
+    return this.brickFor(raw);
   }
 
   /**
@@ -304,6 +352,8 @@ export class BrickLayout {
 
     this.write(next);
     this.index = null;
+    this.brickCache.delete(brick.raw);
+    this.destroyed.delete(brick.raw);
 
     return true;
   }
@@ -355,8 +405,13 @@ export class BrickLayout {
 
     switch (value.__class__) {
       case 'CScriptPositionAbsolutePoint':
-      case 'CScriptPositionPointRelativeToBrickStartingPosition':
         return Vector.from(value.Position);
+
+      case 'CScriptPositionPointRelativeToBrickStartingPosition': {
+        const start = context.brick?.startPosition ?? new Vector();
+
+        return start.add(Vector.from(value.Position));
+      }
 
       case 'CScriptPositionNamedObject':
         return this.find(String(value.Position?.Name ?? ''))?.position ?? new Vector();
@@ -370,11 +425,20 @@ export class BrickLayout {
       case 'CScriptPositionPlayerShip':
         return this.shipPosition.clone();
 
-      case 'CScriptPositionCalculatedPoint':
-        return new Vector(
+      case 'CScriptPositionCalculatedPoint': {
+        const point = new Vector(
           this.evaluateNumber(value.X, context.brick),
           this.evaluateNumber(value.Y, context.brick),
         );
+
+        if (Number(value['Relative To Starting Point'] ?? 0) !== 0) {
+          const start = context.brick?.startPosition;
+
+          if (start !== undefined) return start.add(point);
+        }
+
+        return point;
+      }
 
       default:
         return new Vector();

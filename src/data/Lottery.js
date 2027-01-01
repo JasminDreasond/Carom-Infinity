@@ -81,6 +81,19 @@ export class Lottery {
   }
 
   /**
+   * Looks a group up by its position in the file.
+   *
+   * `CBrickLottery` stores an index, not a name, so the runtime needs this
+   * fallback when the brick did not name a group.
+   *
+   * @param {number} index Zero-based position.
+   * @returns {string | undefined} The group name, when it exists.
+   */
+  groupAt(index) {
+    return [...this.groups.keys()][index];
+  }
+
+  /**
    * Draws from a group.
    *
    * An empty pool falls back to the round-wide table, so a brick that names a

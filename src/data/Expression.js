@@ -516,9 +516,9 @@ const HANDLERS = {
    * @type {ExpressionHandler}
    */
   CExpressionNumberOfBricksWithName: (node, context) =>
-    context.level.bricksNamed(
-      String(/** @type {ReflexiveObject | undefined} */ (node.Brick)?.Name ?? ''),
-    ).length,
+    context.level
+      .bricksNamed(String(/** @type {ReflexiveObject | undefined} */ (node.Brick)?.Name ?? ''))
+      .filter((brick) => !context.level.isDestroyed?.(brick)).length,
 
   /**
    * How many live bricks use the style in `Brick Style`.
@@ -526,19 +526,22 @@ const HANDLERS = {
    * @type {ExpressionHandler}
    */
   CExpressionNumberOfBricksOfStyle: (node, context) =>
-    context.level.bricksWithStyle(String(node['Brick Style'] ?? '')).length,
+    context.level
+      .bricksWithStyle(String(node['Brick Style'] ?? ''))
+      .filter((brick) => !context.level.isDestroyed?.(brick)).length,
 
   /**
    * `1` when a brick named `Brick.Name` exists, `0` otherwise.
    *
    * @type {ExpressionHandler}
    */
-  CExpressionBrickWithNameExists: (node, context) =>
-    context.resolve?.(
+  CExpressionBrickWithNameExists: (node, context) => {
+    const brick = context.resolve?.(
       String(/** @type {ReflexiveObject | undefined} */ (node.Brick)?.Name ?? ''),
-    ) === undefined
-      ? 0
-      : 1,
+    );
+
+    return brick === undefined || context.level.isDestroyed?.(brick) === true ? 0 : 1;
+  },
 
   /**
    * How many bricks fall inside the box `Position` ± `Range`.
@@ -559,6 +562,7 @@ const HANDLERS = {
 
     return context.level
       .bricksInBox(centre, size)
+      .filter((brick) => !context.level.isDestroyed?.(brick))
       .filter((brick) => !(ignoreMarkers && brick.type === 'CBrickPositionMarker'))
       .filter((brick) => countSpaceships || brick.type !== 'CBrickPoisonousSpaceship').length;
   },
@@ -591,15 +595,16 @@ const HANDLERS = {
    *
    * @type {ExpressionHandler}
    */
-  CExpressionBrickStartingXPosition: (_node, context) => context.brick?.position.x ?? 0,
+  CExpressionBrickStartingXPosition: (_node, context) =>
+    context.brick?.startPosition.x ?? 0,
 
   /**
-   * Y the owning brick spawned at. The brick does not store it yet, so this
-   * mirrors the current Y.
+   * Y the owning brick spawned at.
    *
    * @type {ExpressionHandler}
    */
-  CExpressionBrickStartingYPosition: (_node, context) => context.brick?.position.y ?? 0,
+  CExpressionBrickStartingYPosition: (_node, context) =>
+    context.brick?.startPosition.y ?? 0,
 
   // --- Variables ----------------------------------------------------------
   /**
