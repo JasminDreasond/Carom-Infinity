@@ -445,6 +445,40 @@ function scriptAssertions() {
       },
     ],
     [
+      'a destroyed brick is worth its style score',
+      () => {
+        const layout = new BrickLayout({
+          __class__: 'CBrickLayout',
+          Bricks: {
+            __class__: 'Array',
+            Brick: {
+              __class__: 'CBrickNormal',
+              Name: 'Score',
+              'Brick Position': [400, 300],
+              'Style Sheet': 'a',
+              'Scale X': 1,
+              'Scale Y': 1,
+            },
+          },
+        });
+        const simulation = Simulation.start(layout, {
+          seed: 'score',
+          brickStyles: new Map([['a', BrickStyle.from({ Score: 250 }, 'a')]]),
+        });
+
+        simulation.launch();
+
+        const [ball] = simulation.balls;
+
+        if (ball === undefined) throw new Error('no ball');
+        ball.position = new Vector(400, 310);
+        ball.velocity = new Vector(0, -380);
+        simulation.step(1 / 60);
+
+        if (simulation.score !== 250) throw new Error(String(simulation.score));
+      },
+    ],
+    [
       'a create-bricks plug-in spawns its template',
       () => {
         const layout = new BrickLayout({

@@ -74,7 +74,7 @@ export const PLAYFIELD = Object.freeze({
 export class Simulation {
   /**
    * @param {import('#data/BrickLayout.js').BrickLayout} layout Round to play.
-   * @param {{ seed?: string | number, lives?: number; difficulty?: Difficulty | string | number; powerUps?: import('#data/PowerUp.js').PowerUpCatalogue }} [options]
+   * @param {{ seed?: string | number, lives?: number; difficulty?: Difficulty | string | number; powerUps?: import('#data/PowerUp.js').PowerUpCatalogue; brickStyles?: Map<string, import('#data/BrickStyle.js').BrickStyle> }} [options]
    *   Simulation options. `difficulty` defaults to the one the game starts on.
    */
   constructor(layout, options = {}) {
@@ -87,7 +87,7 @@ export class Simulation {
     /** Messages the bricks send each other. */
     this.events = new Events();
     /** Bricks that are still standing. */
-    this.bricks = buildBricks(layout);
+    this.bricks = buildBricks(layout, options.brickStyles);
     /** Balls in play.
      *
      * @type {Array<{ position: Vector; velocity: Vector; radius: number; stuck: boolean }>}
@@ -123,6 +123,8 @@ export class Simulation {
     this.isOver = false;
     /** Power-ups the round may drop. */
     this.powerUps = options.powerUps;
+    /** Brick styles, used to score a destroyed brick. */
+    this.brickStyles = options.brickStyles;
     /** Power-ups currently falling on the board. @type {string[]} */
     this.drops = [];
     /**
@@ -176,7 +178,7 @@ export class Simulation {
 
       this.bricks.splice(index, 1);
       this.destroyed += 1;
-      this.score += 100;
+      this.score += this.brickStyles?.get(target.style)?.score ?? 100;
       this.#dropPowerUp(target);
 
       if (this.bricks.every((candidate) => !candidate.brick.isRequired)) {
@@ -669,8 +671,7 @@ export class Simulation {
 
       const brick = this.layout.addBrick(copy);
       const hits = hitsFor(brick);
-      const width = BRICK.width * (brick.scaleX || 1);
-      const height = BRICK.height * (brick.scaleY || 1);
+      const { width, height } = brickSize(brick, this.brickStyles);
 
       this.bricks.push({
         brick,
@@ -771,16 +772,17 @@ function toDifficulty(value) {
  * on the board when the round starts and must not be hittable.
  *
  * @param {import('#data/BrickLayout.js').BrickLayout} layout Round to read.
+ * @param {import('#data/BrickLayout.js').BrickLayout} layout Round to read.
+ * @param {Map<string, import('#data/BrickStyle.js').BrickStyle>} [brickStyles] Style table.
  * @returns {LiveBrick[]} The bricks that start on the board.
  */
-function buildBricks(layout) {
+function buildBricks(layout, brickStyles) {
   return layout.bricks
     .filter((brick) => brick.isSpawnedByBrickLayer)
     .filter((brick) => !['CBrickPositionMarker', 'CBrickPathPolygon'].includes(brick.type))
     .map((brick) => {
       const position = brick.position;
-      const width = BRICK.width * (brick.scaleX || 1);
-      const height = BRICK.height * (brick.scaleY || 1);
+      const { width, height } = brickSize(brick, brickStyles);
 
       return {
         brick,
@@ -791,6 +793,33 @@ function buildBricks(layout) {
         hits: hitsFor(brick),
       };
     });
+}
+
+/**
+ * Measures a brick from its style's collision polygon, falling back to the
+ * editor's 40x20 grid.
+ *
+ * @param {import('#data/Brick.js').Brick} brick Brick to measure.
+ * @param {Map<string, import('#data/BrickStyle.js').BrickStyle>} [styles] Style table.
+ * @returns {{ width: number; height: number }} Size in board units.
+ */
+function brickSize(brick, styles) {
+  const collision = styles?.get(brick.style)?.collision ?? [];
+  const scaleX = Math.abs(brick.scaleX || 1);
+  const scaleY = Math.abs(brick.scaleY || 1);
+
+  if (collision.length > 0) {
+    const xs = collision.map(([x]) => x);
+    const ys = collision.map(([, y]) => y);
+    const width = Math.max(...xs) - Math.min(...xs);
+    const height = Math.max(...ys) - Math.min(...ys);
+
+    if (width > 0 && height > 0) {
+      return { width: width * scaleX, height: height * scaleY };
+    }
+  }
+
+  return { width: BRICK.width * scaleX, height: BRICK.height * scaleY };
 }
 
 /**

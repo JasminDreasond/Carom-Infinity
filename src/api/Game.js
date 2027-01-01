@@ -112,6 +112,8 @@ export class Game {
     this.questsLoaded = false;
     /** Parsed brick styles, keyed by path. */
     this.styles = new Map();
+    /** Full brick style table, once loaded. */
+    this.brickStylesCache = undefined;
     /** Parsed backgrounds, keyed by path. */
     this.backgroundsCache = new Map();
     /** Parsed ships, keyed by path. */
@@ -332,12 +334,21 @@ export class Game {
    * @returns {Promise<Map<string, BrickStyle>>} The styles, keyed by path.
    */
   async brickStyles() {
+    if (this.brickStylesCache !== undefined) return new Map(this.brickStylesCache);
+
     const entries = await this.dump.entries('brickStyles');
     const out = new Map();
 
-    for (const [key, raw] of entries) out.set(key, BrickStyle.from(raw, key));
+    for (const [key, raw] of entries) {
+      const style = BrickStyle.from(raw, key);
 
-    return out;
+      out.set(key, style);
+      this.styles.set(key, style);
+    }
+
+    this.brickStylesCache = out;
+
+    return new Map(out);
   }
 
   /**
@@ -1244,6 +1255,7 @@ export class Game {
   play(round, options = {}) {
     return Simulation.start(round, {
       ...(this.powerUps === undefined ? {} : { powerUps: this.powerUps }),
+      ...(this.brickStylesCache === undefined ? {} : { brickStyles: this.brickStylesCache }),
       ...(this.profileCache === undefined ? {} : { difficulty: this.profileCache.difficulty }),
       ...options,
     });
@@ -1266,6 +1278,7 @@ export class Game {
   async close() {
     this.packs.clear();
     this.styles.clear();
+    this.brickStylesCache = undefined;
     this.backgroundsCache.clear();
     this.shipCache.clear();
     this.ballCache = undefined;
