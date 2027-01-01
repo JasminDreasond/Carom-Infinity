@@ -10,6 +10,7 @@ import type { StoryPlanet } from '#api/Story.js';
 
 import { t } from '#web/i18n/index.js';
 import { showLevelSelect, startLevel } from '#web/ui/level-select.js';
+import { showPlanetStats } from '#web/ui/planet-stats.js';
 import { showResumeGameDialog } from '#web/ui/resume-game.js';
 import { logLoad } from '#web/utils/log.js';
 import { closeModal } from '#web/utils/modal.js';
@@ -139,7 +140,6 @@ export async function showPlanetSelect(
     0,
     story.planets.findIndex((entry) => entry.unlocked && !entry.completed),
   );
-  let showStats = false;
 
   const overlay = document.createElement('div');
   const panel = document.createElement('section');
@@ -313,8 +313,14 @@ export async function showPlanetSelect(
     statsButton.className = 'play-flow__link';
     statsButton.textContent = t('play.showPlanetStats');
     statsButton.addEventListener('click', () => {
-      showStats = !showStats;
-      void renderDetails();
+      void showPlanetStats({
+        game,
+        planetName: planet.name,
+        roundSet: planet.roundSet,
+        rings: current.rings,
+        totalRings: current.totalRings,
+        planetImage: planet.image('large'),
+      });
     });
     actions.append(statsButton);
 
@@ -325,21 +331,9 @@ export async function showPlanetSelect(
       collected,
       environmentsLabel,
       environments,
+      played,
+      actions,
     );
-
-    if (showStats) {
-      const stats = document.createElement('div');
-
-      stats.className = 'planet-select__stats';
-      stats.textContent = t('play.planetStats', {
-        completed: progress.completed,
-        total: progress.total,
-        score: best.score,
-      });
-      content.append(stats);
-    }
-
-    content.append(played, actions);
 
     const [large, starfield] = await Promise.all([
       createSpriteImage(
@@ -369,7 +363,6 @@ export async function showPlanetSelect(
   const select = (index: number): void => {
     if (index < 0 || index >= story.planets.length) return;
     selected = index;
-    showStats = false;
 
     for (const [position, button] of planetButtons) {
       const active = position === index;
