@@ -323,7 +323,12 @@ export async function showPlanetSelect(
         planetImage: planet.image('large'),
       });
     });
-    actions.append(statsButton);
+
+    const canShowStats = current.completed || import.meta.env.DEV;
+
+    if (canShowStats) {
+      actions.append(statsButton);
+    }
 
     content.append(
       heading,
@@ -333,7 +338,7 @@ export async function showPlanetSelect(
       environmentsLabel,
       environments,
       played,
-      actions,
+      ...(canShowStats ? [actions] : []),
     );
 
     const [large, starfield] = await Promise.all([
