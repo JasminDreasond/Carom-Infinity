@@ -445,6 +445,44 @@ function scriptAssertions() {
       },
     ],
     [
+      'a create-bricks plug-in spawns its template',
+      () => {
+        const layout = new BrickLayout({
+          __class__: 'CBrickLayout',
+          Bricks: {
+            __class__: 'Array',
+            Brick: {
+              __class__: 'CBrickNormal',
+              Name: 'Factory',
+              'Brick Position': [100, 100],
+              'Style Sheet': 'a',
+              PlugIns: {
+                __class__: 'CBrickPlugInCreateBricks',
+                'Number Of Bricks To Create': 1,
+                'Create Brick Style': 'b',
+                'Create Brick Details': {
+                  __class__: 'CBrickNormal',
+                  Name: 'Spawned',
+                  'Brick Position': [0, 0],
+                  'Style Sheet': 'a',
+                },
+              },
+            },
+          },
+        });
+        const simulation = Simulation.start(layout, { seed: 'spawn' });
+
+        simulation.step(1 / 60);
+
+        const spawned = layout.find('Spawned');
+
+        if (spawned === undefined) throw new Error('brick was not spawned');
+        if (spawned.position.toString() !== '(100, 100)')
+          throw new Error(spawned.position.toString());
+        if (spawned.style !== 'b') throw new Error(spawned.style);
+      },
+    ],
+    [
       'the simulation drops and collects a power-up',
       () => {
         const layout = new BrickLayout({

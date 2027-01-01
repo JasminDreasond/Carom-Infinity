@@ -95,18 +95,28 @@ export class ScriptRuntime {
 
     this.started = true;
 
-    for (const brick of this.layout.bricks) {
-      const plugin = brick.plugins;
-      if (plugin === undefined) continue;
-
-      this.#collectHandlers(brick, plugin);
-
-      if (this.#isHandler(plugin)) continue;
-
-      this.#spawn(brick, this.#runPlugin(plugin, brick));
-    }
+    for (const brick of this.layout.bricks) this.startBrick(brick);
 
     this.#drain();
+  }
+
+  /**
+   * Registers the plug-ins of one brick.
+   *
+   * @param {import('#data/Brick.js').Brick} brick Brick to start.
+   * @returns {void}
+   */
+  startBrick(brick) {
+    const plugin = brick.plugins;
+    if (plugin === undefined) return;
+
+    this.#collectHandlers(brick, plugin);
+
+    if (this.#isHandler(plugin)) return;
+
+    this.#spawn(brick, this.#runPlugin(plugin, brick));
+
+    if (this.started) this.#drain();
   }
 
   /**
@@ -121,6 +131,11 @@ export class ScriptRuntime {
     this.elapsed += seconds;
 
     for (const timer of [...this.timers]) {
+      if (this.layout.isDestroyed(timer.brick)) {
+        this.timers.splice(this.timers.indexOf(timer), 1);
+        continue;
+      }
+
       timer.remaining -= seconds;
 
       if (timer.remaining > 0) continue;
@@ -616,13 +631,39 @@ export class ScriptRuntime {
         this.destroy(brick);
         return;
 
-      case 'CBrickPlugInDestroySelfIfOffScreen':
+      case 'CBrickPlugInDestroySelfIfOffScreen': {
+        const { x, y } = brick.position;
+
+        if (x < -200 || y < -200 || x > 1000 || y > 800) this.destroy(brick);
+        return;
+      }
+
+      case 'CBrickPlugInDestroyBricksNearPoint': {
+        const range = Math.max(0, Number(plugin.evaluate('Range')) || 0);
+        const delay = Math.max(0, Number(plugin.evaluate('Delay')) || 0);
+
+        if (delay > 0) yield { type: 'wait', remaining: delay };
+
+        const origin = brick.position;
+
+        for (const other of this.layout.liveBricks) {
+          if (other === brick) continue;
+          if (other.position.distanceTo(origin) <= range) this.destroy(other);
+        }
+
+        this.events.emit('destroy-bricks', { brick, range, plugin: plugin.raw });
+        return;
+      }
+
+      case 'CBrickPlugInChangeNeighborsWhenDestroyed':
+        this.events.emit('change-neighbors', { brick, plugin: plugin.raw });
         return;
 
       case 'CBrickPlugInChangeBrick': {
         const style = plugin.raw['Change To Brick Style'];
 
         if (typeof style === 'string' && style.length > 0) brick.raw['Style Sheet'] = style;
+        this.events.emit('change-brick', { brick, plugin: plugin.raw });
         if (Number(plugin.raw['Delete Self When Done'] ?? 0) !== 0) this.destroy(brick);
         return;
       }
@@ -667,6 +708,7 @@ export class ScriptRuntime {
       case 'CBrickPlugInMoveToPointAtConstantSpeed':
       case 'CBrickPlugInMoveBetweenPoints':
       case 'CBrickPlugInMoveInDirection':
+      case 'CBrickPlugInMoveAwayFromPointAtConstantSpeed':
       case 'CBrickPlugInMoveAlongPath':
       case 'CBrickPlugInOrbit':
       case 'CBrickPlugInBlendPositions':
@@ -872,6 +914,38 @@ export class ScriptRuntime {
         if (stop || this.layout.isDestroyed(brick)) break;
         yield* this.#tween(brick, second, first, leg, false);
       } while (!stop && !this.layout.isDestroyed(brick));
+
+      return;
+    }
+
+    if (plugin.type === 'CBrickPlugInMoveAwayFromPointAtConstantSpeed') {
+      const avoid = position('Point To Avoid');
+      const desired = Math.max(0, Number(plugin.evaluate('Desired Distance')) || 0);
+      const maxRaw = plugin.evaluate('Maximum Movement');
+      const maxMovement = typeof maxRaw === 'string' ? 0 : Number(maxRaw) || 0;
+      const speed = Math.max(0, Number(plugin.evaluate('Speed')) || 0);
+      const step = 1 / 60;
+      let travelled = 0;
+
+      while (!this.layout.isDestroyed(brick)) {
+        const current = brick.position;
+        const dx = current.x - avoid.x;
+        const dy = current.y - avoid.y;
+        const distance = Math.hypot(dx, dy);
+        const target = desired > 0 ? desired : distance;
+
+        if (distance >= target && distance > 0) break;
+        if (maxMovement > 0 && travelled >= maxMovement) break;
+
+        const angle = distance > 0 ? Math.atan2(dy, dx) : 0;
+        const move = Math.min(speed * step, Math.max(0, target - distance) || speed * step);
+
+        brick.moveTo(
+          new Vector(current.x + Math.cos(angle) * move, current.y + Math.sin(angle) * move),
+        );
+        travelled += move;
+        yield { type: 'wait', remaining: step };
+      }
 
       return;
     }

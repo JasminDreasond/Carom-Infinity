@@ -122,12 +122,20 @@ export class Simulation {
     this.powerUps = options.powerUps;
     /** Power-ups currently falling on the board. @type {string[]} */
     this.drops = [];
+    /**
+     * Bricks scheduled by `CBrickPlugInCreateBricks`.
+     *
+     * @type {Array<{ remaining: number; template: LevelBrick; source: import('#data/Brick.js').Brick; style: string }>}
+     */
+    this.pendingSpawns = [];
     /** Script runtime driving the round. */
     this.script = new ScriptRuntime(layout, {
       random: this.random,
       events: this.events,
       powerUps: options.powerUps,
     });
+
+    if (options.powerUps !== undefined) layout.lottery.catalogue = options.powerUps;
 
     this.events.on('drop-powerup', (payload) => {
       if (payload === null || typeof payload !== 'object') return;
@@ -138,6 +146,17 @@ export class Simulation {
         );
 
       if (brick !== undefined && plugin !== undefined) this.#dropPowerUpFromPlugin(brick, plugin);
+    });
+
+    this.events.on('create-bricks', (payload) => {
+      if (payload === null || typeof payload !== 'object') return;
+
+      const { brick, plugin } =
+        /** @type {{ brick?: import('#data/Brick.js').Brick; plugin?: Record<string, unknown> }} */ (
+          payload
+        );
+
+      if (brick !== undefined && plugin !== undefined) this.#scheduleBricks(brick, plugin);
     });
 
     this.script.start();
@@ -189,8 +208,8 @@ export class Simulation {
    * @returns {boolean} `true` when a ball was launched.
    */
   launch() {
-    const ball = this.balls[0];
-    if (ball === undefined || !ball.stuck) return false;
+    const ball = this.balls.find((candidate) => candidate.stuck);
+    if (ball === undefined) return false;
 
     // The retail game launches at a shallow angle, never straight up: a
     // vertical ball never reaches the corners.
@@ -254,6 +273,7 @@ export class Simulation {
   #advance(dt) {
     this.elapsed += dt;
     this.script.update(dt);
+    this.#advanceSpawns(dt);
     this.#syncLayout();
 
     for (const ball of this.balls) {
@@ -272,9 +292,11 @@ export class Simulation {
       this.#hitBricks(ball);
     }
 
-    if (this.balls.some((ball) => ball.position.y - ball.radius > BOARD.height)) {
-      this.#loseBall();
-    }
+    const before = this.balls.length;
+
+    this.balls = this.balls.filter((ball) => ball.position.y - ball.radius <= BOARD.height);
+
+    if (before > 0 && this.balls.length === 0) this.#loseBall();
 
     this.#syncLayout();
   }
@@ -373,8 +395,15 @@ export class Simulation {
   #hitBricks(ball) {
     for (let index = this.bricks.length - 1; index >= 0; index -= 1) {
       const brick = this.bricks[index];
+      const position = brick.brick.position;
+      const box = {
+        x: position.x - brick.width / 2,
+        y: position.y - brick.height / 2,
+        width: brick.width,
+        height: brick.height,
+      };
 
-      if (!touches(ball, brick)) continue;
+      if (!touches(ball, box)) continue;
 
       ball.velocity = new Vector(ball.velocity.x, -ball.velocity.y);
       brick.hits -= 1;
@@ -522,13 +551,16 @@ export class Simulation {
     } else if (brick.type === 'CBrickPowerup') {
       name = this.#pickPowerUp(raw, true);
     } else if (brick.type === 'CBrickLottery') {
-      const index = Number(raw['Power-Up List Start Index'] ?? 0);
+      const rawIndex = raw['Power-Up List Start Index'];
+      const index = Number(rawIndex ?? 0);
       const group =
-        typeof raw['Power-Up List Start Index'] === 'string'
-          ? raw['Power-Up List Start Index']
+        typeof rawIndex === 'string' && !/^\d+$/.test(rawIndex)
+          ? rawIndex
           : this.layout.lottery.groupAt(Number.isFinite(index) ? index : 0);
 
-      if (group !== undefined) {
+      if (group === 'Random' || group === 'Start Off' || group === undefined) {
+        name = this.powerUps?.draw(this.random)?.name;
+      } else if (group !== undefined) {
         name = this.layout.lottery.draw(group, this.random);
       }
     }
@@ -537,6 +569,79 @@ export class Simulation {
 
     this.drops.push(name);
     this.events.emit('powerup-drop', { name, brick });
+  }
+
+  /**
+   * Schedules the bricks a `CBrickPlugInCreateBricks` node asks for.
+   *
+   * @param {import('#data/Brick.js').Brick} source Brick that owns the plug-in.
+   * @param {Record<string, unknown>} plugin Plug-in node.
+   * @returns {void}
+   */
+  #scheduleBricks(source, plugin) {
+    const template = plugin['Create Brick Details'];
+
+    if (template === null || typeof template !== 'object' || Array.isArray(template)) return;
+
+    const count = Math.max(1, Number(plugin['Number Of Bricks To Create'] ?? 1) || 1);
+    const first = Math.max(0, Number(plugin['Delay Before First Creation'] ?? 0) || 0);
+    const between = Math.max(0, Number(plugin['Delay Between Each Creation'] ?? 0) || 0);
+    const style =
+      typeof plugin['Create Brick Style'] === 'string' ? plugin['Create Brick Style'] : '';
+
+    for (let index = 0; index < count; index += 1) {
+      this.pendingSpawns.push({
+        remaining: first + index * between,
+        template: /** @type {LevelBrick} */ (structuredClone(template)),
+        source,
+        style,
+      });
+    }
+  }
+
+  /**
+   * @param {number} dt Seconds since the last step.
+   * @returns {void}
+   */
+  #advanceSpawns(dt) {
+    if (this.pendingSpawns.length === 0) return;
+
+    const ready = [];
+
+    for (const spawn of [...this.pendingSpawns]) {
+      spawn.remaining -= dt;
+
+      if (spawn.remaining > 0) continue;
+
+      this.pendingSpawns.splice(this.pendingSpawns.indexOf(spawn), 1);
+      ready.push(spawn);
+    }
+
+    for (const spawn of ready) {
+      const position = spawn.source.position;
+      const copy = spawn.template;
+
+      copy['Brick Position'] = [position.x, position.y];
+      if (spawn.style.length > 0) copy['Style Sheet'] = spawn.style;
+
+      const brick = this.layout.addBrick(copy);
+      const raw = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (brick.raw));
+      const hits =
+        brick.type === 'CBrickNHitSide' ? Math.max(1, Number(raw['Hit Count'] ?? 1) || 1) : 1;
+      const width = BRICK.width * (brick.scaleX || 1);
+      const height = BRICK.height * (brick.scaleY || 1);
+
+      this.bricks.push({
+        brick,
+        x: position.x - width / 2,
+        y: position.y - height / 2,
+        width,
+        height,
+        hits,
+      });
+
+      this.script.startBrick(brick);
+    }
   }
 
   /**
