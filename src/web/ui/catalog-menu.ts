@@ -21,6 +21,9 @@ import {
   downloadLevelSet,
   listDownloadedLevelSets,
   loadDownloadedLevelSet,
+  loadLevelSetThumbnail,
+  releaseCatalogThumbnail,
+  type CatalogThumbnail,
 } from '#web/utils/catalog-library.js';
 import { logLoad } from '#web/utils/log.js';
 import { closeModal } from '#web/utils/modal.js';
@@ -174,6 +177,15 @@ export async function showCatalogMenu(
   let filteredRows: CatalogRow[] = [];
   let renderedCount = 0;
   let pageSize = 100;
+  let previewToken = 0;
+  let previewThumbnail: { readonly id: string; readonly thumbnail: CatalogThumbnail } | undefined;
+
+  const releasePreviewThumbnail = (): void => {
+    if (previewThumbnail === undefined) return;
+
+    releaseCatalogThumbnail(previewThumbnail.thumbnail);
+    previewThumbnail = undefined;
+  };
 
   const overlay = document.createElement('div');
   const panel = document.createElement('section');
@@ -297,7 +309,7 @@ export async function showCatalogMenu(
         name: entry.name,
         author: entry.author,
         description: entry.description,
-        image: '',
+        image: entry.image ?? '',
         file: entry.file,
         rounds: entry.rounds,
         rating: entry.rating ?? 0,
@@ -324,6 +336,8 @@ export async function showCatalogMenu(
   const closeOverlay = (after?: () => void, back = true): void => {
     if (closed) return;
     closed = true;
+    previewToken += 1;
+    releasePreviewThumbnail();
     window.removeEventListener('keydown', onKeyDown);
     closeModal(overlay, () => {
       disposeState();
@@ -371,6 +385,8 @@ export async function showCatalogMenu(
           list.scrollTop = scrollTop;
         },
         onPlay: () => {
+          previewToken += 1;
+          releasePreviewThumbnail();
           window.removeEventListener('keydown', onKeyDown);
           disposeState();
           overlay.remove();
@@ -991,6 +1007,11 @@ export async function showCatalogMenu(
 
   const renderDetails = (): void => {
     const row = selectedRow();
+    const token = ++previewToken;
+
+    if (previewThumbnail !== undefined && previewThumbnail.id !== row?.id) {
+      releasePreviewThumbnail();
+    }
 
     details.replaceChildren();
     actions.replaceChildren();
@@ -1018,13 +1039,35 @@ export async function showCatalogMenu(
         row.gameVersion === '2' ? t('catalog.gameVersion2') : t('catalog.gameVersion3');
 
       preview.className = 'catalog__preview';
-      if (row.image.length > 0) {
+      const appendThumbnail = (thumbnail: CatalogThumbnail): void => {
         const image = document.createElement('img');
 
-        image.src = row.image;
+        image.src = thumbnail.url;
         image.alt = '';
         image.draggable = false;
         preview.append(image);
+      };
+
+      if (previewThumbnail?.id === row.id) {
+        appendThumbnail(previewThumbnail.thumbnail);
+      } else {
+        void loadLevelSetThumbnail(row.id, row.image)
+          .then((thumbnail) => {
+            if (thumbnail === undefined) return;
+
+            if (token !== previewToken) {
+              releaseCatalogThumbnail(thumbnail);
+
+              return;
+            }
+
+            releasePreviewThumbnail();
+            previewThumbnail = { id: row.id, thumbnail };
+            appendThumbnail(thumbnail);
+          })
+          .catch((error: unknown) => {
+            logLoad(`catalog: could not load the thumbnail of ${row.name}`, error);
+          });
       }
       titleRow.className = 'catalog__title-row';
       info.className = 'catalog__info';
@@ -1214,14 +1257,23 @@ export async function showCatalogMenu(
 
     try {
       const nextService = await CatalogService.open();
-      const local = localCatalogRows();
+      const remote = (nextService.entries as unknown as RawCatalogEntry[]).map((entry) =>
+        toRow(entry, profile, downloaded),
+      );
+      const remoteById = new Map(remote.map((row) => [row.id, row]));
+      const local = localCatalogRows().map((row) => {
+        if (row.image.length > 0) return row;
+
+        const match = remoteById.get(row.id);
+
+        return match === undefined || match.image.length === 0
+          ? row
+          : { ...row, image: match.image };
+      });
       const localIds = new Set(local.map((row) => row.id));
-      const remote = (nextService.entries as unknown as RawCatalogEntry[])
-        .map((entry) => toRow(entry, profile, downloaded))
-        .filter((row) => !localIds.has(row.id));
 
       service = nextService;
-      rows = [...local, ...remote];
+      rows = [...local, ...remote.filter((row) => !localIds.has(row.id))];
       if (selectedId === undefined || !rows.some((row) => row.id === selectedId)) {
         selectedId = rows[0]?.id;
       }

@@ -57,6 +57,30 @@ export async function fetchCatalog(url, options = {}) {
 }
 
 /**
+ * Downloads a catalog asset, such as a level set thumbnail.
+ *
+ * The image host sends `Cross-Origin-Resource-Policy: same-origin`, so the
+ * browser cannot load it with a plain `<img src>`. Going through the transport
+ * keeps the request on the same path as the catalog: the Vite proxy in a tab
+ * and the Tauri HTTP plugin on the desktop.
+ *
+ * @param {string} url Absolute URL of the asset.
+ * @param {ClientOptions} [options] Request options.
+ * @returns {Promise<Uint8Array>} The raw bytes.
+ */
+export async function fetchCatalogImage(url, options = {}) {
+  const response = await send(url, {
+    headers: {
+      Accept: 'image/*',
+      ...(options.userAgent === undefined ? {} : { 'User-Agent': options.userAgent }),
+    },
+    timeout: options.timeout,
+  });
+
+  return response.body;
+}
+
+/**
  * Resolves the final download URL of a level set.
  *
  * `Download URL` already ends with `?File=downloads/raw/`, so the file name is

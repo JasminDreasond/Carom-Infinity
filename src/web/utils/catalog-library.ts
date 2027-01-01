@@ -21,9 +21,11 @@ import {
 import type { CatalogService } from '#api/Catalog.js';
 import { fs, writeFile } from '#api/source.platform';
 import { storage } from '#api/storage.platform';
+import { fetchCatalogImage } from '#builders/catalog/client.js';
 import { ricochetToJson } from '#builders/utils/ricochet.js';
 import { LevelPack } from '#data/LevelPack.js';
 import { isTauri } from '#web/utils/environment.js';
+import { loadMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
 import { logLoad } from '#web/utils/log.js';
 
 /** Where the downloaded metadata lives in the save storage. */
@@ -44,6 +46,10 @@ export interface DownloadedLevelSet {
   readonly author: string;
   /** Description shown in the catalog. */
   readonly description: string;
+  /** Remote URL of the thumbnail, when the catalog advertised one. */
+  readonly image?: string;
+  /** Local file name of the cached thumbnail, when there is one. */
+  readonly imageFile?: string;
   /** Number of rounds. */
   readonly rounds: number;
   /** `2` for Lost Worlds, `3` for Ricochet Infinity. */
@@ -82,6 +88,8 @@ export interface DownloadableEntry {
   readonly author?: string;
   /** Description. */
   readonly description?: string;
+  /** Remote URL of the thumbnail, when the catalog advertises one. */
+  readonly image?: string;
   /** Number of rounds. */
   readonly rounds?: number;
   /** `2` for Lost Worlds, `3` for Ricochet Infinity. */
@@ -196,6 +204,104 @@ export function parseLevelPack(bytes: Uint8Array, label: string): LevelPack {
 }
 
 /**
+ * Reads a file from the catalog folder.
+ *
+ * @param path Absolute path of the file.
+ * @returns The raw bytes.
+ */
+async function readCatalogFile(path: string): Promise<Uint8Array> {
+  return isTauri()
+    ? new Uint8Array(await tauriReadFile(path))
+    : new Uint8Array(await fs.readFile(path));
+}
+
+/**
+ * Writes a file into the catalog folder.
+ *
+ * @param path Absolute path of the file.
+ * @param data Bytes to write.
+ * @returns Resolves once the file is on disk.
+ */
+async function writeCatalogFile(path: string, data: Uint8Array): Promise<void> {
+  if (isTauri()) await tauriWriteFile(path, data);
+  else await writeFile(path, data);
+}
+
+/**
+ * Guesses the MIME type of an image from its URL or file name.
+ *
+ * @param path URL or file name.
+ * @returns The MIME type.
+ */
+function imageMimeType(path: string): string {
+  const clean = path.split(/[?#]/, 1)[0]?.toLowerCase() ?? '';
+
+  if (clean.endsWith('.png')) return 'image/png';
+  if (clean.endsWith('.gif')) return 'image/gif';
+  if (clean.endsWith('.webp')) return 'image/webp';
+  if (clean.endsWith('.bmp')) return 'image/bmp';
+
+  return 'image/jpeg';
+}
+
+/** A thumbnail ready to be painted by a screen. */
+export interface CatalogThumbnail {
+  /** Cache key that has to be released with {@link releaseCatalogThumbnail}. */
+  readonly key: string;
+  /** Shared object URL of the image. */
+  readonly url: string;
+}
+
+/**
+ * Releases a thumbnail returned by {@link loadLevelSetThumbnail}.
+ *
+ * @param thumbnail Thumbnail to release.
+ * @returns Nothing.
+ */
+export function releaseCatalogThumbnail(thumbnail: CatalogThumbnail): void {
+  releaseMedia(thumbnail.key);
+}
+
+/**
+ * Loads a level set thumbnail, preferring the copy saved with the download.
+ *
+ * @param id Identifier of the level set.
+ * @param fallbackImage Remote URL to use when there is no cached image.
+ * @returns The thumbnail, or `undefined` when the catalog has no image.
+ */
+export async function loadLevelSetThumbnail(
+  id: string,
+  fallbackImage = '',
+): Promise<CatalogThumbnail | undefined> {
+  const entry = listDownloadedLevelSets().find((candidate) => candidate.id === id);
+  const remote = (
+    entry?.image !== undefined && entry.image.length > 0 ? entry.image : fallbackImage
+  ).trim();
+
+  if (entry?.imageFile !== undefined && entry.imageFile.length > 0) {
+    const key = `catalog-image:local:${entry.id}`;
+
+    try {
+      const path = `${await catalogDirectory()}/${entry.imageFile}`;
+      const url = await loadMediaBytes(key, imageMimeType(entry.image ?? entry.imageFile), () =>
+        readCatalogFile(path),
+      );
+
+      return { key, url };
+    } catch (error) {
+      logLoad(`catalog: could not read the cached thumbnail of ${entry.name}`, error);
+    }
+  }
+
+  if (remote.length === 0) return undefined;
+
+  const key = `catalog-image:${remote}`;
+  const url = await loadMediaBytes(key, imageMimeType(remote), () => fetchCatalogImage(remote));
+
+  return { key, url };
+}
+
+/**
  * Reads a downloaded level set from disk.
  *
  * @param id Identifier of the downloaded level set.
@@ -215,9 +321,7 @@ export async function loadDownloadedLevelSet(
   const path = `${await catalogDirectory()}/${entry.file}`;
 
   try {
-    const bytes = isTauri()
-      ? new Uint8Array(await tauriReadFile(path))
-      : new Uint8Array(await fs.readFile(path));
+    const bytes = await readCatalogFile(path);
 
     return { entry, pack: parseLevelPack(bytes, entry.file) };
   } catch (error) {
@@ -243,13 +347,29 @@ export async function downloadLevelSet(
   const directory = await ensureCatalogDirectory();
   const path = `${directory}/${file}`;
 
-  if (isTauri()) await tauriWriteFile(path, result.data);
-  else await writeFile(path, result.data);
+  await writeCatalogFile(path, result.data);
+
+  let imageFile: string | undefined;
+
+  if (entry.image !== undefined && entry.image.trim().length > 0) {
+    const candidate = `${file}.image`;
+
+    try {
+      const bytes = await fetchCatalogImage(entry.image, { timeout: 15_000 });
+
+      await writeCatalogFile(`${directory}/${candidate}`, bytes);
+      imageFile = candidate;
+    } catch (error) {
+      logLoad(`catalog: could not cache the thumbnail of ${entry.name}`, error);
+    }
+  }
 
   const downloaded: DownloadedLevelSet = {
     id: entry.id,
     name: entry.name,
     file,
+    image: entry.image ?? '',
+    imageFile,
     author: entry.author ?? '',
     description: entry.description ?? '',
     rounds: entry.rounds ?? pack.length,

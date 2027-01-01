@@ -281,10 +281,14 @@ loaded, total)` and finish with `await done()`. Never build a second loading
   - **Downloads and cache.** `utils/catalog-library.ts` stores downloaded
     `.RicochetI`/`.RicochetLW` files in `%APPDATA%/<app>/rounds` on desktop
     and `/rounds` in OPFS in a tab, with metadata in `save/catalog.json`.
-    Already-downloaded sets are loaded from disk instead of fetched again;
-    `CatalogService.download()` and `CatalogService.rate()` are the only
-    network writes. Every new screen uses the shared `--menu-*`/`--color-*`
-    tokens so `ModUi` keeps theming the client.
+    Thumbnails are cached next to the level set and loaded through the media
+    cache; the server URL is only fetched when no local copy exists (catalog
+    images go through the transport because the image host sends
+    `Cross-Origin-Resource-Policy: same-origin`). Already-downloaded sets are
+    loaded from disk instead of fetched again; `CatalogService.download()` and
+    `CatalogService.rate()` are the only network writes. Every new screen uses
+    the shared `--menu-*`/`--color-*` tokens so `ModUi` keeps theming the
+    client.
 - **The main menu is data-driven.** `ui/main-menu.ts` reads `game.mainMenu()`,
   `game.myStuff()`, `game.shipSpecialty()`, `game.modUi()`,
   `game.selectables()` and `game.ships()`. Its buttons come from the dump's
