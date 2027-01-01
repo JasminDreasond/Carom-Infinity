@@ -82,6 +82,31 @@ docs/                       User-facing documentation.
    `game.importSave()` / `game.exportOriginalSave()` move between the original
    files and our save format.
 
+## Story mode and unlocks
+
+The campaign is data-driven; the client never hardcodes the list of planets,
+levels, ships or balls:
+
+- **Quests.** `game.quests()` returns the `.Quest.txt` campaigns sorted by
+  `Sort Rank` and then by display name. `Quest` exposes `sortRank`, `questId`,
+  `playableLockedPlanets` and its planets (`unlockAfter`, `difficulty`,
+  `environments`, `image`).
+- **Campaign gating.** A campaign may require another one to be finished.
+  `Episode 2: The Delta Quadrant` only unlocks after every planet of
+  `Ricochet Infinity` is complete; `game.story(name)` exposes the state as
+  `unlocked` / `requires`. The quest picker disables locked campaigns and never
+  opens their planet list.
+- **Planet unlock.** A planet opens when the number of completed planets
+  reaches its `Unlock After Completing`. `Story#planets[i].unlocked` and
+  `.completed` are the single source of truth for the planet picker.
+- **Level unlock.** Inside a planet, `Number Of Rounds Completed + 1` levels
+  are available. `Last Selected Starting Round` is only the cursor and never
+  skips a level. `src/web/utils/play.ts` owns the rule.
+- **Ships and balls.** `game.selectables()` merges the rank table (sorted by
+  `Experience Points`), the `PreUnlocked Ships` / `PreUnlocked Balls` lists
+  and the explicit starter (`DEFAULT_SHIP` / `DEFAULT_BALL`). An option is
+  unlocked when the profile has at least the rank's experience.
+
 ## The six layers
 
 The source is a stack, and dependencies only ever point down:

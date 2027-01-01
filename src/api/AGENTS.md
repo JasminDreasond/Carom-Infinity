@@ -200,23 +200,37 @@ ships.selected; // the one the profile has
 ships.starter; // the one they begin with
 ```
 
-The **starter** is the trap: `Purple and Yellow Player Ship` is in no rank
-because there is nothing to earn it at. It is added to the list from the
-profile, marked `starter: true`, or the player would have nothing selected on
-a fresh save.
+The rank table is sorted by `Experience Points` before the lists are built, so
+the display order and the first unlock do not depend on the file order.
+`PreUnlocked Ships` and `PreUnlocked Balls` from `Ranks.Object.txt` are
+included with `0` XP. The **starter** is explicit (`DEFAULT_SHIP` /
+`DEFAULT_BALL`): it stays marked even after the player selects a ship or ball
+unlocked by a rank, so the menu always has a stable fallback.
 
 ## `Story` — the campaign, with progress
 
-`Unlock After Completing` is **a count, not an index**: the retail campaign
-opens two planets at once more than once, and the first is always open so a
-fresh save has somewhere to go.
+`game.quests()` returns the campaigns sorted by `Sort Rank` and then by display
+name. `game.story(name)` accepts the file name, the quest key or the display
+name and returns a `Story` with `unlocked`, `requires`, `planets`, `current`
+and `percent`.
 
 ```js
 const story = await game.story('Ricochet Infinity.Quest.txt');
 
 story.current; // the first open planet that is not finished
 story.percent; // 0.22
+story.unlocked; // true
 ```
+
+`Unlock After Completing` is **a count, not an index**: the retail campaign
+opens two planets at once more than once, and the first is always open so a
+fresh save has somewhere to go.
+
+Campaigns can be gated behind another campaign. The retail data gates
+`Episode 2` behind a complete `Ricochet Infinity` run: while any planet of the
+main quest is unfinished, `story.unlocked` is `false` and `story.requires` is
+`'Ricochet Infinity'`. The catalog quest (`Other Galactic Adventures`) has no
+planets and is never gated.
 
 ## `CatalogService` — the level server
 

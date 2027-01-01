@@ -483,6 +483,11 @@ Four things beyond the loader assertions:
 `API_NAMES` is the source of truth for the class list; `assertApiCoverage()`
 fails when a class has no validator (or the other way around).
 
+The same file also covers the story rules: quests are sorted by `Sort Rank`
+and name, `Number Of Playable Locked Planets` is read from the dump,
+`Episode 2` stays locked while `Ricochet Infinity` is incomplete, and the
+ship/ball list keeps its explicit starter when a ranked option is selected.
+
 #### The live report
 
 All three layers write to the same `Report` (`lib/registry.mjs`). Every file

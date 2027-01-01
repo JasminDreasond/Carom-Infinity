@@ -264,8 +264,9 @@ loaded, total)` and finish with `await done()`. Never build a second loading
   `carom:selectable` event; selecting also plays the sound/sprite effect from
   `ui/effect.ts`.
 - **Play Game is data-driven.** The main menu's `play` action opens
-  `ui/quest-select.ts`, which lists the dump's `.Quest.txt` files. A quest with
-  planets opens `ui/planet-select.ts`; the quest without planets opens
+  `ui/quest-select.ts`, which lists the dump's `.Quest.txt` files in the order
+  returned by `game.quests()` (`Sort Rank`, then name). A quest with planets
+  opens `ui/planet-select.ts`; the quest without planets opens
   `ui/catalog-menu.ts`. Both story planets and community level sets open the
   universal `ui/level-select.ts`, which reads `utils/play.ts`
   (`levelProgress()`) so the lock/unlock rules stay identical to the original
@@ -274,6 +275,19 @@ loaded, total)` and finish with `await done()`. Never build a second loading
   round's embedded `Compressed Thumbnail` and only falls back to the
   background sprite when the round has no image. The planet summary lives in
   `ui/planet-stats.ts`.
+  - **Campaign locks.** A quest can be locked behind another one:
+    `Episode 2: The Delta Quadrant` only opens after every planet of
+    `Ricochet Infinity` is complete. `ui/quest-select.ts` reads
+    `story.unlocked` / `story.requires`, disables the button
+    (`disabled` + `.is-locked`), labels it as locked and refreshes the state
+    when the profile changes. Locked campaigns never open the planet picker.
+  - **Planet and level unlocks.** `ui/planet-select.ts` renders the `unlocked`
+    and `completed` flags from `Story`; a planet opens when the number of
+    completed planets reaches its `Unlock After Completing`.
+    `ui/level-select.ts` unlocks `Number Of Rounds Completed + 1` levels;
+    `Last Selected Starting Round` is only the cursor and never skips a level.
+    The ship/ball pickers use the same rank table as the main menu, including
+    the pre-unlocked entries and the explicit starter.
   - **Community catalog.** `ui/catalog-menu.ts` asks the player whether to
     start in offline mode before loading, then opens the catalog with
     `CatalogService.open()` once and keeps the normalized rows in memory while
