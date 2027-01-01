@@ -180,6 +180,10 @@ export async function showCatalogMenu(
   let renderedCount = 0;
   let pageSize = 100;
   let localLevelCount = 0;
+  let catalogLoadingTitle = '';
+  let catalogLoadingDetail = '';
+  let catalogLoadingTitleElement: HTMLParagraphElement | undefined;
+  let catalogLoadingDetailElement: HTMLParagraphElement | undefined;
   let previewToken = 0;
   let previewThumbnail: { readonly id: string; readonly thumbnail: CatalogThumbnail } | undefined;
   const localFiles = new Map<string, string>();
@@ -307,8 +311,24 @@ export async function showCatalogMenu(
     }
   };
 
-  const localCatalogRows = async (): Promise<CatalogRow[]> => {
-    const entries = await scanLocalLevelSets();
+  const setLoadingStatus = (title: string, detail = ''): void => {
+    catalogLoadingTitle = title;
+    catalogLoadingDetail = detail;
+
+    if (catalogLoadingTitleElement !== undefined) {
+      catalogLoadingTitleElement.textContent = title;
+    }
+
+    if (catalogLoadingDetailElement !== undefined) {
+      catalogLoadingDetailElement.textContent = detail;
+      catalogLoadingDetailElement.hidden = detail.length === 0;
+    }
+  };
+
+  const localCatalogRows = async (
+    onProgress?: (file: string, index: number, total: number) => void,
+  ): Promise<CatalogRow[]> => {
+    const entries = await scanLocalLevelSets({ onProgress });
 
     localFiles.clear();
 
@@ -1220,15 +1240,29 @@ export async function showCatalogMenu(
   const renderState = (): void => {
     statePanel.replaceChildren();
 
+    if (catalogState !== 'loading') {
+      catalogLoadingTitleElement = undefined;
+      catalogLoadingDetailElement = undefined;
+    }
+
     if (catalogState === 'loading') {
       const loading = document.createElement('div');
+      const text = document.createElement('div');
       const message = document.createElement('p');
+      const detail = document.createElement('p');
 
       loading.className = 'catalog__state-loading';
+      text.className = 'catalog__state-loading-text';
       message.className = 'catalog__state-title';
-      message.textContent = t('catalog.loading');
+      message.textContent = catalogLoadingTitle || t('catalog.loading');
+      detail.className = 'catalog__state-message catalog__state-detail';
+      detail.textContent = catalogLoadingDetail;
+      detail.hidden = catalogLoadingDetail.length === 0;
+      catalogLoadingTitleElement = message;
+      catalogLoadingDetailElement = detail;
       if (loadingBall !== undefined) loading.append(loadingBall);
-      loading.append(message);
+      text.append(message, detail);
+      loading.append(text);
       statePanel.append(loading);
       return;
     }
@@ -1311,17 +1345,27 @@ export async function showCatalogMenu(
     catalogState = 'loading';
     catalogError = '';
     status = '';
+    setLoadingStatus(t('catalog.loadingStatus.catalog'));
     render();
 
     const downloaded = new Set(
       listDownloadedLevelSets().flatMap((entry) => [entry.id, entry.file, entry.name]),
     );
-    const local = await localCatalogRows();
+
+    const local = await localCatalogRows((file, index, total) => {
+      setLoadingStatus(t('catalog.loadingStatus.local', { current: index + 1, total }), file);
+    });
 
     localLevelCount = local.length;
+    setLoadingStatus(t('catalog.loadingStatus.catalog'));
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
 
     try {
       const nextService = await CatalogService.open();
+
+      setLoadingStatus(t('catalog.loadingStatus.merging'));
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
       const remote = (nextService.entries as unknown as RawCatalogEntry[]).map((entry) =>
         toRow(entry, profile, downloaded),
       );

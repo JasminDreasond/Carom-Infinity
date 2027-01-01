@@ -1171,6 +1171,22 @@
     justify-content: center;
   }
 
+  &__state-loading-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    align-items: flex-start;
+    min-width: 0;
+    text-align: left;
+  }
+
+  &__state-detail {
+    overflow: hidden;
+    max-width: 100%;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   &__state-ball {
     display: inline-flex;
     flex: none;

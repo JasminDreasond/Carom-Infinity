@@ -391,9 +391,17 @@ const thumbnailCache = new Map<string, Uint8Array>();
  * catalog) to show up here: anything in the rounds folder is a playable local
  * level set.
  *
+ * Files are read one at a time and the loop yields to the event loop between
+ * them, so a folder with many/large packs does not freeze the UI.
+ *
+ * @param {{ onProgress?: (file: string, index: number, total: number) => void }} [options] Progress callback.
  * @returns The local level sets, with their embedded thumbnails.
  */
-export async function scanLocalLevelSets(): Promise<LocalLevelSet[]> {
+export async function scanLocalLevelSets(
+  options: {
+    onProgress?: (file: string, index: number, total: number) => void;
+  } = {},
+): Promise<LocalLevelSet[]> {
   const metadata = listDownloadedLevelSets();
   const byFile = new Map(
     metadata.map((entry) => [safeLevelSetFile(entry.file).toLowerCase(), entry]),
@@ -404,7 +412,13 @@ export async function scanLocalLevelSets(): Promise<LocalLevelSet[]> {
 
   thumbnailCache.clear();
 
-  for (const file of files) {
+  for (const [index, file] of files.entries()) {
+    options.onProgress?.(file, index, files.length);
+
+    // Let the loading screen paint the current file before the synchronous
+    // parse below takes the main thread.
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
     const meta = byFile.get(file.toLowerCase());
 
     try {
