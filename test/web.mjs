@@ -201,6 +201,7 @@ export async function run() {
     if (window.carom?.catalog === undefined) throw new Error('no catalog');
     if (typeof window.carom?.loading?.show !== 'function') throw new Error('no loading.show');
     if (typeof window.carom?.loading?.hide !== 'function') throw new Error('no loading.hide');
+    if (typeof window.carom?.save?.reset !== 'function') throw new Error('no save.reset');
     if (typeof window.carom?.unlock?.list !== 'function') throw new Error('no unlock.list');
     if (typeof window.carom?.unlock?.unlock !== 'function') throw new Error('no unlock.unlock');
     if (typeof window.carom?.unlock?.unlockStory !== 'function') {

@@ -178,6 +178,17 @@ export interface LoadingTestApi {
   hide(): Promise<void>;
 }
 
+/** Manual control of the game save. */
+export interface SaveTestApi {
+  /**
+   * Deletes the local save and restores the profile shipped by the dump.
+   *
+   * @param options.reload Reload the window after resetting.
+   * @returns Resolves once the next profile read sees the restored save.
+   */
+  reset(options?: { reload?: boolean }): Promise<void>;
+}
+
 /** Manual control of the optional touch HUD. */
 export interface MobileTestApi {
   /** Shows the mobile controls. */
@@ -262,6 +273,8 @@ export interface TestApi {
   readonly game: Game | undefined;
   /** The loading screen, for testing transitions. */
   readonly loading: LoadingTestApi;
+  /** The game save, for resetting progress. */
+  readonly save: SaveTestApi;
   /** The unlock tools, for testing the ship and ball pickers. */
   readonly unlock: UnlockTestApi;
   /** The optional touch HUD, hidden until enabled from the console. */
@@ -600,6 +613,20 @@ export function createTestApi(): TestApi {
       hide: hideMobileControls,
       toggle: toggleMobileControls,
       isVisible: isMobileControlsVisible,
+    },
+    save: {
+      async reset(options: { reload?: boolean } = {}): Promise<void> {
+        const game = liveGame();
+
+        await game.forget();
+
+        const profile = await game.profile();
+
+        playerLevel.setExperience(profile.experience);
+        logLoad('test-api: save reset');
+
+        if (options.reload === true) window.location.reload();
+      },
     },
     unlock: {
       async list() {

@@ -738,9 +738,10 @@ These rules keep it from becoming a public API by accident:
   the check is not hidden behind a helper.
 - **It only exposes what already exists.** A namespace per area
   (`carom.catalog`, `carom.game` with the live `Game` instance the client
-  booted with, `carom.loading` for the boot screen and `carom.unlock` for the
-  ship/ball debug helpers) that re-exports `src/api/` — never a second
-  implementation, and never anything the game itself cannot do.
+  booted with, `carom.loading` for the boot screen, `carom.save` for
+  resetting the save and `carom.unlock` for the ship/ball debug helpers) that
+  re-exports `src/api/` — never a second implementation, and never anything the
+  game itself cannot do.
 - **The loading screen is drivable from the console.** In development,
   `await carom.loading.show()` opens the real loading screen and
   `await carom.loading.hide()` fades it out, so transitions can be tested

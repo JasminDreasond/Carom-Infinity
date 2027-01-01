@@ -78,6 +78,9 @@ const catalog = await carom.catalog.open('https://<URL>/gateway/catalog.php');
 
 catalog.size; // 4769
 catalog.search('space').map((entry) => entry.name);
+
+// Reset the whole game save (pass { reload: true } to reload the window).
+await carom.save.reset();
 ```
 
 Because it is a compile-time constant, a release does not carry the hooks at
