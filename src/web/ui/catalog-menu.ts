@@ -293,9 +293,14 @@ export async function showCatalogMenu(
   if (downloadBall !== undefined) downloadOverlay.append(downloadBall);
   downloadOverlay.append(downloadMessage);
 
-  const setDownloading = (name: string): void => {
+  const setLoading = (name: string, mode: 'download' | 'local' = 'download'): void => {
     downloadOverlay.hidden = name.length === 0;
-    if (name.length > 0) downloadMessage.textContent = t('catalog.downloading', { name });
+    if (name.length > 0) {
+      downloadMessage.textContent = t(
+        mode === 'local' ? 'catalog.opening' : 'catalog.downloading',
+        { name },
+      );
+    }
   };
 
   const localCatalogRows = (): CatalogRow[] =>
@@ -365,14 +370,13 @@ export async function showCatalogMenu(
 
   window.addEventListener('keydown', onKeyDown);
 
-  const openLevels = (row: CatalogRow, pack: LevelPack): void => {
+  const openLevels = async (row: CatalogRow, pack: LevelPack): Promise<void> => {
     const levels = pack.rounds.map((round) => round.name);
     const backgrounds = pack.rounds.map((round) => round.background);
     const roundSet = roundSetName(row);
     const checkpoint = suspendedCheckpoint(profile, roundSet);
-    const open = (): void => {
-      overlay.hidden = true;
-      void showLevelSelect(game, {
+    const open = async (): Promise<void> => {
+      await showLevelSelect(game, {
         title: row.name,
         roundSet,
         levels,
@@ -393,6 +397,7 @@ export async function showCatalogMenu(
           options.onPlay?.();
         },
       });
+      overlay.hidden = true;
     };
 
     if (checkpoint !== undefined && checkpoint.round < levels.length) {
@@ -408,55 +413,60 @@ export async function showCatalogMenu(
             });
           }, false);
         },
-        onNewGame: open,
+        onNewGame: () => {
+          void open();
+        },
       });
       return;
     }
 
-    open();
+    await open();
   };
 
   const playRow = async (row: CatalogRow): Promise<void> => {
     if (busy) return;
 
-    const openLocal = async (): Promise<boolean> => {
-      const entry = listDownloadedLevelSets().find(
-        (candidate) =>
-          candidate.id === row.id || candidate.file === row.file || candidate.name === row.name,
-      );
-
-      if (entry === undefined) return false;
-
-      try {
-        const { pack } = await loadDownloadedLevelSet(entry.id);
-
-        openLevels({ ...row, local: true, downloaded: true }, pack);
-        return true;
-      } catch (error) {
-        logLoad(`catalog: local level set ${row.name} is unavailable`, error);
-        return false;
-      }
-    };
+    const entry = listDownloadedLevelSets().find(
+      (candidate) =>
+        candidate.id === row.id || candidate.file === row.file || candidate.name === row.name,
+    );
 
     busy = true;
+    setLoading(row.name, entry === undefined ? 'download' : 'local');
 
     try {
-      if (await openLocal()) return;
-
-      setDownloading(row.name);
       await new Promise<void>((resolve) => {
         window.requestAnimationFrame(() => resolve());
       });
 
-      if (service === undefined) {
-        throw new Error(t('catalog.offline'));
+      let pack: LevelPack;
+
+      if (entry !== undefined) {
+        try {
+          ({ pack } = await loadDownloadedLevelSet(entry.id));
+        } catch (error) {
+          logLoad(`catalog: local level set ${row.name} is unavailable`, error);
+
+          if (service === undefined) {
+            throw new Error(t('catalog.offline'));
+          }
+
+          setLoading(row.name, 'download');
+          ({ pack } = await downloadLevelSet(service, row));
+          row = { ...row, local: true, downloaded: true };
+          rows = rows.map((candidate) => (candidate.id === row.id ? row : candidate));
+        }
+      } else {
+        if (service === undefined) {
+          throw new Error(t('catalog.offline'));
+        }
+
+        ({ pack } = await downloadLevelSet(service, row));
+        row = { ...row, local: true, downloaded: true };
+        rows = rows.map((candidate) => (candidate.id === row.id ? row : candidate));
       }
 
-      const { pack } = await downloadLevelSet(service, row);
-
-      row = { ...row, local: true, downloaded: true };
-      rows = rows.map((candidate) => (candidate.id === row.id ? row : candidate));
-      openLevels(row, pack);
+      await openLevels(row, pack);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
 
@@ -466,7 +476,7 @@ export async function showCatalogMenu(
       render();
     } finally {
       busy = false;
-      setDownloading('');
+      setLoading('');
     }
   };
 
