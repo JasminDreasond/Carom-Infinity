@@ -69,6 +69,8 @@ const en = {
   'play.unknownRank': 'Space Cadet',
   'play.selectQuest': 'Select a Quest to play',
   'play.questCompleted': 'Completed',
+  'play.questLocked': 'Complete {quest} to unlock {name}.',
+  'play.questLockedAria': '{name} (locked)',
   'play.startingLevel': 'Starting level {level}: {name}',
   'play.startingLevelNumber': 'Starting level {level}',
   'play.difficultyAria': 'Difficulty',

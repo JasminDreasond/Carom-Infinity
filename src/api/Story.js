@@ -35,12 +35,17 @@ export class Story {
   /**
    * @param {import('#data/Quest.js').Quest} quest Campaign being read.
    * @param {StoryPlanet[]} planets One entry per planet.
+   * @param {{ unlocked?: boolean; requires?: string }} [options] Campaign lock state.
    */
-  constructor(quest, planets) {
+  constructor(quest, planets, options = {}) {
     /** Campaign being read. */
     this.quest = quest;
     /** One entry per planet, in play order. */
     this.planets = planets;
+    /** Whether the campaign itself is unlocked. */
+    this.unlocked = options.unlocked ?? true;
+    /** Display name of the campaign that unlocks this one, when locked. */
+    this.requires = options.requires;
   }
 
   /**
@@ -54,9 +59,10 @@ export class Story {
    * @param {import('#data/Quest.js').Quest} quest Campaign to read.
    * @param {(roundSet: string) => { completed: boolean; rings: number; totalRings: number }} progress
    *   What the profile knows about one level pack.
+   * @param {{ unlocked?: boolean; requires?: string }} [options] Campaign lock state.
    * @returns {Story} The campaign, with progress.
    */
-  static from(quest, progress) {
+  static from(quest, progress, options = {}) {
     const planets = quest.planets.map((planet, index) => {
       const entry = progress(planet.roundSet);
 
@@ -76,7 +82,7 @@ export class Story {
       entry.unlocked = finished >= entry.planet.unlockAfter;
     }
 
-    return new Story(quest, planets);
+    return new Story(quest, planets, options);
   }
 
   /**

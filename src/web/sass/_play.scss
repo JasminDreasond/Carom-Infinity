@@ -244,6 +244,11 @@
       box-shadow: 0 0 0.9rem rgba(var(--color-sky-rgb), 0.35);
       outline: none;
     }
+
+    &.is-locked {
+      filter: grayscale(0.8);
+      opacity: 0.65;
+    }
   }
 
   &__icon {

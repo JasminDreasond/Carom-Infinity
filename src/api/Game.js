@@ -67,6 +67,28 @@ function unlockOf(value) {
 }
 
 /**
+ * Campaigns that are locked until another campaign is finished.
+ *
+ * The original quest picker looks the campaigns up by the beginning of their
+ * display name (`FindQuest("Episode 2")` and `FindQuest("Ricochet Infinity")`),
+ * so the prefix match is intentional.
+ */
+const QUEST_REQUIREMENTS = [{ quest: 'Episode 2', requires: 'Ricochet Infinity' }];
+
+/**
+ * Matches a quest against a display-name prefix.
+ *
+ * @param {import('#data/Quest.js').Quest} quest Quest to test.
+ * @param {string} needle Prefix of the display name or file key.
+ * @returns {boolean} `true` when the quest matches.
+ */
+function matchesQuest(quest, needle) {
+  const value = needle.trim().toLowerCase();
+
+  return quest.name.toLowerCase().startsWith(value) || quest.key.toLowerCase().startsWith(value);
+}
+
+/**
  * A loaded game.
  *
  * Wraps a {@link Dump} and hands out the `src/data/` model, so a consumer
@@ -1070,26 +1092,52 @@ export class Game {
   /**
    * How far the player is through a campaign.
    *
-   * @param {string} [name] File name of the quest; the first one when omitted.
+   * @param {string} [name] File name, key or display name of the quest; the first one when omitted.
    * @returns {Promise<Story>} The campaign, with progress.
    */
   async story(name) {
     const quests = await this.quests();
-    const quest = name === undefined ? [...quests.values()][0] : quests.get(name);
+    const quest =
+      name === undefined
+        ? [...quests.values()][0]
+        : (quests.get(name) ??
+          [...quests.values()].find((candidate) => candidate.key === name) ??
+          [...quests.values()].find((candidate) => candidate.name === name));
 
     if (quest === undefined) return Story.from(Quest.from({}), () => emptyProgress());
 
     const save = await this.saveGame();
-
-    return Story.from(quest, (roundSet) => {
-      const progress = save.progressFor(roundSet);
+    /** @param {string} roundSet @returns {{ completed: boolean; rings: number; totalRings: number }} */
+    const progress = (roundSet) => {
+      const entry = save.progressFor(roundSet);
 
       return {
-        completed: progress.completed,
-        rings: progress.rings,
-        totalRings: progress.totalRings,
+        completed: entry.completed,
+        rings: entry.rings,
+        totalRings: entry.totalRings,
       };
-    });
+    };
+
+    let unlocked = true;
+    let requires;
+
+    const rule = QUEST_REQUIREMENTS.find((candidate) => matchesQuest(quest, candidate.quest));
+
+    if (rule !== undefined) {
+      const required = [...quests.entries()].find(([, candidate]) =>
+        matchesQuest(candidate, rule.requires),
+      );
+
+      if (required !== undefined) {
+        const [, requiredQuest] = required;
+        const requiredStory = Story.from(requiredQuest, progress);
+        unlocked = requiredStory.size > 0 && requiredStory.completed.length >= requiredStory.size;
+
+        if (!unlocked) requires = requiredQuest.name;
+      }
+    }
+
+    return Story.from(quest, progress, { unlocked, requires });
   }
 
   /**

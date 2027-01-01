@@ -68,6 +68,8 @@ const es: LocaleDictionary = {
   'play.unknownRank': 'Cadete Espacial',
   'play.selectQuest': 'Selecciona una misión para jugar',
   'play.questCompleted': 'Completada',
+  'play.questLocked': 'Completa {quest} para desbloquear {name}.',
+  'play.questLockedAria': '{name} (bloqueada)',
   'play.startingLevel': 'Iniciando nivel {level}: {name}',
   'play.startingLevelNumber': 'Iniciando nivel {level}',
   'play.difficultyAria': 'Dificultad',

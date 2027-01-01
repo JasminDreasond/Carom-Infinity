@@ -18,6 +18,7 @@ import { MAX_PLAYER_NAME } from '#web/ui/player-name.js';
 import { playerLevel } from '#web/utils/level.js';
 import { logLoad } from '#web/utils/log.js';
 import { closeModal } from '#web/utils/modal.js';
+import { notify } from '#web/utils/notify.js';
 import { notifyProfileChanged } from '#web/utils/profile-events.js';
 import { spriteUrl } from '#web/utils/sprites.js';
 
@@ -46,7 +47,11 @@ export async function showQuestSelect(game: Game): Promise<HTMLElement> {
   const listElement = document.createElement('div');
   const description = document.createElement('p');
   const close = document.createElement('button');
-  const questChecks = new Map<string, HTMLElement>();
+  const questRows = new Map<
+    string,
+    { button: HTMLButtonElement; check: HTMLElement; quest: Quest }
+  >();
+  const lockedQuests = new Set<string>();
 
   overlay.className = 'play-flow quest-select';
   overlay.setAttribute('role', 'dialog');
@@ -76,13 +81,31 @@ export async function showQuestSelect(game: Game): Promise<HTMLElement> {
     });
   };
 
-  const refreshQuestChecks = async (): Promise<void> => {
-    for (const [questKey, check] of questChecks) {
+  const refreshQuestStates = async (): Promise<void> => {
+    for (const [questKey, entry] of questRows) {
       const story = await game.story(questKey);
       const completed = story.size > 0 && story.completed.length >= story.size;
+      const locked = !story.unlocked;
 
-      check.textContent = completed ? '✓' : '';
-      check.setAttribute('aria-label', completed ? t('play.questCompleted') : '');
+      if (locked) lockedQuests.add(questKey);
+      else lockedQuests.delete(questKey);
+
+      entry.button.classList.toggle('is-locked', locked);
+      entry.button.disabled = locked;
+      entry.button.setAttribute('aria-disabled', String(locked));
+      entry.button.setAttribute(
+        'aria-label',
+        locked ? t('play.questLockedAria', { name: entry.quest.name }) : entry.quest.name,
+      );
+      entry.check.textContent = locked ? t('play.locked') : completed ? '✓' : '';
+      entry.check.setAttribute(
+        'aria-label',
+        locked
+          ? t('play.questLockedAria', { name: entry.quest.name })
+          : completed
+            ? t('play.questCompleted')
+            : '',
+      );
     }
   };
 
@@ -193,7 +216,7 @@ export async function showQuestSelect(game: Game): Promise<HTMLElement> {
 
       playerLevel.setExperience(profile.experience);
       refreshPlayerHeader();
-      await refreshQuestChecks();
+      await refreshQuestStates();
       notifyProfileChanged();
     };
 
@@ -333,7 +356,16 @@ export async function showQuestSelect(game: Game): Promise<HTMLElement> {
     window.removeEventListener('keydown', onKeyDown);
     overlay.remove();
   };
-  const openQuest = (quest: Quest): void => {
+  const openQuest = async (quest: Quest, questKey: string): Promise<void> => {
+    const story = await game.story(questKey);
+
+    if (!story.unlocked) {
+      lockedQuests.add(questKey);
+      logLoad(`play: quest ${quest.name} is locked`);
+      notify(t('play.questLocked', { name: quest.name, quest: story.requires ?? '' }));
+      return;
+    }
+
     logLoad(`play: quest selected ${quest.name}`);
     overlay.hidden = true;
 
@@ -356,8 +388,6 @@ export async function showQuestSelect(game: Game): Promise<HTMLElement> {
   refreshPlayerHeader();
 
   for (const [questKey, quest] of quests) {
-    const story = await game.story(questKey);
-    const completed = story.size > 0 && story.completed.length >= story.size;
     const button = document.createElement('button');
     const icon = document.createElement('span');
     const name = document.createElement('span');
@@ -368,7 +398,16 @@ export async function showQuestSelect(game: Game): Promise<HTMLElement> {
     button.dataset.quest = quest.key;
     button.addEventListener('mouseenter', () => select(quest));
     button.addEventListener('focus', () => select(quest));
-    button.addEventListener('click', () => openQuest(quest));
+    button.addEventListener('click', (event) => {
+      if (lockedQuests.has(questKey)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        void openQuest(quest, questKey);
+        return;
+      }
+
+      void openQuest(quest, questKey);
+    });
 
     icon.className = 'quest-select__icon';
     const url = quest.image.length > 0 ? await spriteUrl(game, quest.image) : undefined;
@@ -385,12 +424,12 @@ export async function showQuestSelect(game: Game): Promise<HTMLElement> {
     name.className = 'quest-select__name';
     name.textContent = quest.name;
     check.className = 'quest-select__check';
-    check.textContent = completed ? '✓' : '';
-    check.setAttribute('aria-label', completed ? t('play.questCompleted') : '');
-    questChecks.set(questKey, check);
+    questRows.set(questKey, { button, check, quest });
     button.append(icon, name, check);
     listElement.append(button);
   }
+
+  await refreshQuestStates();
 
   header.append(player, changePlayer);
   panel.append(header, rank, prompt, listElement, description, close);

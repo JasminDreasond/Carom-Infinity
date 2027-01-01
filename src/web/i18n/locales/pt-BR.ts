@@ -68,6 +68,8 @@ const ptBR: LocaleDictionary = {
   'play.unknownRank': 'Cadete Espacial',
   'play.selectQuest': 'Selecione uma missão para jogar',
   'play.questCompleted': 'Concluída',
+  'play.questLocked': 'Conclua {quest} para desbloquear {name}.',
+  'play.questLockedAria': '{name} (bloqueada)',
   'play.startingLevel': 'Iniciando a fase {level}: {name}',
   'play.startingLevelNumber': 'Iniciando a fase {level}',
   'play.difficultyAria': 'Dificuldade',

@@ -974,6 +974,18 @@ function storyAssertions() {
         if (story.percent !== 1) throw new Error(String(story.percent));
       },
     ],
+    [
+      'a campaign can be locked behind another one',
+      () => {
+        const story = Story.from(quest(), progress([]), {
+          unlocked: false,
+          requires: 'Ricochet Infinity',
+        });
+
+        if (story.unlocked) throw new Error('unlocked');
+        if (story.requires !== 'Ricochet Infinity') throw new Error(String(story.requires));
+      },
+    ],
   ];
 }
 
@@ -1299,6 +1311,28 @@ function retailAssertions() {
 
           if (quests.get('Episode 2.Quest.txt')?.playableLockedPlanets !== 0) {
             throw new Error('missing Number Of Playable Locked Planets should default to 0');
+          }
+
+          const mainQuest = await game.story('Ricochet Infinity.Quest.txt');
+          const mainComplete = mainQuest.size > 0 && mainQuest.completed.length >= mainQuest.size;
+          const episodeTwo = await game.story('Episode 2.Quest.txt');
+
+          if (episodeTwo.unlocked !== mainComplete) {
+            throw new Error('Episode 2 lock does not follow Ricochet Infinity');
+          }
+
+          const episodeTwoByKey = await game.story('Episode 2');
+
+          if (episodeTwoByKey.unlocked !== episodeTwo.unlocked) {
+            throw new Error('Episode 2 lock changed when looked up by key');
+          }
+
+          if (!mainComplete && episodeTwo.requires !== 'Ricochet Infinity') {
+            throw new Error('Episode 2 should name Ricochet Infinity as its requirement');
+          }
+
+          if (!mainQuest.unlocked || mainQuest.requires !== undefined) {
+            throw new Error('Ricochet Infinity should always be unlocked');
           }
 
           for (const [key, quest] of quests) {
