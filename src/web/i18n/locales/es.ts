@@ -214,6 +214,8 @@ const es: LocaleDictionary = {
   'catalog.offline': 'El catálogo de niveles no está disponible en este momento.',
   'catalog.offlineDetail': 'No se pudo acceder al catálogo: {error}',
   'catalog.downloadFailed': 'No se pudo abrir el conjunto de niveles: {error}',
+  'catalog.invalidImage': 'La imagen del catálogo no es válida o está dañada: {error}',
+  'catalog.invalidLevel': 'El archivo de nivel no es válido o está dañado: {error}',
 
   'planetStats.aria': 'Estadísticas del planeta',
   'planetStats.congratulations': '¡FELICIDADES!',

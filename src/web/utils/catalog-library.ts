@@ -18,6 +18,10 @@ import {
   remove as tauriRemove,
   writeFile as tauriWriteFile,
 } from '@tauri-apps/plugin-fs';
+import {
+  validateImage,
+  validateMagicNumbers,
+} from 'tiny-essentials/webTemplates/media/MediaValidator/v1/Browser';
 
 import type { CatalogService } from '#api/Catalog.js';
 import { fs, writeFile } from '#api/source.platform';
@@ -26,9 +30,11 @@ import { fetchCatalogImage } from '#builders/catalog/client.js';
 import { ricochetToJson } from '#builders/utils/ricochet.js';
 import { thumbnailFromLevelPack } from '#builders/utils/thumbnail.js';
 import { LevelPack } from '#data/LevelPack.js';
+import { t } from '#web/i18n/index.js';
 import { isTauri } from '#web/utils/environment.js';
 import { logLoad } from '#web/utils/log.js';
 import { cacheMediaBytes, loadMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
+import { notify } from '#web/utils/notify.js';
 
 /** Where the downloaded metadata lives in the save storage. */
 const STORAGE_KEY = 'save/catalog.json';
@@ -199,16 +205,106 @@ export function safeLevelSetFile(file: string): string {
 }
 
 /**
- * Parses the bytes of a `.RicochetI` / `.RicochetLW` level set.
+ * Detects the image MIME type from its magic numbers.
+ *
+ * `MediaValidator` delegates the signature lookup to the caller so the same
+ * validator can run in the browser without pulling `file-type` into the
+ * client bundle.
+ *
+ * @param input Image bytes.
+ * @returns The detected MIME type, or `undefined` when it is not an image.
+ */
+async function detectImageType(
+  input: Uint8Array | ArrayBuffer,
+): Promise<{ mime: string } | undefined> {
+  const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return { mime: 'image/jpeg' };
+  }
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47
+  ) {
+    return { mime: 'image/png' };
+  }
+  if (bytes.length >= 6 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) {
+    return { mime: 'image/gif' };
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return { mime: 'image/webp' };
+  }
+  if (bytes.length >= 2 && bytes[0] === 0x42 && bytes[1] === 0x4d) {
+    return { mime: 'image/bmp' };
+  }
+
+  return undefined;
+}
+
+/**
+ * Validates an image downloaded from the catalog API before it reaches the UI.
+ *
+ * @param bytes Raw image bytes.
+ * @param label URL or name used in the error message.
+ * @returns The validated bytes.
+ * @throws {Error} When the file is not a valid image.
+ */
+async function validateCatalogImage(bytes: Uint8Array, label: string): Promise<Uint8Array> {
+  const mime = await validateMagicNumbers({
+    inputData: bytes,
+    expectedType: 'image',
+    fileTypeFromBuffer: detectImageType,
+  });
+  const result = await validateImage({
+    inputData: new Blob([new Uint8Array(bytes)], { type: mime }),
+  });
+
+  if (result.error !== null) {
+    throw new Error(`${label}: ${result.error}`);
+  }
+
+  return bytes;
+}
+
+/**
+ * Parses and validates the bytes of a `.RicochetI` / `.RicochetLW` level set.
  *
  * @param bytes Raw file bytes.
  * @param label File name used in errors.
  * @returns The parsed level pack.
+ * @throws {Error} When the bytes are not a valid level pack.
  */
 export function parseLevelPack(bytes: Uint8Array, label: string): LevelPack {
+  if (bytes.byteLength === 0) {
+    throw new Error(`catalog-library: ${label} is empty.`);
+  }
+
   const raw = ricochetToJson(Buffer.from(bytes), label);
 
-  return new LevelPack(raw as unknown as LevelPackFile);
+  if (raw.__class__ !== 'CRoundSetUserMade') {
+    throw new Error(`catalog-library: ${label} is not a level pack.`);
+  }
+
+  const pack = new LevelPack(raw as unknown as LevelPackFile);
+
+  if (pack.length === 0) {
+    throw new Error(`catalog-library: ${label} has no rounds.`);
+  }
+
+  return pack;
 }
 
 /**
@@ -333,7 +429,10 @@ export async function scanLocalLevelSets(): Promise<LocalLevelSet[]> {
         thumbnail,
       });
     } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+
       logLoad(`catalog: could not read local level set ${file}`, error);
+      notify(t('catalog.invalidLevel', { error: message }));
     }
   }
 
@@ -398,7 +497,10 @@ export async function loadLevelSetThumbnail(
         return { key, url: cacheMediaBytes(key, thumbnail, 'image/jpeg') };
       }
     } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+
       logLoad(`catalog: could not read the thumbnail of ${file}`, error);
+      notify(t('catalog.invalidLevel', { error: message }));
     }
   }
 
@@ -409,9 +511,23 @@ export async function loadLevelSetThumbnail(
   if (remote.length === 0) return undefined;
 
   const key = `catalog-image:${remote}`;
-  const url = await loadMediaBytes(key, imageMimeType(remote), () => fetchCatalogImage(remote));
 
-  return { key, url };
+  try {
+    const url = await loadMediaBytes(key, imageMimeType(remote), async () => {
+      const bytes = await fetchCatalogImage(remote);
+
+      return validateCatalogImage(bytes, remote);
+    });
+
+    return { key, url };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+
+    logLoad(`catalog: invalid catalog image ${remote}`, error);
+    notify(t('catalog.invalidImage', { error: message }));
+
+    return undefined;
+  }
 }
 
 /**

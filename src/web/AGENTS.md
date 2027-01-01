@@ -286,11 +286,14 @@ loaded, total)` and finish with `await done()`. Never build a second loading
     the local level file's `Compressed Thumbnail` block; the server image is
     only fetched for sets that are not on disk (catalog images go through the
     transport because the image host sends
-    `Cross-Origin-Resource-Policy: same-origin`). Already-downloaded sets are
-    loaded from disk instead of fetched again; `CatalogService.download()` and
-    `CatalogService.rate()` are the only network writes. Every new screen uses
-    the shared `--menu-*`/`--color-*` tokens so `ModUi` keeps theming the
-    client.
+    `Cross-Origin-Resource-Policy: same-origin`). Every external catalog image
+    is validated with `tiny-essentials` `MediaValidator` before reaching an
+    `<img>`, and every downloaded level set is parsed and validated before it
+    is written to disk or allowed to open the level selector. Already-downloaded
+    sets are loaded from disk instead of fetched again;
+    `CatalogService.download()` and `CatalogService.rate()` are the only
+    network writes. Every new screen uses the shared
+    `--menu-*`/`--color-*` tokens so `ModUi` keeps theming the client.
 - **The main menu is data-driven.** `ui/main-menu.ts` reads `game.mainMenu()`,
   `game.myStuff()`, `game.shipSpecialty()`, `game.modUi()`,
   `game.selectables()` and `game.ships()`. Its buttons come from the dump's

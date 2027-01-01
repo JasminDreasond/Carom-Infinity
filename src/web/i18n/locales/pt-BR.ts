@@ -214,6 +214,8 @@ const ptBR: LocaleDictionary = {
   'catalog.offline': 'O catálogo de fases não está disponível no momento.',
   'catalog.offlineDetail': 'Não foi possível acessar o catálogo: {error}',
   'catalog.downloadFailed': 'Não foi possível abrir o conjunto de fases: {error}',
+  'catalog.invalidImage': 'A imagem do catálogo é inválida ou está corrompida: {error}',
+  'catalog.invalidLevel': 'O arquivo de fase é inválido ou está corrompido: {error}',
 
   'planetStats.aria': 'Estatísticas do planeta',
   'planetStats.congratulations': 'PARABÉNS!',

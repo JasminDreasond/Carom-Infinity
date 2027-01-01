@@ -464,7 +464,7 @@ export async function showCatalogMenu(
           logLoad(`catalog: local level set ${row.name} is unavailable`, error);
 
           if (service === undefined) {
-            throw new Error(t('catalog.offline'));
+            throw error;
           }
 
           setLoading(row.name, 'download');

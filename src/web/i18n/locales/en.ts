@@ -215,6 +215,8 @@ const en = {
   'catalog.offline': 'The level catalog is not available right now.',
   'catalog.offlineDetail': 'The catalog could not be reached: {error}',
   'catalog.downloadFailed': 'Could not open the level set: {error}',
+  'catalog.invalidImage': 'The catalog image is invalid or corrupted: {error}',
+  'catalog.invalidLevel': 'The level file is invalid or corrupted: {error}',
 
   'planetStats.aria': 'Planet statistics',
   'planetStats.congratulations': 'CONGRATULATIONS!',
