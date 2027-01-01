@@ -274,6 +274,43 @@ export async function run() {
     }
   });
 
+  test('parseCli parses levels editing options', () => {
+    const cli = parseCli([
+      'levels',
+      'edit',
+      'Choices.RicochetI',
+      '0',
+      '--set',
+      'Display Name=New',
+      '--set',
+      'Author=Ada',
+      '--unset',
+      'Source',
+      '-o',
+      'out.RicochetI',
+    ]);
+
+    if (cli.action !== 'edit') throw new Error('action');
+    if (cli.out !== 'out.RicochetI') throw new Error('out');
+    if (cli.set?.length !== 2 || cli.set[1] !== 'Author=Ada') throw new Error('set');
+    if (cli.unset?.[0] !== 'Source') throw new Error('unset');
+
+    const add = parseCli([
+      'levels',
+      'add',
+      'Choices.RicochetI',
+      '--name',
+      'New',
+      '--from',
+      '0',
+      '--index',
+      '2',
+    ]);
+    if (add.action !== 'add' || add.name !== 'New' || add.from !== '0' || add.index !== 2) {
+      throw new Error('add');
+    }
+  });
+
   test('parseCli rejects an unknown levels sub-command', () => {
     assertThrows('unknown levels', () => parseCli(['levels', 'nope']));
   });

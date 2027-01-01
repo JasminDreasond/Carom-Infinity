@@ -91,6 +91,17 @@ export async function run() {
     if (positionals.join(',') !== '--not-an-option') throw new Error(positionals.join(','));
   });
 
+  test('collects repeated options when multiple is enabled', () => {
+    const { values } = parseArgs({
+      args: ['--set', 'a=1', '--set', 'b=2'],
+      options: { set: { type: 'string', multiple: true } },
+    });
+
+    if (Array.isArray(values.set) === false || values.set.join(',') !== 'a=1,b=2') {
+      throw new Error(JSON.stringify(values));
+    }
+  });
+
   test('parses the real command lines', () => {
     const mods = parseCli(['mods', 'extract', 'file.red', '-o', 'out', '--editable']);
 

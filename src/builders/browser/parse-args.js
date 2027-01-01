@@ -29,6 +29,7 @@ function parseError(code, message) {
  * @property {'string' | 'boolean'} type Value kind.
  * @property {string} [short] Single-letter alias.
  * @property {unknown} [default] Default value.
+ * @property {boolean} [multiple] Collect repeated string options into an array.
  */
 
 /**
@@ -76,9 +77,8 @@ export function parseArgs({ args, options = {}, allowPositionals = false, strict
   const positionals = [];
 
   for (const [name, config] of Object.entries(options)) {
-    if (Object.prototype.hasOwnProperty.call(config, 'default')) {
-      values[name] = config.default;
-    }
+    if (config.multiple === true) values[name] = [];
+    else if (Object.prototype.hasOwnProperty.call(config, 'default')) values[name] = config.default;
   }
 
   /**
@@ -106,6 +106,15 @@ export function parseArgs({ args, options = {}, allowPositionals = false, strict
         'ERR_PARSE_ARGS_INVALID_OPTION_VALUE',
         `Option '--${option.name} <value>' argument missing.`,
       );
+    }
+
+    if (option.config.multiple === true) {
+      const current = values[option.name];
+      const list = /** @type {unknown[]} */ (Array.isArray(current) ? current : []);
+
+      list.push(raw);
+      values[option.name] = list;
+      return;
     }
 
     values[option.name] = raw;

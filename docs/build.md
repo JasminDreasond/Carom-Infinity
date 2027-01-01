@@ -246,11 +246,28 @@ npx carom-infinity-builder levels set-thumbnail \
 # Or write the updated level file somewhere else.
 npx carom-infinity-builder levels set-thumbnail \
   "Rounds/Choices.RicochetI" "Welcome" ./new-thumbnail.jpg -o Choices.updated.RicochetI
+
+# Inspect and edit the pack metadata.
+npx carom-infinity-builder levels metadata "Rounds/Choices.RicochetI"
+npx carom-infinity-builder levels metadata "Rounds/Choices.RicochetI" \
+  --set "Display Name=My Pack" --set "Author=Ada"
+
+# Inspect or edit one level.
+npx carom-infinity-builder levels show "Rounds/Choices.RicochetI" 0
+npx carom-infinity-builder levels edit "Rounds/Choices.RicochetI" 0 \
+  --set "Display Name=Welcome Back" --set "Author=Ada" --unset "Note 1"
+
+# Add a level (empty or cloned from another level) and remove one.
+npx carom-infinity-builder levels add "Rounds/Choices.RicochetI" --name "New Level"
+npx carom-infinity-builder levels add "Rounds/Choices.RicochetI" --from 0 --name "Copy"
+npx carom-infinity-builder levels remove "Rounds/Choices.RicochetI" 3
 ```
 
-`--json` works with `list`, `thumbnail` and `set-thumbnail`. Level selectors
-accept a zero-based index or a case-insensitive level name; names only need to
-be unique. Images that are not JPEG are converted to JPEG before being embedded.
+`--json` works with `list`, `show`, `metadata`, `edit`, `add`, `remove`,
+`thumbnail` and `set-thumbnail`. Level selectors accept a zero-based index or a
+case-insensitive level name; names only need to be unique. `--set key=value` and
+`--unset key` are repeatable, and values are parsed as JSON when possible.
+Images that are not JPEG are converted to JPEG before being embedded.
 
 ## Pipeline
 

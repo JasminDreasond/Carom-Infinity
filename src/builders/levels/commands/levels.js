@@ -3,10 +3,16 @@ import { basename, dirname, extname, join, resolve } from 'node:path';
 
 import { blogger, style, symbols } from '#utils/logger.js';
 import {
+  addLevel,
   extractThumbnail,
   extractThumbnails,
+  getLevel,
+  getLevelPackMetadata,
   listLevels,
+  removeLevel,
   setLevelThumbnail,
+  updateLevel,
+  updateLevelPackMetadata,
 } from '#builders/levels/index.js';
 
 /**
@@ -92,6 +98,86 @@ function printLevels(levels) {
   printRow(widths.map((width) => '─'.repeat(width)));
 
   for (const row of rows) printRow(row);
+}
+
+/**
+ * Parses one `key=value` assignment.
+ *
+ * @param {string} expression Raw expression.
+ * @returns {[string, unknown]} Key and parsed value.
+ */
+function parseAssignment(expression) {
+  const separator = expression.indexOf('=');
+
+  if (separator <= 0) {
+    throw new Error(`Expected key=value, got ${JSON.stringify(expression)}.`);
+  }
+
+  const key = expression.slice(0, separator);
+  const raw = expression.slice(separator + 1);
+  let value;
+
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    value = raw;
+  }
+
+  return [key, value];
+}
+
+/**
+ * Builds the patch described by `--set` and `--unset`.
+ *
+ * @param {CliOptions} cli Parsed command line.
+ * @returns {Record<string, unknown>} Patch to apply.
+ */
+function patchFromCli(cli) {
+  /** @type {Record<string, unknown>} */
+  const patch = {};
+
+  for (const key of cli.unset ?? []) patch[key] = null;
+  for (const expression of cli.set ?? []) {
+    const [key, value] = parseAssignment(expression);
+
+    patch[key] = value;
+  }
+
+  return patch;
+}
+
+/**
+ * Returns the output path, defaulting to the input file.
+ *
+ * @param {CliOptions} cli Parsed command line.
+ * @param {string} input Absolute input path.
+ * @param {string} root Project root.
+ * @returns {string} Output path.
+ */
+function outputPath(cli, input, root) {
+  return cli.out === undefined ? input : resolve(root, cli.out);
+}
+
+/**
+ * Writes a modified level file and prints the result.
+ *
+ * @param {CliOptions} cli Parsed command line.
+ * @param {string} destination Output path.
+ * @param {Buffer} buffer Output bytes.
+ * @param {unknown} payload JSON payload for `--json`.
+ * @param {string} message Success message.
+ * @returns {Promise<void>}
+ */
+async function writeResult(cli, destination, buffer, payload, message) {
+  await mkdir(dirname(destination), { recursive: true });
+  await writeFile(destination, buffer);
+
+  if (cli.json) {
+    process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
+    return;
+  }
+
+  blogger.log(`${style.green(symbols.success)} ${message} ${style.gray(destination)}`);
 }
 
 /**
@@ -261,6 +347,115 @@ export async function runLevels(cli) {
       printLevels(levels);
     }
 
+    return;
+  }
+
+  if (cli.action === 'show' || cli.action === 'get') {
+    const selector = cli.positionals[1];
+
+    if (selector === undefined) {
+      throw new Error(`levels ${cli.action} requires a level index or name.`);
+    }
+
+    const level = getLevel(await readFile(input), selector, basename(input));
+
+    process.stdout.write(`${JSON.stringify(level, null, 2)}\n`);
+    return;
+  }
+
+  if (cli.action === 'metadata' || cli.action === 'set-metadata') {
+    const source = await readFile(input);
+    const patch = patchFromCli(cli);
+
+    if (Object.keys(patch).length === 0) {
+      process.stdout.write(
+        `${JSON.stringify(getLevelPackMetadata(source, basename(input)), null, 2)}\n`,
+      );
+      return;
+    }
+
+    const result = updateLevelPackMetadata(source, patch, { label: basename(input) });
+    const destination = outputPath(cli, input, root);
+
+    await writeResult(
+      cli,
+      destination,
+      result.buffer,
+      { file: destination, metadata: result.metadata },
+      'Updated metadata in',
+    );
+    return;
+  }
+
+  if (cli.action === 'edit' || cli.action === 'set') {
+    const selector = cli.positionals[1];
+
+    if (selector === undefined) {
+      throw new Error(`levels ${cli.action} requires a level index or name.`);
+    }
+
+    const patch = patchFromCli(cli);
+
+    if (Object.keys(patch).length === 0) {
+      throw new Error(`levels ${cli.action} requires at least one --set or --unset.`);
+    }
+
+    const result = updateLevel(await readFile(input), selector, patch, {
+      label: basename(input),
+    });
+    const destination = outputPath(cli, input, root);
+
+    await writeResult(
+      cli,
+      destination,
+      result.buffer,
+      { file: destination, level: result.level },
+      `Updated level #${result.level.index} in`,
+    );
+    return;
+  }
+
+  if (cli.action === 'add') {
+    const result = addLevel(await readFile(input), {
+      name: cli.name,
+      author: cli.author,
+      background: cli.background,
+      from: cli.from,
+      index: cli.index,
+      patch: patchFromCli(cli),
+      label: basename(input),
+    });
+    const destination = outputPath(cli, input, root);
+
+    await writeResult(
+      cli,
+      destination,
+      result.buffer,
+      { file: destination, index: result.index, level: result.level },
+      `Added level #${result.index} to`,
+    );
+    return;
+  }
+
+  if (cli.action === 'remove' || cli.action === 'delete' || cli.action === 'rm') {
+    const selector = cli.positionals[1];
+
+    if (selector === undefined) {
+      throw new Error(`levels ${cli.action} requires a level index or name.`);
+    }
+
+    const result = removeLevel(await readFile(input), selector, {
+      label: basename(input),
+    });
+    const destination = outputPath(cli, input, root);
+
+    await writeResult(
+      cli,
+      destination,
+      result.buffer,
+      { file: destination, removed: result.removed, remaining: result.remaining },
+      `Removed level #${result.removed.index} from`,
+    );
     return;
   }
 

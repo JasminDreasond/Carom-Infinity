@@ -43,8 +43,10 @@ CClassName
 - [`ricochet.js`](ricochet.js) — codec for level files. `ricochetToJson()`
   accepts `{ coerce }`; the `ricochet` command disables it.
 - [`thumbnail.js`](thumbnail.js) — encodes and decodes the `Compressed
-  Thumbnail` binary block of a level pack (the `ASCII esc` format) used by the
-  catalog, the level picker and the `levels` command.
+  Thumbnail` binary block of a level pack (the `ASCII esc` format), detects
+  image MIME types from magic numbers and reads a round's thumbnail
+  (`thumbnailFromRound`). It is shared by the catalog, the level picker and the
+  `levels` command.
 - [`stats.js`](stats.js) — codec for `Stats.dat`. Same `{ coerce }` switch.
 - [`levelsets.js`](levelsets.js) — codec for `Levelsets.dat`, the level set
   cache. Same `{ coerce }` switch.

@@ -281,7 +281,8 @@ loaded, total)` and finish with `await done()`. Never build a second loading
     local file is read or a download runs. `utils/play.ts` owns filtering,
     sorting, category selection and the extra table columns; the Options dialog
     exposes game version, date, played status, rating and the two extra
-    columns.
+    columns. Submitting a rating shows a result modal for both success and
+    failure, and the submit button is disabled while the request is in flight.
   - **Downloads and cache.** `utils/catalog-library.ts` stores downloaded
     `.RicochetI`/`.RicochetLW` files in `%APPDATA%/<app>/rounds` on desktop
     and `/rounds` in OPFS in a tab, with metadata in `save/catalog.json`. The

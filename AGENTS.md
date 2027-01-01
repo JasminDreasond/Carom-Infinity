@@ -45,6 +45,7 @@ src/
     zip/                    Dependency-free ZIP reader/writer.
     mods/                   `.red` mods (list/extract/pack, --editable).
     ricochet/ stats/        Standalone sub-commands (no nested guide).
+    levels/                 Level file editor and API (`levels` command).
     levelsets/ scc/         Standalone sub-commands (no nested guide).
     catalog/                Level server client (`catalog` command).
   data/                     The game model: documents with behaviour (layer 2).

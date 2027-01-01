@@ -205,6 +205,220 @@ export function listLevels(input, label = 'level') {
 }
 
 /**
+ * Returns the editable metadata of a level file.
+ *
+ * @param {Buffer | Uint8Array} input Raw level file.
+ * @param {string} [label] Name used in error messages.
+ * @returns {{ format: 'pack' | 'round', compressed: boolean, rootClass: string, metadata: Record<string, unknown> }} Metadata.
+ */
+export function getLevelPackMetadata(input, label = 'level') {
+  const { json, format, compressed } = readLevelFile(input, label);
+  /** @type {Record<string, unknown>} */
+  const metadata = {};
+
+  for (const [key, value] of Object.entries(json)) {
+    if (key === '__class__' || key === 'Round List' || key === 'Bricks') continue;
+    metadata[key] = value;
+  }
+
+  return {
+    format,
+    compressed,
+    rootClass: String(json.__class__ ?? ''),
+    metadata,
+  };
+}
+
+/**
+ * Applies a `key=value` patch to an object. `null` deletes the key.
+ *
+ * @param {ReflexiveObject} target Object to mutate.
+ * @param {Record<string, unknown>} patch Values to set or delete.
+ * @returns {void}
+ */
+function applyPatch(target, patch) {
+  for (const [key, value] of Object.entries(patch)) {
+    if (key === '__class__') throw new Error('The "__class__" field cannot be edited.');
+
+    if (value === null || value === undefined) delete target[key];
+    else target[key] = /** @type {ReflexiveValue} */ (value);
+  }
+}
+
+/**
+ * Updates the top-level metadata of a level file.
+ *
+ * @param {Buffer | Uint8Array} input Raw level file.
+ * @param {Record<string, unknown>} patch Values to set; `null` deletes the key.
+ * @param {{ label?: string }} [options] Options.
+ * @returns {{ buffer: Buffer, metadata: Record<string, unknown> }} Updated file.
+ */
+export function updateLevelPackMetadata(input, patch, options = {}) {
+  const label = options.label ?? 'level';
+  const { json, compressed } = readLevelFile(input, label);
+
+  applyPatch(json, patch);
+
+  const buffer = jsonToRicochet(json, { compress: compressed });
+
+  return { buffer, metadata: getLevelPackMetadata(buffer, label).metadata };
+}
+
+/**
+ * Returns one level with its full parsed data.
+ *
+ * @param {Buffer | Uint8Array} input Raw level file.
+ * @param {string | number} selector Zero-based index or level name.
+ * @param {string} [label] Name used in error messages.
+ * @returns {LevelInfo & { data: ReflexiveObject }} The level.
+ */
+export function getLevel(input, selector, label = 'level') {
+  const { json } = readLevelFile(input, label);
+  const rounds = roundsOf(json);
+  const levels = rounds.map(summarize);
+  const level = resolveLevel(levels, selector);
+
+  return { ...level, data: rounds[level.index] };
+}
+
+/**
+ * Updates arbitrary fields of one level.
+ *
+ * @param {Buffer | Uint8Array} input Raw level file.
+ * @param {string | number} selector Zero-based index or level name.
+ * @param {Record<string, unknown>} patch Values to set; `null` deletes the key.
+ * @param {{ label?: string }} [options] Options.
+ * @returns {{ buffer: Buffer, level: LevelInfo }} Updated file.
+ */
+export function updateLevel(input, selector, patch, options = {}) {
+  const label = options.label ?? 'level';
+  const { json, compressed } = readLevelFile(input, label);
+  const rounds = roundsOf(json);
+  const level = resolveLevel(rounds.map(summarize), selector);
+
+  applyPatch(rounds[level.index], patch);
+
+  return {
+    buffer: jsonToRicochet(json, { compress: compressed }),
+    level: summarize(rounds[level.index], level.index),
+  };
+}
+
+/**
+ * Replaces the rounds of a level pack, keeping its list metadata in sync.
+ *
+ * @param {ReflexiveObject} json Parsed level pack.
+ * @param {ReflexiveObject[]} rounds New rounds.
+ * @returns {void}
+ */
+function setRounds(json, rounds) {
+  if (json.__class__ !== 'CRoundSetUserMade') {
+    throw new Error('This operation requires a level pack (.RicochetI or .RicochetLW).');
+  }
+
+  const list = json['Round List'];
+  if (list === null || typeof list !== 'object' || Array.isArray(list)) {
+    throw new Error('The level pack has no Round List.');
+  }
+
+  const container = /** @type {ReflexiveObject} */ (list);
+
+  if (rounds.length === 0) {
+    delete container.Round;
+    delete container['Item Count'];
+    return;
+  }
+
+  if (rounds.length === 1) {
+    container.Round = rounds[0];
+    container['Item Count'] = 1;
+    return;
+  }
+
+  container.Round = rounds;
+  container['Item Count'] = rounds.length;
+}
+
+/**
+ * Adds a level to a level pack.
+ *
+ * @param {Buffer | Uint8Array} input Raw level file.
+ * @param {{ name?: string, author?: string, background?: string, index?: number, from?: string | number, patch?: Record<string, unknown>, label?: string }} [options] Options.
+ * @returns {{ buffer: Buffer, index: number, level: LevelInfo }} Updated file.
+ */
+export function addLevel(input, options = {}) {
+  const label = options.label ?? 'level';
+  const { json, compressed } = readLevelFile(input, label);
+
+  if (json.__class__ !== 'CRoundSetUserMade') {
+    throw new Error('Levels can only be added to a level pack (.RicochetI or .RicochetLW).');
+  }
+
+  const rounds = [...roundsOf(json)];
+  const template =
+    options.from === undefined
+      ? undefined
+      : rounds[resolveLevel(rounds.map(summarize), options.from).index];
+  const round = template === undefined ? { __class__: 'CBrickLayout' } : structuredClone(template);
+
+  if (template === undefined) {
+    round['Display Name'] = options.name ?? 'New Level';
+    round.Author = options.author ?? '';
+    round['Background Type'] = options.background ?? 'Environments/!None';
+    round.Bricks = { __class__: 'Array' };
+  } else {
+    if (options.name !== undefined) round['Display Name'] = options.name;
+    if (options.author !== undefined) round.Author = options.author;
+    if (options.background !== undefined) round['Background Type'] = options.background;
+  }
+
+  if (options.patch !== undefined) applyPatch(round, options.patch);
+
+  const index =
+    options.index === undefined
+      ? rounds.length
+      : Math.min(Math.max(0, Math.trunc(options.index)), rounds.length);
+
+  rounds.splice(index, 0, round);
+  setRounds(json, rounds);
+
+  return {
+    buffer: jsonToRicochet(json, { compress: compressed }),
+    index,
+    level: summarize(round, index),
+  };
+}
+
+/**
+ * Removes one level from a level pack.
+ *
+ * @param {Buffer | Uint8Array} input Raw level file.
+ * @param {string | number} selector Zero-based index or level name.
+ * @param {{ label?: string }} [options] Options.
+ * @returns {{ buffer: Buffer, removed: LevelInfo, remaining: number }} Updated file.
+ */
+export function removeLevel(input, selector, options = {}) {
+  const label = options.label ?? 'level';
+  const { json, compressed } = readLevelFile(input, label);
+
+  if (json.__class__ !== 'CRoundSetUserMade') {
+    throw new Error('Levels can only be removed from a level pack (.RicochetI or .RicochetLW).');
+  }
+
+  const rounds = [...roundsOf(json)];
+  const level = resolveLevel(rounds.map(summarize), selector);
+
+  rounds.splice(level.index, 1);
+  setRounds(json, rounds);
+
+  return {
+    buffer: jsonToRicochet(json, { compress: compressed }),
+    removed: level,
+    remaining: rounds.length,
+  };
+}
+
+/**
  * Resolves a level selector (zero-based index or name) to a level.
  *
  * @param {readonly LevelInfo[]} levels Levels of the file.

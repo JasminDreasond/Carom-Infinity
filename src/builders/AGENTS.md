@@ -36,8 +36,8 @@ override, so `fs/promises.js` is what `node:fs/promises` resolves to.
 `main()` parses the CLI and dispatches to one of two things:
 
 1. **A standalone sub-command** — `mods`, `scc`, `stats`, `levelsets`,
-   `ricochet`, `catalog`. Each one is fully handled by its `run*()` function
-   and returns early.
+   `ricochet`, `levels`, `catalog`. Each one is fully handled by its `run*()`
+   function and returns early.
 2. **The build pipeline** — `runBuild(cli)`:
    1. `resolveConfig(cli)` + `assertConfig(config)` ([`config.js`](config.js)).
    2. `extractGameData()` ([`utils/extract.js`](utils/extract.js)) unless
@@ -84,7 +84,7 @@ entry to `BUILDERS`. The tree writer and the validator pick it up automatically.
 | `zip/`                | Dependency-free ZIP reader/writer. See [`zip/AGENTS.md`](zip/AGENTS.md).                                                             |
 | `mods/`               | `.red` mod archives. See [`mods/AGENTS.md`](mods/AGENTS.md).                                                                         |
 | `ricochet/`           | `ricochet decode` / `ricochet encode` command.                                                                                       |
-| `levels/`             | `levels list` / `thumbnail` / `set-thumbnail` commands and the level-editing API.                                                    |
+| `levels/`             | `levels` editor (list/show/metadata/edit/add/remove/thumbnails) and its API.                                                         |
 | `stats/`              | `stats decode` / `stats encode` command.                                                                                             |
 | `levelsets/`          | `levelsets decode` / `levelsets encode` command.                                                                                     |
 | `scc/`                | `scc` command (decode-only).                                                                                                         |
@@ -134,6 +134,29 @@ The branch is `isTauri()`, so the plugin is a chunk of its own that a tab never
 downloads. The plugin is registered in `src-tauri/src/lib.rs` and scoped in
 `src-tauri/capabilities/default.json`, so a new level server has to be
 reachable by both `http` and `https`.
+
+## Level editor (`levels/`)
+
+`src/builders/levels/index.js` is the programmatic API for `.RicochetI`,
+`.RicochetLW` and `.Ricochet` files. It validates every file through
+`readLevelFile()` (`ricochetToJson`) before returning data or writing a file,
+and preserves the original compression when it re-encodes. The exported
+operations are:
+
+- `listLevels` / `getLevel` — summaries or the full parsed level.
+- `getLevelPackMetadata` / `updateLevelPackMetadata` — top-level pack metadata.
+- `updateLevel` — patch arbitrary fields on one level.
+- `addLevel` / `removeLevel` — keep `Round List.Item Count` and single-item
+  shape in sync.
+- `extractThumbnail` / `extractThumbnails` / `setLevelThumbnail` — decode or
+  replace `Compressed Thumbnail` blocks through
+  [`utils/thumbnail.js`](utils/thumbnail.js).
+
+The CLI in `levels/commands/levels.js` is a thin wrapper over that API.
+`--set key=value` and `--unset key` are repeatable, values are parsed as JSON
+when possible, and `--json` is for the level metadata, not the raw file JSON
+(use `ricochet decode` for the raw document). `src/builders/browser/cli.js`
+must dispatch every new sub-command too, because the window runs the same CLI.
 
 ## Adding a sub-command
 

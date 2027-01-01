@@ -22,6 +22,11 @@ Usage:
   carom-infinity-builder ricochet decode <file> [options]
   carom-infinity-builder ricochet encode <file.json> [options]
   carom-infinity-builder levels list <file> [options]
+  carom-infinity-builder levels show <file> <level> [options]
+  carom-infinity-builder levels metadata <file> [--set key=value] [options]
+  carom-infinity-builder levels edit <file> <level> --set key=value [options]
+  carom-infinity-builder levels add <file> [--name <name>] [options]
+  carom-infinity-builder levels remove <file> <level> [options]
   carom-infinity-builder levels thumbnail <file> [level] [options]
   carom-infinity-builder levels set-thumbnail <file> <level> <image> [options]
   carom-infinity-builder catalog <command> [options]
@@ -41,6 +46,11 @@ Commands:
   ricochet decode <f>   Convert a .RicochetI/.Ricochet/.RicochetLW file into JSON.
   ricochet encode <f>   Convert a JSON level file back into .RicochetI.
   levels list <f>       List the levels in a level file.
+  levels show <f> <l>   Print every field of one level as JSON.
+  levels metadata <f>   Read or edit the level pack metadata.
+  levels edit <f> <l>   Edit fields of one level.
+  levels add <f>        Add a level to a level pack.
+  levels remove <f> <l> Remove one level from a level pack.
   levels thumbnail <f>  Extract one thumbnail or every thumbnail from a level file.
   levels set-thumbnail  Replace the thumbnail of one level in a level file.
   catalog <command>     Talk to the level server (see "Catalog options").
@@ -94,6 +104,13 @@ Ricochet options:
 
 Levels options:
   -o, --out <path>    Output file or directory (default: current folder).
+  --set key=value     Set a field (repeatable; JSON values are parsed).
+  --unset key         Delete a field (repeatable).
+  --name <name>       Name for "levels add".
+  --author <name>     Author for "levels add".
+  --background <path> Background for "levels add".
+  --from <level>      Clone an existing level as the base for "levels add".
+  --index <n>         Insertion index for "levels add".
   --json              Print machine-readable JSON.
 
 Catalog options:
@@ -255,6 +272,13 @@ const RICOCHET_OPTIONS = {
 const LEVELS_OPTIONS = {
   ...SHARED_OPTIONS,
   out: { type: 'string', short: 'o' },
+  set: { type: 'string', multiple: true },
+  unset: { type: 'string', multiple: true },
+  name: { type: 'string' },
+  author: { type: 'string' },
+  background: { type: 'string' },
+  from: { type: 'string' },
+  index: { type: 'string' },
   color: { type: 'boolean' },
   'no-color': { type: 'boolean' },
   json: { type: 'boolean', default: false },
@@ -346,6 +370,12 @@ const CATALOG_OPTIONS = {
  * @property {string | undefined} [month] Publication month, 1-12 (`--month`).
  * @property {string | undefined} [day] Publication day of the month (`--day`).
  * @property {boolean} [strict] Treat catalog schema warnings as errors.
+ * @property {string[]} [set] Repeated `key=value` patches for `levels`.
+ * @property {string[]} [unset] Repeated keys to delete for `levels`.
+ * @property {string} [name] Level name for `levels add`.
+ * @property {string} [author] Level author for `levels add`.
+ * @property {string} [background] Level background for `levels add`.
+ * @property {number} [index] Insertion index for `levels add`.
  */
 
 /**
@@ -704,6 +734,16 @@ function parseLevelsCommand(argv) {
   const actions = [
     'list',
     'info',
+    'show',
+    'get',
+    'metadata',
+    'set-metadata',
+    'edit',
+    'set',
+    'add',
+    'remove',
+    'delete',
+    'rm',
     'thumbnail',
     'thumbnails',
     'extract',
@@ -749,6 +789,13 @@ function parseLevelsCommand(argv) {
     json: values.json === true,
     list: false,
     help: values.help,
+    set: Array.isArray(values.set) ? values.set : [],
+    unset: Array.isArray(values.unset) ? values.unset : [],
+    name: values.name,
+    author: values.author,
+    background: values.background,
+    from: values.from,
+    index: values.index === undefined ? undefined : Number.parseInt(values.index, 10),
   };
 }
 

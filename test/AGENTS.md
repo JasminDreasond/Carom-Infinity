@@ -2,12 +2,13 @@
 
 Reusable, self-contained test harnesses for the parts of the builder that are
 sensitive to byte-level details (the Reflexive container, the text codec, the
-level/quest parser and the `stats`/`levelsets`/`ricochet` CLIs).
+level/quest parser and the `stats`/`levelsets`/`ricochet`/`levels` CLIs).
 
 Run these whenever you touch `src/builders/utils/reflexive.js`,
 `src/builders/utils/reflexive-container.js`, `src/builders/utils/ricochet.js`,
 `src/builders/utils/stats.js`, `src/builders/utils/levelsets.js`,
-`src/builders/utils/coerce.js` or the `ricochet`/`stats`/`levelsets` commands.
+`src/builders/utils/coerce.js` or the `ricochet`/`levels`/`stats`/`levelsets`
+commands.
 
 ## Golden rules
 
@@ -111,8 +112,9 @@ first check in `run-all.mjs`. The module is built only on the Web Crypto API
 ### `cli.mjs`
 
 Exercises `parseCli()` for every command (`build`, `mods`, `scc`, `stats`,
-`levelsets`, `ricochet`, `catalog`), the aliases and flags, the error paths, `USAGE` and
-`LEGAL_NOTICE`, and the `resolveConfig()` precedence (`CLI > env > file >
+`levelsets`, `ricochet`, `levels`, `catalog`), the aliases and flags,
+including repeatable `levels --set/--unset` options, the error paths, `USAGE`
+and `LEGAL_NOTICE`, and the `resolveConfig()` precedence (`CLI > env > file >
 default`) plus `assertConfig()`. It needs no game data.
 
 ### `scc.mjs`
