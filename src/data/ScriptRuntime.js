@@ -753,6 +753,7 @@ export class ScriptRuntime {
       }
 
       case 'CActionBroadcastMessage':
+        this.pendingMessages.push({ name: String(action.Message ?? ''), source: brick });
         this.events.emit('broadcast', { action, brick });
         return;
 
@@ -884,10 +885,10 @@ export class ScriptRuntime {
       const speed = Number(plugin.evaluate('Speed')) || 0;
       const angle = (Number(plugin.evaluate('Angle')) * Math.PI) / 180;
       const stopAfter = Number(plugin.evaluate('Stop After')) || 0;
+      const step = 1 / 60;
       let elapsed = 0;
 
       while (!this.layout.isDestroyed(brick) && (stopAfter <= 0 || elapsed < stopAfter)) {
-        const step = 1 / 60;
         const position = brick.position;
 
         brick.moveTo(
@@ -1003,16 +1004,17 @@ export class ScriptRuntime {
       const startAngle = Math.atan2(start.y - center.y, start.x - center.x);
       const seconds = Math.max(0.001, Number(plugin.evaluate('Seconds Per Rotation')) || 1);
       const direction = plugin.raw.Direcion === 'Counterclockwise' ? -1 : 1;
+      const step = 1 / 60;
       let elapsed = 0;
 
       while (!this.layout.isDestroyed(brick)) {
-        elapsed += 1 / 60;
+        elapsed += step;
         const angle = startAngle + direction * ((Math.PI * 2) / seconds) * elapsed;
 
         brick.moveTo(
           new Vector(center.x + Math.cos(angle) * radius, center.y + Math.sin(angle) * radius),
         );
-        yield { type: 'wait', remaining: 1 / 60 };
+        yield { type: 'wait', remaining: step };
       }
     }
 
@@ -1066,15 +1068,16 @@ export class ScriptRuntime {
       return;
     }
 
+    const step = 1 / 60;
     let elapsed = 0;
 
     while (elapsed < duration && !this.layout.isDestroyed(brick)) {
-      elapsed = Math.min(duration, elapsed + 1 / 60);
+      elapsed = Math.min(duration, elapsed + step);
       const linear = elapsed / duration;
       const t = ease ? linear * linear * (3 - 2 * linear) : linear;
 
       brick.moveTo(new Vector(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t));
-      yield { type: 'wait', remaining: 1 / 60 };
+      yield { type: 'wait', remaining: step };
     }
 
     if (!this.layout.isDestroyed(brick)) brick.moveTo(to);

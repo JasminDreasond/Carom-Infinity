@@ -244,6 +244,9 @@ export class BrickLayout {
   /** Whether the paddle catches the ball. */
   ballCatcher = false;
 
+  /** Seconds the ship remains frozen. */
+  freeze = 0;
+
   /** Active power-ups, keyed by name. */
   activePowerUps = new Map();
 

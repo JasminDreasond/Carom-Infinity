@@ -1,3 +1,4 @@
+import { Brick } from '#data/Brick.js';
 import { Difficulty } from '#data/Difficulty.js';
 import { Events, GAME_EVENTS } from '#data/Events.js';
 import { Random } from '#data/Random.js';
@@ -104,6 +105,8 @@ export class Simulation {
     this.ballSpeed = PLAYFIELD.ballSpeed;
     /** Whether the ball is caught by the paddle. */
     this.ballCatcher = false;
+    /** Seconds the ship remains frozen by a `CPowerUpFreeze`. */
+    this.freeze = 0;
     /** Active timed power-ups, keyed by name. */
     this.activePowerUps = new Map();
     /** Points scored. */
@@ -159,9 +162,34 @@ export class Simulation {
       if (brick !== undefined && plugin !== undefined) this.#scheduleBricks(brick, plugin);
     });
 
-    this.script.start();
+    this.events.on(GAME_EVENTS.BrickDestroyed, (payload) => {
+      const target =
+        payload instanceof Brick
+          ? payload
+          : /** @type {{ brick?: import('#data/Brick.js').Brick } | undefined} */ (payload)?.brick;
+
+      if (target === undefined) return;
+
+      const index = this.bricks.findIndex((candidate) => candidate.brick === target);
+
+      if (index === -1) return;
+
+      this.bricks.splice(index, 1);
+      this.destroyed += 1;
+      this.score += 100;
+      this.#dropPowerUp(target);
+
+      if (this.bricks.every((candidate) => !candidate.brick.isRequired)) {
+        this.isCleared = true;
+        this.events.emit(GAME_EVENTS.RoundCleared);
+      }
+    });
+
     this.#serve();
     this.#syncLayout();
+    this.script.start();
+    this.#syncLayout();
+    this.events.emit(GAME_EVENTS.RoundStarted);
   }
 
   /**
@@ -198,6 +226,8 @@ export class Simulation {
    * @returns {void}
    */
   movePaddle(x) {
+    if (this.freeze > 0) return;
+
     const half = this.paddleWidth / 2;
     this.paddle = Math.min(BOARD.width - half, Math.max(half, x));
   }
@@ -272,6 +302,7 @@ export class Simulation {
    */
   #advance(dt) {
     this.elapsed += dt;
+    this.freeze = Math.max(0, this.freeze - dt);
     this.script.update(dt);
     this.#advanceSpawns(dt);
     this.#syncLayout();
@@ -321,6 +352,7 @@ export class Simulation {
     this.layout.paddleHeight = this.paddleHeight;
     this.layout.ballRadius = this.ballRadius;
     this.layout.ballCatcher = this.ballCatcher;
+    this.layout.freeze = this.freeze;
     this.layout.activePowerUps = this.activePowerUps;
     this.layout.ball = ball
       ? {
@@ -406,23 +438,19 @@ export class Simulation {
       if (!touches(ball, box)) continue;
 
       ball.velocity = new Vector(ball.velocity.x, -ball.velocity.y);
-      brick.hits -= 1;
       this.events.emit(GAME_EVENTS.BrickHit, brick.brick);
+
+      if (!Number.isFinite(brick.hits)) {
+        this.script.hit(brick.brick);
+        return;
+      }
+
+      brick.hits -= 1;
       this.script.hit(brick.brick);
 
       if (brick.hits > 0) return;
 
-      this.bricks.splice(index, 1);
-      this.destroyed += 1;
-      this.score += 100;
       this.script.destroy(brick.brick);
-      this.#dropPowerUp(brick.brick);
-
-      if (this.bricks.every((candidate) => !candidate.brick.isRequired)) {
-        this.isCleared = true;
-        this.events.emit(GAME_EVENTS.RoundCleared);
-      }
-
       return;
     }
   }
@@ -488,6 +516,10 @@ export class Simulation {
 
       case 'CPowerUpBallCatcher':
         this.ballCatcher = true;
+        break;
+
+      case 'CPowerUpFreeze':
+        this.freeze = 3;
         break;
 
       case 'CPowerUpNormalBall':
@@ -625,9 +657,7 @@ export class Simulation {
       if (spawn.style.length > 0) copy['Style Sheet'] = spawn.style;
 
       const brick = this.layout.addBrick(copy);
-      const raw = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (brick.raw));
-      const hits =
-        brick.type === 'CBrickNHitSide' ? Math.max(1, Number(raw['Hit Count'] ?? 1) || 1) : 1;
+      const hits = hitsFor(brick);
       const width = BRICK.width * (brick.scaleX || 1);
       const height = BRICK.height * (brick.scaleY || 1);
 
@@ -705,6 +735,7 @@ export class Simulation {
     }
 
     this.#serve();
+    this.events.emit(GAME_EVENTS.BallReset);
   }
 }
 
@@ -739,9 +770,6 @@ function buildBricks(layout) {
       const position = brick.position;
       const width = BRICK.width * (brick.scaleX || 1);
       const height = BRICK.height * (brick.scaleY || 1);
-      const raw = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (brick.raw));
-      const hits =
-        brick.type === 'CBrickNHitSide' ? Math.max(1, Number(raw['Hit Count'] ?? 1) || 1) : 1;
 
       return {
         brick,
@@ -749,9 +777,22 @@ function buildBricks(layout) {
         y: position.y - height / 2,
         width,
         height,
-        hits,
+        hits: hitsFor(brick),
       };
     });
+}
+
+/**
+ * @param {import('#data/Brick.js').Brick} brick Brick to inspect.
+ * @returns {number} Hits the brick takes before breaking.
+ */
+function hitsFor(brick) {
+  if (brick.type === 'CBrickNearlyIndestructible') return Number.POSITIVE_INFINITY;
+  if (brick.type !== 'CBrickNHitSide') return 1;
+
+  const raw = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (brick.raw));
+
+  return Math.max(1, Number(raw['Hit Count'] ?? 1) || 1);
 }
 
 /**
