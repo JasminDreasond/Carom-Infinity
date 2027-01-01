@@ -892,6 +892,27 @@ export async function showCatalogMenu(
 
   const openStats = (row: CatalogRow): void => {
     const stats = profile.statsFor(roundSetName(row));
+    const showRatingResult = (success: boolean, message: string): void => {
+      const result = document.createElement('div');
+      const resultCard = document.createElement('section');
+      const resultTitle = document.createElement('h3');
+      const resultMessage = document.createElement('p');
+      const resultClose = document.createElement('button');
+
+      result.className = 'catalog__stats';
+      resultCard.className = 'catalog__stats-card';
+      resultTitle.textContent = success
+        ? t('catalog.ratingSuccessTitle')
+        : t('catalog.ratingErrorTitle');
+      resultMessage.textContent = message;
+      resultClose.type = 'button';
+      resultClose.className = 'play-flow__link';
+      resultClose.textContent = t('catalog.continue');
+      resultClose.addEventListener('click', () => result.remove());
+      resultCard.append(resultTitle, resultMessage, resultClose);
+      result.append(resultCard);
+      overlay.append(result);
+    };
     const modal = document.createElement('div');
     const card = document.createElement('section');
     const modalTitle = document.createElement('h3');
@@ -989,18 +1010,29 @@ export async function showCatalogMenu(
       const stars = Number(ratingSelects[0]?.value ?? 0);
 
       if (service === undefined || row.local || stars <= 0) {
-        statusLine.textContent = t('catalog.ratingLocal');
+        const message = t('catalog.ratingLocal');
+
+        statusLine.textContent = message;
+        showRatingResult(false, message);
 
         return;
       }
 
+      submit.disabled = true;
       void service
         .rate(profile.name.trim().slice(0, 13) || t('play.player'), [{ id: row.id, stars }])
         .then(() => {
           statusLine.textContent = t('catalog.ratingSent');
+          showRatingResult(true, t('catalog.ratingSent'));
         })
         .catch((error: unknown) => {
-          statusLine.textContent = error instanceof Error ? error.message : String(error);
+          const message = error instanceof Error ? error.message : String(error);
+
+          statusLine.textContent = message;
+          showRatingResult(false, t('catalog.ratingError', { error: message }));
+        })
+        .finally(() => {
+          submit.disabled = false;
         });
     });
 
