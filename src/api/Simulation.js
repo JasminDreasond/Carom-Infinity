@@ -248,6 +248,8 @@ export class Simulation {
     ball.stuck = false;
     ball.velocity = new Vector(Math.cos(angle) * this.ballSpeed, Math.sin(angle) * this.ballSpeed);
 
+    if (this.ballCatcher) this.ballCatcher = false;
+
     return true;
   }
 
@@ -283,7 +285,7 @@ export class Simulation {
    * @returns {void}
    */
   step(seconds) {
-    if (this.isFinished) return;
+    if (this.isFinished || !(seconds > 0)) return;
 
     const steps = Math.max(1, Math.ceil(seconds / (1 / 240)));
     const dt = seconds / steps;
@@ -527,6 +529,10 @@ export class Simulation {
         this.paddleWidth = PLAYFIELD.paddleWidth;
         this.ballRadius = PLAYFIELD.ballRadius;
         this.ballCatcher = false;
+        this.freeze = 0;
+
+        for (const ball of this.balls) ball.radius = this.ballRadius;
+
         this.activePowerUps.clear();
         break;
 
@@ -615,7 +621,11 @@ export class Simulation {
 
     if (template === null || typeof template !== 'object' || Array.isArray(template)) return;
 
-    const count = Math.max(1, Number(plugin['Number Of Bricks To Create'] ?? 1) || 1);
+    const requested = Number(plugin['Number Of Bricks To Create'] ?? 1);
+    const count = Number.isFinite(requested) ? Math.max(0, Math.trunc(requested)) : 1;
+
+    if (count === 0) return;
+
     const first = Math.max(0, Number(plugin['Delay Before First Creation'] ?? 0) || 0);
     const between = Math.max(0, Number(plugin['Delay Between Each Creation'] ?? 0) || 0);
     const style =

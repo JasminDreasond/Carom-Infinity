@@ -724,6 +724,8 @@ const HANDLERS = {
     const min = Math.ceil(num(node['Minumum (inclusive)'], context));
     const max = Math.floor(num(node['Maximum (inclusive)'], context));
 
+    if (max < min) return min;
+
     return min + Math.floor(random(context) * (max - min + 1));
   },
 

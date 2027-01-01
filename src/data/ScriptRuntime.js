@@ -397,6 +397,14 @@ export class ScriptRuntime {
 
       if (script.wait.type === 'parallel' && script.wait.counter !== undefined) {
         script.wait.counter.parent = script;
+      } else if (script.wait.type === 'brick-destroyed') {
+        const target = this.layout.find(script.wait.name ?? '');
+
+        if (target === undefined || this.layout.isDestroyed(target)) {
+          script.wait = { type: 'immediate' };
+        }
+      } else if (script.wait.type === 'expression' && script.wait.check?.() === true) {
+        script.wait = { type: 'immediate' };
       }
     } finally {
       this.draining = wasDraining;
@@ -739,8 +747,14 @@ export class ScriptRuntime {
       case 'CActionPlaySound':
         this.events.emit('sound', {
           sound: action.Sound,
-          volume: action.Volume,
-          pitch: action.Pitch,
+          volume:
+            action.Volume === null || typeof action.Volume === 'object'
+              ? evaluate(action.Volume, { level: this.layout, brick, variables: brick.variables })
+              : action.Volume,
+          pitch:
+            action.Pitch === null || typeof action.Pitch === 'object'
+              ? evaluate(action.Pitch, { level: this.layout, brick, variables: brick.variables })
+              : action.Pitch,
           brick,
         });
         return;
@@ -928,6 +942,8 @@ export class ScriptRuntime {
       const step = 1 / 60;
       let travelled = 0;
 
+      if (speed <= 0) return;
+
       while (!this.layout.isDestroyed(brick)) {
         const current = brick.position;
         const dx = current.x - avoid.x;
@@ -994,6 +1010,56 @@ export class ScriptRuntime {
 
         if (stop) break;
       } while (!this.layout.isDestroyed(brick));
+
+      return;
+    }
+
+    if (plugin.type === 'CBrickPlugInMimicMovement') {
+      const guide = this.layout.find(
+        String(/** @type {ReflexiveObject | undefined} */ (plugin.raw.Guide)?.Name ?? ''),
+      );
+
+      if (guide === undefined) return;
+
+      const guideStart = guide.position;
+      const start = brick.position;
+      const scale = plugin.raw['Scale Movement'];
+      const factor =
+        scale !== null && typeof scale === 'object'
+          ? Number(/** @type {ReflexiveObject} */ (scale).by ?? 1) || 1
+          : 1;
+      const flipX = Number(plugin.raw['Flip Movement Horizontally'] ?? 0) !== 0 ? -1 : 1;
+      const flipY = Number(plugin.raw['Flip Movement Vertically'] ?? 0) !== 0 ? -1 : 1;
+      const step = 1 / 60;
+
+      while (!this.layout.isDestroyed(brick)) {
+        const delta = guide.position;
+        const dx = (delta.x - guideStart.x) * factor * flipX;
+        const dy = (delta.y - guideStart.y) * factor * flipY;
+
+        brick.moveTo(new Vector(start.x + dx, start.y + dy));
+        yield { type: 'wait', remaining: step };
+      }
+
+      return;
+    }
+
+    if (plugin.type === 'CBrickPlugInBlendPositions') {
+      const rotate = Number(plugin.raw.Rotate ?? 0) !== 0;
+      const step = 1 / 60;
+
+      while (!this.layout.isDestroyed(brick)) {
+        const a = position('Point 1');
+        const b = position('Point 2');
+
+        brick.moveTo(new Vector((a.x + b.x) / 2, (a.y + b.y) / 2));
+
+        if (rotate) {
+          brick.raw.Rotate = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+        }
+
+        yield { type: 'wait', remaining: step };
+      }
 
       return;
     }
