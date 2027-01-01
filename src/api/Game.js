@@ -900,7 +900,7 @@ export class Game {
 
     return Selectables.build(
       normalizedRanks,
-      { ship: profile.ship || DEFAULT_SHIP, ball: profile.ball || DEFAULT_BALL },
+      { ship: resolve(profile.ship || DEFAULT_SHIP), ball: profile.ball || DEFAULT_BALL },
       {
         ships: [...ships.values()].map((ship) => ship.sequence).filter((path) => path.length > 0),
         balls: balls.all.map((ball) => ball.path),

@@ -1182,6 +1182,72 @@ function retailAssertions() {
         }
       },
     ],
+    [
+      'the retail campaign and unlocks match the dump',
+      async () => {
+        if (!existsSync('dump')) return;
+
+        const game = await load('dump');
+
+        try {
+          const profile = await game.profile();
+          const quests = await game.quests();
+
+          if (quests.size === 0) throw new Error('no quests');
+
+          for (const [key, quest] of quests) {
+            const story = await game.story(key);
+
+            if (story.size !== quest.planets.length) {
+              throw new Error(`${key}: planet count changed while reading the story`);
+            }
+
+            const completed = story.planets.filter((entry) => entry.completed).length;
+
+            for (const [index, entry] of story.planets.entries()) {
+              if (entry.index !== index) throw new Error(`${key}: planet index ${index}`);
+
+              if (entry.unlocked !== (completed >= entry.planet.unlockAfter)) {
+                throw new Error(`${key}: wrong unlock state for ${entry.planet.name}`);
+              }
+
+              const pack = await game.pack(entry.planet.roundSet);
+              if (pack.length === 0) {
+                throw new Error(`${key}: ${entry.planet.name} has no rounds`);
+              }
+            }
+          }
+
+          const selectables = await game.selectables();
+
+          for (const list of [selectables.ships, selectables.balls]) {
+            for (const option of list.options) {
+              if (option.unlocked !== (option.experience <= profile.experience)) {
+                throw new Error(`unlock state mismatch for ${option.path}`);
+              }
+            }
+          }
+
+          if (selectables.ships.options.filter((option) => option.experience === 0).length < 4) {
+            throw new Error('pre-unlocked ships are missing');
+          }
+
+          if (selectables.balls.options.filter((option) => option.experience === 0).length < 2) {
+            throw new Error('pre-unlocked balls are missing');
+          }
+
+          const black = selectables.ships.options.find(
+            (option) => option.name === 'Blackk and Yellow Stripe Player Ship',
+          );
+
+          if (black?.experience !== 455) {
+            throw new Error('rank ship typo was not resolved against the dump');
+          }
+        } finally {
+          await game.close();
+        }
+      },
+    ],
   ];
 }
 
