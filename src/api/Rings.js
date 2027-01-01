@@ -35,6 +35,15 @@
 const MASK_BITS = 32;
 
 /**
+ * How many golden rings a round can hold.
+ *
+ * The masks are authoritative, but the profile only stores the bits that were
+ * collected. Without this floor a save with 3/5 rings would make `incomplete`
+ * and the percentage think the round only had 3 rings.
+ */
+export const RINGS_PER_ROUND = 5;
+
+/**
  * Counts the bits of a ring mask.
  *
  * @param {number} mask Ring mask.
@@ -107,7 +116,12 @@ export class Rings {
    * @returns {number} The count.
    */
   get perRound() {
-    return this.rounds.reduce((widest, round) => Math.max(widest, countRings(round.mask)), 0);
+    if (this.rounds.length === 0) return 0;
+
+    return this.rounds.reduce(
+      (widest, round) => Math.max(widest, countRings(round.mask)),
+      RINGS_PER_ROUND,
+    );
   }
 
   /**

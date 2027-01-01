@@ -534,6 +534,8 @@ function profileAssertions() {
 
         if (rings.rounds.length !== 2) throw new Error(String(rings.rounds.length));
         if (rings.total !== 8) throw new Error(String(rings.total));
+        if (rings.perRound !== 5) throw new Error(`perRound = ${rings.perRound}`);
+        if (rings.available !== 10) throw new Error(`available = ${rings.available}`);
         if (rings.forRoundSet('Pack/One').found !== 8) throw new Error('pack');
         if (rings.incomplete.length !== 1) throw new Error('incomplete');
       },
@@ -1207,7 +1209,7 @@ function retailAssertions() {
             for (const [index, entry] of story.planets.entries()) {
               if (entry.index !== index) throw new Error(`${key}: planet index ${index}`);
 
-              if (entry.unlocked !== (completed >= entry.planet.unlockAfter)) {
+              if (entry.unlocked !== completed >= entry.planet.unlockAfter) {
                 throw new Error(`${key}: wrong unlock state for ${entry.planet.name}`);
               }
 
@@ -1222,7 +1224,7 @@ function retailAssertions() {
 
           for (const list of [selectables.ships, selectables.balls]) {
             for (const option of list.options) {
-              if (option.unlocked !== (option.experience <= profile.experience)) {
+              if (option.unlocked !== option.experience <= profile.experience) {
                 throw new Error(`unlock state mismatch for ${option.path}`);
               }
             }

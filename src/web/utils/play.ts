@@ -189,7 +189,9 @@ export function levelProgress(
   const completed = clampInt(rawCompleted, 0, total);
   const rawLast = Number(entry?.['Last Selected Starting Round'] ?? 0);
   const lastSelected = clampInt(rawLast, 0, Math.max(0, total - 1));
-  const unlocked = total === 0 ? 0 : Math.min(total, Math.max(completed, lastSelected) + 1);
+  // `Last Selected Starting Round` is only the cursor. Unlocking comes from
+  // completed rounds so a stale or edited selection can never skip a level.
+  const unlocked = total === 0 ? 0 : Math.min(total, completed + 1);
   const levels: LevelState[] = Array.from({ length: total }, (_, index) => ({
     index,
     number: index + 1,

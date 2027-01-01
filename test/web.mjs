@@ -150,6 +150,7 @@ export async function run() {
   const dump = await bundle('src/web/utils/dump.ts', { testApi: false });
   const contextMenu = await bundle('src/web/input/context-menu.ts', { testApi: false });
   const shortcuts = await bundle('src/web/input/shortcuts.ts', { testApi: false });
+  const play = await bundle('src/web/utils/play.ts', { testApi: false });
 
   /** @type {Array<[string, () => Promise<void> | void]>} */
   const assertions = [];
@@ -361,6 +362,26 @@ export async function run() {
 
     if (corner.x !== 0 || corner.y !== 0) throw new Error(JSON.stringify(corner));
     if (middle.x !== 400 || middle.y !== 300) throw new Error(JSON.stringify(middle));
+  });
+
+  test('levelProgress unlocks the next unplayed level from completion', async () => {
+    const { levelProgress } = await load(play.file);
+    const profile = {
+      roundSet: () => ({
+        'Number Of Rounds Completed': 1,
+        'Last Selected Starting Round': 4,
+      }),
+    };
+    const progress = levelProgress(profile, 'Rounds/Test', 5);
+
+    if (progress.completed !== 1) throw new Error(`completed = ${progress.completed}`);
+    if (progress.unlocked !== 2) throw new Error(`unlocked = ${progress.unlocked}`);
+    if (!progress.levels[0].completed || progress.levels[1].completed) {
+      throw new Error('wrong completed flags');
+    }
+    if (!progress.levels[1].unlocked || progress.levels[2].unlocked) {
+      throw new Error('only the next level should be unlocked');
+    }
   });
 
   test('F5, F11 and F12 are the only keys the client takes', async () => {

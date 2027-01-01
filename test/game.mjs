@@ -1435,6 +1435,11 @@ function saveAssertions() {
                       'Number Of Rounds Completed': 1000,
                       'Which Rings Found Each Round': { __class__: 'Array' },
                     },
+                    {
+                      'Round Set Name': 'Partial',
+                      'Number Of Rounds Completed': 0,
+                      'Which Rings Found Each Round': { 'Which Rings Found': [3, 5] },
+                    },
                   ],
                 },
               },
@@ -1444,7 +1449,7 @@ function saveAssertions() {
             __class: 'CRoundSetInfoCache',
             'Level Sets': {
               __class__: 'Array',
-              'Item Count': 2,
+              'Item Count': 3,
               'Level Set': [
                 {
                   __class__: 'CRoundSetInfoCacheItem',
@@ -1455,6 +1460,11 @@ function saveAssertions() {
                   __class__: 'CRoundSetInfoCacheItem',
                   'File Name': 'Save 100',
                   'Total Rounds In Set': 14,
+                },
+                {
+                  __class__: 'CRoundSetInfoCacheItem',
+                  'File Name': 'Partial',
+                  'Total Rounds In Set': 2,
                 },
               ],
             },
@@ -1477,6 +1487,11 @@ function saveAssertions() {
         if (save100.completedRounds !== 1000) throw new Error('save100 completedRounds');
         if (save100.percent !== 1 || !save100.completed) throw new Error('save100 completed');
         if (save100.rings !== 0 || save100.totalRings !== 0) throw new Error('save100 rings');
+
+        const partial = save.progressFor('Partial');
+        if (partial.rings !== 4) throw new Error(`partial rings = ${partial.rings}`);
+        if (partial.totalRings !== 10)
+          throw new Error(`partial totalRings = ${partial.totalRings}`);
       },
     ],
   ];

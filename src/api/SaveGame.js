@@ -1,5 +1,5 @@
 import { decodeDocument, encodeDocument } from '#builders/utils/document.js';
-import { countRings } from '#api/Rings.js';
+import { countRings, RINGS_PER_ROUND } from '#api/Rings.js';
 import { Profile } from '#api/Profile.js';
 import { LevelsetCatalogue } from '#data/Levelset.js';
 
@@ -358,7 +358,10 @@ export class SaveGame {
     const levelset = this.levelsets.get(name);
     const masks = toNumberList(stats?.['Which Rings Found Each Round']?.['Which Rings Found']);
     const totalRounds = levelset?.totalRounds ?? masks.length;
-    const ringsPerRound = masks.reduce((widest, mask) => Math.max(widest, countRings(mask)), 0);
+    const ringsPerRound =
+      masks.length === 0
+        ? 0
+        : masks.reduce((widest, mask) => Math.max(widest, countRings(mask)), RINGS_PER_ROUND);
     const rings = masks.reduce((sum, mask) => sum + countRings(mask), 0);
     const recordedRounds = masks.length;
     const completedField = stats?.['Number Of Rounds Completed'];
