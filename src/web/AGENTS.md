@@ -104,7 +104,7 @@ src/web/
   utils/browser-builder.ts  Runs the builder in the webview when Node.js is missing.
   utils/builder.ts          Runs the builder, and picks the folder it runs on.
   utils/catalog.ts          Loads and persists the default catalog URL in the app data folder.
-  utils/catalog-library.ts  Downloads, stores and parses community level sets in rounds/.
+  utils/catalog-library.ts  Scans, validates, downloads and parses community level sets in rounds/.
   utils/notify.ts           Single TinyToastNotify instance shared by the client.
   utils/play.ts             Unlock rules, suspended checkpoints and catalog filtering/sorting.
   utils/web-builder.ts      Builds r-dump.dat from a folder picked in a browser tab.
@@ -275,9 +275,11 @@ loaded, total)` and finish with `await done()`. Never build a second loading
     `CatalogService.open()` once and keeps the normalized rows in memory while
     the browser is open. Loading and failures render dedicated states with
     retry/back; failed loads can enter an offline mode that lists only locally
-    downloaded sets. `utils/play.ts` owns filtering, sorting, category
-    selection and the extra table columns; the Options dialog exposes game
-    version, date, played status, rating and the two extra columns.
+    downloaded sets. Opening a set keeps the loading overlay visible while a
+    local file is read or a download runs. `utils/play.ts` owns filtering,
+    sorting, category selection and the extra table columns; the Options dialog
+    exposes game version, date, played status, rating and the two extra
+    columns.
   - **Downloads and cache.** `utils/catalog-library.ts` stores downloaded
     `.RicochetI`/`.RicochetLW` files in `%APPDATA%/<app>/rounds` on desktop
     and `/rounds` in OPFS in a tab, with metadata in `save/catalog.json`. The
@@ -287,9 +289,10 @@ loaded, total)` and finish with `await done()`. Never build a second loading
     only fetched for sets that are not on disk (catalog images go through the
     transport because the image host sends
     `Cross-Origin-Resource-Policy: same-origin`). Every external catalog image
-    is validated with `tiny-essentials` `MediaValidator` before reaching an
-    `<img>`, and every downloaded level set is parsed and validated before it
-    is written to disk or allowed to open the level selector. Already-downloaded
+    is validated with `tiny-essentials/webTemplates/media/MediaValidator/v1`
+    (`validateMagicNumbers` + `validateImage`) before reaching an `<img>`, and
+    every downloaded level set is parsed and validated before it is written to
+    disk or allowed to open the level selector. Already-downloaded
     sets are loaded from disk instead of fetched again;
     `CatalogService.download()` and `CatalogService.rate()` are the only
     network writes. Every new screen uses the shared

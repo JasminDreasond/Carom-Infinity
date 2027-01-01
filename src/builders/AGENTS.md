@@ -89,7 +89,7 @@ entry to `BUILDERS`. The tree writer and the validator pick it up automatically.
 | `scc/`                | `scc` command (decode-only).                                                                                                         |
 | `catalog/`            | `catalog` command: level server client. See [`../../docs/catalog.md`](../../docs/catalog.md).                                        |
 | `catalog/store.js`    | Browser-safe `data2.dat` parser and in-memory catalog URL store.                                                                     |
-| `catalog/client.js`   | The gateway requests, with no runtime of its own.                                                                                    |
+| `catalog/client.js`   | The gateway requests (catalog, downloads, ratings and thumbnails), with no runtime of its own.                                       |
 | `catalog/transport.*` | `send()` over `node:https` or `fetch`; `package.json` picks one.                                                                     |
 | `catalog/schema.js`   | Schema of the catalog (header + columns) and the validator built on it.                                                              |
 | `catalog/dates.js`    | Publication-date filters (`--date`, `--from`, `--year`, …) shared by `list` and `download`.                                          |

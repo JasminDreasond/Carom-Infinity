@@ -42,6 +42,9 @@ CClassName
   `[290, 215]`), so the lossless CLIs pass `{ coerce: false }`.
 - [`ricochet.js`](ricochet.js) — codec for level files. `ricochetToJson()`
   accepts `{ coerce }`; the `ricochet` command disables it.
+- [`thumbnail.js`](thumbnail.js) — decodes the `Compressed Thumbnail` binary
+  block of a level pack (the `ASCII esc` format) into the image bytes shown by
+  the catalog and level browser.
 - [`stats.js`](stats.js) — codec for `Stats.dat`. Same `{ coerce }` switch.
 - [`levelsets.js`](levelsets.js) — codec for `Levelsets.dat`, the level set
   cache. Same `{ coerce }` switch.
@@ -141,7 +144,8 @@ A value like `Compressed Thumbnail=4806 bytes of binary in ASCII esc` is
 followed by a `{ ... }` block that must be preserved verbatim. The parser stores
 it as `{ __class__: '<n> bytes of binary in ASCII esc', __binary__: string[] }`
 and `coerceTree()` leaves it untouched. `0 bytes of binary in ASCII esc` has
-**no** block — handle that case.
+**no** block — handle that case. [`thumbnail.js`](thumbnail.js) is the only
+decoder for this payload; do not duplicate the escape table in a screen.
 
 ## Golden rules
 
