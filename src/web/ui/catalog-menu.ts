@@ -12,6 +12,7 @@ import type { Game } from '#api/Game.js';
 import { CatalogService } from '#api/Catalog.js';
 import type { Profile } from '#api/Profile.js';
 import { countRings } from '#api/Rings.js';
+import { thumbnailFromRound } from '#builders/utils/thumbnail.js';
 import type { LevelPack } from '#data/LevelPack.js';
 
 import { t } from '#web/i18n/index.js';
@@ -388,6 +389,7 @@ export async function showCatalogMenu(
   const openLevels = async (row: CatalogRow, pack: LevelPack): Promise<void> => {
     const levels = pack.rounds.map((round) => round.name);
     const backgrounds = pack.rounds.map((round) => round.background);
+    const thumbnails = pack.rounds.map((round) => thumbnailFromRound(round.toJSON()));
     const roundSet = roundSetName(row);
     const checkpoint = suspendedCheckpoint(profile, roundSet);
     const open = async (): Promise<void> => {
@@ -396,6 +398,7 @@ export async function showCatalogMenu(
         roundSet,
         levels,
         backgrounds,
+        thumbnails,
         onBack: () => {
           overlay.hidden = false;
           const scrollTop = list.scrollTop;

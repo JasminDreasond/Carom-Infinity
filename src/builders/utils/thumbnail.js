@@ -22,6 +22,48 @@ const SPECIAL_ESCAPES = new Map([
 const LINE_WIDTH = 96;
 
 /**
+ * Guesses the MIME type of an image from its magic numbers.
+ *
+ * @param {Uint8Array} bytes Image bytes.
+ * @returns {string} MIME type.
+ */
+export function detectImageMime(bytes) {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47
+  ) {
+    return 'image/png';
+  }
+  if (bytes.length >= 6 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) {
+    return 'image/gif';
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return 'image/webp';
+  }
+  if (bytes.length >= 2 && bytes[0] === 0x42 && bytes[1] === 0x4d) {
+    return 'image/bmp';
+  }
+
+  return 'application/octet-stream';
+}
+
+/**
  * Decodes one `Compressed Thumbnail` block into its raw image bytes.
  *
  * @param {unknown} block Binary block as parsed by `parseReflexiveObjectText`.
@@ -114,6 +156,20 @@ export function encodeThumbnailBlock(bytes, indent = '\t\t\t\t') {
   if (current.length > 0) lines.push(`${indent}${current}`);
 
   return { __class__: header, __binary__: lines };
+}
+
+/**
+ * Extracts the thumbnail of one parsed round.
+ *
+ * @param {unknown} round Parsed round (`BrickLayout#toJSON()`).
+ * @returns {Uint8Array | undefined} The image bytes, when present.
+ */
+export function thumbnailFromRound(round) {
+  if (round === null || typeof round !== 'object' || Array.isArray(round)) return undefined;
+
+  return decodeThumbnailBlock(
+    /** @type {Record<string, unknown>} */ (round)['Compressed Thumbnail'],
+  );
 }
 
 /**

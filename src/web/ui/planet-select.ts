@@ -7,6 +7,7 @@
 import type { Game } from '#api/Game.js';
 import type { Quest } from '#data/Quest.js';
 import type { StoryPlanet } from '#api/Story.js';
+import { thumbnailFromRound } from '#builders/utils/thumbnail.js';
 
 import { t } from '#web/i18n/index.js';
 import { showLevelSelect, startLevel } from '#web/ui/level-select.js';
@@ -387,6 +388,7 @@ export async function showPlanetSelect(
     const pack = await game.pack(planet.roundSet);
     const levels = pack.rounds.map((round) => round.name);
     const backgrounds = pack.rounds.map((round) => round.background);
+    const thumbnails = pack.rounds.map((round) => thumbnailFromRound(round.toJSON()));
     const checkpoint = suspendedCheckpoint(profile, planet.roundSet);
     const openLevels = (): void => {
       overlay.hidden = true;
@@ -395,6 +397,7 @@ export async function showPlanetSelect(
         roundSet: planet.roundSet,
         levels,
         backgrounds,
+        thumbnails,
         onBack: () => {
           overlay.hidden = false;
         },

@@ -10,10 +10,12 @@
 
 import type { Game } from '#api/Game.js';
 import { countRings } from '#api/Rings.js';
+import { detectImageMime } from '#builders/utils/thumbnail.js';
 import { LEVELS } from '#data/Difficulty.js';
 
 import { t } from '#web/i18n/index.js';
 import { logLoad } from '#web/utils/log.js';
+import { cacheMediaBytes, releaseMedia } from '#web/utils/media-cache.js';
 import { closeModal } from '#web/utils/modal.js';
 import { notify } from '#web/utils/notify.js';
 import { levelProgress, roundSetKey, type LevelProgress } from '#web/utils/play.js';
@@ -29,6 +31,8 @@ export interface LevelSelectOptions {
   readonly levels: readonly string[];
   /** Background asset of each level, in play order. */
   readonly backgrounds?: readonly string[];
+  /** Embedded thumbnail image of each level, in play order. */
+  readonly thumbnails?: readonly (Uint8Array | undefined)[];
   /** Level highlighted when the modal opens, zero based. */
   readonly initialLevel?: number;
   /** Called when the player closes the picker without choosing a level. */
@@ -145,12 +149,35 @@ export async function showLevelSelect(
   close.className = 'play-flow__link level-select__close';
   close.textContent = t('common.close');
 
+  const thumbnailUrls = new Map<number, string>();
+  const thumbnailKeys: string[] = [];
+
+  for (const [index, bytes] of (options.thumbnails ?? []).entries()) {
+    if (bytes === undefined || bytes.length === 0) continue;
+
+    const mime = detectImageMime(bytes);
+
+    if (mime === 'application/octet-stream') continue;
+
+    const key = `level-thumbnail:${options.roundSet}:${index}`;
+
+    thumbnailUrls.set(index, cacheMediaBytes(key, bytes, mime));
+    thumbnailKeys.push(key);
+  }
+
   let closed = false;
+  let thumbnailsReleased = false;
+  const releaseThumbnails = (): void => {
+    if (thumbnailsReleased) return;
+    thumbnailsReleased = true;
+    for (const key of thumbnailKeys) releaseMedia(key);
+  };
   const closeOverlay = (back = false): void => {
     if (closed) return;
     closed = true;
     window.removeEventListener('keydown', onKeyDown);
     closeModal(overlay, () => {
+      releaseThumbnails();
       overlay.remove();
       if (back) options.onBack?.();
     });
@@ -253,7 +280,11 @@ export async function showLevelSelect(
       );
 
       thumb.className = 'level-select__thumb';
-      if (background.length > 0) {
+      const thumbnail = thumbnailUrls.get(state.index);
+
+      if (thumbnail !== undefined) {
+        thumb.style.backgroundImage = `url("${thumbnail}")`;
+      } else if (background.length > 0) {
         void spriteUrl(game, `${background} Background`).then((url) => {
           if (url !== undefined) thumb.style.backgroundImage = `url("${url}")`;
         });

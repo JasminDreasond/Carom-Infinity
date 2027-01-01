@@ -269,7 +269,9 @@ loaded, total)` and finish with `await done()`. Never build a second loading
   universal `ui/level-select.ts`, which reads `utils/play.ts`
   (`levelProgress()`) so the lock/unlock rules stay identical to the original
   game: a level is available after the previous one is completed, and a
-  suspended game opens `ui/resume-game.ts` first. The planet summary lives in
+  suspended game opens `ui/resume-game.ts` first. The level picker shows each
+  round's embedded `Compressed Thumbnail` and only falls back to the
+  background sprite when the round has no image. The planet summary lives in
   `ui/planet-stats.ts`.
   - **Community catalog.** `ui/catalog-menu.ts` opens the catalog with
     `CatalogService.open()` once and keeps the normalized rows in memory while
