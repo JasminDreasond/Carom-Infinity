@@ -374,6 +374,10 @@ export function addLevel(input, options = {}) {
 
   if (options.patch !== undefined) applyPatch(round, options.patch);
 
+  if (options.index !== undefined && !Number.isFinite(options.index)) {
+    throw new Error('The level index must be a number.');
+  }
+
   const index =
     options.index === undefined
       ? rounds.length
@@ -407,6 +411,10 @@ export function removeLevel(input, selector, options = {}) {
 
   const rounds = [...roundsOf(json)];
   const level = resolveLevel(rounds.map(summarize), selector);
+
+  if (rounds.length <= 1) {
+    throw new Error('A level pack must contain at least one level.');
+  }
 
   rounds.splice(level.index, 1);
   setRounds(json, rounds);

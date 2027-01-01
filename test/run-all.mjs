@@ -38,6 +38,7 @@ import { run as runExportHashes } from './export-hashes.mjs';
 import { run as runGame } from './game.mjs';
 import { run as runHash } from './hash.mjs';
 import { run as runImageStream } from './image-stream.mjs';
+import { run as runLevelsCommand } from './levels-command.mjs';
 import { run as runLogger } from './logger.mjs';
 import { run as runModsCommand } from './mods-command.mjs';
 import { run as runModsOverlay } from './mods-overlay.mjs';
@@ -68,6 +69,7 @@ const CHECKS = [
   runCatalogClient,
   runCatalogCommand,
   runCatalogDates,
+  runLevelsCommand,
   runModsCommand,
   runModsOverlay,
   runCatalogSchema,

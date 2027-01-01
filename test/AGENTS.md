@@ -77,6 +77,7 @@ test/
   catalog-client.mjs      Level-server client and session cache (local HTTP server).
   catalog-command.mjs     The 12 `catalog` sub-commands (local HTTP server).
   catalog-dates.mjs       Publication-date filters of the catalog (no game data).
+  levels-command.mjs      levels list/show/metadata/edit/add/remove/thumbnails (no game data).
   mods-command.mjs        mods list/extract/pack/check (no game data).
   mods-overlay.mjs        runtime .red overlay: UI API, TGA fallback, protected paths.
   logger.mjs              Console formatting (no game data).
@@ -141,6 +142,14 @@ Runs the CLI as a subprocess (`--help`, `--list`), checks `version.mjs`, the
 `mods check` suffix mapping (`modTypeOf`, `groupByType`), `extractGameData`
 over a synthetic `data.dat`, and `validateAssets()` over a synthetic `dump/`
 (broken reference, orphan, `hash.json`).
+
+### `levels-command.mjs`
+
+Builds synthetic `.RicochetI` and `.Ricochet` files in memory and drives the
+`levels` CLI end to end: JSON listing, full level lookup, pack metadata
+updates, field edits, add/clone/remove, single and bulk thumbnail extraction,
+PNG→JPEG thumbnail replacement, invalid image rejection and the last-level
+safeguard. Needs no game data.
 
 ### `catalog-client.mjs`
 
