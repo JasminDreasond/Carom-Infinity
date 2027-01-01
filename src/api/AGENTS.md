@@ -238,9 +238,11 @@ is the shorthand for `filter({ date: expr })`.
 
 The parsed document is wrapped in the [`Catalog`](../data/Catalog.js) model, so
 an entry already carries the absolute `url` and `image`, the `file` name of the
-download and the `tags` as a list: the level browser never concatenates a URL
-itself. `CatalogService.parse(text)` is the same thing without the network,
-which is what the tests use.
+download, the `tags` as a list and the normalized rating fields
+(`rating`, `overallRating`, `gameplayRating`, `visualsRating`, `ratings`):
+the level browser never concatenates a URL itself.
+`CatalogService.parse(text)` is the same thing without the network, which is
+what the tests use.
 
 ## `Simulation` — the maths
 

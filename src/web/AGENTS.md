@@ -88,6 +88,7 @@ src/web/
   sass/_movie.scss          The opening movie overlay.
   sass/_notify.scss         TinyToastNotify overrides matching the modal palette.
   sass/_player-name.scss    The mandatory first-run prompt.
+  sass/_play.scss           Play Game flow, catalog, planet stats and resume dialogs.
   sass/_selectable-menu.scss The chooser, ship/ball pickers and ship tooltip.
   sass/_settings-menu.scss  The Options dialog.
   sass/_splash.scss         The publisher splash.
@@ -103,7 +104,7 @@ src/web/
   utils/browser-builder.ts  Runs the builder in the webview when Node.js is missing.
   utils/builder.ts          Runs the builder, and picks the folder it runs on.
   utils/catalog.ts          Loads and persists the default catalog URL in the app data folder.
-  utils/catalog-library.ts  Downloads, stores and parses community level sets.
+  utils/catalog-library.ts  Downloads, stores and parses community level sets in rounds/.
   utils/notify.ts           Single TinyToastNotify instance shared by the client.
   utils/play.ts             Unlock rules, suspended checkpoints and catalog filtering/sorting.
   utils/web-builder.ts      Builds r-dump.dat from a folder picked in a browser tab.
@@ -143,6 +144,7 @@ src/web/
   ui/player-name.ts         The mandatory first-run prompt that names the save.
   ui/quest-select.ts        The Play Game quest picker opened by the main menu.
   ui/planet-select.ts       The story planet picker with progress and statistics.
+  ui/planet-stats.ts        The full-screen planet completion summary.
   ui/level-select.ts        The universal level picker shared by story and community sets.
   ui/resume-game.ts         The suspended-game dialog shown before a checkpoint is resumed.
   ui/catalog-menu.ts        The community level catalog, filters and stats/rating screens.
@@ -267,11 +269,22 @@ loaded, total)` and finish with `await done()`. Never build a second loading
   universal `ui/level-select.ts`, which reads `utils/play.ts`
   (`levelProgress()`) so the lock/unlock rules stay identical to the original
   game: a level is available after the previous one is completed, and a
-  suspended game opens `ui/resume-game.ts` first. The community catalog uses
-  `CatalogService` directly (`open`, `filter`, `download`, `rate`) and
-  `utils/catalog-library.ts` to cache downloaded sets. Every new screen uses
-  the shared `--menu-*`/`--color-*` tokens so `ModUi` keeps theming the
-  client.
+  suspended game opens `ui/resume-game.ts` first. The planet summary lives in
+  `ui/planet-stats.ts`.
+  - **Community catalog.** `ui/catalog-menu.ts` opens the catalog with
+    `CatalogService.open()` once and keeps the normalized rows in memory while
+    the browser is open. Loading and failures render dedicated states with
+    retry/back; failed loads can enter an offline mode that lists only locally
+    downloaded sets. `utils/play.ts` owns filtering, sorting, category
+    selection and the extra table columns; the Options dialog exposes game
+    version, date, played status, rating and the two extra columns.
+  - **Downloads and cache.** `utils/catalog-library.ts` stores downloaded
+    `.RicochetI`/`.RicochetLW` files in `%APPDATA%/<app>/rounds` on desktop
+    and `/rounds` in OPFS in a tab, with metadata in `save/catalog.json`.
+    Already-downloaded sets are loaded from disk instead of fetched again;
+    `CatalogService.download()` and `CatalogService.rate()` are the only
+    network writes. Every new screen uses the shared `--menu-*`/`--color-*`
+    tokens so `ModUi` keeps theming the client.
 - **The main menu is data-driven.** `ui/main-menu.ts` reads `game.mainMenu()`,
   `game.myStuff()`, `game.shipSpecialty()`, `game.modUi()`,
   `game.selectables()` and `game.ships()`. Its buttons come from the dump's
