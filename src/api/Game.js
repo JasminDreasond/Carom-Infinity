@@ -251,14 +251,31 @@ export class Game {
   /**
    * The campaigns the dump holds.
    *
+   * The original quest picker sorts by `Sort Rank` and then by display name,
+   * so a mod that adds a quest does not have to rely on the manifest order.
+   *
    * @returns {Promise<Map<string, Quest>>} The quests, keyed by file name.
    */
   async quests() {
     if (this.questsLoaded) return this.questCache;
 
-    for (const [name, document] of Object.entries(await this.dump.quests())) {
-      this.questCache.set(name, Quest.from(document, name.replace(/\.Quest(\.txt)?$/i, '')));
-    }
+    /** @type {Array<[string, Quest]>} */
+    const entries = Object.entries(await this.dump.quests()).map(([name, document]) => [
+      name,
+      Quest.from(document, name.replace(/\.Quest(\.txt)?$/i, '')),
+    ]);
+
+    entries.sort(([leftName, left], [rightName, right]) => {
+      const rank = left.sortRank - right.sortRank;
+      if (rank !== 0) return rank;
+
+      const byName = left.name.localeCompare(right.name, undefined, { sensitivity: 'base' });
+      if (byName !== 0) return byName;
+
+      return leftName.localeCompare(rightName);
+    });
+
+    for (const [name, quest] of entries) this.questCache.set(name, quest);
 
     this.questsLoaded = true;
 
@@ -896,6 +913,7 @@ export class Game {
     const normalizedRanks = ranks.map((rank) => ({
       ...rank,
       ship: rank.ship === undefined ? undefined : resolve(rank.ship),
+      ball: rank.ball,
     }));
 
     return Selectables.build(
@@ -907,6 +925,10 @@ export class Game {
         preUnlocked: {
           ships: preUnlocked.ships.map(resolve),
           balls: preUnlocked.balls,
+        },
+        starter: {
+          ship: resolve(DEFAULT_SHIP),
+          ball: DEFAULT_BALL,
         },
         sheets: ships,
       },
@@ -957,16 +979,18 @@ export class Game {
     const list = /** @type {ReflexiveObject | undefined} */ (data?.Ranks)?.Rank;
     if (list === undefined) return [];
 
-    this.ranks = (Array.isArray(list) ? list : [list]).map((rank) => {
-      const entry = /** @type {ReflexiveObject} */ (rank);
+    this.ranks = (Array.isArray(list) ? list : [list])
+      .map((rank) => {
+        const entry = /** @type {ReflexiveObject} */ (rank);
 
-      return {
-        name: String(entry.Name ?? ''),
-        experience: Number(entry['Experience Points'] ?? 0),
-        ship: unlockOf(entry['Ship Style Sheet To Unlock']),
-        ball: unlockOf(entry['Ball To Unlock']),
-      };
-    });
+        return {
+          name: String(entry.Name ?? ''),
+          experience: Number(entry['Experience Points'] ?? 0),
+          ship: unlockOf(entry['Ship Style Sheet To Unlock']),
+          ball: unlockOf(entry['Ball To Unlock']),
+        };
+      })
+      .sort((left, right) => left.experience - right.experience);
 
     return this.ranks;
   }

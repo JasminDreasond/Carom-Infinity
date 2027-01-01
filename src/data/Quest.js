@@ -167,6 +167,39 @@ export class Quest {
   }
 
   /**
+   * Sort key the quest selection screen orders by.
+   *
+   * @returns {number} The sort rank; lower comes first.
+   */
+  get sortRank() {
+    const value = Number(this.raw['Sort Rank'] ?? 0);
+
+    return Number.isFinite(value) ? value : 0;
+  }
+
+  /**
+   * Identifier the game stores for the campaign.
+   *
+   * @returns {number} The quest id, or `0` when the file does not set one.
+   */
+  get questId() {
+    const value = Number(this.raw['Quest ID'] ?? 0);
+
+    return Number.isFinite(value) ? value : 0;
+  }
+
+  /**
+   * How many locked planets a specially marked game type may still enter.
+   *
+   * @returns {number} The number of locked planets, `0` when none are allowed.
+   */
+  get playableLockedPlanets() {
+    const value = Number(this.raw['Number Of Playable Locked Planets'] ?? 0);
+
+    return Number.isFinite(value) && value > 0 ? Math.trunc(value) : 0;
+  }
+
+  /**
    * The planets, in the order the level browser shows them.
    *
    * @returns {Planet[]} The planets.

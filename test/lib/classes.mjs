@@ -1244,6 +1244,9 @@ export const CLASS_VALIDATORS = {
     assert(typeof quest.name === 'string', 'name');
     assert(typeof quest.description === 'string', 'description');
     assert(typeof quest.image === 'string', 'image');
+    assert(typeof quest.sortRank === 'number', 'sortRank');
+    assert(typeof quest.questId === 'number', 'questId');
+    assert(typeof quest.playableLockedPlanets === 'number', 'playableLockedPlanets');
     assert(Array.isArray(quest.planets), 'planets');
     assert(quest.length === quest.planets.length, 'length');
     assert(quest.planetFor('__missing__') === undefined, 'planetFor');

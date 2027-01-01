@@ -64,13 +64,14 @@ export class Selectable {
    * @param {'ship' | 'ball'} kind Which of the two the rank unlocks.
    * @param {string} [selected] Path the profile has.
    * @param {Iterable<string>} [preUnlocked] Paths unlocked before any rank.
+   * @param {string} [starter] Path the player begins with, when it is known.
    * @returns {Selectable} The list.
    */
-  static fromCatalogue(label, paths, ranks, kind, selected = '', preUnlocked = []) {
+  static fromCatalogue(label, paths, ranks, kind, selected = '', preUnlocked = [], starter = '') {
     const unlocks = new Map();
     const ranked = [];
 
-    for (const rank of ranks) {
+    for (const rank of [...ranks].sort((left, right) => left.experience - right.experience)) {
       const path = kind === 'ship' ? rank.ship : rank.ball;
       if (path === undefined || path.length === 0 || unlocks.has(path)) continue;
 
@@ -100,15 +101,16 @@ export class Selectable {
     /** @type {Option[]} */
     const options = ordered.map((path) => {
       const experience = unlocks.get(path);
-      const starter = path === selected && experience === undefined;
+      const isStarter =
+        starter.length > 0 ? path === starter : path === selected && experience === undefined;
 
       return {
         name: path.split('/').pop() ?? path,
         path,
         unlocked: false,
         experience:
-          experience ?? (preUnlockedSet.has(path) || starter ? 0 : Number.POSITIVE_INFINITY),
-        ...(starter ? { starter: true } : {}),
+          experience ?? (preUnlockedSet.has(path) || isStarter ? 0 : Number.POSITIVE_INFINITY),
+        ...(isStarter ? { starter: true } : {}),
       };
     });
 
@@ -267,12 +269,15 @@ export class Selectables {
    * @param {Iterable<string>} [catalogue.balls] Ball paths, in file order.
    * @param {{ ships?: Iterable<string>; balls?: Iterable<string> }} [catalogue.preUnlocked]
    *   Paths unlocked before any rank, in display order.
+   * @param {{ ship?: string; ball?: string }} [catalogue.starter]
+   *   Paths the player begins with, when the caller knows them.
    * @param {Map<string, Ship>} [catalogue.sheets] Ship style sheets, keyed by name.
    * @returns {Selectables} The lists.
    */
   static build(ranks, selected = {}, catalogue = {}) {
     const list = [...ranks];
     const preUnlocked = catalogue.preUnlocked ?? {};
+    const starter = catalogue.starter ?? {};
 
     return new Selectables(
       Selectable.fromCatalogue(
@@ -282,6 +287,7 @@ export class Selectables {
         'ship',
         selected.ship ?? '',
         preUnlocked.ships ?? [],
+        starter.ship ?? '',
       ),
       Selectable.fromCatalogue(
         'ball',
@@ -290,6 +296,7 @@ export class Selectables {
         'ball',
         selected.ball ?? '',
         preUnlocked.balls ?? [],
+        starter.ball ?? '',
       ),
       catalogue.sheets ?? new Map(),
     );

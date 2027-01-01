@@ -744,6 +744,43 @@ function selectableAssertions() {
         if (lists.balls.available.length !== 1) throw new Error('balls');
       },
     ],
+    [
+      'the starter stays marked after picking a ranked ship',
+      () => {
+        const lists = Selectables.build(
+          ranks,
+          { ship: 'Player Ship/Cruiser', ball: 'Ball/Test Ball' },
+          {
+            ships: ['Player Ship/Scout', 'Player Ship/Cruiser'],
+            balls: ['Ball/Test Ball'],
+            starter: { ship: 'Player Ship/Scout', ball: 'Ball/Test Ball' },
+          },
+        );
+
+        lists.unlockAt(0);
+
+        if (lists.ships.starter?.name !== 'Scout') throw new Error('ship starter');
+        if (lists.balls.starter?.name !== 'Test Ball') throw new Error('ball starter');
+        if (lists.ships.selected?.name !== 'Cruiser') throw new Error('selected ship');
+      },
+    ],
+    [
+      'ranks unlock in experience order even when the table is out of order',
+      () => {
+        const ships = Selectable.fromRanks(
+          'ship',
+          [...ranks].reverse(),
+          'ship',
+          'Player Ship/Prototype',
+        );
+
+        ships.unlockAt(6);
+
+        if (ships.available.map((option) => option.name).join() !== 'Prototype,Scout') {
+          throw new Error(ships.available.map((option) => option.name).join());
+        }
+      },
+    ],
   ];
 }
 
@@ -1244,6 +1281,25 @@ function retailAssertions() {
           const quests = await game.quests();
 
           if (quests.size === 0) throw new Error('no quests');
+
+          const questList = [...quests.values()];
+          const sorted = [...questList].sort(
+            (left, right) =>
+              left.sortRank - right.sortRank ||
+              left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }),
+          );
+
+          if (questList.some((quest, index) => quest !== sorted[index])) {
+            throw new Error('quests are not sorted by Sort Rank and name');
+          }
+
+          if (quests.get('Ricochet Infinity.Quest.txt')?.playableLockedPlanets !== 3) {
+            throw new Error('Number Of Playable Locked Planets was not read');
+          }
+
+          if (quests.get('Episode 2.Quest.txt')?.playableLockedPlanets !== 0) {
+            throw new Error('missing Number Of Playable Locked Planets should default to 0');
+          }
 
           for (const [key, quest] of quests) {
             const story = await game.story(key);
