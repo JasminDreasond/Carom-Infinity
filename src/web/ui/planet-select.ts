@@ -327,6 +327,26 @@ export async function showPlanetSelect(
     const canShowStats = current.completed || import.meta.env.DEV;
 
     if (canShowStats) {
+      if (import.meta.env.DEV && !current.completed) {
+        const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+
+        icon.setAttribute('viewBox', '0 0 24 24');
+        icon.setAttribute('aria-hidden', 'true');
+        icon.classList.add('planet-select__dev-icon');
+        path.setAttribute(
+          'd',
+          'M8.6 7.4 4 12l4.6 4.6 1.4-1.4L6.8 12l3.2-3.2-1.4-1.4Zm6.8 0-1.4 1.4L17.2 12 14 15.2l1.4 1.4L20 12l-4.6-4.6Z',
+        );
+        icon.append(path);
+
+        const hint = t('play.planetStatsDevHint');
+
+        statsButton.title = hint;
+        statsButton.setAttribute('aria-label', `${t('play.showPlanetStats')} (${hint})`);
+        statsButton.append(' ', icon);
+      }
+
       actions.append(statsButton);
     }
 

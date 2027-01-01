@@ -384,6 +384,14 @@
     padding-top: 0.5rem;
   }
 
+  &__dev-icon {
+    width: 0.95em;
+    height: 0.95em;
+    margin-left: 0.3rem;
+    vertical-align: -0.15em;
+    fill: currentColor;
+  }
+
   &__stats {
     margin: 0.35rem 0;
     padding: 0.4rem;

@@ -82,6 +82,7 @@ const en = {
   'play.environments': 'Environment(s):',
   'play.levelsPlayed': 'Levels Played: {played} of {total} ({percent}%)',
   'play.showPlanetStats': 'Show Planet Stats',
+  'play.planetStatsDevHint': 'Visible because the game is in developer mode',
   'play.planetStats': 'Completed {completed} of {total} levels · Best score: {score}',
   'play.ionSpheres': 'Ion Spheres In Reserve: {count}',
   'play.tournamentScore': 'Tournament Score: {score}',

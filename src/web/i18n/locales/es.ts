@@ -81,6 +81,7 @@ const es: LocaleDictionary = {
   'play.environments': 'Entorno(s):',
   'play.levelsPlayed': 'Niveles jugados: {played} de {total} ({percent}%)',
   'play.showPlanetStats': 'Ver estadísticas del planeta',
+  'play.planetStatsDevHint': 'Visible porque el juego está en modo desarrollador',
   'play.planetStats': '{completed} de {total} niveles completados · Mejor puntuación: {score}',
   'play.ionSpheres': 'Esferas de iones en reserva: {count}',
   'play.tournamentScore': 'Puntuación del torneo: {score}',

@@ -81,6 +81,7 @@ const ptBR: LocaleDictionary = {
   'play.environments': 'Ambiente(s):',
   'play.levelsPlayed': 'Fases jogadas: {played} de {total} ({percent}%)',
   'play.showPlanetStats': 'Ver estatísticas do planeta',
+  'play.planetStatsDevHint': 'Visível porque o jogo está em modo desenvolvedor',
   'play.planetStats': '{completed} de {total} fases concluídas · Melhor pontuação: {score}',
   'play.ionSpheres': 'Esferas de íon em reserva: {count}',
   'play.tournamentScore': 'Pontuação do torneio: {score}',
