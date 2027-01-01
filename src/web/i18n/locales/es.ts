@@ -226,6 +226,11 @@ const es: LocaleDictionary = {
   'catalog.loadingStatus.catalog': 'Conectando con el catálogo de niveles…',
   'catalog.loadingStatus.local': 'Leyendo niveles locales ({current}/{total})…',
   'catalog.loadingStatus.merging': 'Preparando la lista de niveles…',
+  'catalog.startMode.title': '¿Iniciar en modo sin conexión?',
+  'catalog.startMode.message':
+    'Elige si quieres usar solo los niveles guardados en este equipo o cargar el catálogo en línea.',
+  'catalog.startMode.offline': 'Modo sin conexión',
+  'catalog.startMode.online': 'Continuar',
   'catalog.loadErrorTitle': 'No se pudo cargar el catálogo de niveles',
   'catalog.loadError': 'No se pudo acceder al catálogo de niveles: {error}',
   'catalog.retry': 'Intentar de nuevo',

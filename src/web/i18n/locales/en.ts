@@ -227,6 +227,11 @@ const en = {
   'catalog.loadingStatus.catalog': 'Connecting to the level catalog…',
   'catalog.loadingStatus.local': 'Reading local levels ({current}/{total})…',
   'catalog.loadingStatus.merging': 'Preparing the level list…',
+  'catalog.startMode.title': 'Start in offline mode?',
+  'catalog.startMode.message':
+    'Choose whether to use only the levels stored on this computer or load the online catalog.',
+  'catalog.startMode.offline': 'Offline mode',
+  'catalog.startMode.online': 'Continue',
   'catalog.loadErrorTitle': 'Could not load the level catalog',
   'catalog.loadError': 'The level catalog could not be reached: {error}',
   'catalog.retry': 'Try again',

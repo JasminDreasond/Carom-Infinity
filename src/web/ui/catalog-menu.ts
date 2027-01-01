@@ -184,6 +184,7 @@ export async function showCatalogMenu(
   let catalogLoadingDetail = '';
   let catalogLoadingTitleElement: HTMLParagraphElement | undefined;
   let catalogLoadingDetailElement: HTMLParagraphElement | undefined;
+  let offlineMode = false;
   let previewToken = 0;
   let previewThumbnail: { readonly id: string; readonly thumbnail: CatalogThumbnail } | undefined;
   const localFiles = new Map<string, string>();
@@ -390,6 +391,7 @@ export async function showCatalogMenu(
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape') return;
     if (overlay.hidden) return;
+    if (overlay.querySelector('.catalog__choice') !== null) return;
     if (document.querySelector('.resume-game') !== null) return;
 
     const top = overlay.querySelector<HTMLElement>('.catalog__options, .catalog__stats');
@@ -1232,7 +1234,7 @@ export async function showCatalogMenu(
     update.textContent = t('catalog.updateList');
     update.disabled = busy;
     update.addEventListener('click', () => {
-      void load();
+      void load(offlineMode ? 'offline' : 'online');
     });
     actions.append(play, stats, options, close, update);
   };
@@ -1286,13 +1288,7 @@ export async function showCatalogMenu(
         offline.className = 'play-flow__link';
         offline.textContent = t('catalog.offlineMode');
         offline.addEventListener('click', () => {
-          void (async () => {
-            rows = await localCatalogRows();
-            service = undefined;
-            selectedId = rows[0]?.id;
-            catalogState = 'ready';
-            render();
-          })();
+          void load('offline');
         });
         buttons.append(offline);
       }
@@ -1301,7 +1297,7 @@ export async function showCatalogMenu(
       retry.className = 'play-flow__link';
       retry.textContent = t('catalog.retry');
       retry.addEventListener('click', () => {
-        void load();
+        void load('online');
       });
       back.type = 'button';
       back.className = 'play-flow__link';
@@ -1311,6 +1307,43 @@ export async function showCatalogMenu(
       statePanel.append(heading, message, buttons);
     }
   };
+
+  const askStartMode = (): Promise<'online' | 'offline'> =>
+    new Promise((resolve) => {
+      const modal = document.createElement('div');
+      const card = document.createElement('section');
+      const heading = document.createElement('h3');
+      const message = document.createElement('p');
+      const actions = document.createElement('div');
+      const offline = document.createElement('button');
+      const online = document.createElement('button');
+
+      modal.className = 'catalog__stats catalog__choice';
+      card.className = 'catalog__stats-card';
+      heading.textContent = t('catalog.startMode.title');
+      message.className = 'catalog__state-message';
+      message.textContent = t('catalog.startMode.message');
+      actions.className = 'catalog__state-actions';
+      offline.type = 'button';
+      offline.className = 'play-flow__link';
+      offline.textContent = t('catalog.startMode.offline');
+      online.type = 'button';
+      online.className = 'play-flow__link';
+      online.textContent = t('catalog.startMode.online');
+      offline.addEventListener('click', () => {
+        modal.remove();
+        resolve('offline');
+      });
+      online.addEventListener('click', () => {
+        modal.remove();
+        resolve('online');
+      });
+      actions.append(offline, online);
+      card.append(heading, message, actions);
+      modal.append(card);
+      overlay.append(modal);
+      online.focus({ preventScroll: true });
+    });
 
   const render = (): void => {
     const ready = catalogState === 'ready';
@@ -1341,7 +1374,8 @@ export async function showCatalogMenu(
     }
   };
 
-  const load = async (): Promise<void> => {
+  const load = async (mode: 'online' | 'offline' = 'online'): Promise<void> => {
+    offlineMode = mode === 'offline';
     catalogState = 'loading';
     catalogError = '';
     status = '';
@@ -1357,6 +1391,18 @@ export async function showCatalogMenu(
     });
 
     localLevelCount = local.length;
+
+    if (offlineMode) {
+      service = undefined;
+      rows = local;
+      if (selectedId === undefined || !rows.some((row) => row.id === selectedId)) {
+        selectedId = rows[0]?.id;
+      }
+      catalogState = 'ready';
+      render();
+      return;
+    }
+
     setLoadingStatus(t('catalog.loadingStatus.catalog'));
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
 
@@ -1452,7 +1498,10 @@ export async function showCatalogMenu(
   panel.append(heading, statePanel, toolbar, list, details, actions);
   overlay.append(panel, downloadOverlay);
   document.body.append(overlay);
-  await load();
+  setLoadingStatus(t('catalog.loading'));
+  render();
+  const mode = await askStartMode();
+  await load(mode);
 
   return overlay;
 }

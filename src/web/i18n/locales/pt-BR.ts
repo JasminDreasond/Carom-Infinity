@@ -226,6 +226,11 @@ const ptBR: LocaleDictionary = {
   'catalog.loadingStatus.catalog': 'Conectando ao catálogo de fases…',
   'catalog.loadingStatus.local': 'Lendo fases locais ({current}/{total})…',
   'catalog.loadingStatus.merging': 'Preparando a lista de fases…',
+  'catalog.startMode.title': 'Iniciar no modo offline?',
+  'catalog.startMode.message':
+    'Escolha se deseja usar apenas as fases armazenadas neste computador ou carregar o catálogo online.',
+  'catalog.startMode.offline': 'Modo offline',
+  'catalog.startMode.online': 'Continuar',
   'catalog.loadErrorTitle': 'Não foi possível carregar o catálogo de fases',
   'catalog.loadError': 'Não foi possível acessar o catálogo de fases: {error}',
   'catalog.retry': 'Tentar novamente',
