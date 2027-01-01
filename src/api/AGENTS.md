@@ -114,6 +114,14 @@ await game.createProfile('Player');
 
 // Picking another unlocked option writes the save immediately.
 await game.select('ship', 'Player Ship/Selectable Player Ships/Default Player Ship');
+
+// Multiple players live in the same Stats.dat tree.
+profile.players; // PlayerStats[]
+profile.createPlayer('Second');
+profile.selectPlayer(0);
+profile.renamePlayer(0, 'Pilot');
+profile.resetPlayer(); // back to a new save, keeping the name
+profile.deletePlayer(1);
 ```
 
 The rings are the interesting part: the profile does **not** store a count, it

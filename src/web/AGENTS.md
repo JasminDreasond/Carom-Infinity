@@ -121,6 +121,7 @@ src/web/
   utils/log.ts              Writes each file loading step to the console.
   utils/media-cache.ts      Owns every blob: URL through TinyMediaCache.
   utils/mods.ts             Mods folder (desktop app data or OPFS `/mods`) and upload/delete/toggle.
+  utils/profile-events.ts   `carom:profile` event fired when the active profile changes.
   utils/safe-mode.ts        Safe mode flag that boots the game without loading mods.
   utils/modal.ts            Plays the shared close animation of every modal.
   utils/preload.ts          Decodes cursors and menu assets into memory.
@@ -273,9 +274,13 @@ loaded, total)` and finish with `await done()`. Never build a second loading
   round's embedded `Compressed Thumbnail` and only falls back to the
   background sprite when the round has no image. The planet summary lives in
   `ui/planet-stats.ts`.
-  - **Community catalog.** `ui/catalog-menu.ts` opens the catalog with
+  - **Community catalog.** `ui/catalog-menu.ts` asks the player whether to
+    start in offline mode before loading, then opens the catalog with
     `CatalogService.open()` once and keeps the normalized rows in memory while
-    the browser is open. Loading and failures render dedicated states with
+    the browser is open. The loading state reports each step (connecting to the
+    catalog, reading each local file, preparing the list); local files are
+    parsed one at a time with a yield between them so large folders do not
+    freeze the UI. Loading and failures render dedicated states with
     retry/back; failed loads can enter an offline mode that lists only locally
     downloaded sets. Opening a set keeps the loading overlay visible while a
     local file is read or a download runs. `utils/play.ts` owns filtering,
@@ -283,6 +288,11 @@ loaded, total)` and finish with `await done()`. Never build a second loading
     exposes game version, date, played status, rating and the two extra
     columns. Submitting a rating shows a result modal for both success and
     failure, and the submit button is disabled while the request is in flight.
+  - **Profiles.** `ui/quest-select.ts` exposes the Change Player dialog
+    (select, create, rename and delete profiles). `Profile` keeps multiple
+    `Players.Player` entries with `Current Player` as the active index, and
+    `utils/profile-events.ts` (`carom:profile`) keeps the main menu's ship and
+    ball lists in sync after switching profiles.
   - **Downloads and cache.** `utils/catalog-library.ts` stores downloaded
     `.RicochetI`/`.RicochetLW` files in `%APPDATA%/<app>/rounds` on desktop
     and `/rounds` in OPFS in a tab, with metadata in `save/catalog.json`. The
@@ -739,13 +749,19 @@ These rules keep it from becoming a public API by accident:
 - **It only exposes what already exists.** A namespace per area
   (`carom.catalog`, `carom.game` with the live `Game` instance the client
   booted with, `carom.loading` for the boot screen, `carom.save` for
-  resetting the save and `carom.unlock` for the ship/ball debug helpers) that
-  re-exports `src/api/` — never a second implementation, and never anything the
-  game itself cannot do.
+  resetting the selected profile, and `carom.unlock` for the ship/ball/story
+  debug helpers) that re-exports `src/api/` — never a second implementation,
+  and never anything the game itself cannot do. `carom.unlock` includes
+  `list`, `experience`, `unlock`, `unlockAll`, `unlockStory(questKey?)`,
+  `unlockLevel(roundSet, level, completed?)`, `select`, `effect` and `demo`.
 - **The loading screen is drivable from the console.** In development,
   `await carom.loading.show()` opens the real loading screen and
   `await carom.loading.hide()` fades it out, so transitions can be tested
   without replaying the boot.
+- **The selected profile can be reset.** `await carom.save.reset()` returns
+  the active profile to a brand-new save (XP 0, starter ship and ball, no
+  progress) while keeping its name and the other profiles; pass
+  `{ reload: true }` to reload the window afterwards.
 
 ## What does not
 

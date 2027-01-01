@@ -245,7 +245,8 @@ that ships:
 - `window.carom.catalog` is the API itself: `open()` downloads a catalog from a
   local HTTP server and answers `size`/`find` from the `Catalog` model, and
   installing twice keeps the first object. The same hooks expose the live
-  `game`, `loading` (boot screen) and `unlock` (ship/ball debug) namespaces.
+  `game`, `loading` (boot screen), `save` (profile reset) and `unlock`
+  (ship/ball/story debug) namespaces, plus `cli`, `build` and `mobile`.
 
 ### `build-fresh.mjs`
 

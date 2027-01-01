@@ -79,8 +79,13 @@ const catalog = await carom.catalog.open('https://<URL>/gateway/catalog.php');
 catalog.size; // 4769
 catalog.search('space').map((entry) => entry.name);
 
-// Reset the whole game save (pass { reload: true } to reload the window).
+// Reset the selected profile to a new save (pass { reload: true } to reload).
 await carom.save.reset();
+
+// Unlock helpers for the selected profile.
+await carom.unlock.unlockAll();
+await carom.unlock.unlockStory();
+await carom.unlock.unlockLevel('Rounds/Planets STANDARD Pack/1 Main 1 Ricochet Station', 0);
 ```
 
 Because it is a compile-time constant, a release does not carry the hooks at
