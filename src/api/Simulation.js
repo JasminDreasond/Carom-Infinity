@@ -484,6 +484,7 @@ export class Simulation {
     const type = powerUp?.type ?? name;
 
     this.activePowerUps.set(name, { name, type });
+    this.events.emit('powerup', { name, powerUp, type });
 
     switch (type) {
       case 'CPowerUpExpandPaddle':

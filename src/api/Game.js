@@ -1242,7 +1242,11 @@ export class Game {
    * @returns {Simulation} The running round.
    */
   play(round, options = {}) {
-    return Simulation.start(round, options);
+    return Simulation.start(round, {
+      ...(this.powerUps === undefined ? {} : { powerUps: this.powerUps }),
+      ...(this.profileCache === undefined ? {} : { difficulty: this.profileCache.difficulty }),
+      ...options,
+    });
   }
 
   /**

@@ -539,7 +539,20 @@ export class ScriptRuntime {
       }
 
       case 'CBrickPlugInFastForward': {
-        for (const child of plugin.children) yield* this.#runPlugin(child, brick);
+        const children = plugin.children;
+        const speed = Math.max(0.01, Number(plugin.evaluate('Speed')) || 1);
+
+        if (children.length === 0) return;
+
+        const counter = { remaining: children.length };
+
+        for (const child of children) {
+          const script = this.#spawn(brick, this.#scaled(this.#runPlugin(child, brick), speed));
+
+          script.parent = counter;
+        }
+
+        yield { type: 'parallel', counter };
         return;
       }
 
@@ -726,6 +739,11 @@ export class ScriptRuntime {
         return;
 
       default:
+        if (type.startsWith('CAction') || type.startsWith('CSet') || type.startsWith('CAdvance')) {
+          yield* this.#runAction(plugin.raw, brick);
+          return;
+        }
+
         this.events.emit('plugin', { brick, plugin: plugin.raw });
     }
   }
@@ -1082,12 +1100,31 @@ export class ScriptRuntime {
         );
         yield { type: 'wait', remaining: step };
       }
+
+      return;
     }
 
     // BlendPositions, MimicMovement and Spring need another brick or a
     // physical simulation; expose them as a single event so a renderer can
     // animate them without blocking the script.
     this.events.emit('motion', { brick, plugin: plugin.raw });
+  }
+
+  /**
+   * Speeds up every wait of a child script.
+   *
+   * @param {Generator<ScriptWait, void, void>} iterator Child script.
+   * @param {number} speed Speed multiplier.
+   * @returns {Generator<ScriptWait, void, void>} Scaled script.
+   */
+  *#scaled(iterator, speed) {
+    for (const wait of iterator) {
+      if (wait.type === 'wait' && wait.remaining !== undefined) {
+        yield { ...wait, remaining: wait.remaining / speed };
+      } else {
+        yield wait;
+      }
+    }
   }
 
   /**
