@@ -84,6 +84,7 @@ entry to `BUILDERS`. The tree writer and the validator pick it up automatically.
 | `zip/`                | Dependency-free ZIP reader/writer. See [`zip/AGENTS.md`](zip/AGENTS.md).                                                             |
 | `mods/`               | `.red` mod archives. See [`mods/AGENTS.md`](mods/AGENTS.md).                                                                         |
 | `ricochet/`           | `ricochet decode` / `ricochet encode` command.                                                                                       |
+| `levels/`             | `levels list` / `thumbnail` / `set-thumbnail` commands and the level-editing API.                                                    |
 | `stats/`              | `stats decode` / `stats encode` command.                                                                                             |
 | `levelsets/`          | `levelsets decode` / `levelsets encode` command.                                                                                     |
 | `scc/`                | `scc` command (decode-only).                                                                                                         |

@@ -73,8 +73,8 @@ docs/                       User-facing documentation.
 1. **Build pipeline** (`npm run build`) — `src/builders/pipeline.js` runs every
    builder in `BUILDERS`, writing one JSON file per entry under `dump/data/`.
    See [`src/builders/AGENTS.md`](src/builders/AGENTS.md).
-2. **Standalone commands** — `ricochet`, `stats`, `levelsets`, `scc`, `mods`,
-   `catalog`.
+2. **Standalone commands** — `ricochet`, `levels`, `stats`, `levelsets`, `scc`,
+   `mods`, `catalog`.
    They never run as part of a build; they are invoked explicitly and are the
    only place that round-trips data back to a binary format. `Stats.dat` and
    `Levelsets.dat` are a pair: `SaveGame` joins them in `src/api/` and

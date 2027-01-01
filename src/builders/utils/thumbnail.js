@@ -18,6 +18,9 @@ const SPECIAL_ESCAPES = new Map([
   [0x25, 0x7d],
 ]);
 
+/** Maximum number of escaped characters per line in a binary block. */
+const LINE_WIDTH = 96;
+
 /**
  * Decodes one `Compressed Thumbnail` block into its raw image bytes.
  *
@@ -61,6 +64,56 @@ export function decodeThumbnailBlock(block) {
   }
 
   return bytes.length > 0 ? Uint8Array.from(bytes) : undefined;
+}
+
+/**
+ * Escapes one byte using the same `ASCII esc` table as the game.
+ *
+ * @param {number} byte Byte to escape.
+ * @returns {string} The escaped representation (one or two characters).
+ */
+function escapeByte(byte) {
+  if (byte === 0x21) return '!"';
+  if (byte === 0xff) return '!#';
+  if (byte === 0x7b) return '!$';
+  if (byte === 0x7d) return '!%';
+  if (byte <= 0x20) return `!${String.fromCharCode(byte + 0x26)}`;
+
+  return String.fromCharCode(byte);
+}
+
+/**
+ * Encodes raw image bytes as a `Compressed Thumbnail` block.
+ *
+ * @param {Uint8Array} bytes Raw image bytes.
+ * @param {string} [indent] Line indentation used by the surrounding block.
+ * @returns {{ __class__: string, __binary__: string[] } | string} The
+ *   serialisable block, or the header string when there are no bytes.
+ */
+export function encodeThumbnailBlock(bytes, indent = '\t\t\t\t') {
+  const data = bytes instanceof Uint8Array ? bytes : Uint8Array.from(bytes);
+  const header = `${data.byteLength} bytes of binary in ASCII esc`;
+
+  if (data.byteLength === 0) return header;
+
+  /** @type {string[]} */
+  const lines = [];
+  let current = '';
+
+  for (const byte of data) {
+    const token = escapeByte(byte);
+
+    if (current.length > 0 && current.length + token.length > LINE_WIDTH) {
+      lines.push(`${indent}${current}`);
+      current = '';
+    }
+
+    current += token;
+  }
+
+  if (current.length > 0) lines.push(`${indent}${current}`);
+
+  return { __class__: header, __binary__: lines };
 }
 
 /**

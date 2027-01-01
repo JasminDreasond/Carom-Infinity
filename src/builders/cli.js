@@ -21,6 +21,9 @@ Usage:
   carom-infinity-builder levelsets encode <file.json> [options]
   carom-infinity-builder ricochet decode <file> [options]
   carom-infinity-builder ricochet encode <file.json> [options]
+  carom-infinity-builder levels list <file> [options]
+  carom-infinity-builder levels thumbnail <file> [level] [options]
+  carom-infinity-builder levels set-thumbnail <file> <level> <image> [options]
   carom-infinity-builder catalog <command> [options]
 
 Commands:
@@ -37,6 +40,9 @@ Commands:
   levelsets encode <f>  Convert a JSON cache back into Levelsets.dat.
   ricochet decode <f>   Convert a .RicochetI/.Ricochet/.RicochetLW file into JSON.
   ricochet encode <f>   Convert a JSON level file back into .RicochetI.
+  levels list <f>       List the levels in a level file.
+  levels thumbnail <f>  Extract one thumbnail or every thumbnail from a level file.
+  levels set-thumbnail  Replace the thumbnail of one level in a level file.
   catalog <command>     Talk to the level server (see "Catalog options").
                         fetch|list|show|download|image|submit|rate|session|
                         validate|schema|decode|encode
@@ -85,6 +91,10 @@ Ricochet options:
   -o, --out <path>    Output file (default: stdout for decode, <name>.RicochetI
                       for encode).
   --no-compress       Write plain text instead of a compressed container.
+
+Levels options:
+  -o, --out <path>    Output file or directory (default: current folder).
+  --json              Print machine-readable JSON.
 
 Catalog options:
   --url <url>         Catalog URL (default: catalog_url from the config file).
@@ -237,6 +247,19 @@ const RICOCHET_OPTIONS = {
   'no-color': { type: 'boolean' },
 };
 
+/**
+ * Options accepted by the levels command.
+ *
+ * @satisfies {import('util').ParseArgsOptionsConfig}
+ */
+const LEVELS_OPTIONS = {
+  ...SHARED_OPTIONS,
+  out: { type: 'string', short: 'o' },
+  color: { type: 'boolean' },
+  'no-color': { type: 'boolean' },
+  json: { type: 'boolean', default: false },
+};
+
 /** Sub-commands accepted by `catalog`. */
 const CATALOG_ACTIONS = [
   'fetch',
@@ -285,7 +308,7 @@ const CATALOG_OPTIONS = {
  * The parsed command line.
  *
  * @typedef {object} CliOptions
- * @property {'build' | 'mods' | 'scc' | 'stats' | 'levelsets' | 'ricochet' | 'catalog'} command
+ * @property {'build' | 'mods' | 'scc' | 'stats' | 'levelsets' | 'ricochet' | 'levels' | 'catalog'} command
  * @property {string} [action] Mods/stats/catalog sub-command.
  * @property {string[]} positionals
  * @property {string | undefined} root
@@ -349,7 +372,9 @@ function resolveMode(values) {
  * @throws {Error} When the command line is invalid.
  */
 export function parseCli(argv) {
-  const command = ['mods', 'scc', 'stats', 'levelsets', 'ricochet', 'catalog'].includes(argv[0])
+  const command = ['mods', 'scc', 'stats', 'levelsets', 'ricochet', 'levels', 'catalog'].includes(
+    argv[0],
+  )
     ? argv[0]
     : 'build';
   const rest = command === 'build' ? argv : argv.slice(1);
@@ -360,6 +385,7 @@ export function parseCli(argv) {
     if (command === 'stats') return parseStatsCommand(rest);
     if (command === 'levelsets') return parseLevelsetsCommand(rest);
     if (command === 'ricochet') return parseRicochetCommand(rest);
+    if (command === 'levels') return parseLevelsCommand(rest);
     if (command === 'catalog') return parseCatalogCommand(rest);
 
     const { values } = parseArgs({
@@ -656,6 +682,71 @@ function parseRicochetCommand(argv) {
     color: values['no-color'] === true ? false : values.color,
     json: false,
     compress: values['no-compress'] === true ? false : values.compress,
+    list: false,
+    help: values.help,
+  };
+}
+
+/**
+ * Parses the `levels` sub-command.
+ *
+ * @param {string[]} argv Arguments after `levels`.
+ * @returns {CliOptions} The parsed options.
+ * @throws {Error} When the levels sub-command is missing or invalid.
+ */
+function parseLevelsCommand(argv) {
+  const action = argv[0];
+
+  if (action === undefined || action.startsWith('-')) {
+    throw new Error('levels requires a sub-command: list, thumbnail, extract or set-thumbnail.');
+  }
+
+  const actions = [
+    'list',
+    'info',
+    'thumbnail',
+    'thumbnails',
+    'extract',
+    'set-thumbnail',
+    'update-thumbnail',
+  ];
+
+  if (!actions.includes(action)) {
+    throw new Error(`Unknown levels sub-command: ${action}`);
+  }
+
+  const { values, positionals } = parseArgs({
+    args: argv.slice(1),
+    allowPositionals: true,
+    strict: true,
+    options: LEVELS_OPTIONS,
+  });
+
+  if (positionals.length === 0) {
+    throw new Error(`levels ${action} requires the path to a file.`);
+  }
+
+  return {
+    command: 'levels',
+    action,
+    positionals,
+    root: values.root,
+    game: undefined,
+    extracted: undefined,
+    assets: undefined,
+    dump: undefined,
+    out: values.out,
+    data: undefined,
+    zip: undefined,
+    mode: undefined,
+    only: undefined,
+    skipMovies: false,
+    compression: undefined,
+    editable: false,
+    force: false,
+    clean: undefined,
+    color: values['no-color'] === true ? false : values.color,
+    json: values.json === true,
     list: false,
     help: values.help,
   };

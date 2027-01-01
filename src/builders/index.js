@@ -6,6 +6,7 @@ import { runScc } from '#builders/scc/commands/scc.js';
 import { runStats } from '#builders/stats/commands/stats.js';
 import { runLevelsets } from '#builders/levelsets/commands/levelsets.js';
 import { runRicochet } from '#builders/ricochet/commands/ricochet.js';
+import { runLevels } from '#builders/levels/commands/levels.js';
 import { runCatalog } from '#builders/catalog/commands/catalog.js';
 import { resolveRoot } from '#builders/config.js';
 import { BUILDERS, runBuild } from '#builders/pipeline.js';
@@ -41,6 +42,11 @@ async function main() {
 
   if (cli.command === 'ricochet') {
     await runRicochet(cli);
+    return;
+  }
+
+  if (cli.command === 'levels') {
+    await runLevels(cli);
     return;
   }
 

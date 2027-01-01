@@ -99,7 +99,7 @@ export async function run() {
 
   // ------------------------------------------------------------------ usage
   test('USAGE documents every command', () => {
-    for (const command of ['mods', 'scc', 'stats', 'ricochet', 'catalog', 'build']) {
+    for (const command of ['mods', 'scc', 'stats', 'ricochet', 'levels', 'catalog', 'build']) {
       if (!USAGE.includes(command)) throw new Error(`USAGE is missing "${command}"`);
     }
   });
@@ -243,6 +243,43 @@ export async function run() {
 
   test('parseCli rejects an unknown ricochet sub-command', () => {
     assertThrows('unknown ricochet', () => parseCli(['ricochet', 'nope']));
+  });
+
+  // ------------------------------------------------------------------ levels
+  test('parseCli parses levels list', () => {
+    const cli = parseCli(['levels', 'list', 'Choices.RicochetI', '--json']);
+    if (cli.command !== 'levels' || cli.action !== 'list') throw new Error('not levels list');
+    if (cli.positionals[0] !== 'Choices.RicochetI') throw new Error('positionals');
+    if (cli.json !== true) throw new Error('json');
+  });
+
+  test('parseCli parses levels thumbnail and set-thumbnail', () => {
+    const extract = parseCli(['levels', 'thumbnail', 'Choices.RicochetI', '0', '-o', 'out.jpg']);
+    if (extract.command !== 'levels' || extract.action !== 'thumbnail') {
+      throw new Error('not levels thumbnail');
+    }
+    if (extract.out !== 'out.jpg' || extract.positionals[1] !== '0') throw new Error('thumbnail');
+
+    const update = parseCli([
+      'levels',
+      'set-thumbnail',
+      'Choices.RicochetI',
+      '0',
+      'new.jpg',
+      '-o',
+      'out.RicochetI',
+    ]);
+    if (update.action !== 'set-thumbnail' || update.out !== 'out.RicochetI') {
+      throw new Error('set-thumbnail');
+    }
+  });
+
+  test('parseCli rejects an unknown levels sub-command', () => {
+    assertThrows('unknown levels', () => parseCli(['levels', 'nope']));
+  });
+
+  test('parseCli rejects levels without a file', () => {
+    assertThrows('levels missing file', () => parseCli(['levels', 'list']));
   });
 
   // ---------------------------------------------------------------- catalog

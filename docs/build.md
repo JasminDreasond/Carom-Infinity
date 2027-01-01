@@ -219,6 +219,39 @@ Four rules explain almost every surprise:
 - **The board is 800x600**, so a position is a `[x, y]` pixel offset from the
   top-left corner, not a grid cell.
 
+## Editing level files and thumbnails
+
+The `levels` command works on `.RicochetI`, `.RicochetLW` and `.Ricochet`
+files directly. It lists every round with its metadata and can extract or
+replace the embedded `Compressed Thumbnail` of a specific round.
+
+```sh
+# List every level in the file (index, name, author, brick count, thumbnail).
+npx carom-infinity-builder levels list "Rounds/Choices.RicochetI"
+
+# Machine-readable JSON list of the levels.
+npx carom-infinity-builder levels list "Rounds/Choices.RicochetI" --json
+
+# Extract every thumbnail to a folder.
+npx carom-infinity-builder levels thumbnails "Rounds/Choices.RicochetI" -o ./thumbnails
+
+# Extract one thumbnail by zero-based index or level name.
+npx carom-infinity-builder levels thumbnail "Rounds/Choices.RicochetI" 0 -o welcome.jpg
+npx carom-infinity-builder levels thumbnail "Rounds/Choices.RicochetI" "Welcome" -o welcome.jpg
+
+# Replace the thumbnail of one level and write the file back in place.
+npx carom-infinity-builder levels set-thumbnail \
+  "Rounds/Choices.RicochetI" 0 ./new-thumbnail.jpg
+
+# Or write the updated level file somewhere else.
+npx carom-infinity-builder levels set-thumbnail \
+  "Rounds/Choices.RicochetI" "Welcome" ./new-thumbnail.jpg -o Choices.updated.RicochetI
+```
+
+`--json` works with `list`, `thumbnail` and `set-thumbnail`. Level selectors
+accept a zero-based index or a case-insensitive level name; names only need to
+be unique. Images that are not JPEG are converted to JPEG before being embedded.
+
 ## Pipeline
 
 1. **extract** — materialises the whole game into `extracted/` (cached; use
