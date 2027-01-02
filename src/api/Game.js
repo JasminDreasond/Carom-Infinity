@@ -1253,9 +1253,11 @@ export class Game {
    * @returns {Simulation} The running round.
    */
   play(round, options = {}) {
+    const styles = this.brickStylesCache ?? (this.styles.size > 0 ? this.styles : undefined);
+
     return Simulation.start(round, {
       ...(this.powerUps === undefined ? {} : { powerUps: this.powerUps }),
-      ...(this.brickStylesCache === undefined ? {} : { brickStyles: this.brickStylesCache }),
+      ...(styles === undefined ? {} : { brickStyles: styles }),
       ...(this.profileCache === undefined
         ? {}
         : { difficulty: this.profileCache.difficulty, playerName: this.profileCache.name }),

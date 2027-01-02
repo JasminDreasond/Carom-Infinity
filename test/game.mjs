@@ -1355,6 +1355,152 @@ function completenessAssertions() {
       },
     ],
     [
+      'collecting a coin updates the rings-collected expression',
+      () => {
+        const layout = round([
+          {
+            __class__: 'CBrickCoin',
+            Name: 'Coin',
+            'Brick Position': [0, 0],
+            'Style Sheet': 'a',
+          },
+        ]);
+        const simulation = Simulation.start(layout, { seed: 'coin' });
+
+        simulation.script.destroy(layout.find('Coin'));
+
+        if (layout.rings !== 1) throw new Error(String(layout.rings));
+        if (layout.evaluate({ __class__: 'CExpressionRingsCollectedOnThisLevel' }) !== 1) {
+          throw new Error('expression');
+        }
+      },
+    ],
+    [
+      'wait nodes expose their countdown display',
+      () => {
+        const layout = round([
+          {
+            __class__: 'CBrickNormal',
+            Name: 'Wait',
+            'Brick Position': [0, 0],
+            'Style Sheet': 'a',
+            PlugIns: {
+              __class__: 'CBrickPlugInWaitXSeconds',
+              'Time To Wait': 1,
+              'Countdown Display': { __class__: 'CPrintPlugInNone' },
+            },
+          },
+        ]);
+        const runtime = new ScriptRuntime(layout, { seed: 'wait' });
+
+        runtime.start();
+        const script = runtime.scripts.find((candidate) => candidate.wait.type === 'wait');
+
+        if (script?.wait.display?.__class__ !== 'CPrintPlugInNone') {
+          throw new Error('missing countdown display');
+        }
+      },
+    ],
+    [
+      'sound actions default volume and pitch to 100',
+      () => {
+        const layout = round([
+          {
+            __class__: 'CBrickNormal',
+            Name: 'Sound',
+            'Brick Position': [0, 0],
+            'Style Sheet': 'a',
+          },
+        ]);
+        const runtime = new ScriptRuntime(layout, { seed: 'sound' });
+        let played;
+
+        runtime.events.on('sound', (event) => (played = event));
+        runtime.runAction({ __class__: 'CActionPlaySound', Sound: 'Test' }, layout.find('Sound'));
+
+        if (played?.volume !== 100 || played?.pitch !== 100)
+          throw new Error(JSON.stringify(played));
+      },
+    ],
+    [
+      'a multi-hit side marked indestructible survives that side',
+      () => {
+        const layout = round([
+          {
+            __class__: 'CBrickNHitSide',
+            Name: 'Wall',
+            'Brick Position': [100, 100],
+            'Style Sheet': 'Test/Unbreakable Bottom',
+            'Scale X': 1,
+            'Scale Y': 1,
+          },
+        ]);
+        const styles = new Map([
+          [
+            'Test/Unbreakable Bottom',
+            BrickStyle.from(
+              { Top: 'Normal Edge', Bottom: 'Nearly Indestructible Edge' },
+              'Test/Unbreakable Bottom',
+            ),
+          ],
+        ]);
+        const simulation = Simulation.start(layout, { seed: 'side', brickStyles: styles });
+        const ball = simulation.balls[0];
+
+        simulation.launch();
+        ball.position = new Vector(100, 112);
+        ball.velocity = new Vector(0, -300);
+        simulation.step(1 / 60);
+        if (layout.isDestroyed(layout.find('Wall'))) throw new Error('bottom was destroyed');
+
+        simulation.elapsed += 0.1;
+        ball.position = new Vector(100, 88);
+        ball.velocity = new Vector(0, 300);
+        simulation.step(1 / 60);
+        if (!layout.isDestroyed(layout.find('Wall'))) throw new Error('top survived');
+      },
+    ],
+    [
+      'teleporters match their partner by teleporter group',
+      () => {
+        const layout = round([
+          {
+            __class__: 'CBrickTeleporter',
+            Name: 'In',
+            'Brick Position': [100, 100],
+            'Style Sheet': 'Test/Portal One',
+          },
+          {
+            __class__: 'CBrickTeleporter',
+            Name: 'Out',
+            'Brick Position': [300, 100],
+            'Style Sheet': 'Test/Portal Two',
+          },
+        ]);
+        const styles = new Map([
+          [
+            'Test/Portal One',
+            BrickStyle.from({ Type: 'Entrance', 'Teleporter Group Name': 'A' }, 'Test/Portal One'),
+          ],
+          [
+            'Test/Portal Two',
+            BrickStyle.from({ Type: 'Exit', 'Teleporter Group Name': 'A' }, 'Test/Portal Two'),
+          ],
+        ]);
+        const simulation = Simulation.start(layout, { seed: 'portal', brickStyles: styles });
+        const ball = simulation.balls[0];
+
+        simulation.launch();
+        ball.position = new Vector(100, 100);
+        ball.velocity = new Vector(0, 0);
+        simulation.step(1 / 60);
+
+        if (ball.position.x !== 300 || ball.position.y !== 100) {
+          throw new Error(ball.position.toString());
+        }
+      },
+    ],
+    [
       'a split brick spawns its children',
       () => {
         const layout = round([
@@ -1476,6 +1622,76 @@ function completenessAssertions() {
 
         if (layout.find('Hits').variable('done') !== 1) throw new Error('did not wake');
         if (remaining.join() !== '1,0') throw new Error(remaining.join());
+      },
+    ],
+    [
+      'the round can disallow its automatic power-ups from dropping',
+      () => {
+        const catalogue = PowerUpCatalogue.from(
+          new Map([
+            [
+              'Auto.PowerUp',
+              {
+                __class__: 'CPowerUpFast',
+                Name: 'Automatic',
+                'New Speed': 1.2,
+                'Occurrence Frequency Weighting': 1,
+              },
+            ],
+            [
+              'Other.PowerUp',
+              {
+                __class__: 'CPowerUpSlow',
+                Name: 'Other',
+                'New Speed': 0.8,
+                'Occurrence Frequency Weighting': 1,
+              },
+            ],
+          ]),
+        );
+        const layout = new BrickLayout({
+          __class__: 'CBrickLayout',
+          'Automatic Power Ups': { __class__: 'Array', Automatic: 'Automatic' },
+          'Disallow Automatic Power-Ups': 1,
+          Bricks: {
+            __class__: 'Array',
+            Brick: {
+              __class__: 'CBrickPowerup',
+              Name: 'Drop',
+              'Brick Position': [0, 0],
+              'Style Sheet': 'a',
+              'Forced Power-Ups': { __class__: 'Array' },
+            },
+          },
+        });
+        const simulation = Simulation.start(layout, { seed: 'auto', powerUps: catalogue });
+
+        simulation.script.destroy(layout.find('Drop'));
+
+        if (simulation.drops.includes('Automatic')) throw new Error('automatic power-up dropped');
+        if (simulation.drops.length !== 1) throw new Error(simulation.drops.join());
+      },
+    ],
+    [
+      'a probe power-up equips the ball plug-in',
+      () => {
+        const layout = round([]);
+        const simulation = Simulation.start(layout, { seed: 'probe' });
+        const probe = {
+          __class__: 'CPowerUpProbe',
+          Name: 'Probe',
+          'Ball Plug In': { __class__: 'CBallPlugInProbe' },
+          'Occurrence Frequency Weighting': 1,
+        };
+        const catalogue = PowerUpCatalogue.from(new Map([['Probe.PowerUp', probe]]));
+
+        simulation.powerUps = catalogue;
+        simulation.drops.push('Probe');
+        simulation.collectPowerUp();
+
+        if (simulation.ballPlugin?.__class__ !== 'CBallPlugInProbe') {
+          throw new Error('probe did not attach');
+        }
       },
     ],
     [
@@ -3368,6 +3584,42 @@ function brickStyleAssertions() {
         if (!BrickStyle.from(undefined).isNone) throw new Error('undefined');
       },
     ],
+    [
+      'a style exposes its gameplay fields',
+      () => {
+        const style = BrickStyle.from(
+          {
+            ...raw,
+            Multiplier: 2,
+            Sound: 'Special Bricks/Ball Accelerator',
+            'Particle Gen To Give To Ball': 'Effects/Particle Generators/Balls/Rail Ball Small',
+            'Activation Particle Gen': 'Effects/Particle Generators/Bricks/Normal Brick Break',
+            'Explosion X Radius': 80,
+            'Explosion Y Radius': 60,
+            'Explosion Delay': 0.25,
+            'Change X Radius': 75,
+            'Change Y Radius': 65,
+            'Number of Balls to Generate': 5,
+            'Generate Sound': 'Special Bricks/Free Player Ball',
+          },
+          'Test/Exploder',
+        );
+
+        if (style.multiplier !== 2) throw new Error('multiplier');
+        if (style.sound !== 'Special Bricks/Ball Accelerator') throw new Error('sound');
+        if (!style.particle.includes('Rail Ball')) throw new Error('particle');
+        if (!style.activationParticle.includes('Normal Brick Break')) {
+          throw new Error('activationParticle');
+        }
+        if (style.explosionX !== 80 || style.explosionY !== 60) throw new Error('explosion');
+        if (style.explosionDelay !== 0.25) throw new Error('explosionDelay');
+        if (style.changeX !== 75 || style.changeY !== 65) throw new Error('changeArea');
+        if (style.ballsToGenerate !== 5) throw new Error('ballsToGenerate');
+        if (style.generateSound !== 'Special Bricks/Free Player Ball') {
+          throw new Error('generateSound');
+        }
+      },
+    ],
   ];
 }
 
@@ -3530,6 +3782,33 @@ function questAssertions() {
  */
 function noDataAssertions() {
   return [
+    [
+      'power-up lists accept both editor and shorthand shapes',
+      () => {
+        const layout = new BrickLayout({
+          __class__: 'CBrickLayout',
+          Bricks: {
+            __class__: 'Array',
+            Brick: {
+              __class__: 'CBrickNormal',
+              Name: 'A',
+              'Brick Position': [0, 0],
+              'Style Sheet': 'a',
+            },
+          },
+        });
+
+        layout.raw['Disallowed Power-Ups'] = { Disallowed: ['Bomb', 'Freeze'] };
+        layout.raw['Automatic Power Ups'] = { Automatic: ['Fast'] };
+        if (layout.disallowedPowerUps.join() !== 'Bomb,Freeze') throw new Error('object');
+        if (layout.automaticPowerUps.join() !== 'Fast') throw new Error('automatic object');
+
+        layout.raw['Disallowed Power-Ups'] = ['Bomb'];
+        layout.raw['Automatic Power Ups'] = 'Fast';
+        if (layout.disallowedPowerUps.join() !== 'Bomb') throw new Error('array');
+        if (layout.automaticPowerUps.join() !== 'Fast') throw new Error('automatic string');
+      },
+    ],
     [
       'a brick is recognised by its shape, not by a class list',
       () => {

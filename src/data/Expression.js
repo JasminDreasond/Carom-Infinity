@@ -590,7 +590,10 @@ const HANDLERS = {
    */
   CExpressionNumberOfBricksOfStyle: (node, context) => {
     const includeHidden = flag(node['Include Invisible Bricks']);
-    const includeOffScreen = flag(node['Include Off Screen Bricks']);
+    const includeOffScreen =
+      node['Include Off Screen Bricks'] === undefined
+        ? true
+        : flag(node['Include Off Screen Bricks']);
 
     return context.level
       .bricksWithStyle(String(node['Brick Style'] ?? ''))
@@ -735,7 +738,10 @@ const HANDLERS = {
     if (!Array.isArray(context.level.bricks)) return context.level.requiredBricks ?? 0;
 
     const includeHidden = flag(node['Include Invisible Bricks']);
-    const includeOffScreen = flag(node['Include Off Screen Bricks']);
+    const includeOffScreen =
+      node['Include Off Screen Bricks'] === undefined
+        ? true
+        : flag(node['Include Off Screen Bricks']);
 
     return context.level.bricks
       .filter((brick) => brick.isRequired)

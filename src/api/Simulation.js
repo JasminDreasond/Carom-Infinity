@@ -114,6 +114,8 @@ export class Simulation {
     this.activePowerUps = new Map();
     /** Points scored. */
     this.score = 0;
+    /** Rings collected in this round. */
+    this.rings = layout.rings;
     /** Lives left. */
     this.lives = options.lives ?? 3;
     /** Bricks destroyed. */
@@ -321,6 +323,13 @@ export class Simulation {
 
       this.destroyed += 1;
       this.score += this.brickStyles?.get(target.style)?.score ?? 100;
+
+      if (target.type === 'CBrickCoin') {
+        this.rings += 1;
+        this.layout.rings = this.rings;
+        this.events.emit('ring', { brick: target, total: this.rings });
+      }
+
       this.#dropPowerUp(target);
 
       if (target.type === 'CBrickExploder') this.#explode(target);
@@ -365,10 +374,17 @@ export class Simulation {
    */
   #explode(source) {
     const center = source.position;
+    const style = this.brickStyles?.get(source.style);
+    const radiusX = style?.explosionX || 70;
+    const radiusY = style?.explosionY || 70;
 
     for (const live of [...this.bricks]) {
       if (live.brick === source || this.layout.isDestroyed(live.brick)) continue;
-      if (live.brick.position.distanceTo(center) > 70) continue;
+
+      const dx = (live.brick.position.x - center.x) / Math.max(1, radiusX);
+      const dy = (live.brick.position.y - center.y) / Math.max(1, radiusY);
+
+      if (dx * dx + dy * dy > 1) continue;
 
       this.script.destroy(live.brick);
     }
@@ -390,7 +406,10 @@ export class Simulation {
 
     this.appliedChangeAreas.add(source);
 
-    const radius = source.style.toLowerCase().includes('small') ? 70 : 110;
+    const brickStyle = this.brickStyles?.get(source.style);
+    const radiusX =
+      brickStyle?.changeX || (source.style.toLowerCase().includes('small') ? 70 : 110);
+    const radiusY = brickStyle?.changeY || radiusX;
     const center = source.position;
     const excluded = new Set([
       'CBrickTeleporter',
@@ -402,7 +421,11 @@ export class Simulation {
     for (const live of this.bricks) {
       if (live.brick === source || this.layout.isDestroyed(live.brick)) continue;
       if (excluded.has(live.brick.type)) continue;
-      if (live.brick.position.distanceTo(center) > radius) continue;
+
+      const dx = (live.brick.position.x - center.x) / Math.max(1, radiusX);
+      const dy = (live.brick.position.y - center.y) / Math.max(1, radiusY);
+
+      if (dx * dx + dy * dy > 1) continue;
 
       const from = live.brick.style;
 
@@ -696,6 +719,24 @@ export class Simulation {
   }
 
   /**
+   * Which edge of a brick a ball is touching.
+   *
+   * @param {LiveBrick} brick Live brick being hit.
+   * @param {{ position: Vector; radius: number }} ball Ball that hit it.
+   * @returns {'top' | 'bottom' | 'left' | 'right'} The touched edge.
+   */
+  #hitSide(brick, ball) {
+    const dx = ball.position.x - brick.brick.position.x;
+    const dy = ball.position.y - brick.brick.position.y;
+    const overlapX = brick.width / 2 + ball.radius - Math.abs(dx);
+    const overlapY = brick.height / 2 + ball.radius - Math.abs(dy);
+
+    if (overlapX < overlapY) return dx > 0 ? 'right' : 'left';
+
+    return dy > 0 ? 'bottom' : 'top';
+  }
+
+  /**
    * Breaks every brick the ball is touching.
    *
    * @param {{ position: Vector; velocity: Vector; radius: number }} ball Ball to move.
@@ -760,23 +801,71 @@ export class Simulation {
         const raw = /** @type {Record<string, unknown>} */ (
           /** @type {unknown} */ (brick.brick.raw)
         );
+        const style = this.brickStyles?.get(brick.brick.style);
         const multiplier = Number(raw['Force Multiplier'] ?? 1) || 1;
 
         this.script.hit(brick.brick);
         ball.velocity = new Vector(-ball.velocity.x * multiplier, -ball.velocity.y * multiplier);
-        this.events.emit('concussion', { brick: brick.brick, multiplier, ball });
+        this.events.emit('concussion', {
+          brick: brick.brick,
+          multiplier,
+          ball,
+          radiusX: style?.concussionX ?? 0,
+          radiusY: style?.concussionY ?? 0,
+          delay: style?.concussionDelay ?? 0,
+          forceAtWaveCenter: style?.forceAtWaveCenter ?? 0,
+          forceAtWaveEdge: style?.forceAtWaveEdge ?? 0,
+        });
         return;
+      }
+
+      if (brick.brick.type === 'CBrickNudge') {
+        const style = this.brickStyles?.get(brick.brick.style);
+
+        if (style?.nudgeSound) {
+          this.events.emit('sound', {
+            sound: style.nudgeSound,
+            brick: brick.brick,
+            volume: 100,
+            pitch: 100,
+          });
+        }
+
+        this.events.emit('nudge', { brick: brick.brick, ball });
+      }
+
+      if (brick.brick.type === 'CBrickRail') {
+        const style = this.brickStyles?.get(brick.brick.style);
+
+        this.events.emit('rail', {
+          brick: brick.brick,
+          ball,
+          direction: style?.moveDirection ?? '',
+          sound: style?.moveSound ?? '',
+        });
       }
 
       if (brick.brick.type === 'CBrickSpeedChange') {
         const raw = /** @type {Record<string, unknown>} */ (
           /** @type {unknown} */ (brick.brick.raw)
         );
+        const style = this.brickStyles?.get(brick.brick.style);
         const decelerate = brick.brick.style.toLowerCase().includes('decelerator');
         const duration = Number(raw['Speed Boost Time'] ?? 0) || 0;
+        const multiplier = style?.multiplier ?? (decelerate ? 0.8 : 1.25);
 
         this.script.hit(brick.brick);
-        this.#applySpeedModifier(decelerate ? 0.8 : 1.25, duration);
+        this.#applySpeedModifier(multiplier, duration);
+
+        if (style?.sound) {
+          this.events.emit('sound', {
+            sound: style.sound,
+            brick: brick.brick,
+            volume: 100,
+            pitch: 100,
+          });
+        }
+
         ball.velocity = new Vector(ball.velocity.x, -ball.velocity.y);
         return;
       }
@@ -793,6 +882,16 @@ export class Simulation {
       ) {
         this.script.hit(brick.brick);
         return;
+      }
+
+      if (brick.brick.type === 'CBrickNHitSide') {
+        const side = this.#hitSide(brick, ball);
+        const edge = this.brickStyles?.get(brick.brick.style)?.[side];
+
+        if (edge === 'Nearly Indestructible Edge' || edge === 'Indestructible Edge') {
+          this.script.hit(brick.brick);
+          return;
+        }
       }
 
       if (brick.brick.type === 'CBrickSlayer') {
@@ -831,24 +930,50 @@ export class Simulation {
    */
   #teleportBall(ball, source) {
     const style = source.style;
+    const sourceStyle = this.brickStyles?.get(style);
+
+    if (sourceStyle?.teleporterType === 'Exit') return;
+    if (sourceStyle?.teleporterType === '' && /exit/i.test(style) && !/enter/i.test(style)) {
+      return;
+    }
+
     const counterpart = /enter/i.test(style)
       ? style.replace(/enter/i, (value) => (value[0] === 'E' ? 'Exit' : 'exit'))
       : /exit/i.test(style)
         ? style.replace(/exit/i, (value) => (value[0] === 'E' ? 'Enter' : 'enter'))
         : undefined;
 
-    if (counterpart === undefined) return;
+    const target = this.bricks.find((live) => {
+      if (live.brick === source || live.brick.type !== 'CBrickTeleporter') return false;
+      if (sourceStyle?.teleporterGroup) {
+        const targetStyle = this.brickStyles?.get(live.brick.style);
 
-    const target = this.bricks.find(
-      (live) =>
-        live.brick !== source &&
-        live.brick.type === 'CBrickTeleporter' &&
-        live.brick.style === counterpart,
-    );
+        if (targetStyle?.teleporterGroup === sourceStyle.teleporterGroup) {
+          return targetStyle.teleporterType !== sourceStyle.teleporterType;
+        }
+      }
+
+      return counterpart !== undefined && live.brick.style === counterpart;
+    });
 
     if (target === undefined) return;
 
     ball.position = target.brick.position.clone();
+
+    const raw = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (source.raw));
+    const forced = raw['Force Launch Angle'];
+    const angle =
+      forced === null || forced === undefined || forced === '' || forced === 'none'
+        ? Number.NaN
+        : Number(forced);
+
+    if (Number.isFinite(angle)) {
+      const speed = Math.hypot(ball.velocity.x, ball.velocity.y) || this.ballSpeed;
+      const radians = (angle * Math.PI) / 180;
+
+      ball.velocity = new Vector(Math.cos(radians) * speed, Math.sin(radians) * speed);
+    }
+
     this.events.emit('teleport', { from: source, to: target.brick, ball });
   }
 
@@ -928,13 +1053,28 @@ export class Simulation {
    */
   #spawnBalls(brick, fallback) {
     const raw = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (brick.raw));
-    const requested = Number(raw['Balls To Generate'] ?? fallback);
+    const style = this.brickStyles?.get(brick.style);
+    const requested = Number(
+      raw['Balls To Generate'] ??
+        raw['Number of Balls to Generate'] ??
+        style?.ballsToGenerate ??
+        fallback,
+    );
     const count = Number.isFinite(requested) ? Math.max(1, Math.trunc(requested)) : fallback;
     const source = this.balls[0];
     const speed = source
       ? Math.hypot(source.velocity.x, source.velocity.y) || this.ballSpeed
       : this.ballSpeed;
     const base = source ? Math.atan2(source.velocity.y, source.velocity.x) : -Math.PI / 2;
+
+    if (style?.generateSound) {
+      this.events.emit('sound', {
+        sound: style.generateSound,
+        brick,
+        volume: 100,
+        pitch: 100,
+      });
+    }
 
     for (let index = 0; index < count; index += 1) {
       const angle = base + ((index - (count - 1) / 2) * Math.PI) / 6;
@@ -1017,7 +1157,7 @@ export class Simulation {
   #applyPowerUp(name) {
     const powerUp = this.powerUps?.get(name);
     const type = powerUp?.type ?? name;
-    const duration = type === 'CPowerUpFreeze' ? 3 : 0;
+    const duration = type === 'CPowerUpFreeze' ? (powerUp?.freezeSeconds ?? 3) : 0;
 
     this.activePowerUps.set(name, {
       name,
@@ -1026,6 +1166,8 @@ export class Simulation {
       remaining: duration,
     });
     this.events.emit('powerup', { name, powerUp, type });
+
+    if (powerUp?.plugin !== undefined) this.ballPlugin = powerUp.plugin;
 
     switch (type) {
       case 'CPowerUpExpandPaddle':
@@ -1090,8 +1232,20 @@ export class Simulation {
       case 'CPowerUpNormalBall':
         this.ballPlugin = undefined;
         this.ballRadius = PLAYFIELD.ballRadius;
+        this.ballSpeed = PLAYFIELD.ballSpeed;
+        this.speedEffects = [];
 
-        for (const ball of this.balls) ball.radius = this.ballRadius;
+        for (const ball of this.balls) {
+          const speed = Math.hypot(ball.velocity.x, ball.velocity.y);
+
+          ball.radius = this.ballRadius;
+          if (speed > 0) {
+            ball.velocity = new Vector(
+              (ball.velocity.x / speed) * this.ballSpeed,
+              (ball.velocity.y / speed) * this.ballSpeed,
+            );
+          }
+        }
         break;
 
       case 'CPowerUpNormalShip':
@@ -1287,17 +1441,22 @@ export class Simulation {
       const rawIndex = raw['Power-Up List Start Index'];
       const index = Number(rawIndex ?? 0);
       const group =
-        typeof rawIndex === 'string' && !/^\d+$/.test(rawIndex)
-          ? rawIndex
-          : this.layout.lottery.groupAt(Number.isFinite(index) ? index : 0);
+        rawIndex === undefined || rawIndex === null
+          ? 'Random'
+          : typeof rawIndex === 'string' && !/^\d+$/.test(rawIndex)
+            ? rawIndex
+            : this.layout.lottery.groupAt(Number.isFinite(index) ? index : 0);
+
+      const options = {
+        disallowed: this.#disallowedPowerUps(raw),
+        allowLevelBreakers:
+          this.layout.allowsLevelBreakers && Number(raw['Disallowed Level Breakers'] ?? 0) === 0,
+      };
 
       if (group === 'Random' || group === 'Start Off' || group === undefined) {
-        name = this.powerUps?.draw(this.random, {
-          disallowed: this.layout.disallowedPowerUps,
-          allowLevelBreakers: this.layout.allowsLevelBreakers,
-        })?.name;
+        name = this.powerUps?.draw(this.random, options)?.name;
       } else if (group !== undefined) {
-        name = this.layout.lottery.draw(group, this.random);
+        name = this.layout.lottery.draw(group, this.random, options);
       }
     }
 
@@ -1401,8 +1560,25 @@ export class Simulation {
         if (Number.isFinite(angle)) copy.Rotate = angle;
       }
 
+      let distance;
+
+      if (
+        spawn.scale !== null &&
+        typeof spawn.scale === 'object' &&
+        /** @type {ReflexiveObject} */ (spawn.scale).__class__ === 'CScaleTypeBasedOnDistance'
+      ) {
+        const node = /** @type {ReflexiveObject} */ (spawn.scale);
+        const reference = this.layout.positionOf(node['Reference Point'], {
+          level: this.layout,
+          brick: spawn.source,
+        });
+
+        distance = spawn.source.position.distanceTo(reference);
+      }
+
       const factor = scaleOf(/** @type {ScaleType | undefined} */ (spawn.scale), {
         current: 1,
+        distance,
         index: spawn.index,
         count: spawn.total,
       });
@@ -1531,15 +1707,17 @@ export class Simulation {
     if (kind === 'gun') {
       const speed = 420;
       const angle = Number(plugin.Angle ?? 0);
-
-      this.projectiles.push({
+      const projectile = {
         position: brick.position,
         velocity: new Vector(Math.cos(angle) * speed, Math.sin(angle) * speed),
         damage: 1,
         life: 5,
         source: brick,
         shot: plugin,
-      });
+      };
+
+      this.projectiles.push(projectile);
+      this.events.emit('shot', { brick, plugin, projectile, angle, speed });
       return;
     }
 
@@ -1610,14 +1788,17 @@ export class Simulation {
    * @returns {void}
    */
   #spawnProjectile(brick, plugin, angle, speed) {
-    this.projectiles.push({
+    const projectile = {
       position: brick.position,
       velocity: new Vector(Math.cos(angle) * speed, Math.sin(angle) * speed),
       damage: 1,
       life: 5,
       source: brick,
       shot: plugin,
-    });
+    };
+
+    this.projectiles.push(projectile);
+    this.events.emit('shot', { brick, plugin, projectile, angle, speed });
   }
 
   /**
@@ -1672,6 +1853,34 @@ export class Simulation {
   }
 
   /**
+   * Power-ups the round forbids a drop from producing.
+   *
+   * @param {Record<string, unknown>} [raw] Optional plugin node with its own disallowed list.
+   * @returns {string[]} The disallowed names.
+   */
+  #disallowedPowerUps(raw) {
+    const disallowed = new Set(this.layout.disallowedPowerUps);
+
+    if (this.layout.disallowsAutomaticPowerUps) {
+      for (const name of this.layout.automaticPowerUps) disallowed.add(name);
+    }
+
+    if (raw !== undefined) {
+      const pluginDisallowed = raw['Disallowed Power-Ups'];
+      const pluginList =
+        pluginDisallowed !== null &&
+        typeof pluginDisallowed === 'object' &&
+        !Array.isArray(pluginDisallowed)
+          ? /** @type {Record<string, unknown>} */ (pluginDisallowed).Disallowed
+          : pluginDisallowed;
+
+      for (const name of toNames(pluginList)) disallowed.add(name);
+    }
+
+    return [...disallowed];
+  }
+
+  /**
    * Picks one power-up from a forced list or from the catalogue.
    *
    * @param {Record<string, unknown>} raw Node with the `Forced Power-Ups` / `Disallowed` fields.
@@ -1689,19 +1898,8 @@ export class Simulation {
     if (names.length > 0) return this.random.pick(names);
     if (!allowRandom || this.powerUps === undefined) return undefined;
 
-    const disallowed = new Set(this.layout.disallowedPowerUps);
-    const pluginDisallowed = raw['Disallowed Power-Ups'];
-    const pluginList =
-      pluginDisallowed !== null &&
-      typeof pluginDisallowed === 'object' &&
-      !Array.isArray(pluginDisallowed)
-        ? /** @type {Record<string, unknown>} */ (pluginDisallowed).Disallowed
-        : pluginDisallowed;
-
-    for (const name of toNames(pluginList)) disallowed.add(name);
-
     return this.powerUps.draw(this.random, {
-      disallowed: [...disallowed],
+      disallowed: this.#disallowedPowerUps(raw),
       allowLevelBreakers:
         this.layout.allowsLevelBreakers && Number(raw['Disallowed Level Breakers'] ?? 0) === 0,
     })?.name;

@@ -102,15 +102,25 @@ export class Lottery {
    *
    * @param {string} group Group to draw from.
    * @param {import('#data/Random.js').Random} random Generator to draw from.
+   * @param {{ disallowed?: Iterable<string>; allowLevelBreakers?: boolean }} [options]
+   *   Round-wide filters.
    * @returns {string | undefined} The power-up, or `undefined` when there is
    *   nothing to drop.
    */
-  draw(group, random) {
-    const pool = this.pool(group);
+  draw(group, random, options = {}) {
+    const disallowed = new Set(options.disallowed ?? []);
+    const pool = this.pool(group).filter((name) => {
+      if (disallowed.has(name)) return false;
+      if (options.allowLevelBreakers === false && this.catalogue?.get(name)?.breaks === true) {
+        return false;
+      }
+
+      return true;
+    });
 
     if (pool.length > 0) return random.pick(pool);
 
-    return this.catalogue?.draw(random)?.name;
+    return this.catalogue?.draw(random, options)?.name;
   }
 
   /**

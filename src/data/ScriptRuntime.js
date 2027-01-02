@@ -817,7 +817,13 @@ export class ScriptRuntime {
       case 'CBrickPlugInWaitXSeconds': {
         const seconds = plugin.waitSeconds;
 
-        if (seconds > 0) yield { type: 'wait', remaining: seconds };
+        if (seconds > 0) {
+          yield {
+            type: 'wait',
+            remaining: seconds,
+            display: plugin.raw['Countdown Display'],
+          };
+        }
         return;
       }
 
@@ -951,11 +957,14 @@ export class ScriptRuntime {
           if (other.position.distanceTo(origin) <= range) this.destroy(other);
         }
 
+        const suppressExplosion = Number(plugin.raw['Supress Explosion'] ?? 0) !== 0;
+
         this.events.emit('destroy-bricks', {
           brick,
           range,
           plugin: plugin.raw,
-          suppressExplosion: Number(plugin.raw['Supress Explosion'] ?? 0) !== 0,
+          suppressExplosion,
+          supressExplosion: suppressExplosion,
         });
         return;
       }
@@ -1127,7 +1136,12 @@ export class ScriptRuntime {
         return;
 
       case 'CBrickPlugInParticleSystem':
-        this.events.emit('particle-system', { brick, plugin: plugin.raw });
+        this.events.emit('particle-system', {
+          brick,
+          plugin: plugin.raw,
+          particleSystem: plugin.raw['Particle System'],
+          offset: plugin.raw['Offset From Owner'] ?? 0,
+        });
         return;
 
       case 'CBrickPlugInExpressionTester': {
@@ -1254,20 +1268,31 @@ export class ScriptRuntime {
     const type = String(action.__class__ ?? '');
 
     switch (type) {
-      case 'CActionPlaySound':
-        this.events.emit('sound', {
-          sound: action.Sound,
-          volume:
-            action.Volume === null || typeof action.Volume === 'object'
-              ? evaluate(action.Volume, { level: this.layout, brick, variables: brick.variables })
-              : action.Volume,
-          pitch:
-            action.Pitch === null || typeof action.Pitch === 'object'
-              ? evaluate(action.Pitch, { level: this.layout, brick, variables: brick.variables })
-              : action.Pitch,
-          brick,
-        });
+      case 'CActionPlaySound': {
+        const volume =
+          action.Volume === undefined || action.Volume === null
+            ? 100
+            : typeof action.Volume === 'object'
+              ? evaluateNumber(action.Volume, {
+                  level: this.layout,
+                  brick,
+                  variables: brick.variables,
+                })
+              : action.Volume;
+        const pitch =
+          action.Pitch === undefined || action.Pitch === null
+            ? 100
+            : typeof action.Pitch === 'object'
+              ? evaluateNumber(action.Pitch, {
+                  level: this.layout,
+                  brick,
+                  variables: brick.variables,
+                })
+              : action.Pitch;
+
+        this.events.emit('sound', { sound: action.Sound, volume, pitch, brick });
         return;
+      }
 
       case 'CActionSendMessage': {
         const name = String(action.Message ?? '');
@@ -1454,7 +1479,7 @@ export class ScriptRuntime {
 
     if (plugin.type === 'CBrickPlugInMoveToPoint') {
       const end = position('End Point');
-      const ease = Number(plugin.raw['Ease InOut'] ?? 0) !== 0;
+      const ease = Number(plugin.raw['Ease InOut'] ?? 0) || 0;
 
       yield* this.#tween(brick, start, end, duration, ease);
       return;
@@ -1500,7 +1525,7 @@ export class ScriptRuntime {
       const stopAtEnd = rawStop === 'At End';
       const stopCount = stopAtEnd ? 1 : Math.max(0, Number(rawStop ?? 0) || 0);
       const leg = this.#legDuration(plugin, first.distanceTo(second), duration);
-      const ease = Number(plugin.raw['Ease InOut'] ?? 0) > 0;
+      const ease = Number(plugin.raw['Ease InOut'] ?? 0) || 0;
       const startType = String(plugin.raw['Start Type'] ?? 'Start From Point 1');
 
       if (startType === 'Start From Point 1') {
@@ -1536,7 +1561,7 @@ export class ScriptRuntime {
       const maxRaw = plugin.raw['Maximum Movement'];
       const maxText = typeof maxRaw === 'string' ? maxRaw.trim().toLowerCase() : '';
       const maxMovement =
-        maxText === 'unlimited' || maxText === 'infinite' || maxText === ''
+        maxRaw === undefined || maxRaw === null || maxText === 'unlimited' || maxText === 'infinite'
           ? 0
           : Math.max(0, Number(plugin.evaluate('Maximum Movement')) || 0);
       const speed = Math.max(0, Number(plugin.evaluate('Speed')) || 0);
@@ -1598,7 +1623,7 @@ export class ScriptRuntime {
         .slice(1)
         .reduce((sum, point, index) => sum + points[index].distanceTo(point), 0);
       const loop = this.#legDuration(plugin, total, duration);
-      const ease = Number(plugin.raw['Ease InOut'] ?? 0) > 0;
+      const ease = Number(plugin.raw['Ease InOut'] ?? 0) || 0;
       const loopType = String(plugin.raw['Loop Type'] ?? 'Loop Forward');
       const variableSpeed = plugin.raw['Path Speed Type'] === 'Variable Speed';
       const rawStop = plugin.raw.Stop;
@@ -1921,7 +1946,7 @@ export class ScriptRuntime {
    * @param {Vector} from Start.
    * @param {Vector} to End.
    * @param {number} duration Seconds.
-   * @param {boolean} ease Whether to ease in and out.
+   * @param {number | boolean} ease Ease In/Out percentage, or a boolean.
    * @returns {Generator<ScriptWait, void, void>} Script generator.
    */
   *#tween(brick, from, to, duration, ease) {
@@ -1930,13 +1955,33 @@ export class ScriptRuntime {
       return;
     }
 
+    const easePercent = Math.max(0, Math.min(100, typeof ease === 'number' ? ease : ease ? 20 : 0));
     const step = 1 / 60;
     let elapsed = 0;
 
     while (elapsed < duration && !this.layout.isDestroyed(brick)) {
       elapsed = Math.min(duration, elapsed + step);
       const linear = elapsed / duration;
-      const t = ease ? linear * linear * (3 - 2 * linear) : linear;
+      let t = linear;
+
+      if (easePercent > 0) {
+        const acceleration = easePercent / 200;
+
+        if (acceleration >= 0.5) {
+          t = linear * linear * (3 - 2 * linear);
+        } else {
+          const peak = 1 / (1 - acceleration);
+
+          if (linear < acceleration) {
+            t = (0.5 * peak * linear * linear) / acceleration;
+          } else if (linear > 1 - acceleration) {
+            const remaining = 1 - linear;
+            t = 1 - (0.5 * peak * remaining * remaining) / acceleration;
+          } else {
+            t = 0.5 * acceleration * peak + (linear - acceleration) * peak;
+          }
+        }
+      }
 
       brick.moveTo(new Vector(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t));
       yield { type: 'wait', remaining: step };

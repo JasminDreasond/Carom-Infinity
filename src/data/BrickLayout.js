@@ -186,8 +186,13 @@ export class BrickLayout {
    * @returns {string[]} The names.
    */
   get disallowedPowerUps() {
-    const list = this.raw['Disallowed Power-Ups']?.Disallowed;
-    if (list === undefined) return [];
+    const value = this.raw['Disallowed Power-Ups'];
+    const list =
+      value !== null && typeof value === 'object' && !Array.isArray(value)
+        ? value.Disallowed
+        : value;
+
+    if (list === undefined || list === null) return [];
 
     return (Array.isArray(list) ? list : [list]).map(String).filter((name) => name.length > 0);
   }
@@ -198,8 +203,13 @@ export class BrickLayout {
    * @returns {string[]} The names.
    */
   get automaticPowerUps() {
-    const list = this.raw['Automatic Power Ups']?.Automatic;
-    if (list === undefined) return [];
+    const value = this.raw['Automatic Power Ups'];
+    const list =
+      value !== null && typeof value === 'object' && !Array.isArray(value)
+        ? value.Automatic
+        : value;
+
+    if (list === undefined || list === null) return [];
 
     return (Array.isArray(list) ? list : [list]).map(String).filter((name) => name.length > 0);
   }
@@ -211,6 +221,42 @@ export class BrickLayout {
    */
   get allowsLevelBreakers() {
     return Number(this.raw['Disallow All Level Breakers'] ?? 0) === 0;
+  }
+
+  /**
+   * Whether the round forbids its automatic power-ups from being dropped.
+   *
+   * @returns {boolean} `true` when automatic power-ups are disabled.
+   */
+  get disallowsAutomaticPowerUps() {
+    return Number(this.raw['Disallow Automatic Power-Ups'] ?? 0) !== 0;
+  }
+
+  /**
+   * Whether the poisonous spaceship may spawn in this round.
+   *
+   * @returns {boolean} `true` unless the round disables it.
+   */
+  get allowsPoisonousSpaceship() {
+    return Number(this.raw['Allow Poisonous Spaceship'] ?? 1) !== 0;
+  }
+
+  /**
+   * Whether the bombing spaceship may spawn in this round.
+   *
+   * @returns {boolean} `true` unless the round disables it.
+   */
+  get allowsBombingSpaceship() {
+    return Number(this.raw['Allow Bombing Spaceship'] ?? 1) !== 0;
+  }
+
+  /**
+   * Extra chance of a conditional extra life.
+   *
+   * @returns {number} The probability stored by the editor.
+   */
+  get conditionalExtraLifeChance() {
+    return Number(this.raw['Additional Chance Of Getting Conditional Extra Life'] ?? 0);
   }
 
   /**
