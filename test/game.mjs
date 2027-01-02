@@ -562,6 +562,613 @@ function scriptAssertions() {
 }
 
 /**
+ * Asserts the gameplay/runtime updates added on top of the base model.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function updateAssertions() {
+  /**
+   * Builds a small simulation catalogue with the power-ups exercised below.
+   *
+   * @returns {PowerUpCatalogue} The catalogue.
+   */
+  const updateCatalogue = () =>
+    PowerUpCatalogue.from(
+      new Map([
+        [
+          'Fast.PowerUp',
+          {
+            __class__: 'CPowerUpFast',
+            Name: 'Fast',
+            'New Speed': 1.5,
+            'Occurrence Frequency Weighting': 1,
+          },
+        ],
+        [
+          'Slow.PowerUp',
+          {
+            __class__: 'CPowerUpSlow',
+            Name: 'Slow',
+            'New Speed': 0.5,
+            'Occurrence Frequency Weighting': 1,
+          },
+        ],
+        [
+          'Freeze.PowerUp',
+          {
+            __class__: 'CPowerUpFreeze',
+            Name: 'Freeze',
+            'Seconds To Freeze': 2.5,
+            'Occurrence Frequency Weighting': 1,
+          },
+        ],
+        [
+          'Split.PowerUp',
+          {
+            __class__: 'CPowerUpSplitBall',
+            Name: 'Split',
+            'New Ball Count': 3,
+            'New Angle Range': 1,
+            'New Position Range': 4,
+            'Occurrence Frequency Weighting': 1,
+          },
+        ],
+        [
+          'Bumper.PowerUp',
+          {
+            __class__: 'CPowerUpSaftyBumper',
+            Name: 'Bumper',
+            'Brick to Spawn': 'Special/Test Bumper',
+            'Occurrence Frequency Weighting': 1,
+          },
+        ],
+        [
+          'Spark.PowerUp',
+          {
+            __class__: 'CPowerUpAddPlugInToBall',
+            Name: 'Spark',
+            'Plug-In to add to balls': { __class__: 'CBallPlugInSpark' },
+            'Occurrence Frequency Weighting': 1,
+          },
+        ],
+        [
+          'Blaster.PowerUp',
+          {
+            __class__: 'CPowerUpAddAccessoryToShip',
+            Name: 'Blaster',
+            'Ship Accessory': { __class__: 'CAccessoryGunLaser' },
+            'Occurrence Frequency Weighting': 1,
+          },
+        ],
+      ]),
+    );
+
+  /**
+   * @returns {BrickLayout} An empty round for a simulation.
+   */
+  const emptyRound = () => new BrickLayout({ __class__: 'CBrickLayout' });
+
+  return [
+    [
+      'a timed trigger blocks its sequence and respects its repeat limit',
+      () => {
+        const layout = new BrickLayout({
+          __class__: 'CBrickLayout',
+          Bricks: {
+            __class__: 'Array',
+            Brick: {
+              __class__: 'CBrickNormal',
+              Name: 'Timed',
+              'Brick Position': [0, 0],
+              'Style Sheet': 'a',
+              PlugIns: {
+                __class__: 'CBrickPlugInSequence',
+                Steps: {
+                  __class__: 'Array',
+                  Step: [
+                    {
+                      __class__: 'CBrickPlugInTriggerActionEveryXSeconds',
+                      'Time To Wait': 1,
+                      'Repeat Limit': 2,
+                      Action: {
+                        __class__: 'CSetLocalVariable',
+                        'Variable Name': 'count',
+                        Value: {
+                          __class__: 'CExpressionAdd',
+                          'Operand A': {
+                            __class__: 'CExpressionLocalVariable',
+                            'Variable Name': 'count',
+                          },
+                          'Operand B': 1,
+                        },
+                      },
+                    },
+                    { __class__: 'CSetLocalVariable', 'Variable Name': 'after', Value: 1 },
+                  ],
+                },
+              },
+            },
+          },
+        });
+        const brick = layout.find('Timed');
+        const runtime = new ScriptRuntime(layout, { seed: 'timer' });
+
+        runtime.start();
+        runtime.update(1.1);
+
+        if (brick.variable('count') !== 1) throw new Error('first tick');
+        if (brick.variable('after') !== 0) throw new Error('sequence was not blocked');
+
+        runtime.update(1.1);
+
+        if (brick.variable('count') !== 2) throw new Error('repeat limit');
+        if (brick.variable('after') !== 1) throw new Error('sequence did not continue');
+      },
+    ],
+    [
+      'a destroyed brick can change its close neighbors',
+      () => {
+        const layout = new BrickLayout({
+          __class__: 'CBrickLayout',
+          Bricks: {
+            __class__: 'Array',
+            Brick: [
+              {
+                __class__: 'CBrickNormal',
+                Name: 'Center',
+                'Brick Position': [0, 0],
+                'Style Sheet': 'from',
+                PlugIns: {
+                  __class__: 'CBrickPlugInChangeNeighborsWhenDestroyed',
+                  'Change From Brick Style': 'from',
+                  'Change To Brick Style': 'to',
+                },
+              },
+              {
+                __class__: 'CBrickNormal',
+                Name: 'Near',
+                'Brick Position': [10, 0],
+                'Style Sheet': 'from',
+              },
+              {
+                __class__: 'CBrickNormal',
+                Name: 'Far',
+                'Brick Position': [500, 500],
+                'Style Sheet': 'from',
+              },
+            ],
+          },
+        });
+        const runtime = new ScriptRuntime(layout, { seed: 'neighbors' });
+
+        runtime.start();
+        runtime.destroy(layout.find('Center'));
+
+        if (layout.find('Near').style !== 'to') throw new Error('near brick was not changed');
+        if (layout.find('Far').style !== 'from') throw new Error('far brick was changed');
+      },
+    ],
+    [
+      'a delayed style change waits for its updates',
+      () => {
+        const layout = new BrickLayout({
+          __class__: 'CBrickLayout',
+          Bricks: {
+            __class__: 'Array',
+            Brick: {
+              __class__: 'CBrickNormal',
+              Name: 'Delayed',
+              'Brick Position': [0, 0],
+              'Style Sheet': 'before',
+              PlugIns: {
+                __class__: 'CBrickPlugInChangeSelfAfterDelay',
+                'Updates Until Change': 6,
+                'Change To Brick Style': 'after',
+              },
+            },
+          },
+        });
+        const runtime = new ScriptRuntime(layout, { seed: 'delayed' });
+
+        runtime.start();
+        runtime.update(0.05);
+        if (layout.find('Delayed').style !== 'before') throw new Error('changed too early');
+        runtime.update(0.06);
+        if (layout.find('Delayed').style !== 'after') throw new Error('did not change');
+      },
+    ],
+    [
+      'an every-time if restarts when its condition changes',
+      () => {
+        const layout = new BrickLayout({
+          __class__: 'CBrickLayout',
+          Bricks: {
+            __class__: 'Array',
+            Brick: {
+              __class__: 'CBrickNormal',
+              Name: 'Switch',
+              'Brick Position': [0, 0],
+              'Style Sheet': 'a',
+              PlugIns: {
+                __class__: 'CBrickPlugInIf',
+                Condition: {
+                  __class__: 'CExpressionIfGreaterThan',
+                  'Operand A': { __class__: 'CExpressionLocalVariable', 'Variable Name': 'cond' },
+                  'Operand B': 0,
+                },
+                'Evaluate Condition': 'Every Time',
+                'Restart When Condition Changes': 1,
+                Then: { __class__: 'CBrickPlugInWaitXSeconds', 'Time To Wait': 10 },
+                Else: { __class__: 'CSetLocalVariable', 'Variable Name': 'else', Value: 1 },
+              },
+            },
+          },
+        });
+        const brick = layout.find('Switch');
+        const runtime = new ScriptRuntime(layout, { seed: 'if' });
+
+        brick.setVariable('cond', 1);
+        runtime.start();
+        runtime.update(0.05);
+        if (brick.variable('else') !== 0) throw new Error('else ran too early');
+
+        brick.setVariable('cond', 0);
+        runtime.update(0.1);
+        if (brick.variable('else') !== 1) throw new Error('if did not restart');
+      },
+    ],
+    [
+      'a long update advances a movement script to its destination',
+      () => {
+        const layout = new BrickLayout({
+          __class__: 'CBrickLayout',
+          Bricks: {
+            __class__: 'Array',
+            Brick: {
+              __class__: 'CBrickNormal',
+              Name: 'Mover',
+              'Brick Position': [0, 0],
+              'Style Sheet': 'a',
+              PlugIns: {
+                __class__: 'CBrickPlugInMoveToPoint',
+                'End Point': { __class__: 'CScriptPositionAbsolutePoint', Position: [100, 0] },
+                'Time To Complete': 1,
+              },
+            },
+          },
+        });
+        const runtime = new ScriptRuntime(layout, { seed: 'move' });
+
+        runtime.start();
+        runtime.update(0.5);
+        const middle = layout.find('Mover').position.x;
+        if (!(middle > 0 && middle < 100)) throw new Error(`midpoint ${middle}`);
+        runtime.update(0.6);
+        if (layout.find('Mover').position.x !== 100) throw new Error('did not reach target');
+      },
+    ],
+    [
+      'this and thisBrick resolve the current brick in expressions',
+      () => {
+        const layout = new BrickLayout(fixture());
+        const context = {
+          level: layout,
+          brick: layout.find('Wall'),
+          resolve: (name) => layout.find(name),
+        };
+
+        if (
+          evaluate(
+            { __class__: 'CExpressionBrickXPosition', Brick: { Name: 'This' } },
+            context,
+          ) !== 100
+        ) {
+          throw new Error('This X');
+        }
+        if (
+          evaluate(
+            { __class__: 'CExpressionBrickYPosition', Brick: { Name: 'ThisBrick' } },
+            context,
+          ) !== 200
+        ) {
+          throw new Error('ThisBrick Y');
+        }
+        if (
+          evaluate(
+            { __class__: 'CExpressionBrickXPosition', Brick: { Name: 'Goal' } },
+            context,
+          ) !== 400
+        ) {
+          throw new Error('named target');
+        }
+      },
+    ],
+    [
+      'button and recalling expressions read simulation state',
+      () => {
+        const layout = new BrickLayout(fixture());
+        layout.fireButtonPressed = 1;
+        layout.recallButtonPressed = 1;
+        layout.playerIsRecalling = 1;
+        const context = { level: layout };
+
+        if (evaluate({ __class__: 'CExpressionFireButtonPressed' }, context) !== 1) {
+          throw new Error('fire');
+        }
+        if (evaluate({ __class__: 'CExpressionRecallButtonPressed' }, context) !== 1) {
+          throw new Error('recall');
+        }
+        if (evaluate({ __class__: 'CExpressionPlayerIsRecalling' }, context) !== 1) {
+          throw new Error('recalling');
+        }
+      },
+    ],
+    [
+      'invisible and off-screen filters affect style counts',
+      () => {
+        const layout = new BrickLayout({
+          __class__: 'CBrickLayout',
+          Bricks: {
+            __class__: 'Array',
+            Brick: [
+              { __class__: 'CBrickNormal', Name: 'A', 'Brick Position': [0, 0], 'Style Sheet': 's' },
+              { __class__: 'CBrickNormal', Name: 'B', 'Brick Position': [10, 0], 'Style Sheet': 's' },
+            ],
+          },
+        });
+        const context = { level: layout, brick: layout.find('A') };
+
+        layout.setVisible(layout.find('B'), false);
+        if (
+          evaluate(
+            {
+              __class__: 'CExpressionNumberOfBricksOfStyle',
+              'Brick Style': 's',
+              'Include Invisible Bricks': 0,
+            },
+            context,
+          ) !== 1
+        ) {
+          throw new Error('hidden filter');
+        }
+        if (
+          evaluate(
+            {
+              __class__: 'CExpressionNumberOfBricksOfStyle',
+              'Brick Style': 's',
+              'Include Invisible Bricks': 1,
+            },
+            context,
+          ) !== 2
+        ) {
+          throw new Error('include hidden');
+        }
+      },
+    ],
+    [
+      'power-up documents expose their real gameplay fields',
+      () => {
+        const powerUp = new PowerUp(
+          {
+            __class__: 'CPowerUpFast',
+            Name: 'Fast',
+            'New Speed': 1.35,
+            'Seconds To Freeze': 2.5,
+            'New Ball Count': 3,
+            'New Angle Range': 1.5,
+            'New Position Range': 20,
+            'Brick to Spawn': 'Special/Bumper',
+          },
+          'Fast',
+        );
+
+        if (powerUp.speed !== 1.35) throw new Error('speed');
+        if (powerUp.freezeSeconds !== 2.5) throw new Error('freeze');
+        if (powerUp.ballCount !== 3) throw new Error('ball count');
+        if (powerUp.angleRange !== 1.5) throw new Error('angle');
+        if (powerUp.positionRange !== 20) throw new Error('position');
+        if (powerUp.brickToSpawn !== 'Special/Bumper') throw new Error('spawn');
+        if (new PowerUp({}, 'Empty').speed !== undefined) throw new Error('empty');
+      },
+    ],
+    [
+      'escalating scale, orbit and leg helpers follow the data',
+      () => {
+        if (
+          scaleOf({ __class__: 'CEscalatingScale', 'First Scale': 1, 'Last Scale': 3 }, { index: 1, count: 3 }) !==
+          2
+        ) {
+          throw new Error('scale');
+        }
+        if (orbitAngle({ __class__: 'CSecondsPerRotationOrbitSpeed', Speed: 2 }, 1) !== 180) {
+          throw new Error('orbit');
+        }
+        if (
+          legDuration(
+            { __class__: 'CPixelsPerSecondMoveBetweenPointsSpeed', speed: 10 },
+            100,
+          ) !== 10
+        ) {
+          throw new Error('leg');
+        }
+        if (
+          Math.round(
+            faceAngle(
+              { __class__: 'CFaceAngleTowardsPosition', Position: [100, 0] },
+              { origin: { x: 0, y: 0 } },
+            ),
+          ) !== 90
+        ) {
+          throw new Error('face');
+        }
+      },
+    ],
+    [
+      'brick layout treats the board edge as off-screen',
+      () => {
+        const layout = emptyRound();
+        const brick = new Brick({
+          __class__: 'CBrickNormal',
+          'Brick Position': [800, 0],
+          'Style Sheet': 'a',
+        });
+
+        if (!layout.isOffScreen(brick)) throw new Error('right edge');
+        brick.moveTo(new Vector(799, 0));
+        if (layout.isOffScreen(brick)) throw new Error('inside');
+      },
+    ],
+    [
+      'simulation applies power-ups and exposes its event bus',
+      () => {
+        const simulation = Simulation.start(emptyRound(), {
+          seed: 'powerups',
+          powerUps: updateCatalogue(),
+        });
+        const events = [];
+        const off = simulation.on('custom', (value) => events.push(value));
+
+        simulation.emit('custom', 1);
+        off();
+        simulation.emit('custom', 2);
+
+        if (events.join() !== '1') throw new Error('event bus');
+
+        simulation.launch();
+        const speed = simulation.ballSpeed;
+        simulation.drops.push('Fast');
+        simulation.collectPowerUp();
+        if (simulation.ballSpeed <= speed) throw new Error('fast');
+
+        simulation.drops.push('Split');
+        simulation.collectPowerUp();
+        if (simulation.balls.length !== 3) throw new Error('split');
+
+        simulation.drops.push('Freeze');
+        simulation.collectPowerUp();
+        if (simulation.freeze !== 2.5) throw new Error('freeze');
+
+        simulation.drops.push('Bumper');
+        simulation.collectPowerUp();
+        if (!simulation.spawned.includes('Special/Test Bumper')) throw new Error('bumper');
+
+        simulation.drops.push('Spark');
+        simulation.collectPowerUp();
+        if (simulation.ballPlugin?.__class__ !== 'CBallPlugInSpark') throw new Error('plugin');
+
+        simulation.drops.push('Blaster');
+        simulation.collectPowerUp();
+        if (simulation.weapon?.__class__ !== 'CAccessoryGunLaser') throw new Error('weapon');
+      },
+    ],
+    [
+      'simulation fires projectiles in the configured direction',
+      () => {
+        const layout = new BrickLayout({
+          __class__: 'CBrickLayout',
+          Bricks: {
+            __class__: 'Array',
+            Brick: {
+              __class__: 'CBrickNormal',
+              Name: 'Gun',
+              'Brick Position': [100, 100],
+              'Style Sheet': 'a',
+              PlugIns: {
+                __class__: 'CBrickPlugInFireProjectile',
+                'Number Of Projectiles To Fire': 1,
+                'Shot Speed': 100,
+                Direction: { __class__: 'CProjectileAngleAbsoluteAngle', Angle: 0 },
+              },
+            },
+          },
+        });
+        const simulation = Simulation.start(layout, { seed: 'projectile' });
+
+        if (simulation.projectiles.length !== 1) throw new Error('projectile count');
+        if (Math.abs(simulation.projectiles[0].velocity.x - 100) > 1e-6) {
+          throw new Error('projectile x');
+        }
+        if (Math.abs(simulation.projectiles[0].velocity.y) > 1e-6) {
+          throw new Error('projectile y');
+        }
+      },
+    ],
+    [
+      'simulation handles change-area, factory, trapped-ball and shredder bricks',
+      () => {
+        const layout = new BrickLayout({
+          __class__: 'CBrickLayout',
+          Bricks: {
+            __class__: 'Array',
+            Brick: [
+              {
+                __class__: 'CBrickChangeArea',
+                Name: 'Area',
+                'Brick Position': [100, 100],
+                'Style Sheet': 'Common/Change Area Large',
+                'Change To Brick Style': 'changed',
+              },
+              {
+                __class__: 'CBrickNormal',
+                Name: 'Near',
+                'Brick Position': [110, 100],
+                'Style Sheet': 'from',
+              },
+              {
+                __class__: 'CBrickFactory',
+                Name: 'Factory',
+                'Brick Position': [300, 100],
+                'Style Sheet': 'a',
+                'Number of bricks to generate': 1,
+                'Generate Brick Style': 'spawned',
+                'Generate Brick Details': {
+                  __class__: 'CBrickNormal',
+                  Name: 'Spawned',
+                  'Brick Position': [0, 0],
+                  'Style Sheet': 'a',
+                },
+              },
+              {
+                __class__: 'CBrickTrappedBall',
+                Name: 'Trapped',
+                'Brick Position': [500, 100],
+                'Style Sheet': 'a',
+                'Starting Angle': 90,
+                'Starting Speed': 50,
+              },
+              {
+                __class__: 'CBrickShredder',
+                Name: 'Shredder',
+                'Brick Position': [200, 200],
+                'Style Sheet': 'a',
+              },
+            ],
+          },
+        });
+        const simulation = Simulation.start(layout, { seed: 'bricks' });
+
+        simulation.script.destroy(layout.find('Area'));
+        if (layout.find('Near').style !== 'changed') throw new Error('change area');
+
+        simulation.script.hit(layout.find('Factory'));
+        if (layout.find('Spawned') === undefined) throw new Error('factory');
+
+        simulation.script.hit(layout.find('Trapped'));
+        if (simulation.balls.length !== 2) throw new Error('trapped ball');
+
+        simulation.launch();
+        const ball = simulation.balls[0];
+        const ballsBeforeShredder = simulation.balls.length;
+        ball.position = new Vector(200, 210);
+        ball.velocity = new Vector(0, -380);
+        simulation.step(1 / 60);
+        if (simulation.balls.length !== ballsBeforeShredder - 1) throw new Error('shredder');
+      },
+    ],
+  ];
+}
+
+/**
  * Asserts the expression interpreter.
  *
  * @returns {Array<[string, () => void]>} The assertions.
@@ -1666,7 +2273,7 @@ function saveAssertions() {
             },
           },
           levelsets: {
-            __class: 'CRoundSetInfoCache',
+            __class__: 'CRoundSetInfoCache',
             'Level Sets': {
               __class__: 'Array',
               'Item Count': 3,
@@ -2616,6 +3223,7 @@ export async function run() {
     ...layoutAssertions(),
     ...pluginAssertions(),
     ...scriptAssertions(),
+    ...updateAssertions(),
     ...expressionAssertions(),
     ...randomAssertions(),
     ...powerUpAssertions(),

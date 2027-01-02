@@ -30,7 +30,7 @@ export function helpPageTexts(page: unknown): string[] {
   const texts: string[] = [];
 
   for (const item of items) {
-    if (item?.__class !== 'CFrameOverlayTextOverlay') continue;
+    if (item?.__class__ !== 'CFrameOverlayTextOverlay') continue;
     if (typeof item['Text String'] !== 'string') continue;
 
     const text = item['Text String'].trim();
