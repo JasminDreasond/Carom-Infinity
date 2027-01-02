@@ -2,6 +2,7 @@ import { BrickPlugIn } from '#data/BrickPlugIn.js';
 import { Events, GAME_EVENTS } from '#data/Events.js';
 import { evaluate, evaluateBoolean, evaluateNumber } from '#data/Expression.js';
 import { Random } from '#data/Random.js';
+import { orbitAngle, scaleOf } from '#data/Strategy.js';
 import { Vector } from '#data/Vector.js';
 
 /**
@@ -65,6 +66,10 @@ export class ScriptRuntime {
     this.scripts = [];
     /** Triggered actions, keyed by brick. @type {Map<string, BrickPlugIn[]>} */
     this.handlers = new Map();
+    /** Callbacks that run when a brick is destroyed. @type {Map<string, Array<() => void>>} */
+    this.destroyHandlers = new Map();
+    /** Last time a trigger handler fired, for `Retrigger Disallow Time`. */
+    this.handlerState = new Map();
     /**
      * Timers created by `CBrickPlugInTriggerActionEveryXSeconds`.
      *
@@ -212,11 +217,14 @@ export class ScriptRuntime {
    * @returns {void}
    */
   hit(brick) {
+    let remaining = 0;
+
     for (const script of [...this.scripts]) {
       if (script.done || script.wait.type !== 'hits') continue;
       if (script.brick !== brick) continue;
 
       script.wait.count = (script.wait.count ?? 1) - 1;
+      remaining = Math.max(0, script.wait.count);
 
       if (script.wait.count <= 0) {
         script.wait = { type: 'immediate' };
@@ -224,6 +232,7 @@ export class ScriptRuntime {
     }
 
     this.events.emit('script-hit', brick);
+    this.events.emit('brick-hit', { brick, remaining });
     this.#runHandlers(brick, 'hit');
     this.#drain();
   }
@@ -235,10 +244,38 @@ export class ScriptRuntime {
    * @returns {void}
    */
   destroy(brick) {
+    this.#remove(brick, true);
+  }
+
+  /**
+   * Deletes a brick without firing its destruction behaviour.
+   *
+   * `CBrickPlugInDeleteSelf` uses this instead of {@link destroy}: the brick
+   * disappears without dropping a power-up or running its `WhenDestroyed`
+   * handlers, which is exactly what the editor documents.
+   *
+   * @param {import('#data/Brick.js').Brick} brick Brick to delete.
+   * @returns {void}
+   */
+  delete(brick) {
+    this.#remove(brick, false);
+  }
+
+  /**
+   * @param {import('#data/Brick.js').Brick} brick Brick to remove.
+   * @param {boolean} destroyed Whether the brick was destroyed.
+   * @returns {void}
+   */
+  #remove(brick, destroyed) {
     if (this.layout.isDestroyed(brick)) return;
 
     this.layout.markDestroyed(brick);
-    this.events.emit(GAME_EVENTS.BrickDestroyed, brick);
+
+    if (destroyed) {
+      this.events.emit(GAME_EVENTS.BrickDestroyed, brick);
+    } else {
+      this.events.emit('brick-deleted', brick);
+    }
 
     for (const script of [...this.scripts]) {
       if (script.done || script.wait.type !== 'brick-destroyed') continue;
@@ -250,7 +287,17 @@ export class ScriptRuntime {
       }
     }
 
-    this.#runHandlers(brick, 'destroy');
+    if (destroyed) {
+      const key = this.#brickKey(brick);
+      const handlers = this.destroyHandlers.get(key) ?? [];
+
+      this.destroyHandlers.delete(key);
+
+      for (const handler of handlers) handler();
+
+      this.#runHandlers(brick, 'destroy');
+    }
+
     this.#drain();
   }
 
@@ -274,6 +321,8 @@ export class ScriptRuntime {
   clear() {
     this.scripts = [];
     this.handlers.clear();
+    this.destroyHandlers.clear();
+    this.handlerState.clear();
     this.timers = [];
     this.pendingMessages = [];
     this.flushing = false;
@@ -426,7 +475,8 @@ export class ScriptRuntime {
         this.#addHandler(brick, 'destroy', node);
       } else if (node.type === 'CBrickPlugInTriggerActionEveryXSeconds') {
         const interval = Number(node.evaluate('Time To Wait')) || 0;
-        const limit = Number(node.raw['Repeat Limit']);
+        const rawLimit = Number(node.raw['Repeat Limit']);
+        const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : undefined;
 
         if (interval > 0) {
           this.timers.push({
@@ -434,7 +484,7 @@ export class ScriptRuntime {
             action: node.raw.Action,
             interval,
             remaining: interval,
-            limit: Number.isFinite(limit) ? limit : undefined,
+            limit,
             fired: 0,
           });
         }
@@ -467,7 +517,17 @@ export class ScriptRuntime {
 
     if (list === undefined) return;
 
-    for (const plugin of list) {
+    for (const [index, plugin] of list.entries()) {
+      const cooldown = Math.max(0, Number(plugin.raw['Retrigger Disallow Time'] ?? 0) || 0);
+      const stateKey = `${key}:${index}`;
+
+      if (cooldown > 0) {
+        const last = this.handlerState.get(stateKey);
+
+        if (last !== undefined && this.elapsed - last < cooldown) continue;
+        this.handlerState.set(stateKey, this.elapsed);
+      }
+
       this.#spawn(brick, this.#runAction(plugin.raw.Action, brick));
     }
   }
@@ -532,8 +592,11 @@ export class ScriptRuntime {
             : plugin.children;
 
         do {
-          for (const child of children) yield* this.#runPlugin(child, brick);
-        } while (plugin.raw['When Done'] === 'Repeat Sequence');
+          for (const child of children) {
+            if (this.layout.isDestroyed(brick)) return;
+            yield* this.#runPlugin(child, brick);
+          }
+        } while (plugin.raw['When Done'] === 'Repeat Sequence' && !this.layout.isDestroyed(brick));
 
         return;
       }
@@ -557,15 +620,46 @@ export class ScriptRuntime {
       }
 
       case 'CBrickPlugInIf': {
-        const branch = evaluateBoolean(plugin.raw.Condition, plugin.context())
-          ? plugin.raw.Then
-          : plugin.raw.Else;
+        const everyTime = plugin.raw['Evaluate Condition'] === 'Every Time';
+        const restart = Number(plugin.raw['Restart When Condition Changes'] ?? 0) !== 0;
 
-        if (branch !== null && typeof branch === 'object') {
-          yield* this.#runPlugin(
-            new BrickPlugIn(/** @type {ReflexiveObject} */ (branch), brick),
-            brick,
-          );
+        if (!everyTime) {
+          const branch = evaluateBoolean(plugin.raw.Condition, plugin.context())
+            ? plugin.raw.Then
+            : plugin.raw.Else;
+
+          if (branch !== null && typeof branch === 'object') {
+            yield* this.#runPlugin(
+              new BrickPlugIn(/** @type {ReflexiveObject} */ (branch), brick),
+              brick,
+            );
+          }
+
+          return;
+        }
+
+        let previous;
+        let first = true;
+
+        while (!this.layout.isDestroyed(brick)) {
+          const condition = evaluateBoolean(plugin.raw.Condition, plugin.context());
+
+          if (first || condition !== previous) {
+            const branch = condition ? plugin.raw.Then : plugin.raw.Else;
+
+            if (branch !== null && typeof branch === 'object') {
+              yield* this.#runPlugin(
+                new BrickPlugIn(/** @type {ReflexiveObject} */ (branch), brick),
+                brick,
+              );
+            }
+          }
+
+          if (!restart && !first) return;
+
+          previous = condition;
+          first = false;
+          yield { type: 'wait', remaining: 1 / 60 };
         }
 
         return;
@@ -630,24 +724,37 @@ export class ScriptRuntime {
         return;
       }
 
-      case 'CBrickPlugInHide':
-        this.events.emit('brick-visibility', { brick, visible: false, fade: 0 });
-        return;
+      case 'CBrickPlugInHide': {
+        const fade = Math.max(0, Number(plugin.evaluate('Fade out time')) || 0);
 
-      case 'CBrickPlugInReveal':
-        this.events.emit('brick-visibility', { brick, visible: true, fade: 0 });
+        this.layout.setVisible(brick, false);
+        this.events.emit('brick-visibility', { brick, visible: false, fade });
         return;
+      }
+
+      case 'CBrickPlugInReveal': {
+        const fade = Math.max(0, Number(plugin.evaluate('Fade in time')) || 0);
+
+        this.layout.setVisible(brick, true);
+        this.events.emit('brick-visibility', { brick, visible: true, fade });
+        return;
+      }
 
       case 'CBrickPlugInHideAndRevealAfterDelay': {
         const seconds = Number(plugin.evaluate('Time To Remain Hidden')) || 0;
 
+        this.layout.setVisible(brick, false);
         this.events.emit('brick-visibility', { brick, visible: false, fade: 0 });
         if (seconds > 0) yield { type: 'wait', remaining: seconds };
+        this.layout.setVisible(brick, true);
         this.events.emit('brick-visibility', { brick, visible: true, fade: 0 });
         return;
       }
 
       case 'CBrickPlugInDeleteSelf':
+        this.delete(brick);
+        return;
+
       case 'CBrickPlugInDestroySelf':
         this.destroy(brick);
         return;
@@ -676,48 +783,154 @@ export class ScriptRuntime {
         return;
       }
 
-      case 'CBrickPlugInChangeNeighborsWhenDestroyed':
+      case 'CBrickPlugInChangeNeighborsWhenDestroyed': {
+        const key = this.#brickKey(brick);
+        const handlers = this.destroyHandlers.get(key) ?? [];
+
+        handlers.push(() => {
+          const from = plugin.raw['Change From Brick Style'];
+          const to = plugin.raw['Change To Brick Style'];
+
+          if (typeof to !== 'string' || to.length === 0) return;
+
+          for (const other of this.layout.bricks) {
+            if (other === brick || this.layout.isDestroyed(other)) continue;
+            if (
+              typeof from === 'string' &&
+              from.length > 0 &&
+              from.toLowerCase() !== '!none' &&
+              other.style !== from
+            ) {
+              continue;
+            }
+            if (other.position.distanceTo(brick.position) > 64) continue;
+
+            this.#changeBrick(other, to, plugin.raw);
+          }
+        });
+
+        this.destroyHandlers.set(key, handlers);
         this.events.emit('change-neighbors', { brick, plugin: plugin.raw });
         return;
+      }
 
       case 'CBrickPlugInChangeBrick': {
+        const delay = Math.max(0, Number(plugin.evaluate('Delay Before Change')) || 0);
+
+        if (delay > 0) yield { type: 'wait', remaining: delay };
+
         const style = plugin.raw['Change To Brick Style'];
 
-        if (typeof style === 'string' && style.length > 0) brick.raw['Style Sheet'] = style;
-        this.events.emit('change-brick', { brick, plugin: plugin.raw });
+        if (typeof style === 'string' && style.length > 0) {
+          const targets = [brick];
+
+          if (Number(plugin.raw['Also Change Similar Neighbors'] ?? 0) !== 0) {
+            for (const other of this.layout.bricks) {
+              if (other === brick || this.layout.isDestroyed(other)) continue;
+              if (other.style === brick.style && other.position.distanceTo(brick.position) <= 64) {
+                targets.push(other);
+              }
+            }
+          }
+
+          for (const target of targets) this.#changeBrick(target, style, plugin.raw);
+        }
+
         if (Number(plugin.raw['Delete Self When Done'] ?? 0) !== 0) this.destroy(brick);
         return;
       }
 
-      case 'CBrickPlugInCreateBricks':
-        this.layout.bricksCreated += Math.max(
-          0,
-          Number(plugin.evaluate('Number Of Bricks To Create')) || 1,
-        );
+      case 'CBrickPlugInChangeSelfAfterDelay': {
+        const updates = Math.max(0, Number(plugin.evaluate('Updates Until Change')) || 0);
+
+        if (updates > 0) yield { type: 'wait', remaining: updates / 60 };
+
+        const style = plugin.raw['Change To Brick Style'];
+
+        if (typeof style === 'string' && style.length > 0 && style !== '!None') {
+          this.#changeBrick(brick, style, plugin.raw);
+        }
+
+        return;
+      }
+
+      case 'CBrickPlugInCreateBricks': {
+        const requested = Number(plugin.evaluate('Number Of Bricks To Create'));
+        const count = Number.isFinite(requested) ? Math.max(0, Math.trunc(requested)) : 1;
+
+        this.layout.bricksCreated += count;
         this.events.emit('create-bricks', { brick, plugin: plugin.raw });
         return;
+      }
 
       case 'CBrickPlugInDropPowerup':
         this.events.emit('drop-powerup', { brick, plugin: plugin.raw });
         return;
 
       case 'CBrickPlugInFireProjectile':
+        this.events.emit('projectile', { brick, plugin: plugin.raw, kind: 'fire' });
+        return;
+
       case 'CBrickPlugInGun':
-        this.events.emit('projectile', { brick, plugin: plugin.raw });
+        this.events.emit('projectile', { brick, plugin: plugin.raw, kind: 'gun' });
         return;
 
       case 'CBrickPlugInStarFish':
-        this.events.emit('starfish', { brick, plugin: plugin.raw });
+        this.events.emit('starfish', {
+          brick,
+          plugin: plugin.raw,
+          type: plugin.raw.Type ?? 'Automatic',
+          animation: plugin.raw.Animation,
+          offset: plugin.raw['Position Offset'] ?? [0, 0],
+          match: Number(plugin.raw['Match Bricks Size And Rotation'] ?? 0) !== 0,
+        });
         return;
 
       case 'CBrickPlugInSpawnFloatingText':
-        this.events.emit('floating-text', { brick, plugin: plugin.raw });
+        this.events.emit('floating-text', {
+          brick,
+          plugin: plugin.raw,
+          message: plugin.raw.Message,
+          offset: plugin.raw['Posiiton Offset'] ?? plugin.raw['Position Offset'] ?? [0, 0],
+        });
+        return;
+
+      case 'CBrickPlugInPoisoned':
+        this.events.emit('poisoned', {
+          brick,
+          plugin: plugin.raw,
+          multiplier: Number(plugin.raw['Speed Modifier/Speed Multiplier'] ?? 1) || 1,
+          duration: Number(plugin.raw['Speed Modifier/Speed Boost Time'] ?? 0) || 0,
+        });
+        return;
+
+      case 'CBrickPlugInSpeedUp':
+      case 'CBrickPlugAcid':
+        this.events.emit('speed-up', {
+          brick,
+          plugin: plugin.raw,
+          type: plugin.type,
+          multiplier: Number(plugin.raw['Speed Modifier/Speed Multiplier'] ?? 1) || 1,
+          duration: Number(plugin.raw['Speed Modifier/Speed Boost Time'] ?? 0) || 0,
+          sequence: plugin.raw['Speed Up Sequence'],
+        });
         return;
 
       case 'CBrickPlugInDisplayValue':
+        this.events.emit('display-value', {
+          brick,
+          plugin: plugin.raw,
+          value: plugin.raw.Value,
+          display: plugin.raw.Display,
+        });
+        return;
+
       case 'CBrickPlugInParticleSystem':
+        this.events.emit('particle-system', { brick, plugin: plugin.raw });
+        return;
+
       case 'CBrickPlugInExpressionTester':
-        this.events.emit('plugin', { brick, plugin: plugin.raw });
+        this.events.emit('expression-tester', { brick, plugin: plugin.raw });
         return;
 
       case 'CBrickPlugInTriggerActionWhenHit':
@@ -746,6 +959,21 @@ export class ScriptRuntime {
 
         this.events.emit('plugin', { brick, plugin: plugin.raw });
     }
+  }
+
+  /**
+   * Changes the style sheet of a brick and notifies the simulation.
+   *
+   * @param {import('#data/Brick.js').Brick} brick Brick to change.
+   * @param {string} style New style sheet.
+   * @param {ReflexiveObject} [plugin] Plug-in that requested the change.
+   * @returns {void}
+   */
+  #changeBrick(brick, style, plugin) {
+    const from = brick.style;
+
+    brick.raw['Style Sheet'] = style;
+    this.events.emit('change-brick', { brick, plugin, from, to: style });
   }
 
   /**
@@ -779,15 +1007,38 @@ export class ScriptRuntime {
 
       case 'CActionSendMessage': {
         const name = String(action.Message ?? '');
+        const target = /** @type {ReflexiveObject | undefined} */ (action['Brick To Send To']);
+        const destination =
+          target?.Name === undefined ? undefined : this.layout.find(String(target.Name));
 
-        this.pendingMessages.push({ name, source: brick });
+        this.pendingMessages.push({ name, source: destination ?? brick });
         return;
       }
 
-      case 'CActionBroadcastMessage':
-        this.pendingMessages.push({ name: String(action.Message ?? ''), source: brick });
-        this.events.emit('broadcast', { action, brick });
+      case 'CActionBroadcastMessage': {
+        const name = String(action.Message ?? '');
+        const center = this.layout.positionOf(action['Broadcast Center'], {
+          level: this.layout,
+          brick,
+          variables: brick.variables,
+        });
+        const radius = Math.max(0, Number(action['Broadcast Radius'] ?? 0) || 0);
+        const targets = this.scripts.filter((script) => {
+          if (script.done || script.wait.type !== 'message' || script.wait.name !== name) {
+            return false;
+          }
+
+          if (radius <= 0) return true;
+
+          return script.brick.position.distanceTo(center) <= radius;
+        });
+
+        for (const script of targets) script.wait = { type: 'immediate' };
+
+        this.events.emit('broadcast', { action, brick, center, radius, targets: targets.length });
+        this.#drain();
         return;
+      }
 
       case 'CActionDisplayTutialPage':
         this.events.emit('tutorial', { page: action.Tutorial, brick });
@@ -1015,18 +1266,33 @@ export class ScriptRuntime {
         .slice(1)
         .reduce((sum, point, index) => sum + points[index].distanceTo(point), 0);
       const loop = this.#legDuration(plugin, total, duration);
-      const stop = Number(plugin.raw.Stop ?? 0) !== 0;
+      const stop = plugin.raw.Stop === 'At End' || Number(plugin.raw.Stop ?? 0) > 0;
+      const ease = Number(plugin.raw['Ease InOut'] ?? 0) / 100;
+      const loopType = String(plugin.raw['Loop Type'] ?? 'Forth And Back');
+
+      const walk = function* (
+        /** @type {ScriptRuntime} */ runtime,
+        /** @type {boolean} */ reverse,
+      ) {
+        const list = reverse ? [...points].reverse() : points;
+
+        for (let index = 1; index < list.length; index += 1) {
+          const leg = (list[index - 1].distanceTo(list[index]) / Math.max(0.001, total)) * loop;
+
+          yield* runtime.#tween(brick, list[index - 1], list[index], leg, ease > 0);
+
+          if (runtime.layout.isDestroyed(brick)) return;
+        }
+      };
 
       do {
-        for (let index = 1; index < points.length; index += 1) {
-          const leg = (points[index - 1].distanceTo(points[index]) / Math.max(0.001, total)) * loop;
+        yield* walk(this, false);
+        if (stop || this.layout.isDestroyed(brick)) break;
 
-          yield* this.#tween(brick, points[index - 1], points[index], leg, false);
-
-          if (this.layout.isDestroyed(brick)) return;
+        if (loopType === 'Loop Backwards' || loopType === 'Forth And Back') {
+          yield* walk(this, true);
+          if (stop || this.layout.isDestroyed(brick)) break;
         }
-
-        if (stop) break;
       } while (!this.layout.isDestroyed(brick));
 
       return;
@@ -1042,20 +1308,60 @@ export class ScriptRuntime {
       const guideStart = guide.position;
       const start = brick.position;
       const scale = plugin.raw['Scale Movement'];
-      const factor =
-        scale !== null && typeof scale === 'object'
-          ? Number(/** @type {ReflexiveObject} */ (scale).by ?? 1) || 1
-          : 1;
+      const strategy =
+        scale !== null && typeof scale === 'object' && !Array.isArray(scale)
+          ? /** @type {ReflexiveObject} */ (scale)
+          : undefined;
+      const factorX =
+        strategy?.__class__ === 'CScaleTypeStretched'
+          ? Number(strategy['Horizontal by'] ?? 1)
+          : scaleOf(/** @type {ScaleType | undefined} */ (/** @type {unknown} */ (strategy)), {
+              current: 1,
+            }) || 1;
+      const factorY =
+        strategy?.__class__ === 'CScaleTypeStretched'
+          ? Number(strategy['Vertical by'] ?? 1)
+          : factorX;
+      const rotate = Number(plugin.raw['Rotate Movement'] ?? 0) || 0;
+      const cos = rotate === 0 ? 1 : Math.cos(rotate);
+      const sin = rotate === 0 ? 0 : Math.sin(rotate);
       const flipX = Number(plugin.raw['Flip Movement Horizontally'] ?? 0) !== 0 ? -1 : 1;
       const flipY = Number(plugin.raw['Flip Movement Vertically'] ?? 0) !== 0 ? -1 : 1;
       const step = 1 / 60;
 
       while (!this.layout.isDestroyed(brick)) {
         const delta = guide.position;
-        const dx = (delta.x - guideStart.x) * factor * flipX;
-        const dy = (delta.y - guideStart.y) * factor * flipY;
+        const rawX = (delta.x - guideStart.x) * factorX * flipX;
+        const rawY = (delta.y - guideStart.y) * factorY * flipY;
+        const dx = rawX * cos - rawY * sin;
+        const dy = rawX * sin + rawY * cos;
 
         brick.moveTo(new Vector(start.x + dx, start.y + dy));
+        yield { type: 'wait', remaining: step };
+      }
+
+      return;
+    }
+
+    if (plugin.type === 'CBrickPlugInSpring') {
+      const points = toList(plugin.raw['Points List'], 'Points')
+        .map((point) => this.layout.positionOf(point, context))
+        .filter((point) => point instanceof Vector);
+
+      if (points.length < 2) return;
+
+      const first = points[0];
+      const last = points[points.length - 1];
+      const step = 1 / 60;
+      let elapsed = 0;
+
+      while (!this.layout.isDestroyed(brick)) {
+        elapsed += step;
+        const t = (1 - Math.cos(elapsed * Math.PI * 2)) / 2;
+
+        brick.moveTo(
+          new Vector(first.x + (last.x - first.x) * t, first.y + (last.y - first.y) * t),
+        );
         yield { type: 'wait', remaining: step };
       }
 
@@ -1086,18 +1392,35 @@ export class ScriptRuntime {
       const center = this.layout.positionOf(plugin.raw.Center, context);
       const radius = Math.max(1, start.distanceTo(center));
       const startAngle = Math.atan2(start.y - center.y, start.x - center.x);
-      const seconds = Math.max(0.001, Number(plugin.evaluate('Seconds Per Rotation')) || 1);
       const direction = plugin.raw.Direcion === 'Counterclockwise' ? -1 : 1;
+      const speed = plugin.raw.Speed;
+      const seconds = Number(plugin.evaluate('Seconds Per Rotation')) || 0;
+      const stop = Math.max(0, Number(plugin.raw.Stop ?? 0) || 0);
       const step = 1 / 60;
       let elapsed = 0;
 
       while (!this.layout.isDestroyed(brick)) {
-        elapsed += step;
-        const angle = startAngle + direction * ((Math.PI * 2) / seconds) * elapsed;
+        let angle;
+
+        if (speed !== null && typeof speed === 'object') {
+          const degrees = orbitAngle(/** @type {OrbitSpeed} */ (speed), elapsed);
+
+          if (seconds !== 0) {
+            angle = startAngle + direction * ((Math.PI * 2) / seconds) * elapsed;
+          } else {
+            angle = startAngle + direction * ((degrees * Math.PI) / 180);
+          }
+        } else {
+          const period = Math.max(0.001, Math.abs(seconds) || 1);
+
+          angle = startAngle + direction * ((Math.PI * 2) / period) * elapsed;
+        }
 
         brick.moveTo(
           new Vector(center.x + Math.cos(angle) * radius, center.y + Math.sin(angle) * radius),
         );
+        elapsed += step;
+        if (stop > 0 && elapsed > stop) return;
         yield { type: 'wait', remaining: step };
       }
 

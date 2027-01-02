@@ -110,7 +110,37 @@ export function resolveTarget(reference, context) {
   const name = /** @type {ReflexiveObject} */ (reference).Name;
   if (typeof name !== 'string' || name.length === 0) return undefined;
 
+  // `This` and `ThisBrick` are the two spellings the editor writes for the
+  // brick that owns the expression. They are not brick names, so the round
+  // index can never resolve them.
+  const normalized = name.trim().toLowerCase();
+  if (normalized === 'this' || normalized === 'thisbrick') return context.brick;
+
   return context.resolve?.(name);
+}
+
+/**
+ * Reads the brick a `Brick` reference points at, falling back to the brick
+ * that owns the expression when the node does not carry one.
+ *
+ * @param {ReflexiveObject} node Node with an optional `Brick` reference.
+ * @param {ExpressionContext} context World the expression is read from.
+ * @returns {import('#data/Brick.js').Brick | undefined} The target brick.
+ */
+function brickOf(node, context) {
+  if (node.Brick === undefined) return context.brick;
+
+  return resolveTarget(node.Brick, context) ?? context.brick;
+}
+
+/**
+ * Reads a boolean flag from a script node.
+ *
+ * @param {unknown} value Raw value.
+ * @returns {boolean} The flag.
+ */
+function flag(value) {
+  return Number(value ?? 0) !== 0;
 }
 
 /**
@@ -392,9 +422,9 @@ const HANDLERS = {
    * @type {ExpressionHandler}
    */
   CExpressionIfBetweenInclusive: (node, context) => {
-    const value = num(node.Value, context);
-    const minimum = num(node.Minimum, context);
-    const maximum = num(node.Maximum, context);
+    const value = num(node.Value ?? node['Operand A'], context);
+    const minimum = num(node.Minimum ?? node['Operand B'], context);
+    const maximum = num(node.Maximum ?? node['Operand B'], context);
 
     return value >= minimum && value <= maximum ? 1 : 0;
   },
@@ -417,14 +447,20 @@ const HANDLERS = {
    *
    * @type {ExpressionHandler}
    */
-  CExpressionDisplayableText: (node) => String(node.Text ?? ''),
+  CExpressionDisplayableText: (node, context) =>
+    node.Text !== null && typeof node.Text === 'object'
+      ? text(node.Text, context)
+      : String(node.Text ?? ''),
 
   /**
    * A literal used inside a script. Returns `Text` verbatim.
    *
    * @type {ExpressionHandler}
    */
-  CExpressionScriptingText: (node) => String(node.Text ?? ''),
+  CExpressionScriptingText: (node, context) =>
+    node.Text !== null && typeof node.Text === 'object'
+      ? text(node.Text, context)
+      : String(node.Text ?? ''),
 
   /**
    * Concatenates both operands as text.
@@ -528,20 +564,36 @@ const HANDLERS = {
    *
    * @type {ExpressionHandler}
    */
-  CExpressionNumberOfBricksWithName: (node, context) =>
-    context.level
-      .bricksNamed(String(/** @type {ReflexiveObject | undefined} */ (node.Brick)?.Name ?? ''))
-      .filter((brick) => !context.level.isDestroyed?.(brick)).length,
+  CExpressionNumberOfBricksWithName: (node, context) => {
+    const reference = /** @type {ReflexiveObject | undefined} */ (node.Brick);
+    const raw = String(reference?.Name ?? '');
+    const normalized = raw.trim().toLowerCase();
+    const name =
+      normalized === 'this' || normalized === 'thisbrick' ? (context.brick?.name ?? '') : raw;
+
+    return context.level.bricksNamed(name).filter((brick) => !context.level.isDestroyed?.(brick))
+      .length;
+  },
 
   /**
    * How many live bricks use the style in `Brick Style`.
    *
+   * Hidden and off-screen bricks are only counted when the level asks for
+   * them, which is what `Include Invisible Bricks` and
+   * `Include Off Screen Bricks` mean.
+   *
    * @type {ExpressionHandler}
    */
-  CExpressionNumberOfBricksOfStyle: (node, context) =>
-    context.level
+  CExpressionNumberOfBricksOfStyle: (node, context) => {
+    const includeHidden = flag(node['Include Invisible Bricks']);
+    const includeOffScreen = flag(node['Include Off Screen Bricks']);
+
+    return context.level
       .bricksWithStyle(String(node['Brick Style'] ?? ''))
-      .filter((brick) => !context.level.isDestroyed?.(brick)).length,
+      .filter((brick) => !context.level.isDestroyed?.(brick))
+      .filter((brick) => includeHidden || context.level.isHidden?.(brick) !== true)
+      .filter((brick) => includeOffScreen || context.level.isOffScreen?.(brick) !== true).length;
+  },
 
   /**
    * `1` when a brick named `Brick.Name` exists, `0` otherwise.
@@ -549,9 +601,7 @@ const HANDLERS = {
    * @type {ExpressionHandler}
    */
   CExpressionBrickWithNameExists: (node, context) => {
-    const brick = context.resolve?.(
-      String(/** @type {ReflexiveObject | undefined} */ (node.Brick)?.Name ?? ''),
-    );
+    const brick = resolveTarget(node.Brick, context);
 
     return brick === undefined || context.level.isDestroyed?.(brick) === true ? 0 : 1;
   },
@@ -589,33 +639,34 @@ const HANDLERS = {
   CExpressionThisBricksName: (_node, context) => context.brick?.name ?? '',
 
   /**
-   * Current X of the owning brick, or `0` outside a brick.
+   * Current X of the brick named by `Brick`, or `0` when it is gone.
    *
    * @type {ExpressionHandler}
    */
-  CExpressionBrickXPosition: (_node, context) => context.brick?.position.x ?? 0,
+  CExpressionBrickXPosition: (node, context) => brickOf(node, context)?.position.x ?? 0,
 
   /**
-   * Current Y of the owning brick, or `0` outside a brick.
+   * Current Y of the brick named by `Brick`, or `0` when it is gone.
    *
    * @type {ExpressionHandler}
    */
-  CExpressionBrickYPosition: (_node, context) => context.brick?.position.y ?? 0,
+  CExpressionBrickYPosition: (node, context) => brickOf(node, context)?.position.y ?? 0,
 
   /**
-   * X the owning brick spawned at. The brick does not store it yet, so this
-   * mirrors the current X.
+   * X the brick named by `Brick` spawned at.
    *
    * @type {ExpressionHandler}
    */
-  CExpressionBrickStartingXPosition: (_node, context) => context.brick?.startPosition.x ?? 0,
+  CExpressionBrickStartingXPosition: (node, context) =>
+    brickOf(node, context)?.startPosition.x ?? 0,
 
   /**
-   * Y the owning brick spawned at.
+   * Y the brick named by `Brick` spawned at.
    *
    * @type {ExpressionHandler}
    */
-  CExpressionBrickStartingYPosition: (_node, context) => context.brick?.startPosition.y ?? 0,
+  CExpressionBrickStartingYPosition: (node, context) =>
+    brickOf(node, context)?.startPosition.y ?? 0,
 
   // --- Variables ----------------------------------------------------------
   /**
@@ -633,9 +684,7 @@ const HANDLERS = {
    * @type {ExpressionHandler}
    */
   CExpressionForeignVariable: (node, context) =>
-    context
-      .resolve?.(String(/** @type {ReflexiveObject | undefined} */ (node.Brick)?.Name ?? ''))
-      ?.variable(variableName(node, context)) ?? 0,
+    resolveTarget(node.Brick, context)?.variable(variableName(node, context)) ?? 0,
 
   // --- Ball ---------------------------------------------------------------
   /**
@@ -678,7 +727,18 @@ const HANDLERS = {
    *
    * @type {ExpressionHandler}
    */
-  CExpressionNumberOfRequiredBricksLeft: (_node, context) => context.level.requiredBricks,
+  CExpressionNumberOfRequiredBricksLeft: (node, context) => {
+    if (!Array.isArray(context.level.bricks)) return context.level.requiredBricks ?? 0;
+
+    const includeHidden = flag(node['Include Invisible Bricks']);
+    const includeOffScreen = flag(node['Include Off Screen Bricks']);
+
+    return context.level.bricks
+      .filter((brick) => brick.isRequired)
+      .filter((brick) => !context.level.isDestroyed?.(brick))
+      .filter((brick) => includeHidden || context.level.isHidden?.(brick) !== true)
+      .filter((brick) => includeOffScreen || context.level.isOffScreen?.(brick) !== true).length;
+  },
 
   /**
    * Always `0`: the interpreter does not simulate the fire button, so a level
@@ -750,7 +810,7 @@ const HANDLERS = {
 
     const scaled = outMin + ((value - inMin) / (inMax - inMin)) * (outMax - outMin);
 
-    if (node['Clamp Output'] === 0) return scaled;
+    if (Number(node['Clamp Output'] ?? 0) === 0) return scaled;
 
     return Math.min(Math.max(scaled, Math.min(outMin, outMax)), Math.max(outMin, outMax));
   },

@@ -111,18 +111,22 @@ export class FrameSelector {
         return 0;
 
       case 'CPingPongFrameSelector': {
-        const total = this.speed * elapsed;
-        const cycle = total % (frames * 2);
-        const frame = Math.floor(cycle > frames ? frames * 2 - cycle : cycle);
+        if (frames <= 1) return 0;
 
-        return Math.max(0, Math.min(frames - 1, frame));
+        const period = (frames - 1) * 2;
+        const cycle = Math.abs(this.speed * elapsed) % period;
+        const frame = cycle <= frames - 1 ? cycle : period - cycle;
+
+        return Math.max(0, Math.min(frames - 1, Math.floor(frame)));
       }
 
       case 'CLoopFrameSelector':
       default: {
         if (this.speed <= 0) return this.startFrame;
 
-        return (this.startFrame + Math.floor(this.speed * elapsed)) % frames;
+        const frame = (this.startFrame + Math.floor(this.speed * elapsed)) % frames;
+
+        return frame < 0 ? frame + frames : frame;
       }
     }
   }

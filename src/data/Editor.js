@@ -514,7 +514,8 @@ export class LevelBuilder {
       name: 'Paste Plug-ins',
       undo: () => {
         targets.forEach((brick, index) => {
-          brick.raw.PlugIns = before[index];
+          if (before[index] === undefined) delete brick.raw.PlugIns;
+          else brick.raw.PlugIns = before[index];
         });
       },
       redo: () => {

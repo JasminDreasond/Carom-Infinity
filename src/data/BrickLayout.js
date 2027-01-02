@@ -47,8 +47,45 @@ export class BrickLayout {
     this.lottery = Lottery.fromLayout(this);
     /** Bricks that were destroyed during the round. */
     this.destroyed = new Set();
+    /** Bricks hidden by a script (`CBrickPlugInHide`). */
+    this.hidden = new Set();
     /** Cached views, so variables and runtime state survive lookups. */
     this.brickCache = new Map();
+  }
+
+  /**
+   * Hides or reveals a brick for the scripts that ask for it.
+   *
+   * @param {Brick} brick Brick to change.
+   * @param {boolean} visible Whether the brick is visible.
+   * @returns {void}
+   */
+  setVisible(brick, visible) {
+    if (visible) this.hidden.delete(brick.raw);
+    else this.hidden.add(brick.raw);
+    brick.visible = visible;
+  }
+
+  /**
+   * Whether a brick is currently hidden by a script.
+   *
+   * @param {Brick} brick Brick to test.
+   * @returns {boolean} `true` when the brick is hidden.
+   */
+  isHidden(brick) {
+    return this.hidden.has(brick.raw) || brick.visible === false;
+  }
+
+  /**
+   * Whether a brick is completely outside the 800x600 board.
+   *
+   * @param {Brick} brick Brick to test.
+   * @returns {boolean} `true` when the brick cannot be hit.
+   */
+  isOffScreen(brick) {
+    const { x, y } = brick.position;
+
+    return x < 0 || y < 0 || x > BOARD.width || y > BOARD.height;
   }
 
   /**
@@ -152,7 +189,7 @@ export class BrickLayout {
     const list = this.raw['Disallowed Power-Ups']?.Disallowed;
     if (list === undefined) return [];
 
-    return (Array.isArray(list) ? list : [list]).map(String);
+    return (Array.isArray(list) ? list : [list]).map(String).filter((name) => name.length > 0);
   }
 
   /**
@@ -164,7 +201,7 @@ export class BrickLayout {
     const list = this.raw['Automatic Power Ups']?.Automatic;
     if (list === undefined) return [];
 
-    return (Array.isArray(list) ? list : [list]).map(String);
+    return (Array.isArray(list) ? list : [list]).map(String).filter((name) => name.length > 0);
   }
 
   /**
@@ -432,8 +469,16 @@ export class BrickLayout {
         return start.add(Vector.from(value.Position));
       }
 
-      case 'CScriptPositionNamedObject':
-        return this.find(String(value.Position?.Name ?? ''))?.position ?? new Vector();
+      case 'CScriptPositionNamedObject': {
+        const name = String(value.Position?.Name ?? '');
+        const normalized = name.trim().toLowerCase();
+
+        if (normalized === 'this' || normalized === 'thisbrick') {
+          return context.brick?.position.clone() ?? new Vector();
+        }
+
+        return this.find(name)?.position ?? new Vector();
+      }
 
       case 'CScriptPositionThisBrick':
         return context.brick?.position ?? new Vector();

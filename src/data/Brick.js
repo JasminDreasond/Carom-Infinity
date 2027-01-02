@@ -48,6 +48,8 @@ export class Brick {
     this.variables = new Map();
     /** Position the brick was placed at, before any script moved it. */
     this.startPosition = this.position.clone();
+    /** Whether the brick is currently visible. */
+    this.visible = true;
   }
 
   /**

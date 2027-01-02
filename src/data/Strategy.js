@@ -18,17 +18,23 @@
  * @returns {number} Degrees.
  */
 export function orbitAngle(node, seconds) {
+  const value = /** @type {{ Speed?: unknown; speed?: unknown } | undefined} */ (node);
+
   switch (node?.__class__) {
-    case 'CSecondsPerRotationOrbitSpeed':
-      return (seconds / Math.max(Number.EPSILON, Number(node.Speed ?? 1))) * 360;
+    case 'CSecondsPerRotationOrbitSpeed': {
+      const speed = Number(value?.Speed ?? 1);
+      if (!Number.isFinite(speed) || speed === 0) return 0;
+
+      return (seconds / speed) * 360;
+    }
 
     case 'CRotationPerSecondsOrbitSpeed':
-      return seconds * Number(node.Speed ?? 0) * 360;
+      return seconds * Number(value?.Speed ?? value?.speed ?? 0) * 360;
 
     case 'CPixelsPerSecondOrbitSpeed':
       // The pixel speed only becomes an angle once the radius is known; the
       // caller passes it as `Speed` in degrees per second.
-      return seconds * Number(node.speed ?? 0);
+      return seconds * Number(value?.speed ?? value?.Speed ?? 0);
 
     default:
       return 0;
@@ -45,19 +51,21 @@ export function orbitAngle(node, seconds) {
 export function legDuration(node, distance) {
   if (node === undefined) return 0;
 
+  const value = /** @type {{ Speed?: unknown; speed?: unknown }} */ (node);
+
   switch (node.__class__) {
     case 'CPixelsPerSecondMoveBetweenPointsSpeed': {
-      const speed = Number(node.speed);
+      const speed = Number(value.speed ?? value.Speed);
       return speed > 0 ? distance / speed : 0;
     }
 
     case 'CLegsPerSecondsMoveBetweenPointsSpeed': {
-      const speed = Number(node.Speed);
+      const speed = Number(value.Speed ?? value.speed);
       return speed > 0 ? 1 / speed : 0;
     }
 
     case 'CSecondsPerLegMoveBetweenPointsSpeed': {
-      const speed = Number(node.Speed);
+      const speed = Number(value.Speed ?? value.speed);
       return speed > 0 ? speed : 0;
     }
 

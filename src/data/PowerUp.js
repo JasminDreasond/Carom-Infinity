@@ -407,7 +407,7 @@ export class PowerUpCatalogue {
     return this.all.filter((candidate) => {
       if (candidate.weight <= 0) return false;
       if (candidate.kind === 'none') return false;
-      if (disallowed.has(candidate.name)) return false;
+      if (disallowed.has(candidate.name) || disallowed.has(candidate.key)) return false;
       if (!allowLevelBreakers && candidate.breaks) return false;
 
       return true;
