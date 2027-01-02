@@ -85,7 +85,7 @@ export class BrickLayout {
   isOffScreen(brick) {
     const { x, y } = brick.position;
 
-    return x < 0 || y < 0 || x > BOARD.width || y > BOARD.height;
+    return x < 0 || y < 0 || x >= BOARD.width || y >= BOARD.height;
   }
 
   /**

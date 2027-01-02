@@ -1,6 +1,7 @@
 import { Brick } from '#data/Brick.js';
 import { Difficulty } from '#data/Difficulty.js';
 import { Events, GAME_EVENTS } from '#data/Events.js';
+import { evaluateBoolean } from '#data/Expression.js';
 import { projectileAngle } from '#data/Projectile.js';
 import { Random } from '#data/Random.js';
 import { ScriptRuntime } from '#data/ScriptRuntime.js';
@@ -76,7 +77,7 @@ export const PLAYFIELD = Object.freeze({
 export class Simulation {
   /**
    * @param {import('#data/BrickLayout.js').BrickLayout} layout Round to play.
-   * @param {{ seed?: string | number, lives?: number; difficulty?: Difficulty | string | number; powerUps?: import('#data/PowerUp.js').PowerUpCatalogue; brickStyles?: Map<string, import('#data/BrickStyle.js').BrickStyle> }} [options]
+   * @param {{ seed?: string | number, lives?: number; difficulty?: Difficulty | string | number; powerUps?: import('#data/PowerUp.js').PowerUpCatalogue; brickStyles?: Map<string, import('#data/BrickStyle.js').BrickStyle>; playerName?: string }} [options]
    *   Simulation options. `difficulty` defaults to the one the game starts on.
    */
   constructor(layout, options = {}) {
@@ -119,6 +120,8 @@ export class Simulation {
     this.destroyed = 0;
     /** Seconds the round has been running. */
     this.elapsed = 0;
+    /** Name of the player, exposed to level expressions. */
+    this.playerName = options.playerName ?? '';
     /** Whether the player cleared the round. */
     this.isCleared = false;
     /** Whether the player ran out of lives. */
@@ -133,14 +136,26 @@ export class Simulation {
     this.pendingDrops = [];
     /** Projectiles fired by bricks. @type {Array<{ position: Vector; velocity: Vector; damage: number; life: number; source: import('#data/Brick.js').Brick; shot: Record<string, unknown> }>} */
     this.projectiles = [];
+    /** Shots waiting for their delay. @type {Array<{ remaining: number; brick: import('#data/Brick.js').Brick; plugin: Record<string, unknown>; angle: number; speed: number }>} */
+    this.pendingShots = [];
     /** Starfish spawned by `CBrickPlugInStarFish`. @type{Array<{ brick: import('#data/Brick.js').Brick; type: string; animation: unknown; offset: unknown; match: boolean }>} */
     this.starfish = [];
+    /** Plug-in currently attached to the ball by a `CPowerUpAddPlugInToBall`. */
+    this.ballPlugin = undefined;
+    /** Weapon currently mounted by a `CPowerUpAddAccessoryToShip`. */
+    this.weapon = undefined;
+    /** Bricks spawned by power-ups such as `CPowerUpSaftyBumper`. @type {string[]} */
+    this.spawned = [];
     /** Uses left for `CBrickInstantPowerUp` bricks with a finite `Maximum Uses`. @type {Map<import('#data/Brick.js').Brick, number>} */
     this.instantUses = new Map();
+    /** Change areas that already changed their neighbourhood. @type {Set<import('#data/Brick.js').Brick>} */
+    this.appliedChangeAreas = new Set();
+    /** Temporary ball-speed modifiers from poisoned/speed-up bricks. @type {Array<{ remaining: number; multiplier: number }>} */
+    this.speedEffects = [];
     /**
      * Bricks scheduled by `CBrickPlugInCreateBricks`.
      *
-     * @type {Array<{ remaining: number; template: LevelBrick; source: import('#data/Brick.js').Brick; style: string; suffix: string; direction: unknown; scale: unknown; copyVariables: boolean }>}
+     * @type {Array<{ remaining: number; template: LevelBrick; source: import('#data/Brick.js').Brick; style: string; suffix: string; direction: unknown; scale: unknown; copyVariables: boolean; index: number; total: number; zOrder: string }>}
      */
     this.pendingSpawns = [];
     /** Script runtime driving the round. */
@@ -223,6 +238,51 @@ export class Simulation {
       }
     });
 
+    this.events.on('script-hit', (brick) => {
+      if (!(brick instanceof Brick)) return;
+
+      if (brick.type === 'CBrickChangeArea') {
+        this.#applyChangeArea(brick);
+      } else if (brick.type === 'CBrickFactory') {
+        this.#spawnFromFactory(brick);
+      } else if (brick.type === 'CBrickTrappedBall') {
+        this.#releaseTrappedBall(brick);
+      } else if (brick.type === 'CBrickBallFactory') {
+        this.#spawnBalls(brick, 1);
+        this.script.destroy(brick);
+      } else if (brick.type === 'CBrickOnOff' || brick.type === 'CBrickSwitch') {
+        const raw = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (brick.raw));
+        const active = Number(raw.Activated ?? 0) === 0 ? 1 : 0;
+
+        raw.Activated = active;
+        this.events.emit('switch', { brick, active: active === 1 });
+      } else if (brick.type === 'CBrickSlayer') {
+        const raw = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (brick.raw));
+
+        if (Number(raw['Destruction Enabled'] ?? 1) === 0) raw['Destruction Enabled'] = 1;
+      }
+    });
+
+    this.events.on('speed-up', (payload) => {
+      if (payload === null || typeof payload !== 'object') return;
+
+      const { multiplier, duration } = /** @type {{ multiplier?: number; duration?: number }} */ (
+        payload
+      );
+
+      this.#applySpeedModifier(multiplier, duration);
+    });
+
+    this.events.on('poisoned', (payload) => {
+      if (payload === null || typeof payload !== 'object') return;
+
+      const { multiplier, duration } = /** @type {{ multiplier?: number; duration?: number }} */ (
+        payload
+      );
+
+      this.#applySpeedModifier(multiplier, duration);
+    });
+
     this.events.on('starfish', (payload) => {
       if (payload === null || typeof payload !== 'object') return;
 
@@ -260,6 +320,7 @@ export class Simulation {
       this.#dropPowerUp(target);
 
       if (target.type === 'CBrickExploder') this.#explode(target);
+      if (target.type === 'CBrickChangeArea') this.#applyChangeArea(target);
 
       if (this.bricks.every((candidate) => !candidate.brick.isRequired)) {
         this.isCleared = true;
@@ -309,6 +370,49 @@ export class Simulation {
   }
 
   /**
+   * Applies a `CBrickChangeArea` to the bricks around it.
+   *
+   * @param {import('#data/Brick.js').Brick} source Change area that was hit.
+   * @returns {void}
+   */
+  #applyChangeArea(source) {
+    if (this.appliedChangeAreas.has(source)) return;
+
+    const raw = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (source.raw));
+    const style = raw['Change To Brick Style'];
+
+    if (typeof style !== 'string' || style.length === 0 || style === '!None') return;
+
+    this.appliedChangeAreas.add(source);
+
+    const radius = source.style.toLowerCase().includes('small') ? 70 : 110;
+    const center = source.position;
+    const excluded = new Set([
+      'CBrickTeleporter',
+      'CBrickBallDeflector',
+      'CBrickPositionMarker',
+      'CBrickStarfishGoal',
+    ]);
+
+    for (const live of this.bricks) {
+      if (live.brick === source || this.layout.isDestroyed(live.brick)) continue;
+      if (excluded.has(live.brick.type)) continue;
+      if (live.brick.position.distanceTo(center) > radius) continue;
+
+      const from = live.brick.style;
+
+      live.brick.raw['Style Sheet'] = style;
+      live.hits = hitsFor(live.brick);
+      this.events.emit('change-brick', {
+        brick: live.brick,
+        from,
+        to: style,
+        plugin: source.raw,
+      });
+    }
+  }
+
+  /**
    * Starts a round.
    *
    * @param {import('#data/BrickLayout.js').BrickLayout} layout Round to play.
@@ -317,6 +421,50 @@ export class Simulation {
    */
   static start(layout, options = {}) {
     return new Simulation(layout, options);
+  }
+
+  /**
+   * Subscribes to a simulation event.
+   *
+   * @param {string} name Event name.
+   * @param {(payload?: unknown) => void} listener Callback.
+   * @returns {() => void} Unsubscribe callback.
+   */
+  on(name, listener) {
+    return this.events.on(name, listener);
+  }
+
+  /**
+   * Subscribes to the next simulation event.
+   *
+   * @param {string} name Event name.
+   * @param {(payload?: unknown) => void} listener Callback.
+   * @returns {() => void} Unsubscribe callback.
+   */
+  once(name, listener) {
+    return this.events.once(name, listener);
+  }
+
+  /**
+   * Unsubscribes from a simulation event.
+   *
+   * @param {string} name Event name.
+   * @param {(payload?: unknown) => void} listener Callback.
+   * @returns {void}
+   */
+  off(name, listener) {
+    this.events.off(name, listener);
+  }
+
+  /**
+   * Emits a simulation event.
+   *
+   * @param {string} name Event name.
+   * @param {unknown} [payload] Event payload.
+   * @returns {number} How many listeners ran.
+   */
+  emit(name, payload) {
+    return this.events.emit(name, payload);
   }
 
   /**
@@ -424,6 +572,8 @@ export class Simulation {
     this.script.update(dt);
     this.#advanceSpawns(dt);
     this.#advanceDrops(dt);
+    this.#advanceSpeedEffects(dt);
+    this.#advanceShots(dt);
     this.#advanceProjectiles(dt);
     this.#advancePowerUps(dt);
     this.#syncLayout();
@@ -465,6 +615,7 @@ export class Simulation {
     this.layout.score = this.score;
     this.layout.lives = this.lives;
     this.layout.elapsed = this.elapsed;
+    this.layout.playerName = this.playerName;
     this.layout.balls = this.balls.length;
     this.layout.movingBalls = this.balls.filter((candidate) => !candidate.stuck).length;
     this.layout.ballPosition = ball?.position.clone() ?? new Vector();
@@ -558,8 +709,53 @@ export class Simulation {
 
       if (!touches(ball, box)) continue;
 
+      if (brick.brick.type === 'CBrickShredder') {
+        ball.position = new Vector(ball.position.x, BOARD.height + ball.radius + 1);
+        this.events.emit('shredder', { brick: brick.brick, ball });
+        return;
+      }
+
+      if (brick.brick.type === 'CBrickTeleporter') {
+        this.#teleportBall(ball, brick.brick);
+        return;
+      }
+
+      if (brick.brick.type === 'CBrickSpeedChange') {
+        const raw = /** @type {Record<string, unknown>} */ (
+          /** @type {unknown} */ (brick.brick.raw)
+        );
+        const decelerate = brick.brick.style.toLowerCase().includes('decelerator');
+        const duration = Number(raw['Speed Boost Time'] ?? 0) || 0;
+
+        this.#applySpeedModifier(decelerate ? 0.8 : 1.25, duration);
+        ball.velocity = new Vector(ball.velocity.x, -ball.velocity.y);
+        return;
+      }
+
       ball.velocity = new Vector(ball.velocity.x, -ball.velocity.y);
       this.events.emit(GAME_EVENTS.BrickHit, brick.brick);
+
+      if (
+        brick.brick.type === 'CBrickFactory' ||
+        brick.brick.type === 'CBrickTrappedBall' ||
+        brick.brick.type === 'CBrickBallFactory' ||
+        brick.brick.type === 'CBrickOnOff' ||
+        brick.brick.type === 'CBrickSwitch'
+      ) {
+        this.script.hit(brick.brick);
+        return;
+      }
+
+      if (brick.brick.type === 'CBrickSlayer') {
+        const raw = /** @type {Record<string, unknown>} */ (
+          /** @type {unknown} */ (brick.brick.raw)
+        );
+
+        if (Number(raw['Destruction Enabled'] ?? 1) === 0) {
+          raw['Destruction Enabled'] = 1;
+          return;
+        }
+      }
 
       if (!Number.isFinite(brick.hits)) {
         this.script.hit(brick.brick);
@@ -574,6 +770,176 @@ export class Simulation {
       this.script.destroy(brick.brick);
       return;
     }
+  }
+
+  /**
+   * Moves a ball from one teleporter to its matching exit.
+   *
+   * @param {{ position: Vector; velocity: Vector; radius: number }} ball Ball to move.
+   * @param {import('#data/Brick.js').Brick} source Teleporter that was hit.
+   * @returns {void}
+   */
+  #teleportBall(ball, source) {
+    const style = source.style;
+    const counterpart = /enter/i.test(style)
+      ? style.replace(/enter/i, (value) => (value[0] === 'E' ? 'Exit' : 'exit'))
+      : /exit/i.test(style)
+        ? style.replace(/exit/i, (value) => (value[0] === 'E' ? 'Enter' : 'enter'))
+        : undefined;
+
+    if (counterpart === undefined) return;
+
+    const target = this.bricks.find(
+      (live) =>
+        live.brick !== source &&
+        live.brick.type === 'CBrickTeleporter' &&
+        live.brick.style === counterpart,
+    );
+
+    if (target === undefined) return;
+
+    ball.position = target.brick.position.clone();
+    this.events.emit('teleport', { from: source, to: target.brick, ball });
+  }
+
+  /**
+   * Applies a temporary speed modifier to every ball.
+   *
+   * @param {number | undefined} multiplier Speed multiplier.
+   * @param {number | undefined} duration Seconds before the modifier expires.
+   * @returns {void}
+   */
+  #applySpeedModifier(multiplier, duration) {
+    const factor = Number(multiplier);
+
+    if (!Number.isFinite(factor) || factor <= 0 || factor === 1) return;
+
+    this.ballSpeed *= factor;
+
+    for (const ball of this.balls) {
+      ball.velocity = new Vector(ball.velocity.x * factor, ball.velocity.y * factor);
+    }
+
+    if (Number.isFinite(duration) && Number(duration) > 0) {
+      this.speedEffects.push({ remaining: Number(duration), multiplier: factor });
+    }
+  }
+
+  /**
+   * @param {number} dt Seconds since the last step.
+   * @returns {void}
+   */
+  #advanceSpeedEffects(dt) {
+    if (this.speedEffects.length === 0) return;
+
+    for (const effect of [...this.speedEffects]) {
+      effect.remaining -= dt;
+      if (effect.remaining > 0) continue;
+
+      this.speedEffects.splice(this.speedEffects.indexOf(effect), 1);
+      this.ballSpeed /= effect.multiplier;
+
+      for (const ball of this.balls) {
+        ball.velocity = new Vector(
+          ball.velocity.x / effect.multiplier,
+          ball.velocity.y / effect.multiplier,
+        );
+      }
+    }
+  }
+
+  /**
+   * Releases a ball trapped inside a `CBrickTrappedBall`.
+   *
+   * @param {import('#data/Brick.js').Brick} brick Trapped-ball brick.
+   * @returns {void}
+   */
+  #releaseTrappedBall(brick) {
+    const raw = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (brick.raw));
+    const degrees = Number(raw['Starting Angle'] ?? -90) || -90;
+    const speed = Math.max(1, Number(raw['Starting Speed'] ?? this.ballSpeed) || this.ballSpeed);
+    const angle = (degrees * Math.PI) / 180;
+
+    this.balls.push({
+      position: brick.position,
+      velocity: new Vector(Math.cos(angle) * speed, Math.sin(angle) * speed),
+      radius: this.ballRadius,
+      stuck: false,
+    });
+    this.script.destroy(brick);
+  }
+
+  /**
+   * Spawns balls from a `CBrickBallFactory`.
+   *
+   * @param {import('#data/Brick.js').Brick} brick Factory brick.
+   * @param {number} fallback Fallback count.
+   * @returns {void}
+   */
+  #spawnBalls(brick, fallback) {
+    const raw = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (brick.raw));
+    const requested = Number(raw['Balls To Generate'] ?? fallback);
+    const count = Number.isFinite(requested) ? Math.max(1, Math.trunc(requested)) : fallback;
+    const source = this.balls[0];
+    const speed = source
+      ? Math.hypot(source.velocity.x, source.velocity.y) || this.ballSpeed
+      : this.ballSpeed;
+    const base = source ? Math.atan2(source.velocity.y, source.velocity.x) : -Math.PI / 2;
+
+    for (let index = 0; index < count; index += 1) {
+      const angle = base + ((index - (count - 1) / 2) * Math.PI) / 6;
+
+      this.balls.push({
+        position: brick.position,
+        velocity: new Vector(Math.cos(angle) * speed, Math.sin(angle) * speed),
+        radius: this.ballRadius,
+        stuck: false,
+      });
+    }
+  }
+
+  /**
+   * Spawns one brick from a `CBrickFactory` and returns whether it did.
+   *
+   * @param {import('#data/Brick.js').Brick} factory Factory that was hit.
+   * @returns {boolean} `true` when a brick was spawned.
+   */
+  #spawnFromFactory(factory) {
+    const raw = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (factory.raw));
+    const remaining =
+      this.instantUses.get(factory) ?? Number(raw['Number of bricks to generate'] ?? 20);
+
+    if (!Number.isFinite(remaining) || remaining <= 0) return false;
+
+    const template = raw['Generate Brick Details'];
+    const style = raw['Generate Brick Style'];
+
+    if (template === null || typeof template !== 'object' || Array.isArray(template)) {
+      return false;
+    }
+
+    const copy = /** @type {LevelBrick} */ (structuredClone(template));
+
+    copy['Brick Position'] = [factory.position.x, factory.position.y];
+
+    if (typeof style === 'string' && style.length > 0) copy['Style Sheet'] = style;
+
+    const brick = this.layout.addBrick(copy);
+    const { width, height } = brickSize(brick, this.brickStyles);
+
+    this.bricks.push({
+      brick,
+      x: factory.position.x - width / 2,
+      y: factory.position.y - height / 2,
+      width,
+      height,
+      hits: hitsFor(brick),
+    });
+    this.instantUses.set(factory, remaining - 1);
+    this.script.startBrick(brick);
+    this.events.emit('factory', { factory, brick, remaining: remaining - 1 });
+
+    return true;
   }
 
   /**
@@ -625,15 +991,19 @@ export class Simulation {
         break;
 
       case 'CPowerUpSplitBall':
-        this.#splitBalls();
+        this.#splitBalls({
+          count: powerUp?.ballCount,
+          angleRange: powerUp?.angleRange,
+          positionRange: powerUp?.positionRange,
+        });
         break;
 
       case 'CPowerUpFast':
-        this.#scaleBallSpeed(1.25);
+        this.#scaleBallSpeed(powerUp?.speed ?? 1.35);
         break;
 
       case 'CPowerUpSlow':
-        this.#scaleBallSpeed(0.8);
+        this.#scaleBallSpeed(powerUp?.speed ?? 0.74);
         break;
 
       case 'CPowerUpSmallBall':
@@ -647,15 +1017,39 @@ export class Simulation {
         break;
 
       case 'CPowerUpFreeze':
-        this.freeze = 3;
+        this.freeze = powerUp?.freezeSeconds ?? 3;
+        break;
+
+      case 'CPowerUpSaftyBumper':
+      case 'CPowerUpShipHelper':
+        if (powerUp?.brickToSpawn !== undefined) {
+          this.spawned.push(powerUp.brickToSpawn);
+          this.events.emit('spawn', { brick: powerUp.brickToSpawn, source: name });
+        }
+        break;
+
+      case 'CPowerUpAddPlugInToBall':
+      case 'CPowerUpDischargeableBall':
+        this.ballPlugin = powerUp?.plugin ?? powerUp?.raw ?? null;
+        break;
+
+      case 'CPowerUpAddAccessoryToShip':
+        this.weapon = powerUp?.accessory ?? powerUp?.shot ?? powerUp?.raw ?? null;
         break;
 
       case 'CPowerUpNormalBall':
+        this.ballPlugin = undefined;
+        this.ballRadius = PLAYFIELD.ballRadius;
+
+        for (const ball of this.balls) ball.radius = this.ballRadius;
+        break;
+
       case 'CPowerUpNormalShip':
         this.paddleWidth = PLAYFIELD.paddleWidth;
         this.ballRadius = PLAYFIELD.ballRadius;
         this.ballCatcher = false;
         this.freeze = 0;
+        this.weapon = undefined;
 
         for (const ball of this.balls) ball.radius = this.ballRadius;
 
@@ -700,21 +1094,35 @@ export class Simulation {
   }
 
   /**
-   * Adds two balls next to the first one, like `3 Way Ball Split`.
+   * Adds the balls a `CPowerUpSplitBall` document describes.
    *
+   * @param {{ count?: number; angleRange?: number; positionRange?: number }} [options] Split settings.
    * @returns {void}
    */
-  #splitBalls() {
+  #splitBalls(options = {}) {
     const source = this.balls[0];
 
     if (source === undefined) return;
 
-    for (const offset of [-Math.PI / 6, Math.PI / 6]) {
-      const speed = Math.hypot(source.velocity.x, source.velocity.y) || this.ballSpeed;
-      const angle = Math.atan2(source.velocity.y, source.velocity.x) + offset;
+    const count = Math.max(2, Math.trunc(options.count ?? 3));
+    const angleRange = Math.max(0, options.angleRange ?? Math.PI / 3);
+    const positionRange = Math.max(0, options.positionRange ?? 0);
+    const speed = Math.hypot(source.velocity.x, source.velocity.y) || this.ballSpeed;
+    const base = Math.atan2(source.velocity.y, source.velocity.x);
+
+    for (let index = 0; index < count; index += 1) {
+      if (index === 0) continue;
+
+      const t = count === 1 ? 0 : index / (count - 1) - 0.5;
+      const angle = base + t * angleRange;
+      const offset = positionRange * t;
+      const normal = angle + Math.PI / 2;
 
       this.balls.push({
-        position: source.position.clone(),
+        position: new Vector(
+          source.position.x + Math.cos(normal) * offset,
+          source.position.y + Math.sin(normal) * offset,
+        ),
         velocity: new Vector(Math.cos(angle) * speed, Math.sin(angle) * speed),
         radius: this.ballRadius,
         stuck: false,
@@ -762,7 +1170,7 @@ export class Simulation {
       }
     }
 
-    if (name === undefined || name.length === 0) return;
+    if (name === undefined || name.length === 0 || name === '!None') return;
 
     this.drops.push(name);
     this.events.emit('powerup-drop', { name, brick });
@@ -784,7 +1192,11 @@ export class Simulation {
 
     if (template === null || typeof template !== 'object' || Array.isArray(template)) return;
 
-    const requested = Number(plugin['Number Of Bricks To Create'] ?? 1);
+    const rawCount = plugin['Number Of Bricks To Create'];
+    const requested =
+      rawCount !== null && typeof rawCount === 'object'
+        ? Number(this.layout.evaluate?.(rawCount, source))
+        : Number(rawCount ?? 1);
     const count = Number.isFinite(requested) ? Math.max(0, Math.trunc(requested)) : 1;
 
     if (count === 0) return;
@@ -810,6 +1222,9 @@ export class Simulation {
         direction: plugin.Direction,
         scale: plugin.Scale,
         copyVariables: Number(plugin['Copy Local Variabled Onto Created Brick'] ?? 0) !== 0,
+        index,
+        total: count,
+        zOrder: typeof plugin['Z Order'] === 'string' ? plugin['Z Order'] : 'Create In Front',
       });
     }
   }
@@ -841,8 +1256,15 @@ export class Simulation {
       if (spawn.suffix.length > 0) copy.Name = `${copy.Name ?? ''}${spawn.suffix}`;
 
       if (spawn.direction !== undefined) {
-        const angle = faceAngle(/** @type {FaceAngle | undefined} */ (spawn.direction), {
+        const direction = /** @type {FaceAngle | undefined} */ (spawn.direction);
+        const target =
+          direction && 'Target' in direction && direction.Target
+            ? this.layout.find(String(direction.Target.Name ?? ''))
+            : undefined;
+        const angle = faceAngle(direction, {
           angle: Number(copy.Rotate ?? 0),
+          origin: position,
+          target: target?.position,
         });
 
         if (Number.isFinite(angle)) copy.Rotate = angle;
@@ -850,6 +1272,8 @@ export class Simulation {
 
       const factor = scaleOf(/** @type {ScaleType | undefined} */ (spawn.scale), {
         current: 1,
+        index: spawn.index,
+        count: spawn.total,
       });
 
       if (Number.isFinite(factor) && factor > 0 && factor !== 1) {
@@ -858,6 +1282,18 @@ export class Simulation {
       }
 
       const brick = this.layout.addBrick(copy);
+
+      if (spawn.zOrder === 'Create In Back') {
+        const list = this.layout.list();
+        const index = list.indexOf(copy);
+
+        if (index > 0) {
+          list.splice(index, 1);
+          list.unshift(copy);
+          this.layout.write(list);
+        }
+      }
+
       const hits = hitsFor(brick);
       const { width, height } = brickSize(brick, this.brickStyles);
 
@@ -865,14 +1301,17 @@ export class Simulation {
         for (const [name, value] of spawn.source.variables) brick.setVariable(name, value);
       }
 
-      this.bricks.push({
+      const live = {
         brick,
         x: position.x - width / 2,
         y: position.y - height / 2,
         width,
         height,
         hits,
-      });
+      };
+
+      if (spawn.zOrder === 'Create In Back') this.bricks.unshift(live);
+      else this.bricks.push(live);
 
       this.script.startBrick(brick);
     }
@@ -901,7 +1340,8 @@ export class Simulation {
    * @returns {void}
    */
   #dropPowerUpFromPlugin(brick, plugin) {
-    const count = Math.max(1, Number(plugin['Number Of Power-ups To Drop'] ?? 1) || 1);
+    const rawCount = Number(plugin['Number Of Power-ups To Drop'] ?? 1);
+    const count = Number.isFinite(rawCount) ? Math.max(0, Math.trunc(rawCount)) : 1;
     const first = Math.max(0, Number(plugin['Delay Before First Drop'] ?? 0) || 0);
     const between = Math.max(0, Number(plugin['Delay Between Each Drop'] ?? 0) || 0);
 
@@ -928,9 +1368,22 @@ export class Simulation {
    * @returns {void}
    */
   #fireProjectile(brick, plugin, kind) {
+    if (
+      plugin.Condition !== undefined &&
+      plugin.Condition !== null &&
+      plugin.Condition !== '' &&
+      !evaluateBoolean(plugin.Condition, {
+        level: this.layout,
+        brick,
+        variables: brick.variables,
+      })
+    ) {
+      return;
+    }
+
     if (kind === 'gun') {
       const speed = 420;
-      const angle = (Number(plugin.Angle ?? 0) * Math.PI) / 180;
+      const angle = Number(plugin.Angle ?? 0);
 
       this.projectiles.push({
         position: brick.position,
@@ -943,25 +1396,81 @@ export class Simulation {
       return;
     }
 
-    const count = Math.max(1, Number(plugin['Number Of Projectiles To Fire'] ?? 1) || 1);
+    const rawCount = Number(plugin['Number Of Projectiles To Fire'] ?? 1);
+    const count = Number.isFinite(rawCount) ? Math.max(0, Math.trunc(rawCount)) : 1;
     const speed = Math.max(1, Number(plugin['Shot Speed'] ?? 400) || 400);
-    const angle =
-      (projectileAngle(/** @type {ProjectileAngle | undefined} */ (plugin.Direction), {
+    const direction = /** @type {ReflexiveObject | undefined} */ (plugin.Direction);
+    const target = direction?.Target
+      ? this.layout.find(String(/** @type {ReflexiveObject} */ (direction.Target).Name ?? ''))
+      : undefined;
+    /** @type {number} */
+    let angle;
+
+    if (direction?.__class__ === 'CProjectileAngleAbsoluteAngle') {
+      // Absolute projectile angles are already in standard radians.
+      angle = Number(direction.Angle ?? 0);
+    } else if (direction?.__class__ === 'CProjectileAngleTowardsTarget') {
+      // `projectileAngle` uses 0° up / 90° right; canvas uses 0 rad right.
+      const degrees = projectileAngle(/** @type {ProjectileAngle | undefined} */ (direction), {
         origin: brick.position,
-      }) *
-        Math.PI) /
-      180;
+        target: target?.position,
+        angle: 0,
+      });
+
+      angle = ((degrees - 90) * Math.PI) / 180;
+    } else {
+      const current = Number(brick.raw.Rotate ?? 0);
+
+      angle = ((Number.isFinite(current) ? current : 0) * Math.PI) / 180;
+    }
+    const first = Math.max(0, Number(plugin['Delay Before First Fire'] ?? 0) || 0);
+    const between = Math.max(0, Number(plugin['Delay Between Each Fire'] ?? 0) || 0);
+    const burst = Math.max(1, Number(plugin['Shots Per Burst'] ?? 1) || 1);
+    const burstDelay = Math.max(0, Number(plugin['Delay Between Each Burst'] ?? 0) || 0);
 
     for (let index = 0; index < count; index += 1) {
-      this.projectiles.push({
-        position: brick.position,
-        velocity: new Vector(Math.cos(angle) * speed, Math.sin(angle) * speed),
-        damage: 1,
-        life: 5,
-        source: brick,
-        shot: plugin,
-      });
+      const delay = first + Math.floor(index / burst) * burstDelay + (index % burst) * between;
+
+      if (delay <= 0) {
+        this.#spawnProjectile(brick, plugin, angle, speed);
+      } else {
+        this.pendingShots.push({ remaining: delay, brick, plugin, angle, speed });
+      }
     }
+  }
+
+  /**
+   * @param {number} dt Seconds since the last step.
+   * @returns {void}
+   */
+  #advanceShots(dt) {
+    if (this.pendingShots.length === 0) return;
+
+    for (const shot of [...this.pendingShots]) {
+      shot.remaining -= dt;
+      if (shot.remaining > 0) continue;
+
+      this.pendingShots.splice(this.pendingShots.indexOf(shot), 1);
+      this.#spawnProjectile(shot.brick, shot.plugin, shot.angle, shot.speed);
+    }
+  }
+
+  /**
+   * @param {import('#data/Brick.js').Brick} brick Brick that fired.
+   * @param {Record<string, unknown>} plugin Plug-in node.
+   * @param {number} angle Angle in radians.
+   * @param {number} speed Speed in pixels per second.
+   * @returns {void}
+   */
+  #spawnProjectile(brick, plugin, angle, speed) {
+    this.projectiles.push({
+      position: brick.position,
+      velocity: new Vector(Math.cos(angle) * speed, Math.sin(angle) * speed),
+      damage: 1,
+      life: 5,
+      source: brick,
+      shot: plugin,
+    });
   }
 
   /**
@@ -1025,9 +1534,9 @@ export class Simulation {
   #pickPowerUp(raw, allowRandom) {
     const forced = raw['Forced Power-Ups'];
     const list =
-      forced !== null && typeof forced === 'object'
+      forced !== null && typeof forced === 'object' && !Array.isArray(forced)
         ? /** @type {Record<string, unknown>} */ (forced)['Forced Power-Up']
-        : undefined;
+        : forced;
     const names = toNames(list).filter((name) => name.length > 0 && name !== '!None');
 
     if (names.length > 0) return this.random.pick(names);
@@ -1035,14 +1544,14 @@ export class Simulation {
 
     const disallowed = new Set(this.layout.disallowedPowerUps);
     const pluginDisallowed = raw['Disallowed Power-Ups'];
-
-    for (const name of toNames(
-      pluginDisallowed !== null && typeof pluginDisallowed === 'object'
+    const pluginList =
+      pluginDisallowed !== null &&
+      typeof pluginDisallowed === 'object' &&
+      !Array.isArray(pluginDisallowed)
         ? /** @type {Record<string, unknown>} */ (pluginDisallowed).Disallowed
-        : undefined,
-    )) {
-      disallowed.add(name);
-    }
+        : pluginDisallowed;
+
+    for (const name of toNames(pluginList)) disallowed.add(name);
 
     return this.powerUps.draw(this.random, {
       disallowed: [...disallowed],
@@ -1148,6 +1657,7 @@ function brickSize(brick, styles) {
  */
 function hitsFor(brick) {
   if (brick.type === 'CBrickNearlyIndestructible') return Number.POSITIVE_INFINITY;
+  if (brick.type === 'CBrickBallDeflector') return Number.POSITIVE_INFINITY;
   if (brick.type !== 'CBrickNHitSide') return 1;
 
   const raw = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (brick.raw));

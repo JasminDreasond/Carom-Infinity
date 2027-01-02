@@ -78,9 +78,10 @@ export function legDuration(node, distance) {
  * Scale of a brick a spawner creates.
  *
  * @param {ScaleType | undefined} node `C*Scale` node.
- * @param {{ current?: number; distance?: number }} [state]
+ * @param {{ current?: number; distance?: number; index?: number; count?: number }} [state]
  *   `current` is the scale of the source brick, `distance` the distance
- *   between the two reference points.
+ *   between the two reference points, and `index`/`count` position an
+ *   escalating scale.
  * @returns {number} The scale factor.
  */
 export function scaleOf(node, state = {}) {
@@ -96,8 +97,18 @@ export function scaleOf(node, state = {}) {
       return Math.min(Math.max(distance, minimum), maximum);
     }
 
-    case 'CEscalatingScale':
-      return Number(node['First Scale'] ?? 1);
+    case 'CEscalatingScale': {
+      const first = Number(node['First Scale'] ?? 1);
+      const last = Number(node['Last Scale'] ?? first);
+      const count = Number(state.count ?? 0);
+      const index = Number(state.index ?? 0);
+
+      if (!Number.isFinite(count) || count <= 1 || !Number.isFinite(index)) return first;
+
+      const t = Math.min(1, Math.max(0, index / (count - 1)));
+
+      return first + (last - first) * t;
+    }
 
     case 'CScaleTypeStretched':
     case 'CCurrentScale':

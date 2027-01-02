@@ -1256,7 +1256,9 @@ export class Game {
     return Simulation.start(round, {
       ...(this.powerUps === undefined ? {} : { powerUps: this.powerUps }),
       ...(this.brickStylesCache === undefined ? {} : { brickStyles: this.brickStylesCache }),
-      ...(this.profileCache === undefined ? {} : { difficulty: this.profileCache.difficulty }),
+      ...(this.profileCache === undefined
+        ? {}
+        : { difficulty: this.profileCache.difficulty, playerName: this.profileCache.name }),
       ...options,
     });
   }

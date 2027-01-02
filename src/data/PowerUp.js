@@ -190,6 +190,72 @@ export class PowerUp {
   }
 
   /**
+   * Speed multiplier of `CPowerUpFast` / `CPowerUpSlow`.
+   *
+   * @returns {number | undefined} The multiplier, when the document declares one.
+   */
+  get speed() {
+    const value = Number(this.raw['New Speed']);
+
+    return Number.isFinite(value) ? value : undefined;
+  }
+
+  /**
+   * Seconds a `CPowerUpFreeze` freezes the paddle.
+   *
+   * @returns {number | undefined} The duration in seconds.
+   */
+  get freezeSeconds() {
+    const value = Number(this.raw['Seconds To Freeze']);
+
+    return Number.isFinite(value) ? value : undefined;
+  }
+
+  /**
+   * Number of balls a `CPowerUpSplitBall` creates.
+   *
+   * @returns {number | undefined} The ball count.
+   */
+  get ballCount() {
+    const value = Number(this.raw['New Ball Count']);
+
+    return Number.isFinite(value) ? value : undefined;
+  }
+
+  /**
+   * Total angular spread of a split, in radians.
+   *
+   * @returns {number | undefined} The angle range.
+   */
+  get angleRange() {
+    const value = Number(this.raw['New Angle Range']);
+
+    return Number.isFinite(value) ? value : undefined;
+  }
+
+  /**
+   * Position spread of a split, in pixels.
+   *
+   * @returns {number | undefined} The position range.
+   */
+  get positionRange() {
+    const value = Number(this.raw['New Position Range']);
+
+    return Number.isFinite(value) ? value : undefined;
+  }
+
+  /**
+   * Brick a helper or safety-bumper power-up spawns.
+   *
+   * @returns {string | undefined} The style sheet of the brick.
+   */
+  get brickToSpawn() {
+    const value = this.raw['Brick to Spawn'];
+
+    return typeof value === 'string' && value.length > 0 && value !== '!None' ? value : undefined;
+  }
+
+  /**
    * Sound played when the power-up is picked up.
    *
    * @returns {string} Path below `Sounds/`, or an empty string.

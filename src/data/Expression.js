@@ -114,7 +114,9 @@ export function resolveTarget(reference, context) {
   // brick that owns the expression. They are not brick names, so the round
   // index can never resolve them.
   const normalized = name.trim().toLowerCase();
-  if (normalized === 'this' || normalized === 'thisbrick') return context.brick;
+  if (normalized === 'this' || normalized === 'thisbrick') {
+    return context.brick ?? context.resolve?.(name);
+  }
 
   return context.resolve?.(name);
 }
@@ -741,20 +743,26 @@ const HANDLERS = {
   },
 
   /**
-   * Always `0`: the interpreter does not simulate the fire button, so a level
-   * that reads it never sees it pressed.
+   * Whether the fire button is currently held.
    *
    * @type {ExpressionHandler}
    */
-  CExpressionFireButtonPressed: () => 0,
+  CExpressionFireButtonPressed: (_node, context) =>
+    Number(
+      /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (context.level))
+        .fireButtonPressed ?? 0,
+    ) || 0,
 
   /**
-   * Always `0`: the interpreter does not simulate the recall button, so a level
-   * that reads it never sees it pressed.
+   * Whether the recall button is currently held.
    *
    * @type {ExpressionHandler}
    */
-  CExpressionRecallButtonPressed: () => 0,
+  CExpressionRecallButtonPressed: (_node, context) =>
+    Number(
+      /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (context.level))
+        .recallButtonPressed ?? 0,
+    ) || 0,
 
   // --- Random -------------------------------------------------------------
   /**
@@ -843,11 +851,15 @@ const HANDLERS = {
   },
 
   /**
-   * The recall button is never pressed in the headless interpreter.
+   * Whether the player is currently recalling the ball.
    *
    * @type {ExpressionHandler}
    */
-  CExpressionPlayerIsRecalling: () => 0,
+  CExpressionPlayerIsRecalling: (_node, context) => {
+    const level = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (context.level));
+
+    return Number(level.playerIsRecalling ?? level.recalling ?? 0) || 0;
+  },
 
   /**
    * Number of times the ball bounced off the ship.
