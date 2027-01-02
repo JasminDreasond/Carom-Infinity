@@ -233,6 +233,15 @@ export class BrickLayout {
   }
 
   /**
+   * Alias for {@link BrickLayout#disallowsAutomaticPowerUps}.
+   *
+   * @returns {boolean} `true` when automatic power-ups are disabled.
+   */
+  get disallowAutomaticPowerUps() {
+    return this.disallowsAutomaticPowerUps;
+  }
+
+  /**
    * Whether the poisonous spaceship may spawn in this round.
    *
    * @returns {boolean} `true` unless the round disables it.

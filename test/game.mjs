@@ -1376,6 +1376,44 @@ function completenessAssertions() {
       },
     ],
     [
+      'an exploding brick waits for its style explosion delay',
+      () => {
+        const layout = round([
+          {
+            __class__: 'CBrickExploder',
+            Name: 'Boom',
+            'Brick Position': [100, 100],
+            'Style Sheet': 'Test/Delayed Exploder',
+          },
+          {
+            __class__: 'CBrickNormal',
+            Name: 'Neighbor',
+            'Brick Position': [120, 100],
+            'Style Sheet': 'a',
+          },
+        ]);
+        const styles = new Map([
+          [
+            'Test/Delayed Exploder',
+            BrickStyle.from(
+              { 'Explosion X Radius': 80, 'Explosion Y Radius': 80, 'Explosion Delay': 0.5 },
+              'Test/Delayed Exploder',
+            ),
+          ],
+        ]);
+        const simulation = Simulation.start(layout, { seed: 'explode', brickStyles: styles });
+
+        simulation.script.destroy(layout.find('Boom'));
+        if (layout.isDestroyed(layout.find('Neighbor'))) throw new Error('exploded immediately');
+
+        simulation.step(0.25);
+        if (layout.isDestroyed(layout.find('Neighbor'))) throw new Error('exploded too early');
+
+        simulation.step(0.3);
+        if (!layout.isDestroyed(layout.find('Neighbor'))) throw new Error('did not explode');
+      },
+    ],
+    [
       'special bricks emit their gameplay events on destruction',
       () => {
         const layout = round([
@@ -1873,7 +1911,7 @@ function completenessAssertions() {
       () => {
         const layout = round([
           {
-            __class: 'CBrickNormal',
+            __class__: 'CBrickNormal',
             Name: 'Text',
             'Brick Position': [0, 0],
             'Style Sheet': 'a',

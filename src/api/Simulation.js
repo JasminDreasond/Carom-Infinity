@@ -158,6 +158,8 @@ export class Simulation {
     this.recentHits = new WeakMap();
     /** Temporary ball-speed modifiers from poisoned/speed-up bricks. @type {Array<{ remaining: number; multiplier: number }>} */
     this.speedEffects = [];
+    /** Explosions waiting for their style delay. @type {Array<{ brick: import('#data/Brick.js').Brick; remaining: number }>} */
+    this.pendingExplosions = [];
     /**
      * Bricks scheduled by `CBrickPlugInCreateBricks`.
      *
@@ -332,7 +334,7 @@ export class Simulation {
 
       this.#dropPowerUp(target);
 
-      if (target.type === 'CBrickExploder') this.#explode(target);
+      if (target.type === 'CBrickExploder') this.#queueExplosion(target);
       if (target.type === 'CBrickChangeArea') this.#applyChangeArea(target);
       if (target.type === 'CBrickSplitN') this.#splitBrick(target);
 
@@ -384,6 +386,39 @@ export class Simulation {
 
     const [live] = this.bricks.splice(index, 1);
     return live;
+  }
+
+  /**
+   * Schedules an exploding brick, honouring the style's `Explosion Delay`.
+   *
+   * @param {import('#data/Brick.js').Brick} brick Brick that exploded.
+   * @returns {void}
+   */
+  #queueExplosion(brick) {
+    const delay = this.brickStyles?.get(brick.style)?.explosionDelay ?? 0;
+
+    if (delay > 0) {
+      this.pendingExplosions.push({ brick, remaining: delay });
+      return;
+    }
+
+    this.#explode(brick);
+  }
+
+  /**
+   * @param {number} dt Seconds since the last step.
+   * @returns {void}
+   */
+  #advanceExplosions(dt) {
+    if (this.pendingExplosions.length === 0) return;
+
+    for (const pending of [...this.pendingExplosions]) {
+      pending.remaining -= dt;
+      if (pending.remaining > 0) continue;
+
+      this.pendingExplosions.splice(this.pendingExplosions.indexOf(pending), 1);
+      this.#explode(pending.brick);
+    }
   }
 
   /**
@@ -620,6 +655,7 @@ export class Simulation {
     this.script.update(dt);
     this.#advanceSpawns(dt);
     this.#advanceDrops(dt);
+    this.#advanceExplosions(dt);
     this.#advanceSpeedEffects(dt);
     this.#advanceShots(dt);
     this.#advanceProjectiles(dt);
