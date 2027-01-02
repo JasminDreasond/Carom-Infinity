@@ -1376,6 +1376,47 @@ function completenessAssertions() {
       },
     ],
     [
+      'special bricks emit their gameplay events on destruction',
+      () => {
+        const layout = round([
+          {
+            __class__: 'CBrickFloatingBall',
+            Name: 'Ball',
+            'Brick Position': [0, 0],
+            'Style Sheet': 'a',
+          },
+          {
+            __class__: 'CBrickStarfishGoal',
+            Name: 'Goal',
+            'Brick Position': [0, 0],
+            'Style Sheet': 'a',
+          },
+          {
+            __class__: 'CBrickPoisonousSpaceship',
+            Name: 'Ship',
+            'Brick Position': [0, 0],
+            'Style Sheet': 'a',
+            'Power Up To Drop': 'Fast',
+          },
+        ]);
+        const simulation = Simulation.start(layout, { seed: 'special' });
+        const events = [];
+
+        for (const name of ['floating-ball', 'starfish-goal', 'spaceship', 'powerup-drop']) {
+          simulation.on(name, () => events.push(name));
+        }
+
+        simulation.script.destroy(layout.find('Ball'));
+        simulation.script.destroy(layout.find('Goal'));
+        simulation.script.destroy(layout.find('Ship'));
+
+        if (!events.includes('floating-ball')) throw new Error('floating-ball');
+        if (!events.includes('starfish-goal')) throw new Error('starfish-goal');
+        if (!events.includes('spaceship')) throw new Error('spaceship');
+        if (!simulation.drops.includes('Fast')) throw new Error('drop');
+      },
+    ],
+    [
       'wait nodes expose their countdown display',
       () => {
         const layout = round([

@@ -336,6 +336,26 @@ export class Simulation {
       if (target.type === 'CBrickChangeArea') this.#applyChangeArea(target);
       if (target.type === 'CBrickSplitN') this.#splitBrick(target);
 
+      if (target.type === 'CBrickFloatingBall') {
+        this.events.emit('floating-ball', { brick: target });
+      }
+
+      if (target.type === 'CBrickStarfishGoal') {
+        this.events.emit('starfish-goal', { brick: target });
+      }
+
+      if (target.type === 'CBrickPoisonousSpaceship') {
+        const raw = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (target.raw));
+        const drop = raw['Power Up To Drop'];
+
+        if (typeof drop === 'string' && drop.length > 0 && drop !== '!None') {
+          this.drops.push(drop);
+          this.events.emit('powerup-drop', { name: drop, brick: target });
+        }
+
+        this.events.emit('spaceship', { brick: target });
+      }
+
       if (this.bricks.every((candidate) => !candidate.brick.isRequired)) {
         this.isCleared = true;
         this.events.emit(GAME_EVENTS.RoundCleared);
