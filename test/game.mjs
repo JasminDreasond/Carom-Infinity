@@ -858,10 +858,8 @@ function updateAssertions() {
         };
 
         if (
-          evaluate(
-            { __class__: 'CExpressionBrickXPosition', Brick: { Name: 'This' } },
-            context,
-          ) !== 100
+          evaluate({ __class__: 'CExpressionBrickXPosition', Brick: { Name: 'This' } }, context) !==
+          100
         ) {
           throw new Error('This X');
         }
@@ -874,10 +872,8 @@ function updateAssertions() {
           throw new Error('ThisBrick Y');
         }
         if (
-          evaluate(
-            { __class__: 'CExpressionBrickXPosition', Brick: { Name: 'Goal' } },
-            context,
-          ) !== 400
+          evaluate({ __class__: 'CExpressionBrickXPosition', Brick: { Name: 'Goal' } }, context) !==
+          400
         ) {
           throw new Error('named target');
         }
@@ -911,8 +907,18 @@ function updateAssertions() {
           Bricks: {
             __class__: 'Array',
             Brick: [
-              { __class__: 'CBrickNormal', Name: 'A', 'Brick Position': [0, 0], 'Style Sheet': 's' },
-              { __class__: 'CBrickNormal', Name: 'B', 'Brick Position': [10, 0], 'Style Sheet': 's' },
+              {
+                __class__: 'CBrickNormal',
+                Name: 'A',
+                'Brick Position': [0, 0],
+                'Style Sheet': 's',
+              },
+              {
+                __class__: 'CBrickNormal',
+                Name: 'B',
+                'Brick Position': [10, 0],
+                'Style Sheet': 's',
+              },
             ],
           },
         });
@@ -975,8 +981,10 @@ function updateAssertions() {
       'escalating scale, orbit and leg helpers follow the data',
       () => {
         if (
-          scaleOf({ __class__: 'CEscalatingScale', 'First Scale': 1, 'Last Scale': 3 }, { index: 1, count: 3 }) !==
-          2
+          scaleOf(
+            { __class__: 'CEscalatingScale', 'First Scale': 1, 'Last Scale': 3 },
+            { index: 1, count: 3 },
+          ) !== 2
         ) {
           throw new Error('scale');
         }
@@ -984,10 +992,8 @@ function updateAssertions() {
           throw new Error('orbit');
         }
         if (
-          legDuration(
-            { __class__: 'CPixelsPerSecondMoveBetweenPointsSpeed', speed: 10 },
-            100,
-          ) !== 10
+          legDuration({ __class__: 'CPixelsPerSecondMoveBetweenPointsSpeed', speed: 10 }, 100) !==
+          10
         ) {
           throw new Error('leg');
         }
@@ -1163,6 +1169,485 @@ function updateAssertions() {
         ball.velocity = new Vector(0, -380);
         simulation.step(1 / 60);
         if (simulation.balls.length !== ballsBeforeShredder - 1) throw new Error('shredder');
+      },
+    ],
+  ];
+}
+
+/**
+ * Asserts the gameplay mechanics that the level editor relies on.
+ *
+ * @returns {Array<[string, () => void]>} The assertions.
+ */
+function completenessAssertions() {
+  /**
+   * @param {LevelBrick[]} bricks Bricks of the round.
+   * @returns {BrickLayout} The round.
+   */
+  const round = (bricks) =>
+    new BrickLayout({
+      __class__: 'CBrickLayout',
+      Bricks: { __class__: 'Array', 'Item Count': bricks.length, Brick: bricks },
+    });
+
+  return [
+    [
+      'a sequence can be advanced by another brick',
+      () => {
+        const layout = round([
+          {
+            __class__: 'CBrickNormal',
+            Name: 'Sequence',
+            'Brick Position': [0, 0],
+            'Style Sheet': 'a',
+            PlugIns: {
+              __class__: 'CBrickPlugInSequence',
+              Steps: {
+                __class__: 'Array',
+                Step: [
+                  { __class__: 'CBrickPlugInWaitXSeconds', 'Time To Wait': 10 },
+                  { __class__: 'CSetLocalVariable', 'Variable Name': 'done', Value: 1 },
+                ],
+              },
+            },
+          },
+          {
+            __class__: 'CBrickNormal',
+            Name: 'Trigger',
+            'Brick Position': [0, 0],
+            'Style Sheet': 'a',
+            PlugIns: {
+              __class__: 'CBrickPlugInTriggerActionWhenHit',
+              Action: {
+                __class__: 'CAdvanceToNextItemInSequence',
+                'Brick With Sequence': { __class__: 'CScriptReferenceToTarget', Name: 'Sequence' },
+              },
+            },
+          },
+        ]);
+        const runtime = new ScriptRuntime(layout, { seed: 'advance' });
+
+        runtime.start();
+        runtime.update(0.1);
+        if (layout.find('Sequence').variable('done') !== 0) throw new Error('advanced too early');
+
+        runtime.hit(layout.find('Trigger'));
+        if (layout.find('Sequence').variable('done') !== 1) throw new Error('did not advance');
+      },
+    ],
+    [
+      'a message sent to a brick does not wake another brick',
+      () => {
+        const waiter = (name) => ({
+          __class__: 'CBrickNormal',
+          Name: name,
+          'Brick Position': [0, 0],
+          'Style Sheet': 'a',
+          PlugIns: {
+            __class__: 'CBrickPlugInSequence',
+            Steps: {
+              __class__: 'Array',
+              Step: [
+                { __class__: 'CBrickPlugInWaitForMessage', 'Message To Wait For': 'go' },
+                { __class__: 'CSetLocalVariable', 'Variable Name': 'heard', Value: 1 },
+              ],
+            },
+          },
+        });
+        const layout = round([
+          waiter('A'),
+          waiter('B'),
+          {
+            __class__: 'CBrickNormal',
+            Name: 'Sender',
+            'Brick Position': [0, 0],
+            'Style Sheet': 'a',
+            PlugIns: {
+              __class__: 'CBrickPlugInTriggerActionWhenHit',
+              Action: {
+                __class__: 'CActionSendMessage',
+                Message: 'go',
+                'Brick To Send To': { __class__: 'CScriptReferenceToTarget', Name: 'A' },
+              },
+            },
+          },
+        ]);
+        const runtime = new ScriptRuntime(layout, { seed: 'message' });
+
+        runtime.start();
+        runtime.hit(layout.find('Sender'));
+
+        if (layout.find('A').variable('heard') !== 1) throw new Error('target did not wake');
+        if (layout.find('B').variable('heard') !== 0) throw new Error('another brick woke up');
+      },
+    ],
+    [
+      'destroy self refuses to remove indestructible bricks',
+      () => {
+        const layout = round([
+          {
+            __class__: 'CBrickBallDeflector',
+            Name: 'Deflector',
+            'Brick Position': [0, 0],
+            'Style Sheet': 'a',
+            PlugIns: { __class__: 'CBrickPlugInDestroySelf' },
+          },
+          {
+            __class__: 'CBrickTeleporter',
+            Name: 'Teleporter',
+            'Brick Position': [0, 0],
+            'Style Sheet': 'a',
+            PlugIns: { __class__: 'CBrickPlugInDestroySelf' },
+          },
+          {
+            __class__: 'CBrickNormal',
+            Name: 'Normal',
+            'Brick Position': [0, 0],
+            'Style Sheet': 'a',
+            PlugIns: { __class__: 'CBrickPlugInDestroySelf' },
+          },
+        ]);
+        const runtime = new ScriptRuntime(layout, { seed: 'destroy' });
+
+        runtime.start();
+
+        if (layout.isDestroyed(layout.find('Deflector')))
+          throw new Error('deflector was destroyed');
+        if (layout.isDestroyed(layout.find('Teleporter'))) {
+          throw new Error('teleporter was destroyed');
+        }
+        if (!layout.isDestroyed(layout.find('Normal'))) throw new Error('normal brick survived');
+      },
+    ],
+    [
+      'an instant power-up is applied on contact and respects its uses',
+      () => {
+        const layout = round([
+          {
+            __class__: 'CBrickInstantPowerUp',
+            Name: 'Instant',
+            'Brick Position': [400, 300],
+            'Style Sheet': 'a',
+            'Scale X': 1,
+            'Scale Y': 1,
+            'Maximum Uses': 2,
+            'Power-Up': 'Fast',
+          },
+        ]);
+        const simulation = Simulation.start(layout, { seed: 'instant' });
+        const seen = [];
+
+        simulation.on('powerup', (event) => seen.push(event.name));
+        simulation.launch();
+
+        for (let hit = 1; hit <= 2; hit += 1) {
+          const ball = simulation.balls[0];
+
+          simulation.elapsed += 0.2;
+          ball.position = new Vector(400, 305);
+          ball.velocity = new Vector(0, -300);
+          simulation.step(1 / 60);
+
+          if (seen.length !== hit) throw new Error(`use ${hit} was not applied`);
+          if (hit === 1 && simulation.bricks.length !== 1) throw new Error('destroyed too early');
+          if (hit === 2 && simulation.bricks.length !== 0) throw new Error('not destroyed');
+        }
+      },
+    ],
+    [
+      'a split brick spawns its children',
+      () => {
+        const layout = round([
+          {
+            __class__: 'CBrickSplitN',
+            Name: 'Parent',
+            'Brick Position': [100, 100],
+            'Style Sheet': 'a',
+            'Child to Spawn': [
+              {
+                __class__: 'CBrickNormal',
+                Name: 'Child',
+                'Brick Position': [120, 100],
+                'Style Sheet': 'a',
+              },
+            ],
+          },
+        ]);
+        const simulation = Simulation.start(layout, { seed: 'split' });
+
+        simulation.script.destroy(layout.find('Parent'));
+
+        if (layout.find('Child') === undefined) throw new Error('child was not spawned');
+        if (!simulation.bricks.some((live) => live.brick.name === 'Child')) {
+          throw new Error('child is not live');
+        }
+      },
+    ],
+    [
+      'a state machine waits for its messages',
+      () => {
+        const layout = round([
+          {
+            __class__: 'CBrickNormal',
+            Name: 'Machine',
+            'Brick Position': [0, 0],
+            'Style Sheet': 'a',
+            PlugIns: {
+              __class__: 'CBrickPlugInStateMachine',
+              States: {
+                __class__: 'Array',
+                State: [
+                  {
+                    __class__: 'CState',
+                    'Message To Wait For': 'go',
+                    Sequence: {
+                      __class__: 'CBrickPlugInSequence',
+                      Steps: {
+                        __class__: 'Array',
+                        Step: {
+                          __class__: 'CBrickPlugInSpawnFloatingText',
+                          Message: { __class__: 'CExpressionDisplayableText', Text: 'go' },
+                        },
+                      },
+                    },
+                  },
+                  {
+                    __class__: 'CState',
+                    'Message To Wait For': 'stop',
+                    Sequence: {
+                      __class__: 'CBrickPlugInSequence',
+                      Steps: {
+                        __class__: 'Array',
+                        Step: {
+                          __class__: 'CBrickPlugInSpawnFloatingText',
+                          Message: { __class__: 'CExpressionDisplayableText', Text: 'stop' },
+                        },
+                      },
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        ]);
+        const runtime = new ScriptRuntime(layout, { seed: 'machine' });
+        const seen = [];
+
+        runtime.events.on('floating-text', (event) => seen.push(event.message));
+        runtime.start();
+        runtime.sendMessage('go');
+        runtime.sendMessage('stop');
+
+        if (!seen.includes('go')) throw new Error('go');
+        if (!seen.includes('stop')) throw new Error('stop');
+      },
+    ],
+    [
+      'waiting for multiple hits counts down and wakes the sequence',
+      () => {
+        const layout = round([
+          {
+            __class__: 'CBrickNormal',
+            Name: 'Hits',
+            'Brick Position': [0, 0],
+            'Style Sheet': 'a',
+            PlugIns: {
+              __class__: 'CBrickPlugInSequence',
+              Steps: {
+                __class__: 'Array',
+                Step: [
+                  { __class__: 'CBrickPlugInWaitForMultipleHits', 'Hits To Wait For': 2 },
+                  { __class__: 'CSetLocalVariable', 'Variable Name': 'done', Value: 1 },
+                ],
+              },
+            },
+          },
+        ]);
+        const runtime = new ScriptRuntime(layout, { seed: 'hits' });
+        const remaining = [];
+
+        runtime.events.on('multiple-hits', (event) => remaining.push(event.remaining));
+        runtime.start();
+        runtime.hit(layout.find('Hits'));
+
+        if (layout.find('Hits').variable('done') !== 0) throw new Error('woke too early');
+
+        runtime.hit(layout.find('Hits'));
+
+        if (layout.find('Hits').variable('done') !== 1) throw new Error('did not wake');
+        if (remaining.join() !== '1,0') throw new Error(remaining.join());
+      },
+    ],
+    [
+      'a brick waiting for multiple hits survives the early hits',
+      () => {
+        const layout = round([
+          {
+            __class__: 'CBrickNormal',
+            Name: 'Armored',
+            'Brick Position': [400, 300],
+            'Style Sheet': 'a',
+            'Scale X': 1,
+            'Scale Y': 1,
+            PlugIns: {
+              __class__: 'CBrickPlugInSequence',
+              Steps: {
+                __class__: 'Array',
+                Step: [
+                  { __class__: 'CBrickPlugInWaitForMultipleHits', 'Hits To Wait For': 2 },
+                  {
+                    __class__: 'CBrickPlugInSpawnFloatingText',
+                    Message: { __class__: 'CExpressionDisplayableText', Text: 'broken' },
+                  },
+                ],
+              },
+            },
+          },
+        ]);
+        const simulation = Simulation.start(layout, { seed: 'armored' });
+        const seen = [];
+
+        simulation.on('floating-text', (event) => seen.push(event.message));
+        simulation.launch();
+
+        for (let hit = 1; hit <= 2; hit += 1) {
+          const ball = simulation.balls[0];
+
+          simulation.elapsed += 0.1;
+          ball.position = new Vector(400, 305);
+          ball.velocity = new Vector(0, -300);
+          simulation.step(1 / 60);
+
+          if (simulation.bricks.length !== 1) throw new Error(`brick broke on hit ${hit}`);
+        }
+
+        if (seen.join() !== 'broken') throw new Error(seen.join());
+      },
+    ],
+    [
+      'waiting for a brick to be destroyed wakes the sequence',
+      () => {
+        const layout = round([
+          {
+            __class__: 'CBrickNormal',
+            Name: 'Waiter',
+            'Brick Position': [0, 0],
+            'Style Sheet': 'a',
+            PlugIns: {
+              __class__: 'CBrickPlugInSequence',
+              Steps: {
+                __class__: 'Array',
+                Step: [
+                  {
+                    __class__: 'CBrickPlugInWaitForBrickToBeDestroyed',
+                    'Trigger Brick': { __class__: 'CScriptReferenceToTarget', Name: 'Target' },
+                  },
+                  {
+                    __class__: 'CBrickPlugInSpawnFloatingText',
+                    Message: { __class__: 'CExpressionDisplayableText', Text: 'woke' },
+                  },
+                ],
+              },
+            },
+          },
+          {
+            __class__: 'CBrickNormal',
+            Name: 'Target',
+            'Brick Position': [0, 0],
+            'Style Sheet': 'a',
+          },
+        ]);
+        const runtime = new ScriptRuntime(layout, { seed: 'wait-destroy' });
+        const seen = [];
+
+        runtime.events.on('floating-text', (event) => seen.push(event.message));
+        runtime.start();
+        runtime.destroy(layout.find('Target'));
+
+        if (seen.join() !== 'woke') throw new Error(seen.join());
+      },
+    ],
+    [
+      'the editor aligns, flips and reorders a selection',
+      () => {
+        const layout = round([
+          { __class__: 'CBrickNormal', Name: 'A', 'Brick Position': [0, 0], 'Style Sheet': 'a' },
+          {
+            __class__: 'CBrickNormal',
+            Name: 'B',
+            'Brick Position': [100, 20],
+            'Style Sheet': 'a',
+          },
+          {
+            __class__: 'CBrickNormal',
+            Name: 'C',
+            'Brick Position': [200, 40],
+            'Style Sheet': 'a',
+          },
+        ]);
+        const editor = new LevelBuilder(layout);
+
+        editor.select(layout.bricks);
+        if (editor.alignLeft() !== 3) throw new Error('align');
+        if (layout.find('B').position.x !== 0) throw new Error('not aligned');
+
+        layout.find('A').moveTo(new Vector(0, 0));
+        layout.find('B').moveTo(new Vector(100, 20));
+        layout.find('C').moveTo(new Vector(200, 40));
+        editor.select(layout.bricks);
+        editor.flipHorizontal();
+        if (layout.find('B').position.x !== 100) throw new Error('flip');
+
+        editor.select([layout.find('A')]);
+        editor.bringToFront();
+        if (layout.bricks[layout.bricks.length - 1].name !== 'A') throw new Error('z-order');
+        editor.undo();
+        if (layout.bricks[layout.bricks.length - 1].name !== 'C') throw new Error('undo z-order');
+
+        if (editor.selectByType('CBrickNormal').selection.size !== 3)
+          throw new Error('select type');
+        if (editor.selectByTint([255, 255, 255]).selection.size !== 3) {
+          throw new Error('select tint');
+        }
+      },
+    ],
+    [
+      'floating text and display values evaluate their expressions',
+      () => {
+        const layout = round([
+          {
+            __class: 'CBrickNormal',
+            Name: 'Text',
+            'Brick Position': [0, 0],
+            'Style Sheet': 'a',
+            PlugIns: {
+              __class__: 'CBrickPlugInSimultaneous',
+              'Simultaneous PlugIns': {
+                __class__: 'Array',
+                'Simultaneous PlugIn': [
+                  {
+                    __class__: 'CBrickPlugInSpawnFloatingText',
+                    Message: { __class__: 'CExpressionDisplayableText', Text: 'Hello' },
+                  },
+                  {
+                    __class__: 'CBrickPlugInDisplayValue',
+                    Value: { __class__: 'CExpressionNumber', Value: 42 },
+                  },
+                ],
+              },
+            },
+          },
+        ]);
+        const runtime = new ScriptRuntime(layout, { seed: 'text' });
+        let text;
+        let value;
+
+        runtime.events.on('floating-text', (event) => (text = event.message));
+        runtime.events.on('display-value', (event) => (value = event.value));
+        runtime.start();
+
+        if (text !== 'Hello') throw new Error(String(text));
+        if (value !== 42) throw new Error(String(value));
       },
     ],
   ];
@@ -3224,6 +3709,7 @@ export async function run() {
     ...pluginAssertions(),
     ...scriptAssertions(),
     ...updateAssertions(),
+    ...completenessAssertions(),
     ...expressionAssertions(),
     ...randomAssertions(),
     ...powerUpAssertions(),

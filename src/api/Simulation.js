@@ -150,6 +150,10 @@ export class Simulation {
     this.instantUses = new Map();
     /** Change areas that already changed their neighbourhood. @type {Set<import('#data/Brick.js').Brick>} */
     this.appliedChangeAreas = new Set();
+    /** Last time an instant power-up was collected, so one touch counts once. @type {Map<import('#data/Brick.js').Brick, number>} */
+    this.instantCooldown = new Map();
+    /** Last brick a ball hit, so one contact only deals damage once. @type {WeakMap<object, { brick: import('#data/Brick.js').Brick; time: number }>} */
+    this.recentHits = new WeakMap();
     /** Temporary ball-speed modifiers from poisoned/speed-up bricks. @type {Array<{ remaining: number; multiplier: number }>} */
     this.speedEffects = [];
     /**
@@ -321,6 +325,7 @@ export class Simulation {
 
       if (target.type === 'CBrickExploder') this.#explode(target);
       if (target.type === 'CBrickChangeArea') this.#applyChangeArea(target);
+      if (target.type === 'CBrickSplitN') this.#splitBrick(target);
 
       if (this.bricks.every((candidate) => !candidate.brick.isRequired)) {
         this.isCleared = true;
@@ -709,6 +714,16 @@ export class Simulation {
 
       if (!touches(ball, box)) continue;
 
+      const recent = this.recentHits.get(ball);
+
+      if (
+        recent !== undefined &&
+        recent.brick === brick.brick &&
+        this.elapsed - recent.time < 0.05
+      ) {
+        continue;
+      }
+
       if (brick.brick.type === 'CBrickShredder') {
         ball.position = new Vector(ball.position.x, BOARD.height + ball.radius + 1);
         this.events.emit('shredder', { brick: brick.brick, ball });
@@ -716,7 +731,40 @@ export class Simulation {
       }
 
       if (brick.brick.type === 'CBrickTeleporter') {
+        this.script.hit(brick.brick);
         this.#teleportBall(ball, brick.brick);
+        return;
+      }
+
+      this.recentHits.set(ball, { brick: brick.brick, time: this.elapsed });
+
+      if (brick.brick.type === 'CBrickInstantPowerUp') {
+        this.script.hit(brick.brick);
+        this.#applyInstantPowerUp(brick.brick);
+        ball.velocity = new Vector(ball.velocity.x, -ball.velocity.y);
+        return;
+      }
+
+      if (brick.brick.type === 'CBrickMagnetic') {
+        const raw = /** @type {Record<string, unknown>} */ (
+          /** @type {unknown} */ (brick.brick.raw)
+        );
+        raw.Activated = Number(raw.Activated ?? 0) === 0 ? 1 : 0;
+        this.script.hit(brick.brick);
+        this.events.emit('magnetic', { brick: brick.brick, activated: raw.Activated === 1 });
+        ball.velocity = new Vector(ball.velocity.x, -ball.velocity.y);
+        return;
+      }
+
+      if (brick.brick.type === 'CBrickConcussion') {
+        const raw = /** @type {Record<string, unknown>} */ (
+          /** @type {unknown} */ (brick.brick.raw)
+        );
+        const multiplier = Number(raw['Force Multiplier'] ?? 1) || 1;
+
+        this.script.hit(brick.brick);
+        ball.velocity = new Vector(-ball.velocity.x * multiplier, -ball.velocity.y * multiplier);
+        this.events.emit('concussion', { brick: brick.brick, multiplier, ball });
         return;
       }
 
@@ -727,6 +775,7 @@ export class Simulation {
         const decelerate = brick.brick.style.toLowerCase().includes('decelerator');
         const duration = Number(raw['Speed Boost Time'] ?? 0) || 0;
 
+        this.script.hit(brick.brick);
         this.#applySpeedModifier(decelerate ? 0.8 : 1.25, duration);
         ball.velocity = new Vector(ball.velocity.x, -ball.velocity.y);
         return;
@@ -762,8 +811,9 @@ export class Simulation {
         return;
       }
 
+      if (this.script.hit(brick.brick)) return;
+
       brick.hits -= 1;
-      this.script.hit(brick.brick);
 
       if (brick.hits > 0) return;
 
@@ -1056,6 +1106,17 @@ export class Simulation {
         this.activePowerUps.clear();
         break;
 
+      case 'CPowerUpBomb':
+        this.events.emit('bomb', { name, powerUp });
+        break;
+
+      case 'CPowerUpProbe':
+      case 'CPowerUpNuclearBeam':
+      case 'CPowerUpShipSpecialty':
+      case 'CPowerUpShipHelper':
+        this.events.emit('special', { name, type, powerUp });
+        break;
+
       default:
         break;
     }
@@ -1131,6 +1192,83 @@ export class Simulation {
   }
 
   /**
+   * Applies a `CBrickInstantPowerUp` to the ball and consumes one use.
+   *
+   * @param {import('#data/Brick.js').Brick} brick Brick that was hit.
+   * @returns {void}
+   */
+  #applyInstantPowerUp(brick) {
+    const raw = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (brick.raw));
+    const name = typeof raw['Power-Up'] === 'string' ? raw['Power-Up'] : undefined;
+    const last = this.instantCooldown.get(brick) ?? Number.NEGATIVE_INFINITY;
+
+    if (this.elapsed - last < 0.1) return;
+    this.instantCooldown.set(brick, this.elapsed);
+
+    if (name !== undefined && name.length > 0 && name !== '!None') {
+      this.#applyPowerUp(name);
+      this.events.emit(GAME_EVENTS.PowerUpCollected, name);
+    }
+
+    const maximumRaw = raw['Maximum Uses'];
+    const unlimited =
+      typeof maximumRaw === 'string' && /^(unlimited|infinite)$/i.test(maximumRaw.trim());
+    const maximum = Number(maximumRaw);
+
+    if (unlimited) return;
+
+    if (Number.isFinite(maximum) && maximum > 0) {
+      const remaining = (this.instantUses.get(brick) ?? maximum) - 1;
+
+      this.instantUses.set(brick, remaining);
+      if (remaining > 0) {
+        this.events.emit('instant-powerup', { brick, name, remaining });
+        return;
+      }
+    }
+
+    this.script.destroy(brick);
+  }
+
+  /**
+   * Spawns the children of a `CBrickSplitN` brick.
+   *
+   * @param {import('#data/Brick.js').Brick} brick Brick that was destroyed.
+   * @returns {void}
+   */
+  #splitBrick(brick) {
+    const raw = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (brick.raw));
+    const list = raw['Child to Spawn'] ?? raw.Children ?? raw.Child;
+    const children = Array.isArray(list) ? list : list === undefined ? [] : [list];
+
+    for (const child of children) {
+      if (child === null || typeof child !== 'object' || Array.isArray(child)) continue;
+
+      const copy = /** @type {LevelBrick} */ (structuredClone(child));
+
+      if (typeof copy.__class__ !== 'string') continue;
+      if (!Array.isArray(copy['Brick Position'])) {
+        copy['Brick Position'] = [brick.position.x, brick.position.y];
+      }
+
+      const spawned = this.layout.addBrick(copy);
+      const { width, height } = brickSize(spawned, this.brickStyles);
+
+      this.bricks.push({
+        brick: spawned,
+        x: spawned.position.x - width / 2,
+        y: spawned.position.y - height / 2,
+        width,
+        height,
+        hits: hitsFor(spawned),
+      });
+      this.script.startBrick(spawned);
+    }
+
+    this.events.emit('split', { brick, children: children.length });
+  }
+
+  /**
    * Rolls a power-up for a destroyed brick, when its class drops one.
    *
    * @param {import('#data/Brick.js').Brick} brick Brick that was destroyed.
@@ -1141,15 +1279,8 @@ export class Simulation {
     let name;
 
     if (brick.type === 'CBrickInstantPowerUp') {
-      const maximum = Number(raw['Maximum Uses']);
-      const remaining = this.instantUses.get(brick);
-
-      if (Number.isFinite(maximum) && maximum > 0) {
-        if (remaining !== undefined && remaining <= 0) return;
-        this.instantUses.set(brick, (remaining ?? maximum) - 1);
-      }
-
-      name = typeof raw['Power-Up'] === 'string' ? raw['Power-Up'] : undefined;
+      // Applied when the ball touches the brick, not when it is destroyed.
+      return;
     } else if (brick.type === 'CBrickPowerup') {
       name = this.#pickPowerUp(raw, true);
     } else if (brick.type === 'CBrickLottery') {
@@ -1368,17 +1499,33 @@ export class Simulation {
    * @returns {void}
    */
   #fireProjectile(brick, plugin, kind) {
+    const condition = plugin.Condition;
+
     if (
-      plugin.Condition !== undefined &&
-      plugin.Condition !== null &&
-      plugin.Condition !== '' &&
-      !evaluateBoolean(plugin.Condition, {
+      condition !== undefined &&
+      condition !== null &&
+      !(typeof condition === 'string' && condition.trim().length === 0) &&
+      !evaluateBoolean(condition, {
         level: this.layout,
         brick,
         variables: brick.variables,
       })
     ) {
       return;
+    }
+
+    const shotType = String(plugin['Shot Type'] ?? '');
+    const sound =
+      kind === 'gun'
+        ? (plugin['Big Gun Shot Audio'] ?? plugin['Shot Sound'])
+        : /big gun|meg-o-blaster/i.test(shotType)
+          ? (plugin['Big Gun Shot Audio'] ?? plugin['Shot Sound'])
+          : /stinger/i.test(shotType)
+            ? (plugin['Stinger Missile Shot Audio'] ?? plugin['Shot Sound'])
+            : plugin['Shot Sound'];
+
+    if (typeof sound === 'string' && sound.length > 0 && sound !== '!None') {
+      this.events.emit('sound', { sound, brick, volume: 100, pitch: 100 });
     }
 
     if (kind === 'gun') {

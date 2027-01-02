@@ -273,6 +273,335 @@ export class LevelBuilder {
   }
 
   /**
+   * Selects every brick of a class.
+   *
+   * @param {string} type Class to match, e.g. `CBrickPowerup`.
+   * @returns {this} The editor, for chaining.
+   */
+  selectByType(type) {
+    return this.select(this.round.bricksOfType(type));
+  }
+
+  /**
+   * Selects every brick with a tint.
+   *
+   * @param {[number, number, number]} tint RGB tint to match.
+   * @returns {this} The editor, for chaining.
+   */
+  selectByTint(tint) {
+    const wanted = tint.join(',');
+
+    return this.select(this.round.bricks.filter((brick) => brick.tint.join(',') === wanted));
+  }
+
+  /**
+   * Selects every brick that carries the same scripting as another brick.
+   *
+   * This is the editor's "Select All with Same Plug-ins" command.
+   *
+   * @param {import('#data/Brick.js').Brick} source Brick to compare against.
+   * @returns {this} The editor, for chaining.
+   */
+  selectWithSamePlugIns(source) {
+    const wanted = JSON.stringify(source.raw.PlugIns ?? null);
+
+    return this.select(
+      this.round.bricks.filter((brick) => JSON.stringify(brick.raw.PlugIns ?? null) === wanted),
+    );
+  }
+
+  /**
+   * Selects every brick whose scripting names a brick.
+   *
+   * @param {string} name Name to look for.
+   * @returns {this} The editor, for chaining.
+   */
+  selectReferencing(name) {
+    const needle = JSON.stringify(name);
+
+    return this.select(
+      this.round.bricks.filter((brick) => {
+        const plugins = brick.raw.PlugIns;
+
+        return plugins !== undefined && JSON.stringify(plugins).includes(needle);
+      }),
+    );
+  }
+
+  /**
+   * Aligns the selection.
+   *
+   * @param {'left' | 'right' | 'center-x' | 'top' | 'bottom' | 'center-y'} mode Alignment to apply.
+   * @returns {number} How many bricks moved.
+   */
+  align(mode) {
+    const bricks = [...this.selection.bricks];
+    if (bricks.length < 2) return 0;
+
+    const box = this.selection.bounds;
+    const before = bricks.map((brick) => brick.position);
+
+    /** @param {number} factor @returns {() => void} */
+    const apply = (factor) => () => {
+      bricks.forEach((brick, index) => {
+        const start = before[index];
+        const x =
+          mode === 'left'
+            ? box.x
+            : mode === 'right'
+              ? box.x + box.width
+              : mode === 'center-x'
+                ? box.x + box.width / 2
+                : start.x;
+        const y =
+          mode === 'top'
+            ? box.y
+            : mode === 'bottom'
+              ? box.y + box.height
+              : mode === 'center-y'
+                ? box.y + box.height / 2
+                : start.y;
+
+        brick.moveTo(new Vector(factor === 0 ? start.x : x, factor === 0 ? start.y : y));
+      });
+    };
+
+    this.run({ name: 'Align', undo: apply(0), redo: apply(1) });
+
+    return bricks.length;
+  }
+
+  /** @returns {number} How many bricks moved. */
+  alignLeft() {
+    return this.align('left');
+  }
+
+  /** @returns {number} How many bricks moved. */
+  alignRight() {
+    return this.align('right');
+  }
+
+  /** @returns {number} How many bricks moved. */
+  alignCenterX() {
+    return this.align('center-x');
+  }
+
+  /** @returns {number} How many bricks moved. */
+  alignTop() {
+    return this.align('top');
+  }
+
+  /** @returns {number} How many bricks moved. */
+  alignBottom() {
+    return this.align('bottom');
+  }
+
+  /** @returns {number} How many bricks moved. */
+  alignCenterY() {
+    return this.align('center-y');
+  }
+
+  /**
+   * Spaces the selection evenly between its outermost bricks.
+   *
+   * @param {'horizontal' | 'vertical'} [axis] Axis to distribute on.
+   * @returns {number} How many bricks moved.
+   */
+  spaceEvenly(axis = 'horizontal') {
+    const bricks = [...this.selection.bricks];
+    if (bricks.length < 3) return 0;
+
+    const horizontal = axis === 'horizontal';
+    const sorted = [...bricks].sort((a, b) =>
+      horizontal ? a.position.x - b.position.x : a.position.y - b.position.y,
+    );
+    const first = sorted[0].position;
+    const last = sorted[sorted.length - 1].position;
+    const step = horizontal
+      ? (last.x - first.x) / (sorted.length - 1)
+      : (last.y - first.y) / (sorted.length - 1);
+    const before = sorted.map((brick) => brick.position);
+
+    /** @param {number} factor @returns {() => void} */
+    const apply = (factor) => () => {
+      sorted.forEach((brick, index) => {
+        const start = before[index];
+        const x = horizontal ? first.x + step * index : start.x;
+        const y = horizontal ? start.y : first.y + step * index;
+
+        brick.moveTo(new Vector(factor === 0 ? start.x : x, factor === 0 ? start.y : y));
+      });
+    };
+
+    this.run({ name: 'Space Evenly', undo: apply(0), redo: apply(1) });
+
+    return sorted.length;
+  }
+
+  /**
+   * Mirrors the selection horizontally around its centre.
+   *
+   * @returns {number} How many bricks changed.
+   */
+  flipHorizontal() {
+    return this.#flip('x');
+  }
+
+  /**
+   * Mirrors the selection vertically around its centre.
+   *
+   * @returns {number} How many bricks changed.
+   */
+  flipVertical() {
+    return this.#flip('y');
+  }
+
+  /**
+   * @param {'x' | 'y'} axis Axis to mirror on.
+   * @returns {number} How many bricks changed.
+   */
+  #flip(axis) {
+    const bricks = [...this.selection.bricks];
+    if (bricks.length === 0) return 0;
+
+    const box = this.selection.bounds;
+    const before = bricks.map((brick) => brick.position);
+
+    /** @param {number} factor @returns {() => void} */
+    const apply = (factor) => () => {
+      bricks.forEach((brick, index) => {
+        const start = before[index];
+        const x = axis === 'x' && factor !== 0 ? box.x + (box.x + box.width - start.x) : start.x;
+        const y = axis === 'y' && factor !== 0 ? box.y + (box.y + box.height - start.y) : start.y;
+
+        brick.moveTo(new Vector(x, y));
+      });
+    };
+
+    this.run({ name: 'Flip', undo: apply(0), redo: apply(1) });
+
+    return bricks.length;
+  }
+
+  /**
+   * Moves the selection one step towards the front.
+   *
+   * @returns {number} How many bricks moved.
+   */
+  bringForward() {
+    return this.#reorder(1, false);
+  }
+
+  /**
+   * Moves the selection to the front.
+   *
+   * @returns {number} How many bricks moved.
+   */
+  bringToFront() {
+    return this.#reorder(1, true);
+  }
+
+  /**
+   * Moves the selection one step towards the back.
+   *
+   * @returns {number} How many bricks moved.
+   */
+  sendBackward() {
+    return this.#reorder(-1, false);
+  }
+
+  /**
+   * Moves the selection to the back.
+   *
+   * @returns {number} How many bricks moved.
+   */
+  sendToBack() {
+    return this.#reorder(-1, true);
+  }
+
+  /**
+   * Sorts the selection by creation order, oldest first.
+   *
+   * @returns {number} How many bricks were reordered.
+   */
+  autoZSort() {
+    const bricks = [...this.selection.bricks];
+    if (bricks.length < 2) return 0;
+
+    const before = [...this.round.list()];
+    const selected = new Set(bricks.map((brick) => brick.raw));
+    const next = [...before].sort((a, b) => {
+      const aSelected = selected.has(a);
+      const bSelected = selected.has(b);
+
+      if (aSelected !== bSelected) return aSelected ? -1 : 1;
+      return before.indexOf(a) - before.indexOf(b);
+    });
+
+    this.run({
+      name: 'Auto Z Sort',
+      undo: () => {
+        this.round.write([...before]);
+        this.round.index = null;
+      },
+      redo: () => {
+        this.round.write([...next]);
+        this.round.index = null;
+      },
+    });
+
+    return bricks.length;
+  }
+
+  /**
+   * @param {number} direction `1` towards the front, `-1` towards the back.
+   * @param {boolean} all The way to the end.
+   * @returns {number} How many bricks moved.
+   */
+  #reorder(direction, all) {
+    const bricks = [...this.selection.bricks];
+    if (bricks.length === 0) return 0;
+
+    const before = [...this.round.list()];
+    const selected = new Set(bricks.map((brick) => brick.raw));
+    const next = [...before];
+
+    if (all) {
+      const moving = next.filter((brick) => selected.has(brick));
+      const rest = next.filter((brick) => !selected.has(brick));
+
+      if (direction > 0) next.splice(0, next.length, ...rest, ...moving);
+      else next.splice(0, next.length, ...moving, ...rest);
+    } else if (direction > 0) {
+      for (let index = next.length - 2; index >= 0; index -= 1) {
+        if (selected.has(next[index]) && !selected.has(next[index + 1])) {
+          [next[index], next[index + 1]] = [next[index + 1], next[index]];
+        }
+      }
+    } else {
+      for (let index = 1; index < next.length; index += 1) {
+        if (selected.has(next[index]) && !selected.has(next[index - 1])) {
+          [next[index], next[index - 1]] = [next[index - 1], next[index]];
+        }
+      }
+    }
+
+    this.run({
+      name: direction > 0 ? 'Bring Forward' : 'Send Backward',
+      undo: () => {
+        this.round.write([...before]);
+        this.round.index = null;
+      },
+      redo: () => {
+        this.round.write([...next]);
+        this.round.index = null;
+      },
+    });
+
+    return bricks.length;
+  }
+
+  /**
    * Moves the selection.
    *
    * @param {Vector} delta Offset to apply.

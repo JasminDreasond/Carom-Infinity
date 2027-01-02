@@ -457,9 +457,10 @@ export class BrickLayout {
   positionOf(node, context = { level: this }) {
     if (node === null || typeof node !== 'object') return new Vector();
 
-    const value = /** @type {ScriptPosition} */ (node);
+    const value = /** @type {ReflexiveObject} */ (node);
+    const kind = String(value.__class__ ?? '');
 
-    switch (value.__class__) {
+    switch (kind) {
       case 'CScriptPositionAbsolutePoint':
         return Vector.from(value.Position);
 
@@ -469,8 +470,14 @@ export class BrickLayout {
         return start.add(Vector.from(value.Position));
       }
 
-      case 'CScriptPositionNamedObject': {
-        const name = String(value.Position?.Name ?? '');
+      case 'CScriptPositionNamedObject':
+      case 'CScriptPositionNammedObject': {
+        const reference = value.Position ?? value;
+        const name = String(
+          reference !== null && typeof reference === 'object' && 'Name' in reference
+            ? /** @type {ReflexiveObject} */ (/** @type {unknown} */ (reference)).Name
+            : '',
+        );
         const normalized = name.trim().toLowerCase();
 
         if (normalized === 'this' || normalized === 'thisbrick') {
@@ -490,10 +497,12 @@ export class BrickLayout {
         return this.shipPosition.clone();
 
       case 'CScriptPositionCalculatedPoint': {
-        const point = new Vector(
-          this.evaluateNumber(value.X, context.brick),
-          this.evaluateNumber(value.Y, context.brick),
-        );
+        const world = {
+          ...context,
+          level: context.level ?? this,
+          resolve: context.resolve ?? ((name) => this.find(name)),
+        };
+        const point = new Vector(evaluateNumber(value.X, world), evaluateNumber(value.Y, world));
 
         if (Number(value['Relative To Starting Point'] ?? 0) !== 0) {
           const start = context.brick?.startPosition;

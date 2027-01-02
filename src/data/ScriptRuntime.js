@@ -6,6 +6,17 @@ import { scaleOf } from '#data/Strategy.js';
 import { Vector } from '#data/Vector.js';
 
 /**
+ * Bricks `Destroy Self` refuses to remove.
+ *
+ * @type {ReadonlySet<string>}
+ */
+const INDESTRUCTIBLE = new Set([
+  'CBrickBallDeflector',
+  'CBrickTeleporter',
+  'CBrickNearlyIndestructible',
+]);
+
+/**
  * Counter shared by the children of a `parallel` block.
  *
  * @typedef {object} ParallelCounter
@@ -23,6 +34,10 @@ import { Vector } from '#data/Vector.js';
  * @property {() => boolean} [check] Predicate for `expression`.
  * @property {(dt: number) => boolean} [step] Advances a `motion`; returns `true` when done.
  * @property {number} [count] Hits to wait for.
+ * @property {number} [total] Initial hit count.
+ * @property {unknown} [sound] Sound played when a hit is taken.
+ * @property {unknown} [display] Countdown display of a wait.
+ * @property {number} [shieldDamage] Shield damage absorbed per hit.
  * @property {ParallelCounter} [counter] Counter of a parallel block.
  */
 
@@ -71,6 +86,12 @@ export class ScriptRuntime {
     this.destroyHandlers = new Map();
     /** Last time a trigger handler fired, for `Retrigger Disallow Time`. */
     this.handlerState = new Map();
+    /** Running sequence frames, keyed by brick. @type {Map<import('#data/Brick.js').Brick, Array<{ brick: import('#data/Brick.js').Brick; child?: RunningScript; advanced: boolean }>>} */
+    this.sequences = new Map();
+    /** Scripts ready to run, in creation order. @type {RunningScript[]} */
+    this.ready = [];
+    /** Scripts already in {@link ready}. @type {Set<RunningScript>} */
+    this.queued = new Set();
     /**
      * Timers created by `CBrickPlugInTriggerActionEveryXSeconds`.
      *
@@ -79,7 +100,7 @@ export class ScriptRuntime {
     this.timers = [];
     /** Messages queued by `CActionSendMessage`, delivered after the current step. */
     this.pendingMessages =
-      /** @type {Array<{ name: string; source?: import('#data/Brick.js').Brick }>} */ ([]);
+      /** @type {Array<{ name: string; source?: import('#data/Brick.js').Brick; target?: import('#data/Brick.js').Brick }>} */ ([]);
     /** Whether the message queue is being flushed. */
     this.flushing = false;
     /** Whether `#drain` is already running. */
@@ -177,17 +198,17 @@ export class ScriptRuntime {
 
           if (script.wait.remaining <= 1e-9) {
             script.wait = { type: 'immediate' };
-            this.#advance(script);
+            this.#enqueue(script);
           }
         } else if (script.wait.type === 'motion') {
           if (script.wait.step?.(dt) === true) {
             script.wait = { type: 'immediate' };
-            this.#advance(script);
+            this.#enqueue(script);
           }
         } else if (script.wait.type === 'expression') {
           if (script.wait.check?.() === true) {
             script.wait = { type: 'immediate' };
-            this.#advance(script);
+            this.#enqueue(script);
           }
         }
       }
@@ -197,20 +218,52 @@ export class ScriptRuntime {
   }
 
   /**
+   * Advances the running sequence of a brick to its next step.
+   *
+   * A sequence normally waits for its current step to finish. The
+   * `CAdvanceToNextItemInSequence` action interrupts it: the current step and
+   * everything it spawned are cancelled and the sequence moves on, which is how
+   * the editor switches a looping path or skips a wait.
+   *
+   * @param {import('#data/Brick.js').Brick} brick Brick whose sequence to advance.
+   * @returns {boolean} `true` when the brick had a running sequence.
+   */
+  advanceSequence(brick) {
+    const frames = this.sequences.get(brick);
+
+    if (frames === undefined || frames.length === 0) return false;
+
+    const frame = frames[0];
+
+    frame.advanced = true;
+
+    if (frame.child !== undefined && !frame.child.done) {
+      this.#cancelGroup(frame.child.group);
+    }
+
+    this.#drain();
+
+    return true;
+  }
+
+  /**
    * Delivers a message to every script waiting for it.
    *
    * @param {string} name Message to deliver.
    * @param {import('#data/Brick.js').Brick} [source] Brick that sent it.
+   * @param {import('#data/Brick.js').Brick} [target] Brick that receives it, when addressed.
    * @returns {number} How many scripts woke up.
    */
-  sendMessage(name, source) {
+  sendMessage(name, source, target) {
     let count = 0;
 
     for (const script of [...this.scripts]) {
       if (script.done) continue;
       if (script.wait.type !== 'message' || script.wait.name !== name) continue;
+      if (target !== undefined && script.brick !== target) continue;
 
       script.wait = { type: 'immediate' };
+      this.#enqueue(script);
       count += 1;
     }
 
@@ -224,20 +277,39 @@ export class ScriptRuntime {
    * Registers a hit on a brick.
    *
    * @param {import('#data/Brick.js').Brick} brick Brick that was hit.
-   * @returns {void}
+   * @returns {boolean} `true` when a `Wait for Multiple Hits` node consumed the hit.
    */
   hit(brick) {
     let remaining = 0;
+    let consumed = false;
 
     for (const script of [...this.scripts]) {
       if (script.done || script.wait.type !== 'hits') continue;
       if (script.brick !== brick) continue;
 
+      consumed = true;
       script.wait.count = (script.wait.count ?? 1) - 1;
       remaining = Math.max(0, script.wait.count);
 
+      const state = script.wait;
+      const detail = {
+        brick,
+        remaining,
+        total: state.total,
+        sound: state.sound,
+        display: state.display,
+        shieldDamage: state.shieldDamage,
+      };
+
+      this.events.emit('multiple-hits', detail);
+
+      if (typeof state.sound === 'string' && state.sound.length > 0 && state.sound !== '!None') {
+        this.events.emit('sound', { sound: state.sound, brick, volume: 100, pitch: 100 });
+      }
+
       if (script.wait.count <= 0) {
         script.wait = { type: 'immediate' };
+        this.#enqueue(script);
       }
     }
 
@@ -245,6 +317,8 @@ export class ScriptRuntime {
     this.events.emit('brick-hit', { brick, remaining });
     this.#runHandlers(brick, 'hit');
     this.#drain();
+
+    return consumed;
   }
 
   /**
@@ -294,6 +368,7 @@ export class ScriptRuntime {
 
       if (target === undefined || this.layout.isDestroyed(target)) {
         script.wait = { type: 'immediate' };
+        this.#enqueue(script);
       }
     }
 
@@ -333,6 +408,9 @@ export class ScriptRuntime {
     this.handlers.clear();
     this.destroyHandlers.clear();
     this.handlerState.clear();
+    this.sequences.clear();
+    this.ready = [];
+    this.queued.clear();
     this.timers = [];
     this.pendingMessages = [];
     this.flushing = false;
@@ -356,8 +434,22 @@ export class ScriptRuntime {
 
     owner.scripts.add(script);
     this.scripts.push(script);
+    this.#enqueue(script);
 
     return script;
+  }
+
+  /**
+   * Queues a script whose wait is ready to run.
+   *
+   * @param {RunningScript} script Script to enqueue.
+   * @returns {void}
+   */
+  #enqueue(script) {
+    if (script.done || script.wait.type !== 'immediate' || this.queued.has(script)) return;
+
+    this.queued.add(script);
+    this.ready.push(script);
   }
 
   /**
@@ -367,14 +459,39 @@ export class ScriptRuntime {
    * @returns {void}
    */
   #cancelGroup(group) {
-    for (const script of [...group.scripts]) {
-      script.done = true;
-      const index = this.scripts.indexOf(script);
-
-      if (index !== -1) this.scripts.splice(index, 1);
-    }
+    for (const script of [...group.scripts]) this.#complete(script);
 
     group.scripts.clear();
+  }
+
+  /**
+   * Marks a script as finished and wakes its parent block.
+   *
+   * @param {RunningScript} script Script to finish.
+   * @returns {void}
+   */
+  #complete(script) {
+    if (script.done) return;
+
+    script.done = true;
+
+    const index = this.scripts.indexOf(script);
+
+    if (index !== -1) this.scripts.splice(index, 1);
+    script.group.scripts.delete(script);
+
+    if (script.parent !== undefined) {
+      script.parent.remaining -= 1;
+
+      if (script.parent.remaining <= 0) {
+        const parent = script.parent.parent;
+
+        if (parent !== undefined && parent.wait.type === 'parallel') {
+          parent.wait = { type: 'immediate' };
+          this.#enqueue(parent);
+        }
+      }
+    }
   }
 
   /**
@@ -388,28 +505,22 @@ export class ScriptRuntime {
     this.draining = true;
 
     try {
-      let index = 0;
       let budget = 1_000_000;
 
-      while (index < this.scripts.length) {
+      while (this.ready.length > 0) {
         if (budget-- <= 0) {
           this.events.emit('script-budget', { scripts: this.scripts.length });
           break;
         }
 
-        const script = this.scripts[index];
+        const script = this.ready.shift();
 
-        if (script.done) {
-          index += 1;
-          continue;
-        }
+        if (script === undefined) continue;
+        this.queued.delete(script);
 
-        if (script.wait.type === 'immediate') {
-          this.#advance(script);
-          continue;
-        }
+        if (script.done || script.wait.type !== 'immediate') continue;
 
-        index += 1;
+        this.#advance(script);
       }
     } finally {
       this.draining = false;
@@ -432,7 +543,7 @@ export class ScriptRuntime {
       while (this.pendingMessages.length > 0) {
         const message = this.pendingMessages.shift();
 
-        if (message !== undefined) this.sendMessage(message.name, message.source);
+        if (message !== undefined) this.sendMessage(message.name, message.source, message.target);
       }
     } finally {
       this.flushing = false;
@@ -459,22 +570,7 @@ export class ScriptRuntime {
       const next = script.iterator.next();
 
       if (next.done === true) {
-        script.done = true;
-        script.group.scripts.delete(script);
-        this.scripts.splice(this.scripts.indexOf(script), 1);
-
-        if (script.parent !== undefined) {
-          script.parent.remaining -= 1;
-
-          if (script.parent.remaining <= 0) {
-            const parent = script.parent.parent;
-
-            if (parent !== undefined && parent.wait.type === 'parallel') {
-              parent.wait = { type: 'immediate' };
-            }
-          }
-        }
-
+        this.#complete(script);
         return;
       }
 
@@ -491,6 +587,8 @@ export class ScriptRuntime {
       } else if (script.wait.type === 'expression' && script.wait.check?.() === true) {
         script.wait = { type: 'immediate' };
       }
+
+      if (script.wait.type === 'immediate') this.#enqueue(script);
     } finally {
       this.current = previous;
       this.draining = wasDraining;
@@ -581,17 +679,49 @@ export class ScriptRuntime {
       case 'CBrickPlugInRandomOrderSequence': {
         if (plugin.children.length === 0) return;
 
-        do {
-          const order =
-            type === 'CBrickPlugInRandomOrderSequence'
-              ? this.random.shuffle(plugin.children)
-              : plugin.children;
+        /** @type {{ brick: import('#data/Brick.js').Brick; child?: RunningScript; advanced: boolean }} */
+        const frame = { brick, child: undefined, advanced: false };
+        const stack = this.sequences.get(brick) ?? [];
 
-          for (const child of order) {
-            if (this.layout.isDestroyed(brick)) return;
-            yield* this.#runPlugin(child, brick);
+        stack.push(frame);
+        this.sequences.set(brick, stack);
+
+        try {
+          do {
+            const order =
+              type === 'CBrickPlugInRandomOrderSequence'
+                ? this.random.shuffle(plugin.children)
+                : plugin.children;
+
+            for (const child of order) {
+              if (this.layout.isDestroyed(brick)) return;
+
+              const counter = { remaining: 1 };
+              const group = { scripts: new Set() };
+              const script = this.#spawn(brick, this.#runPlugin(child, brick), group);
+
+              script.parent = counter;
+              frame.child = script;
+
+              yield { type: 'parallel', counter };
+
+              frame.child = undefined;
+              frame.advanced = false;
+            }
+          } while (
+            plugin.raw['When Done'] === 'Repeat Sequence' &&
+            !this.layout.isDestroyed(brick)
+          );
+        } finally {
+          const current = this.sequences.get(brick);
+
+          if (current !== undefined) {
+            const index = current.lastIndexOf(frame);
+
+            if (index !== -1) current.splice(index, 1);
+            if (current.length === 0) this.sequences.delete(brick);
           }
-        } while (plugin.raw['When Done'] === 'Repeat Sequence' && !this.layout.isDestroyed(brick));
+        }
 
         return;
       }
@@ -711,19 +841,31 @@ export class ScriptRuntime {
         };
         return;
 
-      case 'CBrickPlugInWaitForMultipleHits':
+      case 'CBrickPlugInWaitForMultipleHits': {
+        const total = Math.max(1, Number(plugin.evaluate('Hits To Wait For')) || 1);
+
         yield {
           type: 'hits',
-          count: Math.max(1, Number(plugin.evaluate('Hits To Wait For')) || 1),
+          count: total,
+          total,
+          sound: plugin.raw['Damaged Sound'],
+          display: plugin.raw['Countdown Display'],
+          shieldDamage: Number(plugin.raw['Shild Damage From Hits'] ?? 0) || 0,
         };
         return;
+      }
 
       case 'CBrickPlugInStateMachine': {
-        for (const state of plugin.children) {
+        const states = plugin.children;
+
+        if (states.length === 0) return;
+
+        const counter = { remaining: states.length };
+
+        for (const state of states) {
           const message = String(state.raw['Message To Wait For'] ?? '');
           const sequence = state.raw.Sequence;
-
-          this.#spawn(
+          const script = this.#spawn(
             brick,
             (function* (runtime) {
               while (!runtime.layout.isDestroyed(brick)) {
@@ -740,8 +882,11 @@ export class ScriptRuntime {
               }
             })(this),
           );
+
+          script.parent = counter;
         }
 
+        yield { type: 'parallel', counter };
         return;
       }
 
@@ -777,14 +922,19 @@ export class ScriptRuntime {
         return;
 
       case 'CBrickPlugInDestroySelf':
-        this.destroy(brick);
+        if (!INDESTRUCTIBLE.has(brick.type)) this.destroy(brick);
         return;
 
       case 'CBrickPlugInDestroySelfIfOffScreen': {
-        const { x, y } = brick.position;
-        const size = this.layout.size ?? { x: 800, y: 600 };
+        while (!this.layout.isDestroyed(brick)) {
+          if (this.layout.isOffScreen(brick)) {
+            if (!INDESTRUCTIBLE.has(brick.type)) this.destroy(brick);
+            return;
+          }
 
-        if (x < -100 || y < -100 || x > size.x || y > size.y) this.destroy(brick);
+          yield { type: 'wait', remaining: 1 / 60 };
+        }
+
         return;
       }
 
@@ -801,7 +951,12 @@ export class ScriptRuntime {
           if (other.position.distanceTo(origin) <= range) this.destroy(other);
         }
 
-        this.events.emit('destroy-bricks', { brick, range, plugin: plugin.raw });
+        this.events.emit('destroy-bricks', {
+          brick,
+          range,
+          plugin: plugin.raw,
+          suppressExplosion: Number(plugin.raw['Supress Explosion'] ?? 0) !== 0,
+        });
         return;
       }
 
@@ -841,7 +996,14 @@ export class ScriptRuntime {
       }
 
       case 'CBrickPlugInChangeBrick': {
-        const delay = Math.max(0, Number(plugin.evaluate('Delay Before Change')) || 0);
+        const asap = Number(plugin.raw['It Is Time ToChange ASAP'] ?? 0) !== 0;
+        const remaining = Math.max(
+          0,
+          Number(plugin.evaluate('Seconds Remaining Before Change')) || 0,
+        );
+        const delay = asap
+          ? 0
+          : Math.max(0, Number(plugin.evaluate('Delay Before Change')) || 0) || remaining;
 
         if (delay > 0) yield { type: 'wait', remaining: delay };
 
@@ -862,7 +1024,7 @@ export class ScriptRuntime {
           for (const target of targets) this.#changeBrick(target, style, plugin.raw);
         }
 
-        if (Number(plugin.raw['Delete Self When Done'] ?? 0) !== 0) this.destroy(brick);
+        if (Number(plugin.raw['Delete Self When Done'] ?? 0) !== 0) this.delete(brick);
         return;
       }
 
@@ -907,6 +1069,7 @@ export class ScriptRuntime {
           plugin: plugin.raw,
           type: plugin.raw.Type ?? 'Automatic',
           animation: plugin.raw.Animation,
+          image: plugin.raw.Image,
           offset: plugin.raw['Position Offset'] ?? [0, 0],
           match: Number(plugin.raw['Match Bricks Size And Rotation'] ?? 0) !== 0,
         });
@@ -916,7 +1079,7 @@ export class ScriptRuntime {
         this.events.emit('floating-text', {
           brick,
           plugin: plugin.raw,
-          message: plugin.raw.Message,
+          message: this.#evaluateText(plugin.raw.Message, brick),
           offset: plugin.raw['Posiiton Offset'] ?? plugin.raw['Position Offset'] ?? [0, 0],
         });
         return;
@@ -958,7 +1121,7 @@ export class ScriptRuntime {
         this.events.emit('display-value', {
           brick,
           plugin: plugin.raw,
-          value: plugin.raw.Value,
+          value: this.#evaluateValue(plugin.raw.Value, brick),
           display: plugin.raw.Display,
         });
         return;
@@ -967,9 +1130,33 @@ export class ScriptRuntime {
         this.events.emit('particle-system', { brick, plugin: plugin.raw });
         return;
 
-      case 'CBrickPlugInExpressionTester':
-        this.events.emit('expression-tester', { brick, plugin: plugin.raw });
+      case 'CBrickPlugInExpressionTester': {
+        const expressions = toList(plugin.raw.Expressions, 'Expression').map((expression) =>
+          this.layout.evaluate(expression, brick),
+        );
+
+        this.events.emit('expression-tester', {
+          brick,
+          plugin: plugin.raw,
+          expressions,
+          show: Number(plugin.raw['Show Expression'] ?? 0) !== 0,
+        });
         return;
+      }
+
+      case 'CBrickPlugInProxy': {
+        const child =
+          plugin.raw.PlugIn ?? plugin.raw.PlugIns ?? plugin.raw.Action ?? plugin.raw.Child;
+
+        if (child !== null && typeof child === 'object' && !Array.isArray(child)) {
+          yield* this.#runPlugin(
+            new BrickPlugIn(/** @type {ReflexiveObject} */ (child), brick),
+            brick,
+          );
+        }
+
+        return;
+      }
 
       case 'CBrickPlugInTriggerActionEveryXSeconds': {
         const interval = Math.max(0, Number(plugin.evaluate('Time To Wait')) || 0);
@@ -1088,7 +1275,7 @@ export class ScriptRuntime {
         const destination =
           target?.Name === undefined ? undefined : this.layout.find(String(target.Name));
 
-        this.pendingMessages.push({ name, source: destination ?? brick });
+        this.pendingMessages.push({ name, source: brick, target: destination });
         return;
       }
 
@@ -1110,7 +1297,10 @@ export class ScriptRuntime {
           return script.brick.position.distanceTo(center) <= radius;
         });
 
-        for (const script of targets) script.wait = { type: 'immediate' };
+        for (const script of targets) {
+          script.wait = { type: 'immediate' };
+          this.#enqueue(script);
+        }
 
         this.events.emit('broadcast', { action, brick, center, radius, targets: targets.length });
         this.#drain();
@@ -1148,6 +1338,7 @@ export class ScriptRuntime {
         }
         return;
 
+      case 'CActionMultipleActions':
       case 'CActionSimultaneousActions': {
         const list = toList(action.Action, 'Action');
         const counter = { remaining: list.length };
@@ -1182,13 +1373,50 @@ export class ScriptRuntime {
         return;
       }
 
-      case 'CAdvanceToNextItemInSequence':
-        this.events.emit('advance-sequence', { action, brick });
+      case 'CAdvanceToNextItemInSequence': {
+        const reference = /** @type {ReflexiveObject | undefined} */ (
+          action['Brick With Sequence'] ?? action.Brick
+        );
+        const name = String(reference?.Name ?? '');
+        const target = /^this(brick)?$/i.test(name.trim()) ? brick : this.layout.find(name);
+
+        if (target !== undefined) this.advanceSequence(target);
+        this.events.emit('advance-sequence', { action, brick, target });
         return;
+      }
 
       default:
         this.events.emit('action', { action, brick });
     }
+  }
+
+  /**
+   * Evaluates a value that may be a script expression and returns its text.
+   *
+   * @param {unknown} value Value to evaluate.
+   * @param {import('#data/Brick.js').Brick} brick Brick that owns the value.
+   * @returns {string} The text.
+   */
+  #evaluateText(value, brick) {
+    const result = this.layout.evaluate(value, brick);
+
+    if (result === undefined) return typeof value === 'string' ? value : '';
+    return String(result);
+  }
+
+  /**
+   * Evaluates a value that may be a script expression.
+   *
+   * @param {unknown} value Value to evaluate.
+   * @param {import('#data/Brick.js').Brick} brick Brick that owns the value.
+   * @returns {unknown} The evaluated value, or the original one when it is not an expression.
+   */
+  #evaluateValue(value, brick) {
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) return value;
+
+    const result = this.layout.evaluate(value, brick);
+
+    return result === undefined ? value : result;
   }
 
   /**
@@ -1305,8 +1533,12 @@ export class ScriptRuntime {
     if (plugin.type === 'CBrickPlugInMoveAwayFromPointAtConstantSpeed') {
       const avoid = position('Point To Avoid');
       const desired = Math.max(0, Number(plugin.evaluate('Desired Distance')) || 0);
-      const maxRaw = plugin.evaluate('Maximum Movement');
-      const maxMovement = typeof maxRaw === 'string' ? 0 : Number(maxRaw) || 0;
+      const maxRaw = plugin.raw['Maximum Movement'];
+      const maxText = typeof maxRaw === 'string' ? maxRaw.trim().toLowerCase() : '';
+      const maxMovement =
+        maxText === 'unlimited' || maxText === 'infinite' || maxText === ''
+          ? 0
+          : Math.max(0, Number(plugin.evaluate('Maximum Movement')) || 0);
       const speed = Math.max(0, Number(plugin.evaluate('Speed')) || 0);
       const step = 1 / 60;
       let travelled = 0;
@@ -1370,12 +1602,16 @@ export class ScriptRuntime {
       const loopType = String(plugin.raw['Loop Type'] ?? 'Loop Forward');
       const variableSpeed = plugin.raw['Path Speed Type'] === 'Variable Speed';
       const rawStop = plugin.raw.Stop;
-      const stopLoops =
-        rawStop === 'At End'
-          ? 1
-          : rawStop === undefined || rawStop === null || rawStop === 'Never'
-            ? Number.POSITIVE_INFINITY
-            : Number(rawStop);
+      let stopLoops;
+
+      if (rawStop === 'At End' || rawStop === 'After Loop' || rawStop === 'Stop') {
+        stopLoops = 1;
+      } else if (rawStop === undefined || rawStop === null || rawStop === 'Never') {
+        stopLoops = Number.POSITIVE_INFINITY;
+      } else {
+        stopLoops = Number(rawStop);
+      }
+
       const loops =
         Number.isFinite(stopLoops) && stopLoops > 0 ? stopLoops : Number.POSITIVE_INFINITY;
 
@@ -1388,7 +1624,8 @@ export class ScriptRuntime {
         cycle = [...points, ...points.slice(0, -1).reverse()];
       } else if (loopType === 'Forth And Back') {
         const reversed = [...points].reverse();
-        cycle = [...reversed, ...reversed.slice(1).reverse()];
+
+        cycle = [...reversed, ...points.slice(1)];
       } else {
         cycle = forward;
       }
@@ -1464,17 +1701,23 @@ export class ScriptRuntime {
         scale !== null && typeof scale === 'object' && !Array.isArray(scale)
           ? /** @type {ReflexiveObject} */ (scale)
           : undefined;
+      const arrayScale = Array.isArray(scale) ? scale.map(Number) : undefined;
       const factorX =
-        strategy?.__class__ === 'CScaleTypeStretched'
-          ? Number(strategy['Horizontal by'] ?? 1)
-          : scaleOf(/** @type {ScaleType | undefined} */ (/** @type {unknown} */ (strategy)), {
-              current: 1,
-            }) || 1;
+        arrayScale !== undefined
+          ? arrayScale[0] || 1
+          : strategy?.__class__ === 'CScaleTypeStretched'
+            ? Number(strategy['Horizontal by'] ?? 1)
+            : scaleOf(/** @type {ScaleType | undefined} */ (/** @type {unknown} */ (strategy)), {
+                current: 1,
+              }) || 1;
       const factorY =
-        strategy?.__class__ === 'CScaleTypeStretched'
-          ? Number(strategy['Vertical by'] ?? 1)
-          : factorX;
-      const rotate = Number(plugin.raw['Rotate Movement'] ?? 0) || 0;
+        arrayScale !== undefined
+          ? (arrayScale[1] ?? factorX)
+          : strategy?.__class__ === 'CScaleTypeStretched'
+            ? Number(strategy['Vertical by'] ?? 1)
+            : factorX;
+      const rotateDegrees = Number(plugin.raw['Rotate Movement'] ?? 0) || 0;
+      const rotate = (rotateDegrees * Math.PI) / 180;
       const cos = rotate === 0 ? 1 : Math.cos(rotate);
       const sin = rotate === 0 ? 0 : Math.sin(rotate);
       const flipX = Number(plugin.raw['Flip Movement Horizontally'] ?? 0) !== 0 ? -1 : 1;

@@ -438,10 +438,12 @@ const HANDLERS = {
    *
    * @type {ExpressionHandler}
    */
-  CExpressionIfThen: (node, context) =>
-    num(node.Condition, context) !== 0
-      ? num(node['If True'], context)
-      : num(node['If False'], context),
+  CExpressionIfThen: (node, context) => {
+    const branch = num(node.Condition, context) !== 0 ? node['If True'] : node['If False'];
+    const value = evaluate(branch, context);
+
+    return value === undefined ? num(branch, context) : value;
+  },
 
   // --- Text ---------------------------------------------------------------
   /**
@@ -694,14 +696,14 @@ const HANDLERS = {
    *
    * @type {ExpressionHandler}
    */
-  CExpressionBallAngle: (_node, context) => context.level.ball.angle,
+  CExpressionBallAngle: (_node, context) => context.level.ball?.angle ?? 0,
 
   /**
    * Current speed of the ball, in pixels per second.
    *
    * @type {ExpressionHandler}
    */
-  CExpressionBallSpeed: (_node, context) => context.level.ball.speed,
+  CExpressionBallSpeed: (_node, context) => context.level.ball?.speed ?? 0,
 
   /**
    * How many balls exist, moving or not.
@@ -802,8 +804,7 @@ const HANDLERS = {
    *
    * A degenerate input range (`Minumum Input Value === Maximum Input Value`)
    * yields `Minumum Output Value` instead of dividing by zero. The result is
-   * clamped to the output range unless `Clamp Output` is exactly `0`, so a
-   * node that omits the field is clamped.
+   * clamped to the output range when `Clamp Output` is non-zero.
    *
    * @type {ExpressionHandler}
    */
