@@ -1739,7 +1739,10 @@ function completenessAssertions() {
               Name: 'Drop',
               'Brick Position': [0, 0],
               'Style Sheet': 'a',
-              'Forced Power-Ups': { __class__: 'Array' },
+              'Forced Power-Ups': {
+                __class__: 'Array',
+                'Forced Power-Up': 'Automatic',
+              },
             },
           },
         });

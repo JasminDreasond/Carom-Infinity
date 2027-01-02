@@ -1949,15 +1949,22 @@ export class Simulation {
       forced !== null && typeof forced === 'object' && !Array.isArray(forced)
         ? /** @type {Record<string, unknown>} */ (forced)['Forced Power-Up']
         : forced;
-    const names = toNames(list).filter((name) => name.length > 0 && name !== '!None');
+    const disallowed = new Set(this.#disallowedPowerUps(raw));
+    const allowLevelBreakers =
+      this.layout.allowsLevelBreakers && Number(raw['Disallowed Level Breakers'] ?? 0) === 0;
+    const names = toNames(list).filter((name) => {
+      if (name.length === 0 || name === '!None' || disallowed.has(name)) return false;
+      if (!allowLevelBreakers && this.powerUps?.get(name)?.breaks === true) return false;
+
+      return true;
+    });
 
     if (names.length > 0) return this.random.pick(names);
     if (!allowRandom || this.powerUps === undefined) return undefined;
 
     return this.powerUps.draw(this.random, {
-      disallowed: this.#disallowedPowerUps(raw),
-      allowLevelBreakers:
-        this.layout.allowsLevelBreakers && Number(raw['Disallowed Level Breakers'] ?? 0) === 0,
+      disallowed: [...disallowed],
+      allowLevelBreakers,
     })?.name;
   }
 
